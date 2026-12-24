@@ -19,8 +19,13 @@
     .map((t) => t.map((c) => new T.Color(c)));
   const CITY = [['#2a1c5a', '#140e30', '#c0308a'], ['#14305e', '#0a1430', '#2090c0'], ['#3a1650', '#180a2a', '#d0486a'], ['#40102e', '#1c0616', '#e02060']]
     .map((t) => t.map((c) => new T.Color(c)));
-  let groundMat, mapGroup = null, nature = null, city = null;
   const themeOf = () => (g.mapKey === 'canyon' ? CANYON : g.mapKey === 'city' ? CITY : THEMES)[g.stage % 4];
+  // 접근성 설정 (설정 모듈이 없으면 기본값): 흔들림 0~1, 번쩍임 줄이기
+  const setting = (k, def) => { const v = S && S.get ? S.get(k) : undefined; return v === undefined ? def : v; };
+  let shock = 0; // 피격·큰 폭발 때 화면 가장자리 색이 잠깐 갈라지는 세기
+  let groundMat, mapGroup = null, nature = null, city = null, world = null;
+  // 화면에 보이는 색(sRGB)을 셰이더가 쓰는 선형 색으로 바꾼다
+  const lin = (hex) => new T.Color(hex).convertSRGBToLinear(), tint = (color, hex) => color.set(hex).convertSRGBToLinear();
   // 전장에 맞춰 바닥색을 바꾸고 바위와 용암을 배치
   function applyMap() {
     if (mapGroup) {
@@ -29,14 +34,15 @@
     }
     mapGroup = new T.Group(); scene.add(mapGroup);
     const isCity = g.mapKey === 'city';
-    groundMat.color.set(g.mapKey === 'canyon' ? '#a0685a' : isCity ? '#54587a' : '#6a6e96');
+    world.setMap(g.mapKey);
+    tint(groundMat.color, g.mapKey === 'canyon' ? '#c8988a' : isCity ? '#90929e' : '#b0b0ba');
     // 도심에서는 소행성 대신 거리 풍경 (처음 고를 때 한 번만 만든다)
     if (isCity && !city) { city = window.NF_CITY.create(); scene.add(city); }
     if (city) city.visible = isCity;
     nature.visible = !isCity;
     for (const q of g.map.pools) {
       const [deep, edge, mid] = isCity ? ['#0b3a66', '#3ad8ff', '#8ff0ff'] : ['#a02e08', '#ff7a10', '#ff9a20'];
-      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: deep })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive(edge, 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive(mid, 0.2));
+      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: lin(deep), toneMapped: false })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive(edge, 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive(mid, 0.2));
       for (const [m, y] of [[lava, 0.04], [rim, 0.06], [core, 0.07]]) { m.rotation.x = -Math.PI / 2; m.position.set(q.x, y, q.z); mapGroup.add(m); }
     }
     for (const [i, rk] of g.map.rocks.entries()) {
@@ -54,7 +60,7 @@
   const geo = {};
 
   /* ---------------- 장면 ---------------- */
-  const additive = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  const additive = (color, opacity) => new T.MeshBasicMaterial({ color: lin(color), toneMapped: false, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
   function glowTex() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -62,20 +68,20 @@
     x.fillStyle = r; x.fillRect(0, 0, 64, 64);
     return new T.CanvasTexture(c);
   }
-  function sprite(color, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: geo.tex, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
+  function sprite(color, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: geo.tex, color: lin(color), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
   function scaled(obj, k) { const w = new T.Group(); obj.scale.multiplyScalar(k); w.add(obj); return w; }
 
   function makeParticles() {
     const N = 2400, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), bg = new T.BufferGeometry();
     bg.setAttribute('position', new T.BufferAttribute(pos, 3)); bg.setAttribute('color', new T.BufferAttribute(col, 3));
-    const pts = new T.Points(bg, new T.PointsMaterial({ size: 0.45, map: geo.tex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    const pts = new T.Points(bg, new T.PointsMaterial({ size: 0.45, toneMapped: false, map: geo.tex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
     pts.frustumCulled = false;
     const d = Array.from({ length: N }, () => ({ life: 0 })), c = new T.Color();
     let next = 0;
     return {
       pts,
       burst(x, y, z, color, n, speed, life, grav) {
-        c.set(color);
+        tint(c, color);
         for (let i = 0; i < n; i++) {
           const p = d[next]; next = (next + 1) % N;
           const a = Math.random() * TAU, u = Math.random() * 2 - 1, s = speed * (0.3 + Math.random() * 0.7), q = Math.sqrt(1 - u * u);
@@ -107,16 +113,16 @@
     for (let i = 0; i < 1600; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.25})`; x.fillRect((28 - F.LANE + r() * F.LANE * 2) * px, r() * 2048, 2 + r() * 14, 2); }
     x.fillStyle = 'rgba(255,201,90,.5)';
     for (let z = 0; z < 2048; z += 6 * pz) x.fillRect(254, z, 4, 3 * pz);
-    const t = new T.CanvasTexture(c); t.anisotropy = 8; return t;
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
   }
 
   function buildWorld() {
     let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    groundMat = new T.MeshStandardMaterial({ map: groundTex(), color: '#6a6e96', roughness: 0.8, metalness: 0.2 });
+    groundMat = new T.MeshStandardMaterial({ map: groundTex(), color: lin('#a4a8cc'), roughness: 0.72, metalness: 0.15 });
     const ground = new T.Mesh(new T.PlaneGeometry(56, 180), groundMat);
     ground.rotation.x = -Math.PI / 2; ground.position.z = -65; ground.receiveShadow = true; scene.add(ground);
     nature = new T.Group(); scene.add(nature);
-    const rock = new T.MeshStandardMaterial({ color: '#1c1c34', flatShading: true, roughness: 0.95 });
+    const rock = new T.MeshStandardMaterial({ color: lin('#4a4a68'), flatShading: true, roughness: 0.92 });
     const inst = (gm, mat, n, place) => {
       const m = new T.InstancedMesh(gm, mat, n), d = new T.Object3D();
       for (let i = 0; i < n; i++) { place(d, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
@@ -126,12 +132,12 @@
       const side = i % 2 ? 1 : -1, s = 1.5 + r() * 4;
       d.position.set(side * (20 + r() * 9), s * 0.3, 24 - (i / 260) * 180 + r() * 3); d.scale.set(s, s * (0.7 + r() * 1.6), s); d.rotation.set(r() * 3, r() * 3, r() * 3);
     });
-    inst(new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ color: '#9fb4ff', emissive: '#4555d8', flatShading: true }), 90, (d, i) => {
+    inst(new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ color: lin('#9fb4ff'), emissive: lin('#4a5cf0'), flatShading: true, roughness: 0.25, metalness: 0.1 }), 90, (d, i) => {
       const side = i % 2 ? 1 : -1, s = 0.25 + r() * 0.6;
       d.position.set(side * (16.5 + r() * 3), s * 1.5, 16 - r() * 165); d.scale.set(s, s * 3, s); d.rotation.set(r() * 0.5 - 0.25, r() * 3, r() * 0.5 - 0.25);
     });
     for (const s of [-1, 1]) {
-      const strip = new T.Mesh(new T.BoxGeometry(0.18, 0.08, 180), new T.MeshBasicMaterial({ color: '#6f7dff' })); strip.position.set(s * (F.LANE + 0.3), 0.04, -65); scene.add(strip);
+      const strip = new T.Mesh(new T.BoxGeometry(0.18, 0.08, 180), new T.MeshBasicMaterial({ color: lin('#6f7dff'), toneMapped: false })); strip.position.set(s * (F.LANE + 0.3), 0.04, -65); scene.add(strip);
       for (let z = 8; z > -140; z -= 14) {
         const post = M.merge([[M.G.box(0.5, 3.4, 0.5), '#2a3050', [0, 1.7, 0]], [M.G.oct(0.3), '#7fe8ff', [0, 3.7, 0], null, [1, 1.6, 1], true]]);
         const a = new T.Mesh(post.solid, M.solidMat), b = new T.Mesh(post.glow, M.glowMat);
@@ -148,8 +154,8 @@
     const star = new Float32Array(1800 * 3);
     for (let i = 0; i < 1800; i++) { const a = r() * TAU, y = 0.05 + r() * 0.95, q = Math.sqrt(1 - y * y); star.set([Math.cos(a) * q * 560, y * 560, Math.sin(a) * q * 560], i * 3); }
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(star, 3));
-    scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#c8d4ff', size: 1.8, sizeAttenuation: false, fog: false })));
-    const planet = new T.Mesh(new T.IcosahedronGeometry(60, 3), new T.MeshStandardMaterial({ color: '#8a5fc0', emissive: '#2a1250', flatShading: true, fog: false }));
+    scene.add(new T.Points(sg, new T.PointsMaterial({ color: lin('#c8d4ff'), toneMapped: false, size: 1.8, sizeAttenuation: false, fog: false })));
+    const planet = new T.Mesh(new T.IcosahedronGeometry(60, 3), new T.MeshStandardMaterial({ color: lin('#8a5fc0'), emissive: lin('#2a1250'), roughness: 1, flatShading: true, fog: false }));
     planet.position.set(-150, 130, -460); scene.add(planet);
     const belt = new T.Mesh(new T.RingGeometry(78, 100, 64), additive('#a88ae8', 0.3)); belt.material.fog = false; belt.position.copy(planet.position); belt.rotation.x = -1.25; scene.add(belt);
     // 전선을 가로지르는 거대 아치: 전진하는 거리감을 준다
@@ -166,7 +172,7 @@
     const dp = new Float32Array(450 * 3);
     for (let i = 0; i < 450; i++) dp.set([r() * 40 - 20, r() * 10, r() * 40 - 20], i * 3);
     const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dp, 3));
-    dust = new T.Points(dg, new T.PointsMaterial({ color: '#8fa8ff', size: 0.09, map: geo.tex, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
+    dust = new T.Points(dg, new T.PointsMaterial({ color: lin('#8fa8ff'), toneMapped: false, size: 0.09, map: geo.tex, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
     dust.frustumCulled = false; scene.add(dust);
     // 아군 코어
     coreObj = scaled(M.building('iron', 'core', 'gun', '#4ea1ff', 0).group, 0.075); coreObj.position.set(0, 0, F.CORE_Z); scene.add(coreObj);
@@ -174,24 +180,24 @@
 
   function init() {
     renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
-    renderer.outputEncoding = T.sRGBEncoding; renderer.autoClear = false; renderer.info.autoReset = false;
+    renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; M.glowMat.toneMapped = false; renderer.autoClear = false; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     scene = new T.Scene(); scene.fog = new T.Fog('#1d1234', 45, 170);
-    camera = new T.PerspectiveCamera(75, 1, 0.1, 900); camera.rotation.order = 'YXZ';
-    scene.add(new T.HemisphereLight('#98a8f0', '#1c1028', 0.6));
-    sun = new T.DirectionalLight('#ffe8d0', 0.95); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    camera = new T.PerspectiveCamera(75, 1, 0.25, 900); camera.rotation.order = 'YXZ';
+    const hemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.5); scene.add(hemi);
+    sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
-    const coreLight = new T.PointLight('#4ee1ff', 1.3, 26); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
+    const coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
     geo.tex = glowTex(); geo.ball = new T.IcosahedronGeometry(1, 1); geo.beam = new T.CylinderGeometry(1, 1, 1, 8, 1, true); geo.ring = new T.RingGeometry(0.82, 1, 48);
     buildWorld();
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
-    muzzleLight = new T.PointLight('#ffc070', 0, 14); boomLight = new T.PointLight('#ff9a4a', 0, 22); scene.add(muzzleLight, boomLight);
+    muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
     particles = makeParticles(); scene.add(particles.pts);
     vScene = new T.Scene(); vCamera = new T.PerspectiveCamera(55, 1, 0.01, 10);
-    vScene.add(new T.HemisphereLight('#9aa6d8', '#1c1028', 0.7));
-    const vl = new T.DirectionalLight('#fff0dd', 0.8); vl.position.set(-1, 2, 1); vScene.add(vl);
+    const gunHemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.4), gunSun = new T.DirectionalLight('#ffffff', 2); gunSun.position.set(-1, 2, 1); vScene.add(gunHemi, gunSun);
+    world = window.NF_WORLD.create({ renderer, scene, gunScene: vScene, hemi, sun, gunHemi, gunSun, bloom });
     muzzle = sprite('#ffd27a', 0.3); muzzle.visible = false;
     octx = $('overlay').getContext('2d');
     resize();
@@ -291,7 +297,7 @@
   // 중력장: 검은 핵과 엇갈려 도는 고리, 안으로 빨려 드는 입자
   function syncWells(dt) {
     while (wellMeshes.length < g.wells.length) {
-      const o = new T.Group(), core = new T.Mesh(geo.ball, new T.MeshBasicMaterial({ color: '#12061f' })), halo = sprite('#8a3aff', 3.4), edge = new T.Mesh(geo.ring, additive('#b070ff', 0.25)), spin = [];
+      const o = new T.Group(), core = new T.Mesh(geo.ball, new T.MeshBasicMaterial({ color: lin('#12061f'), toneMapped: false })), halo = sprite('#8a3aff', 3.4), edge = new T.Mesh(geo.ring, additive('#b070ff', 0.25)), spin = [];
       core.position.y = halo.position.y = 1.2; edge.rotation.x = -Math.PI / 2; edge.position.y = 0.1; o.add(halo, core, edge);
       for (let i = 0; i < 3; i++) { const s = new T.Mesh(geo.ring, additive('#c89aff', 0.55)); s.position.y = 1.2; s.scale.setScalar(0.85 + i * 0.35); o.add(s); spin.push(s); }
       o.userData = { core, halo, edge, spin }; scene.add(o); wellMeshes.push(o);
@@ -315,7 +321,7 @@
     const b = M.building(t.hive ? 'spore' : 'crystal', t.hive ? 'core' : 'tower', t.hive ? 'pod' : 'nova', '#d0466a', 1);
     const model = scaled(b.group, t.hive ? 0.1 : 0.12);
     const dome = new T.Mesh(new T.IcosahedronGeometry(t.hive ? 9 : 6, 2), additive('#ff5d8a', 0.12)); dome.position.y = 3;
-    const light = new T.PointLight('#ff4a6a', 1.6, 30); light.position.y = 8;
+    const light = new T.PointLight(lin('#ff4a6a'), 3, 30, 2); light.position.y = 8;
     towerObj.add(model, dome, light); towerObj.userData = { dome, b };
     towerObj.position.set(0, 0, t.z); scene.add(towerObj);
     towerKey = g.stage + ':' + g.seed0;
@@ -333,14 +339,14 @@
     effect(m, life, (k) => { const s = r * (0.2 + 0.85 * k); m.scale.set(s, s, 1); m.material.opacity = 1 - k; });
   }
   function boom(x, y, z, r, color) {
-    boomLight.position.set(x, y + 1, z); boomLight.color.set(color || '#ff9a3a'); boomLight.intensity = Math.min(3.5, 1 + r * 0.3);
+    boomLight.position.set(x, y + 1, z); tint(boomLight.color, color || '#ff9a3a'); boomLight.intensity = Math.min(9, 2.5 + r * 0.8) * (setting('flash', false) ? 0.4 : 1);
     particles.burst(x, y, z, color || '#ff9a3a', Math.round(20 + r * 9), r * 2.6, 0.7, 8);
     particles.burst(x, y, z, '#ffe29a', Math.round(10 + r * 4), r * 1.4, 0.4, 2);
     ring(x, 0.1, z, r * 1.2, color || '#ffb05a', 0.45);
     const s = sprite(color || '#ffb05a', r * 2.4); s.position.set(x, y, z);
     effect(s, 0.28, (k) => { s.material.opacity = 1 - k; });
     const d = Math.hypot(x - g.p.x, z - g.p.z);
-    if (d < r * 4) shake = Math.max(shake, (1 - d / (r * 4)) * Math.min(1, r / 6));
+    if (d < r * 4) { const near = (1 - d / (r * 4)) * Math.min(1, r / 6); shake = Math.max(shake, near); shock = Math.max(shock, near); }
   }
 
   // 지그재그 전류
@@ -371,7 +377,7 @@
           particles.burst(c.x, c.y, c.z, '#ffcc55', e.weapon === 'shotgun' ? 3 : 1, 1.6, 0.45, 9);
         }
         muzzle.visible = true; muzzle.userData.t = 0.05;
-        muzzleLight.position.copy(from); muzzleLight.color.set(e.weapon === 'rail' ? '#8fe8ff' : '#ffc070'); muzzleLight.intensity = 2.2; muzzle.material.rotation = Math.random() * TAU;
+        muzzleLight.position.copy(from); tint(muzzleLight.color, e.weapon === 'rail' ? '#8fe8ff' : '#ffc070'); muzzleLight.intensity = setting('flash', false) ? 2 : 5; muzzle.material.rotation = Math.random() * TAU;
         const col = e.weapon === 'rail' ? '#8fe8ff' : '#ffd27a';
         for (const end of e.ends) {
           const b = V(end.x, end.y, end.z);
@@ -400,7 +406,7 @@
       else if (e.type === 'enemyShot') particles.burst(e.x, e.y, e.z, '#ff4ab0', 8, 3, 0.3);
       else if (e.type === 'mark') { ring(e.x, 0.15, e.z, e.r, '#ffd24a', 1); ring(e.x, 0.2, e.z, e.r * 0.6, '#fff', 1); A.play('banner'); }
       else if (e.type === 'strike') { beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 3.4, '#8fd8ff', 0.7); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 1.1, '#ffffff', 0.6); boom(e.x, 1, e.z, e.r, '#8fd8ff'); shake = 1.3; }
-      else if (e.type === 'hurt') { hurtA = 1; shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
+      else if (e.type === 'hurt') { hurtA = 1; shock = Math.max(shock, 0.6); shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
       else if (e.type === 'pickup') { A.play('pickup'); particles.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#3ddc84' : '#ffd24a', 25, 3, 0.6, -3); }
       else if (e.type === 'overdrive') { banner(`${e.combo}연속 처치! 과부하 — 발사 속도 상승`); A.play('level'); }
@@ -534,14 +540,14 @@
       const s = g.shots[i]; m.visible = !!s;
       if (!s) return;
       const col = s.kind === 'enemy' ? '#ff3aa8' : s.kind === 'anchor' ? '#b070ff' : s.kind === 'rocket' ? '#ffa03a' : '#8be04e';
-      m.position.set(s.x, s.y, s.z); m.material.color.set(col); m.scale.setScalar(s.kind === 'enemy' ? 0.95 : 0.7);
+      m.position.set(s.x, s.y, s.z); tint(m.material.color, col); m.scale.setScalar(s.kind === 'enemy' ? 0.95 : 0.7);
       if (Math.random() < 0.8) particles.burst(s.x, s.y, s.z, col, 1, 0.4, 0.3);
     });
 
     while (pickupMeshes.length < g.pickups.length) { const s = sprite('#fff', 1.1), c = sprite('#fff', 0.4); s.add(c); scene.add(s); pickupMeshes.push(s); }
     pickupMeshes.forEach((m, i) => {
       const u = g.pickups[i]; m.visible = !!u && (u.t > 3 || Math.sin(time * 18) > 0);
-      if (u) { m.position.set(u.x, 0.8 + Math.sin(time * 4 + i) * 0.15, u.z); m.material.color.set(u.kind === 'heal' ? '#3ddc84' : '#ffd24a'); }
+      if (u) { m.position.set(u.x, 0.8 + Math.sin(time * 4 + i) * 0.15, u.z); tint(m.material.color, u.kind === 'heal' ? '#3ddc84' : '#ffd24a'); }
     });
     while (drones.length < p.drone) {
       const m = M.merge([[M.G.oct(0.22), '#8a94c0', [0, 0, 0], null, [1.3, 0.7, 1]], [M.G.ring(0.3, 0.025), '#ffd24a', [0, 0, 0], [Math.PI / 2, 0, 0], null, true]]);
@@ -553,7 +559,9 @@
   function draw(dt, moving) {
     const p = g.p;
     shake = Math.max(0, shake - dt * 2.2);
-    const sh = shake * 0.12 * S.get('shake');
+    const sh = shake * 0.12 * setting('shake', 1), calm = setting('flash', false);
+    shock = Math.max(0, shock - dt * 3.5);
+    if (bloom) bloom.effect(calm ? 0 : shock * 0.07, hurtA > 0 ? S.colors().warn : null, hurtA * (calm ? 0.35 : 0.8));
     camera.position.set(p.x + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : p.y + 1.7) + (Math.random() - 0.5) * sh, p.z);
     camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012);
     if (demo) titleCam();
@@ -577,11 +585,11 @@
       if (e.life <= 0) { scene.remove(e.mesh); e.mesh.material.dispose(); effects.splice(i, 1); } else e.update(1 - e.life / e.max);
     }
     particles.update(dt);
-    muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 28); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 9);
+    muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 64); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 24);
     dust.position.set(p.x, Math.sin(time * 0.4) * 0.4, p.z - 12); dust.rotation.y = time * 0.02;
     renderer.info.reset();
-    if (high && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); }
-    renderer.clearDepth(); renderer.render(vScene, vCamera);
+    if (high && bloom) bloom.render(scene, camera, vScene, vCamera);
+    else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vScene, vCamera); }
     overlay(dt);
   }
 
@@ -824,7 +832,7 @@
   // 앞 판의 물체를 치우고 새 판의 장면을 준비한다
   function enter(next) {
     g = next; g.seed0 = ++gameNo; applyMap();
-    paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; texts.length = 0; hurtDirs.length = 0;
+    paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; shock = 0; texts.length = 0; hurtDirs.length = 0;
     for (const v of enemies.values()) { dropVeil(v); drop(v.root); } enemies.clear();
     for (const m of wellMeshes) m.visible = false;
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
@@ -938,11 +946,10 @@
       if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = 0;
     events();
-    if (S.get('flash')) { muzzleLight.intensity = Math.min(muzzleLight.intensity, 0.5); boomLight.intensity = Math.min(boomLight.intensity, 0.6); }
     camera.fov += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
     sync(running || demo ? dt : 0); paint();
-    draw(running || demo ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
+    draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     if (demo) { A.setIntensity(0); return; }
     showChoice();
     if (bossIntroT > 0) { bossIntroT -= dt; if (bossIntroT <= 0) $('bossIntro').hidden = true; }
@@ -958,13 +965,13 @@
     const c = S.colors(), special = S.get('palette') !== 'normal';
     if (!special && !painted) return;
     painted = special;
-    for (const m of hazardMeshes) m.traverse((o) => { if (o.material && o.material.color) o.material.color.set(c.warn); });
-    shotMeshes.forEach((m, i) => { if (g.shots[i] && g.shots[i].kind === 'enemy') m.material.color.set(c.enemy); });
+    for (const m of hazardMeshes) m.traverse((o) => { if (o.material && o.material.color) tint(o.material.color, c.warn); });
+    shotMeshes.forEach((m, i) => { if (g.shots[i] && g.shots[i].kind === 'enemy') tint(m.material.color, c.enemy); });
   }
   let fpsN = 0, fpsT = 0;
   function countFps(raw) { fpsN++; fpsT += raw; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; } }
 
-  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
+  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
 
   /* ---------------- 메뉴 연결 ---------------- */
   const ui = U.create({
@@ -1024,5 +1031,5 @@
     L.step(1, '준비 끝'); L.done(); ui.show('menu');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get ui() { return ui; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; } };
 })();

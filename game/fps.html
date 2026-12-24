@@ -308,7 +308,7 @@ THE SOFTWARE.</pre>
 <script>
 /* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다 */
 (function () {
-  var FILES = 12, done = 0, bad = [], errors = [], over = false, started = false;
+  var FILES = 14, done = 0, bad = [], errors = [], over = false, started = false;
   var $ = function (id) { return document.getElementById(id); };
   var L = window.NF_LOAD = {
     step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
@@ -331,8 +331,11 @@ THE SOFTWARE.</pre>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>
+<script>window.NF_LINEAR = true; // 모델 색을 선형으로 변환 (물 빠진 색 방지)</script>
 <script src="js/models.js"></script>
+<script src="js/look.js"></script>
 <script src="js/bloom.js"></script>
+<script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-city.js"></script>
 <script src="js/fps-sim.js"></script>
