@@ -25,6 +25,7 @@
       g.applyMatrix4(m);
       const dst = out[glow ? 'glow' : 'solid'];
       col.set(color);
+      if (root.NF_LINEAR) col.convertSRGBToLinear(); // 켜면 색이 물 빠지지 않는다 (조명도 함께 맞춰야 함)
       const p = g.attributes.position.array, n = g.attributes.normal.array;
       for (let i = 0; i < p.length; i += 3) { dst.p.push(p[i], p[i + 1], p[i + 2]); dst.n.push(n[i], n[i + 1], n[i + 2]); dst.c.push(col.r, col.g, col.b); }
     }
