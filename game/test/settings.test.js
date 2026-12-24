@@ -27,3 +27,24 @@ test('한 게임에서 저장해도 다른 게임의 키 설정이 지워지지 
   const b = create(box); b.actions([{ id: 'skill', name: '스킬', code: 'KeyQ' }]); b.set('music', 0.2);
   const c = create(box); c.actions(ACTIONS); assert.equal(c.key('up'), 'KeyI');
 });
+
+test('예전 음량이 지금 범위를 넘으면 끝값으로 이어받고, 다시 열어도 유지된다', () => {
+  const box = memory({ nf_vol: '1.9', nf_sens: '2.3' }), a = create(box);
+  assert.equal(a.get('master'), 1.5); assert.equal(a.get('sens'), 2.3);
+  a.set('fov', 90); const b = create(box);
+  assert.equal(b.get('master'), 1.5); assert.equal(b.get('sens'), 2.3); assert.equal(b.get('fov'), 90);
+});
+
+test('기기별 기본값은 고르지 않은 설정에만 적용되고, 처음 값으로 되돌려도 유지된다', () => {
+  const box = memory(), a = create(box); a.set('music', 0.2);
+  const phone = create(box); phone.defaults({ autoFire: true }); assert.equal(phone.get('autoFire'), true);
+  phone.set('autoFire', false); const again = create(box); again.defaults({ autoFire: true }); assert.equal(again.get('autoFire'), false);
+  again.reset(); assert.equal(again.get('autoFire'), true); assert.equal(again.get('music'), 0.8);
+  const next = create(box); next.defaults({ autoFire: true }); assert.equal(next.get('autoFire'), true); assert.equal(next.get('music'), 0.8);
+});
+
+test('브라우저가 먼저 쓰는 키는 고를 수 없다', () => {
+  const a = create(memory()); a.actions(ACTIONS);
+  for (const code of ['Escape', 'ControlLeft', 'MetaRight', 'AltLeft', 'F5', '']) assert.equal(a.bind('up', code), false, code);
+  for (const code of ['KeyF', 'ShiftLeft', 'Tab', 'ArrowUp', 'Space']) assert.equal(a.bind('up', code), true, code);
+});
