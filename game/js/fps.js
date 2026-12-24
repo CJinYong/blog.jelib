@@ -212,10 +212,6 @@
   }
 
   /* ---------------- 적 ---------------- */
-  const LOOK = {
-    crawler: ['spore', 'fang', '#ff6a78'], spitter: ['spore', 'spitter', '#e06ad0'], bomber: ['spore', 'fang', '#ffa022'],
-    wisp: ['crystal', 'orb', '#ff5d8a'], charger: ['spore', 'ram', '#ffd23a'], ram: ['spore', 'ram', '#c04860'], boss: ['spore', 'ram', '#a03a9a'],
-  };
   function fit(model, h) {
     const box = new T.Box3().setFromObject(model), k = h / Math.max(1, box.max.y - Math.min(0, box.min.y));
     model.scale.multiplyScalar(k);
@@ -224,13 +220,10 @@
   // 적마다 따로 만든 발광 재질은 함께 해제한다
   function drop(root) { root.traverse((o) => { if (o.isSprite) o.material.dispose(); }); scene.remove(root); }
   function enemyModel(type) {
-    const [key, unit, color] = LOOK[type], m = M.mobile(key, unit, color, 1, false);
-    const root = fit(m.group, F.ENEMIES[type].h * (type === 'wisp' ? 1 : 1.1));
-    // 가는 다리는 그림자를 생략해 그리기 호출을 줄인다
-    for (const leg of m.legs) leg.traverse((o) => { o.castShadow = false; });
-    if (type === 'bomber') { const s = sprite('#ff8a1a', 1.6); s.position.y = 1; root.add(s); }
-    if (type === 'boss') { const s = sprite('#ff3ad0', 5); s.position.y = 3.2; root.add(s); }
-    return { root, m, walk: Math.random() * 6, born: 0, px: 0, pz: 0 };
+    const m = window.NF_FPS_MODELS.enemy(type), root = new T.Group();
+    root.add(m.root);
+    if (type === 'bomber' || type === 'boss') { const sp = sprite(type === 'boss' ? '#ff3ad0' : '#ff8a1a', type === 'boss' ? 5 : 1.7); sp.position.y = type === 'boss' ? 2 : 0.9; sp.material.opacity = 0.6; root.add(sp); }
+    return { root, animate: m.animate, walk: Math.random() * 6, born: 0, px: 0, pz: 0 };
   }
 
   function buildTower() {
@@ -328,18 +321,22 @@
     for (const e of g.enemies) {
       seen.add(e.id);
       let v = enemies.get(e.id);
-      if (!v) { v = enemyModel(e.type); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6); }
+      if (!v) {
+        v = enemyModel(e.type); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
+        // 보스 등장 연출: 하늘에서 빛기둥, 충격파, 지진
+        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; A.play('blast'); $('bossIntro').hidden = false; bossIntroT = 2.6; }
+      }
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
-      v.born = Math.min(1, v.born + dt * 3);
+      v.born = Math.min(1, v.born + dt * (e.type === 'boss' ? 0.9 : 3));
       v.root.position.set(e.x, e.y + (e.y ? Math.sin(time * 3 + e.id) * 0.25 : 0), e.z);
       // 피격 반응: 잠깐 움찔하며 눌린다
       v.flinch = Math.max(0, (v.flinch || 0) - dt);
       const squash = v.flinch * (e.type === 'boss' ? 0.25 : 1), size = 0.2 + 0.8 * v.born;
       v.root.rotation.y = e.dir; v.root.rotation.z = squash * 1.4; v.root.scale.set(size * (1 + squash * 0.9), size * (1 - squash), size * (1 + squash * 0.9));
-      if (moved > 0.002) v.walk += dt * (e.type === 'ram' || e.type === 'boss' ? 7 : 14);
-      v.m.legs.forEach((l, i) => { l.rotation.z = moved > 0.002 ? Math.sin(v.walk + (i % 2) * Math.PI + i * 0.7) * 0.6 : 0; });
+      if (moved > 0.002) v.walk += dt * (e.type === 'ram' || e.type === 'boss' ? 6 : 13);
+      v.animate(time, v.walk, moved > 0.002, e);
       if (e.wind > 0) v.root.position.x += Math.sin(time * 60) * 0.08;
-      if (e.type === 'bomber') v.root.children[1].material.opacity = 0.5 + Math.sin(time * 14) * 0.5;
+      if (e.type === 'bomber') v.root.children[1].material.opacity = 0.35 + Math.sin(time * 14) * 0.3;
     }
     for (const [id, v] of enemies) if (!seen.has(id)) { enemies.delete(id); corpses.push({ v, t: 0.45, side: Math.random() < 0.5 ? -1 : 1 }); }
     // 쓰러지는 연출: 옆으로 넘어가며 가라앉는다
@@ -502,7 +499,7 @@
   }
 
   /* ---------------- HUD ---------------- */
-  let bannerT = 0, choiceShown = null;
+  let bannerT = 0, bossIntroT = 0, choiceShown = null;
   function banner(text) { const b = $('banner'); b.textContent = text; b.hidden = false; bannerT = 3; }
   function hud() {
     const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
@@ -687,6 +684,7 @@
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) scene.remove(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;
+    bossIntroT = 0; $('bossIntro').hidden = true;
     for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
     for (const o of pads) { scene.remove(o.marker); if (o.turret) scene.remove(o.turret.root); }
@@ -774,6 +772,7 @@
     sync(running ? dt : 0);
     draw(running ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     showChoice();
+    if (bossIntroT > 0) { bossIntroT -= dt; if (bossIntroT <= 0) $('bossIntro').hidden = true; }
     if (running) hints(dt);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').hidden = true; }
     hud();

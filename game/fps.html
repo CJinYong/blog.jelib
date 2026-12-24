@@ -41,6 +41,9 @@ button:disabled{opacity:.5}
 #shop button{font-size:11px;padding:3px 8px;white-space:nowrap}#shop i{font-style:normal;color:#8f9ad8}#shop em{font-style:normal;color:#ffd24a;margin-left:5px}#shop .poor{opacity:.45}
 body.touch #shop{bottom:auto;top:calc(62px + env(safe-area-inset-top))}
 @media (orientation:portrait){body.touch #shop{top:calc(130px + env(safe-area-inset-top));flex-direction:column;left:10px;transform:none}}
+#bossIntro{position:fixed;left:0;right:0;top:40%;text-align:center;padding:10px;background:linear-gradient(90deg,transparent,#4a0838dd 25%,#4a0838dd 75%,transparent);pointer-events:none;animation:bossIn .35s ease-out}
+#bossIntro small{display:block;color:#ff6a7a;letter-spacing:8px;font-weight:900}#bossIntro b{font-size:clamp(20px,4vw,34px)}
+@keyframes bossIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 #dead{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ff6a7a;text-shadow:0 0 10px #000;pointer-events:none}
 .tbtn{position:fixed;display:none;border-radius:50%;width:54px;height:54px;font-size:12px;font-weight:800;padding:0}
 body.touch .tbtn{display:block}
@@ -95,6 +98,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   <div id="banner" hidden></div>
   <div id="dead" hidden></div>
   <div id="hint" hidden></div>
+  <div id="bossIntro" hidden><small>경고</small><b>거대 개체 「공허의 모체」</b></div>
   <div id="combo" hidden></div>
   <div id="shop" hidden></div>
 </div>
@@ -118,6 +122,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
 <script src="js/audio.js"></script>
 <script src="js/models.js"></script>
 <script src="js/bloom.js"></script>
+<script src="js/fps-models.js"></script>
 <script src="js/fps-sim.js"></script>
 <script src="js/fps.js"></script>
 </body>
