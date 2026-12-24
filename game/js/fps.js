@@ -747,7 +747,7 @@
 
   /* ---------------- 메뉴 연결 ---------------- */
   // 고른 겉모습: 총 외장 색과 조준점. 능력에는 영향이 없다
-  function dressUp() { const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, cx, cy, gap, main) => SIGHT(x, id, cx, cy, gap, col.ally, main); if (guns) guns.dress(ui.MAP.wear('paint')); }
+  function dressUp() { const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, ...at) => SIGHT(x, id, ...at); if (guns) guns.dress(ui.MAP.wear('paint')); }
   let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,

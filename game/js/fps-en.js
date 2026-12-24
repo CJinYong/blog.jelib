@@ -621,6 +621,7 @@
     '자유 출격에서는 4웨이브마다 거대 개체가 옵니다. 막아 내면 적 방어탑의 보호막이 풀립니다.': 'In a Free Sortie a giant arrives every 4 waves. Beat it and the enemy tower loses its shield.',
     '{0} · 작전 {1}': '{0} · Operation {1}',
     '별 {0}/{1}': '{0}/{1} stars',
+    '전에 이긴 전장까지 작전이 열려 있습니다. 별을 모아 보세요.': 'Operations are open up to the last battlefield you won. Now go for the stars.',
     '등대의 불을 되찾으러 가는 첫불대의 새 대원이 되어 보세요.': 'Join the Firstlight Crew and bring the lighthouses back to life.',
     '첫 작전 시작: {0}': 'First operation: {0}',
     '이어서 하기: {0}': 'Continue: {0}',
