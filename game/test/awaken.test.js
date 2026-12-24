@@ -24,7 +24,7 @@ test('각성한 지휘관마다 다른 큰 기술을 쓰고, 예고를 보고 �
     const w = D.AWAKEN[id]; assert.ok(w && w.name && w.warn >= 1, id); const g = make({ enemy: D.HEROES[id].faction, heroes: ['sera', id] }), me = g.sides[0].hero, foe = g.sides[1].hero; raze(g, 'tower'); me.x = foe.x - 260; me.y = foe.y; me.hp = me.maxHp = 1e6;
     let cast = null; run(g, 14, () => { if (!cast && g.pending.length) cast = g.pending.map((p) => ({ x: p.x - foe.x, y: p.y - foe.y, r: p.radius, t: p.t })); }); assert.ok(cast && cast.length >= 1, id); assert.ok(Math.min(...cast.map((p) => p.t)) >= 1 - 1 / 30, id); seen.add(JSON.stringify(cast.map((p) => [Math.round(p.x), Math.round(p.y), p.r]))); for (const p of cast) assert.ok(p.y + foe.y > 20 && p.y + foe.y < S.H - 20);
   }
-  assert.equal(seen.size, 6);
+  assert.equal(seen.size, Object.keys(D.HEROES).length);
 });
 test('인공지능: 각성하면 물러나지 않고 본진 앞을 지킨다', () => {
   const g = make({ wave: true }), foe = g.sides[1].hero; g.sides[1].isAI = true; g.sides[1].aiT = 0; raze(g, 'tower'); foe.hp = foe.maxHp * 0.1; let away = 0; run(g, 20, () => { if (foe.dead) return; if (foe.recallT > 0 || foe.retreat) away++; if (Math.abs(foe.x - S.BASE_X[1]) > 1100) away++; }); assert.equal(away, 0);

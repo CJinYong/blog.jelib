@@ -13,7 +13,7 @@ if (!isMainThread) {
   const N = Number(process.argv[2] || 10), map = process.argv[3], jobs = [], res = [];
   // 씨앗은 판마다 다르게, 성향은 모든 조합이 고르게 나오도록 돌아가며 정한다 (같은 조합만 되풀이되면 종족과 성향의 영향이 섞인다)
   const st = Object.keys(STYLES);
-  for (let n = 0; n < N; n++) for (const a of keys) for (const b of keys) { const k = jobs.length; jobs.push({ a, b, seed: k * 97 + 13, styles: [st[k % 5], st[(Math.floor(k / 5) + k) % 5]], heroes: [FACTIONS[a].heroes[(k + n) % 2].id, FACTIONS[b].heroes[Math.floor((k + n) / 2) % 2].id] }); }
+  for (let n = 0; n < N; n++) for (const a of keys) for (const b of keys) { const k = jobs.length; jobs.push({ a, b, seed: k * 97 + 13, styles: [st[k % 5], st[(Math.floor(k / 5) + k) % 5]], heroes: [FACTIONS[a].heroes[n % 3].id, FACTIONS[b].heroes[Math.floor(n / 3) % 3].id] }); } // 아홉 판마다 지휘관 조합이 모두 한 번씩
   const cores = Math.min(Number(process.argv[4]) || 4, require('os').cpus().length);
   Promise.all(Array.from({ length: cores }, (_, i) => new Promise((done, fail) => {
     const w = new Worker(__filename, { workerData: { jobs: jobs.filter((_, k) => k % cores === i), map } });
