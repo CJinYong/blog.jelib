@@ -45,6 +45,14 @@
     return { rt, mat, paint() { const old = renderer.getRenderTarget(); quad.m.material = mat; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); mat.dispose(); } };
   }
 
+  // 주변 반사 그림. 기기가 섞어 읽을 수 있는 형식으로 옮겨 재질이 읽는 횟수를 4분의 1로 줄인다(NF_KIT.soft)
+  function reflection(renderer, palette) {
+    const made = root.NF_LOOK.environment(renderer, palette, () => K.keep(renderer)); if (!K.soft) return made;
+    const { width, height } = made.texture.image, rt = new T.WebGLRenderTarget(width, height, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false }), old = renderer.getRenderTarget(); rt.texture.mapping = made.texture.mapping;
+    const mat = quad.m.material = new T.ShaderMaterial({ uniforms: { t: { value: made.texture } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main(){ vec4 c = texture2D(t, v); gl_FragColor = vec4(c.rgb * exp2(c.a * 255.0 - 128.0), 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
+    renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); K.keep(renderer); mat.dispose(); made.dispose(); return { texture: rt.texture, dispose: () => rt.dispose() };
+  }
+
   // 바닥 무늬: 미터 좌표 p 에서 높이 h, 색 c(감마 2), 거칠기 r. 이웃 칸과 이어지도록 주기 함수만 쓴다
   const TILE = 8;
   const SURF = {
@@ -255,6 +263,7 @@
     const none = { key: '', env: null, group: null, targets: [], themes: [], moving: [], lods: [] }; let now = none, first = true, job = null;
     const time = { value: 0 }, sky = { zen: { value: raw('#0b1030') }, fog: { value: scene.fog.color }, glow: { value: raw('#8a4fc0') }, mask: { value: null } };
     const shared = { uTime: time, uHorizon: { value: lin('#74709c') }, uZenith: { value: lin('#262c4c') } };
+    K.soft = renderer.capabilities.isWebGL2 && !!(renderer.getContext().getExtension('EXT_color_buffer_float') || renderer.getContext().getExtension('EXT_color_buffer_half_float'));
     K.prepare(); // 공용 잡음 그림을 먼저 만든다
     const shadows = blobShadows(scene);
     // 저화질에서는 반사 그림을 끄고 셰이더가 계산한 하늘빛으로 대신한다
@@ -273,23 +282,28 @@
       if (m.group) { scene.remove(m.group); const seen = new Set(); m.group.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.dispose) o.dispose(); }); }
       for (const o of m.lods) for (const g of [...o.g, o.shade]) if (g) g.dispose(); for (const t of m.targets) t.dispose(); if (m.env) m.env.dispose();
     }
-    /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
-    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), form = (o, n) => (o.g[n] = o.g[n] || o.make(n === 1 ? 0.008 : K.STEPS[n]));
+    /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) 조금씩 만든다 }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
+    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), making = (o, n) => (n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
     let eye = 4;
     const aim = (o) => fine(K.level(reach(o, eye), o.level, FAR)), wear = (o, n) => { o.level = n; o.mesh.geometry = form(o, n); o.mesh.visible = true; };
     function pickForms(z) { eye = z; for (const o of now.lods) { const n = aim(o); if (n !== o.level && o.g[n]) wear(o, n); } }
-    // 아직 없는 모양을 하나 만든다. 지금 거리에 맞는 것과 그림자용부터, 다음에 쓸 이웃 단계 순서다. must 이면 지금 당장 필요한 것만. 만들 것이 없으면 false
+    // 아직 없는 모양을 조금 만든다(부를 때마다 짧게). 지금 거리에 맞는 것과 그림자용부터, 다음에 쓸 이웃 단계 순서다. must 이면 지금 당장 필요한 것만. 만들 것이 없으면 false
+    let piece = null; // 만들고 있는 모양 { o, kind, it }
     function prepareForm(must) {
+      if (piece) {
+        const { o, kind, it } = piece; if (!now.lods.includes(o)) { piece = null; return true; } const q = it.next(); if (!q.done) return true; piece = null;
+        if (kind ? o.g[kind] : o.shade) q.value.dispose(); else if (kind) o.g[kind] = q.value; else o.shade = q.value; return true;
+      }
       let best = null, kind = 0, score = must ? 5 : 1e9;
       for (const o of now.lods) {
         const d = reach(o, eye), n = aim(o); if (K.high && o.shadow && !o.shade && d < 60 && d * 0.01 < score) { score = d * 0.01; best = o; kind = 0; }
         for (let k = K.high ? 1 : 2; k <= FAR; k++) if (!o.g[k]) { const q = Math.abs(k - n) * 10 + d * 0.02; if (q < score) { score = q; best = o; kind = k; } }
       }
-      if (best) { if (kind) form(best, kind); else best.shade = best.make(0.11, true); } return !!best;
+      if (best) piece = { o: best, kind, it: making(best, kind) }; return !!best;
     }
     // 짓고 있는 전장 m 에 장식을 붙이는 도구
     function toolbox(m, g) {
-      function lod(o) { o.g = []; o.shade = null; o.level = 0; const q = o.mesh = new T.Mesh(K.stub(), o.mat); q.visible = false; q.castShadow = o.shadow; q.receiveShadow = true; q.matrixAutoUpdate = false; m.group.add(q); m.lods.push(o); return q; }
+      function lod(o) { o.g = []; o.shade = null; o.level = 0; const q = o.mesh = new T.Mesh(K.stub(), o.mat); q.visible = false; q.castShadow = o.shadow; q.receiveShadow = true; q.matrixAutoUpdate = false; if (o.mat.isMeshPhongMaterial) q.renderOrder = 2; m.group.add(q); m.lods.push(o); return q; }
       // 길과 양옆 땅. rise(거리) 만큼 바깥이 솟는다
       function sides(mat, rise, far, seg) {
         const p = [], n = [], idx = [], rows = seg || 32, cols = 10, Z0 = 34, Z1 = -196, X = Array.from({ length: cols + 1 }, (_, i) => 11 + Math.pow(i / cols, 1.7) * (far - 11));
@@ -300,16 +314,16 @@
         }
         for (const k of [0, 1]) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const o = k * (rows + 1) * (cols + 1), a = o + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (k) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(idx);
-        const q = new T.Mesh(g, mat); q.receiveShadow = true; m.group.add(q); return q;
+        const q = new T.Mesh(g, mat); q.receiveShadow = true; q.renderOrder = 3; m.group.add(q); return q; // 넓고 비싼 땅은 다른 물체를 그린 뒤에 그려, 가려진 곳을 칠하지 않는다
       }
-      function lane(mat) { const q = new T.Mesh(new T.PlaneGeometry(22.02, 230), mat); q.rotation.x = -Math.PI / 2; q.position.z = -81; q.receiveShadow = true; m.group.add(q); return q; }
+      function lane(mat) { const q = new T.Mesh(new T.PlaneGeometry(22.02, 230), mat); q.rotation.x = -Math.PI / 2; q.position.z = -81; q.receiveShadow = true; q.renderOrder = 3; m.group.add(q); return q; }
       // 안개 속으로 사라지는 먼 산등성이: 겹겹이 놓아 깊이를 만든다
       function ridge(dist, base, height, seed, color, mixFog) {
         const p = [], h = [], idx = [], N = 72; let r = seed; const f = (a) => { let v = 0, w = 1; for (let k = 0; k < 5; k++) { v += Math.abs(Math.sin(a * (3 + k * 4.7) + r * (k + 1.3))) * w; w *= 0.5; } return v / 1.94; };
         for (let i = 0; i <= N; i++) { const a = -Math.PI * 0.62 + i / N * Math.PI * 1.24, x = Math.sin(a) * dist, z = -80 - Math.cos(a) * dist, y = base + f(a) * height; p.push(x, -4, z, x, y, z); h.push(0, 1); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('up', new T.Float32BufferAttribute(h, 1)); g.setIndex(idx);
         const q = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { fog: sky.fog, zen: sky.zen, tone: { value: raw(color) }, k: { value: mixFog } }, vertexShader: 'attribute float up; varying float h; void main(){ h = up * smoothstep(0.0, 40.0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 fog; uniform vec3 zen; uniform vec3 tone; uniform float k; varying float h; void main(){ gl_FragColor = vec4(mix(fog, tone, clamp(k * (0.25 + 1.5 * h), 0.0, 1.0)), 1.0); }' }));
-        m.group.add(q); return q;
+        q.renderOrder = 8; m.group.add(q); return q;
       }
       return { T, K, sun: LOOKS[m.key].sunAt, group: m.group, moving: m.moving, lod, sides, lane, ridge, shared, sky, lin, raw, rockMaterial: (o) => rockMaterial(shared, o), planetMaterial: (o) => planetMaterial({}, o), g };
     }
@@ -323,7 +337,7 @@
       let ok = false;
       try {
         const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null), jobs = [...A, ...B, mask]; mask.rt.texture.wrapT = T.ClampToEdgeWrapping; m.targets.push(...jobs.map((q) => q.rt)); m.mask = mask.rt.texture;
-        if (root.NF_LOOK && K.high) m.env = yield* K.heavy(renderer, run, 0.03, () => root.NF_LOOK.environment(renderer, L.env, () => K.keep(renderer)));
+        if (root.NF_LOOK && K.high) m.env = yield* K.heavy(renderer, run, 0.03, () => reflection(renderer, L.env));
         const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
         const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
         kit.lane(road); yield 0.05;
@@ -331,7 +345,7 @@
         // 셰이더는 먼저 한꺼번에 맡겨 두고, 기기가 준비하는 동안 모양을 만든다
         const wait = run.hurry ? [] : [K.compile(renderer, quad.s, quad.cam, jobs.map((q) => { const o = new T.Mesh(quad.m.geometry, q.mat); o.userData.flat = true; return o; })), K.compile(renderer, scene, camera, [m.group], K.high && m.env ? m.env.texture : null)]; let n = 0;
         for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다
-        for (const o of m.lods) { wear(o, aim(o)); yield 0.15 + 0.4 * ++n / m.lods.length; }
+        for (const o of m.lods) { const k = aim(o), it = making(o, k); let q; while (!(q = it.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.g[k] = q.value; wear(o, k); yield 0.15 + 0.4 * ++n / m.lods.length; }
         for (const w of wait) while (!run.hurry && !w.next().done) yield -0.55;
         n = 0; for (const q of jobs) yield* K.heavy(renderer, run, 0.6 + 0.15 * ++n / jobs.length, () => q.paint());
         // 화면에 내보이기 전에 구석에 몇 점씩 그려, 모양과 무늬를 올리고 셰이더를 마무리하는 시간을 나눈다
@@ -356,7 +370,7 @@
       },
       setQuality(v) { K.high = v; apply(); pickForms(eye); },
       // 저화질로 지은 전장에는 주변 반사가 없다. 고화질로 바꾸기 전에 만든다
-      reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = root.NF_LOOK.environment(renderer, LOOKS[now.key].env, () => K.keep(renderer)); return now.env && now.env.texture; },
+      reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = reflection(renderer, LOOKS[now.key].env); return now.env && now.env.texture; },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
       shadow(on) { for (const o of now.lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },

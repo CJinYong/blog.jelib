@@ -232,7 +232,7 @@
     let job = null;
     function* making(id, tier, key) {
       const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide);
-      const r = rigOf(id, tier, K.build(p, 3, K.high ? 0.0006 : 0.0025)); yield; cache.set(key, yield* strip(r));
+      const r = rigOf(id, tier, yield* K.building(p, 3, K.high ? 0.0006 : 0.0025)); yield; cache.set(key, yield* strip(r));
     }
     /* 총은 늘 같은 쪽에서 본다. 평소·달리기·조준·사격·장전·바꿔 들기 동작을 돌려 보며 부품마다 눈의 자리와 화면의 옆면을 모으고, 한 번도 보이지 않는 삼각형을 뺀다 */
     const seen = {}; // 총마다 한 번만 모은다. 단계가 올라도 동작은 같다
@@ -250,7 +250,7 @@
     }
     function* strip(r) {
       const views = seen[r.id] = seen[r.id] || (yield* look(r));
-      const bone = r.mesh.geometry.attributes.skinIndex.array, out = K.trim(r.mesh.geometry, (ax, ay, az, bx, by, bz, cx, cy, cz, at) => {
+      const bone = r.mesh.geometry.attributes.skinIndex.array, out = yield* K.trimming(r.mesh.geometry, (ax, ay, az, bx, by, bz, cx, cy, cz, at) => {
         const ux = bx - ax, uy = by - ay, uz = bz - az, wx = cx - ax, wy = cy - ay, wz = cz - az; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
         for (const o of views[bone[at * 4]]) {
           const x = o[0] - ax, y = o[1] - ay, z = o[2] - az; if (nx * x + ny * y + nz * z < -0.06 * Math.hypot(x, y, z)) continue; let cut = false; // 3도쯤 여유를 둔다
@@ -258,8 +258,14 @@
         } return false;
       }); r.mesh.skeleton.dispose(); return out;
     }
+    /* 총이 가릴 자리를 다른 물체보다 먼저 깊이로만 찍는다. 화면의 5분의 1쯤 되는 총 뒤를 바닥 셰이더가 칠하지 않게 된다. 총과 똑같은 식으로 자리를 셈해야 가장자리에 빈 점이 생기지 않는다 */
+    const gp = { value: new T.Matrix4() }, gv = { value: new T.Matrix4() }, hole = new T.SkinnedMesh(K.stub(), new T.ShaderMaterial({ skinning: true, colorWrite: false, uniforms: { gp, gv }, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
+      vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nuniform mat4 gp; uniform mat4 gv; void main(){ vec4 q = vec4(position, 1.0);\n#ifdef USE_SKINNING\n q = bindMatrixInverse * (getBoneMatrix(skinIndex.x) * q);\n#endif\n gl_Position = gp * (gv * modelMatrix * vec4(q.xyz, 1.0)); gl_Position.z = (gl_Position.z + gl_Position.w) * 0.004 - gl_Position.w; }' }));
+    hole.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); hole.frustumCulled = false; hole.matrixAutoUpdate = false; hole.renderOrder = -100;
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     const api = {
+      hole, // 본 장면에 넣어 두고, 그리기 직전에 cover(총 카메라) 를 부른다
+      cover(cam) { hole.visible = !!cur; if (!cur) return; cam.updateMatrixWorld(); cur.root.updateMatrixWorld(true); hole.geometry = cur.mesh.geometry; hole.skeleton = cur.mesh.skeleton; hole.matrix.copy(cur.mesh.matrixWorld); gp.value.copy(cam.projectionMatrix); gv.value.copy(cam.matrixWorldInverse); },
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
       sample() { const m = new T.SkinnedMesh(K.stub(), mat); m.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); return m; }, // 셰이더를 미리 준비할 때 쓰는 본보기
       // 아직 없는 총 모양을 조금씩 만든다. 할 일이 없으면 false

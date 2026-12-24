@@ -62,7 +62,7 @@
     vScene = new T.Scene(); vCamera = new T.PerspectiveCamera(55, 1, 0.01, 10);
     const gunHemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.4), gunSun = new T.DirectionalLight('#ffffff', 2); gunSun.position.set(-1, 2, 1); vScene.add(gunHemi, gunSun);
     world = window.NF_WORLD.create({ renderer, scene, gunScene: vScene, camera, target: () => (high && bloom ? bloom.warm.main : null), hemi, sun, gunHemi, gunSun, bloom });
-    guns = window.NF_GUNS.create(vScene);
+    guns = window.NF_GUNS.create(vScene); scene.add(guns.hole);
     // 총구 불꽃과, 그 빛이 총 몸체에 비치는 조명
     muzzle = new T.Sprite(new T.SpriteMaterial({ map: flashTex(), color: lin('#ffd27a'), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); muzzle.visible = false; vScene.add(muzzle);
     flashLight = new T.PointLight('#ffc070', 0, 2.2, 2); vScene.add(flashLight);
@@ -81,7 +81,7 @@
     resize();
   }
   // 그림자를 그릴 때만 단순한 모형을 쓴다
-  function lodShadow() { const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); world.shadow(true); cast.apply(sm, a); battle.shadow(false); world.shadow(false); }; }
+  function lodShadow() { const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { if (!sm.enabled || (!sm.autoUpdate && !sm.needsUpdate)) return; battle.shadow(true); world.shadow(true); cast.apply(sm, a); battle.shadow(false); world.shadow(false); }; }
 
   /* 그래픽 연결이 끊기면(메모리 부족, 절전, 드라이버 재시작) 전투를 멈추고 저장한다. 돌아오면 그려 둔 무늬를 다시 만들고, 끝내 안 돌아오면 다시 열게 한다 */
   let lost = false, lostT = 0, booted = false;
@@ -247,13 +247,16 @@
 
     battle.update(dt);
     muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 64); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 24);
+    guns.cover(vCamera); renderer.setClearColor(scene.fog.color, 1);
+    // 그림자는 두 장면에 한 번만 다시 그린다(PC 의 가장 높은 단계는 매번). 움직임은 눈에 띄지 않고 부담이 절반이 된다
+    { const sm = renderer.shadowMap; odd = !odd; if (!touch && (!auto() || grade.at === grade.top)) sm.autoUpdate = true; else { sm.autoUpdate = false; if (odd || !sun.shadow.map) sm.needsUpdate = true; } }
     renderer.info.reset();
     if (high && bloom) bloom.render(scene, camera, vScene, vCamera);
     else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vScene, vCamera); }
     overlay(dt);
   }
 
-  const v3 = new T.Vector3();
+  let odd = false; const v3 = new T.Vector3();
   function project(x, y, z) {
     v3.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.3) return null;
@@ -668,7 +671,7 @@
   function prepare(fighting) {
     if (load) return pump(6);
     if (change && !change.ready && (!fighting || (!change.v && --restT < 0))) { restT = 5; const q = change.it.next(); if (q.done) change.ready = true; if (fighting) return; }
-    if (fighting) { if (--restT < 0) { restT = 15; world.prepare(true); } return; }
+    if (fighting) { if (--restT < 0) { const end = performance.now() + 1.5; let more; do more = world.prepare(true); while (more && performance.now() < end); if (!more) restT = 15; } return; }
     const end = performance.now() + 5, t = F.weaponTier(g), kit = window.NF_KIT; while (performance.now() < end && (kit.shapeNext(true) || world.prepare() || guns.prepare(t) || (t < 3 && guns.prepare(t + 1))));
   }
 
@@ -759,7 +762,7 @@
   function* armory() {
     const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); yield 0.02;
     const jobs = [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()]), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()])]; if (bloom) { const w = bloom.warm; jobs.push(KIT.compile(renderer, w.scene, w.cam, w.mats.map((m, i) => { const o = new T.Mesh(muzzle.geometry, m); o.userData.flat = i < 2; return o; }))); } for (const w of jobs) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.05;
-    const all = KIT.todo[2].length + KIT.todo[3].length; for (let n = 1; KIT.shapeNext(false); n++) yield 0.1 + 0.5 * n / all;
+    const all = KIT.todo[2].length + KIT.todo[3].length; while (KIT.shapeNext(false)) yield 0.6 - 0.5 * (KIT.todo[2].length + KIT.todo[3].length) / Math.max(1, all);
     guns.set('rifle', 1); yield 0.7;
     for (const w of jobs) while (!w.next().done) yield -0.75;
     title(); prime(); const to = high && bloom ? bloom.warm.main : null, find = (s) => { const a = []; s.traverse((o) => { if (o.isMesh || o.isSprite) a.push(o); }); return a; };
@@ -795,5 +798,5 @@
     else if (!store.set('nf_check', '1')) ui.toast('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, draw: () => draw(0, 0), get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; } };
 })();
