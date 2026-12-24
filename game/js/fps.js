@@ -1,7 +1,7 @@
 /* 최전선(1인칭) — 3D 화면, 조작, HUD */
 (function () {
   'use strict';
-  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, META = window.NF_META, LANG = window.NF_FPS_LANG, { ko } = LANG;
+  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, OPS = window.NF_FPS_OPS, VIEW = window.NF_FPS_OPS_VIEW, SIGHT = window.NF_FPS_MAP.sight, META = window.NF_META, LANG = window.NF_FPS_LANG, { ko } = LANG;
   // 첫 화면의 배경 전투는 소리를 내지 않는다. 전투음은 일어난 곳(src)의 방향과 거리에 맞춰 들려준다
   let src = null;
   const A = Object.assign({}, window.NF_AUDIO, { play(name) { if (!demo || name === 'click' || name === 'unlock') window.NF_AUDIO.play(name, src && U.FAR[name] ? U.hear(g.p, src.x, src.z, U.FAR[name]) : undefined); } });
@@ -232,7 +232,7 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012);
     if (demo) titleCam();
-    camera.updateMatrixWorld(); world.update(dt, g.stage, camera.position.z);
+    camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, g.stage, camera.position.z); VIEW.fall(scene, g, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
@@ -289,14 +289,13 @@
       const s = project(t.x, t.y + (0.7 - t.t) * 1.4, t.z); if (!s) continue;
       x.globalAlpha = Math.min(1, t.t * 3); x.font = font(t.size); x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(t.text, s.x, s.y); x.fillStyle = t.color; x.fillText(t.text, s.x, s.y); x.globalAlpha = 1;
     }
+    VIEW.tags(x, g, project, font, col, ui);
     // 적 탑/둥지 방향 표시
     goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
       const spread = 6 + F.arm(g, p.weapon).spread * 260 + kick * 10;
-      x.strokeStyle = '#fff'; x.lineWidth = 2;
-      x.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * spread, cy + dy * spread); x.lineTo(cx + dx * (spread + 7), cy + dy * (spread + 7)); } x.stroke();
-      x.fillStyle = col.ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+      SIGHT(x, sightId, cx, cy, spread, col.ally);
       if (hitA > 0) { x.strokeStyle = hitHead ? '#ffe45c' : '#ff6a7a'; x.globalAlpha = hitA; x.lineWidth = 3; x.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(cx + dx * 7, cy + dy * 7); x.lineTo(cx + dx * (hitHead ? 21 : 14), cy + dy * (hitHead ? 21 : 14)); } x.stroke(); x.globalAlpha = 1; } // 머리는 표시가 더 길다
       if (p.reloadT > 0) { x.fillStyle = '#ffd24a'; x.font = font(14, 700); x.fillText(ko('재장전 중'), cx, cy + 28 + 14 * ui); }
     }
@@ -553,14 +552,15 @@
   function start(opt) {
     if (!ok3d) return;
     settle(); lastStart = opt || {}; A.init(); // 소리는 누른 바로 그때 켜야 한다
-    const next = ui.start(lastStart.daily ? lastStart : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
+    const next = ui.start(lastStart.daily ? lastStart : lastStart.op ? { op: lastStart.op, seed: (Date.now() % 100000) + 1 } : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
     ui.show(null); ready(next, () => begin(next));
   }
+  const guided = () => !g.daily && (!g.op || !!g.op.def.guide); // 안내는 첫 작전과 자유 출격에서만 한다. 오늘의 작전은 모두 같은 조건이어야 한다
   function begin(next) {
-    demo = false; enter(next); $('hud').hidden = false;
-    if (S.get('guide') && !g.daily) HUD.guide.begin(g); else HUD.guide.end(g); // 오늘의 작전은 모두 같은 조건이어야 한다
+    demo = false; view = next.mapKey; enter(next); $('hud').hidden = false;
+    if (S.get('guide') && guided()) HUD.guide.begin(g); else HUD.guide.end(g);
     lock(); resize();
-    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : ko('적이 정면에서 옵니다. 코어를 지키세요'));
+    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : g.op ? g.op.def.goal : ko('적이 정면에서 옵니다. 코어를 지키세요'));
   }
   /* 전장은 옆에서 조금씩 짓는다(fps-world.js 의 load). 첫 화면에서는 지금 전장을 그리면서 짓고, 다 짓기 전에 출격하면 막대를 보여 주며 마저 짓는다 */
   let load = null; // { key, it: 짓는 일, then: 다 지으면 할 일(없으면 첫 화면을 새 전장으로 바꾼다) }
@@ -576,8 +576,9 @@
     load = null; if (then) { $('load').hidden = true; then(); } else title();
   }
   /* 첫 화면: 병사와 포탑이 싸우는 전장을 카메라가 천천히 훑는다. 고른 전장이 아직 없으면 지금 전장을 보여 주며 짓는다 */
+  let view = null; // 첫 화면에 보일 전장: 마지막으로 싸운 곳이나 지금 고르는 곳. 돌아올 때마다 다시 짓지 않게 한다
   function title() {
-    g = null; demo = true; const want = ui.picked.map; load = world.key && world.key !== want ? { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) } : null;
+    g = null; demo = true; const want = view; load = world.key && world.key !== want ? { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) } : null;
     const d = F.createGame({ map: load ? world.key : want, seed: 11 });
     d.p.dead = 1e9; d.p.z = -14; d.wave = 1; d.waveT = 0; for (const [i, lv] of [[0, 2], [1, 3], [3, 1]]) d.pads[i].lv = lv;
     enter(d); $('hud').hidden = true;
@@ -608,13 +609,18 @@
     const rec = F.record(loadTotal(), g); store.set('nf_total', JSON.stringify(rec.total)); told.total = rec.total;
     return { fresh: rec.fresh, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
   }
+  // 작전의 별 조건을 채우거나 놓친 순간을 알린다. 이미 받은 별은 다시 말하지 않는다
+  function starNews() {
+    if (told.op !== g) Object.assign(told, { op: g, stars: [], had: ui.MAP.had(g.op.id) });
+    for (const i of [1, 2]) { const q = OPS.star(g, i), now = q.lost ? 'lost' : q.type === 'up' && q.ok ? 'ok' : ''; if (!now || told.stars[i] || told.had >> i & 1) continue; told.stars[i] = now; if (now === 'ok') { HUD.notice.push('news', ko`별 조건 달성: ${q.text}`); A.play('star'); } else HUD.notice.push('tip', ko`별 하나를 놓쳤습니다: ${q.text}`); }
+  }
   // 전투 중에 달성한 업적은 그 자리에서 알린다. 저장과 보상은 판이 끝날 때 한다
   const told = { game: null, total: null, ids: new Set(), t: 0 };
   function announce(dt) {
     if (told.game !== g) Object.assign(told, { game: g, total: loadTotal(), ids: new Set(), t: 1 });
     if ((told.t -= dt) > 0) return;
     told.t = 1;
-    for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', ko`업적 달성: ${a.name}`); A.play('unlock'); }
+    if (g.op) starNews(); for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', ko`업적 달성: ${a.name}`); A.play('unlock'); }
   }
   // 도중에 그만둔 판도 누적 처치와 업적, 파편에 남긴다
   function leave() {
@@ -624,10 +630,11 @@
   }
   function finish() {
     shown = g; unlock(); hadLock = false; release();
+    if (g.op && g.op.def.guide && g.over.win) S.set('guide', false); // 첫 작전을 깼으면 조작은 익힌 것이다
     const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
     if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([ko`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
-    const newBest = !g.daily && r.score > (Number(store.get('nf_fps_score')) || 0);
+    const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
     ui.result({ g, rating: r, pay, fresh, newBest });
     A.play(r.win || r.endless ? 'win' : 'lose');
@@ -713,13 +720,15 @@
   }
 
   /* ---------------- 메뉴 연결 ---------------- */
+  // 고른 겉모습: 총 외장 색과 조준점. 능력에는 영향이 없다
+  let sightId = 'plain'; function dressUp() { sightId = ui.MAP.wear('sight').id; if (guns) guns.dress(ui.MAP.wear('paint')); }
   let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
+      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
-      map() { clearTimeout(mapT); if (!demo) return; if (world.key === ui.picked.map) { load = null; return; } if (load && load.key === ui.picked.map) return; ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { const want = ui.picked.map; if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
+      map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
@@ -750,7 +759,7 @@
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
     else if (k === 'keys') keyLabels();
     else if (k === 'lang') retell();
-    else if (k === 'guide' && live()) { if (v.guide && !HUD.guide.on && !g.daily) HUD.guide.begin(g); else if (!v.guide && HUD.guide.early) HUD.guide.end(g); }
+    else if (k === 'guide' && live()) { if (v.guide && !HUD.guide.on && guided()) HUD.guide.begin(g); else if (!v.guide && HUD.guide.early) HUD.guide.end(g); }
   });
   keyLabels();
   document.addEventListener('visibilitychange', () => {
@@ -770,7 +779,7 @@
   function prime() { sync(0); titleCam(); camera.updateMatrixWorld(); world.update(0, g.stage, camera.position.z); battle.update(0); scene.updateMatrixWorld(); vScene.updateMatrixWorld(); if (scene.onBeforeRender) scene.onBeforeRender(renderer, scene, camera); }
   // 적·아군·구조물의 먼 모양과 첫 총을 만들고, 전투 중에 처음 나타나는 것까지 셰이더를 미리 준비한다
   function* armory() {
-    const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); yield 0.02;
+    const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); VIEW.warm(); guns.dress(ui.MAP.wear('paint')); yield 0.02;
     const jobs = [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()]), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()])]; if (bloom) { const w = bloom.warm; jobs.push(KIT.compile(renderer, w.scene, w.cam, w.mats.map((m, i) => { const o = new T.Mesh(muzzle.geometry, m); o.userData.flat = i < 2; return o; }))); } for (const w of jobs) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.05;
     const all = KIT.todo[2].length + KIT.todo[3].length; while (KIT.shapeNext(false)) yield 0.6 - 0.5 * (KIT.todo[2].length + KIT.todo[3].length) / Math.max(1, all);
     guns.set('rifle', 1); yield 0.7;
@@ -793,7 +802,7 @@
       L.fail(renderer ? '' : ko('이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.')); return;
     }
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
-    const map = ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
+    const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
     await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다
     if (auto()) {
@@ -802,7 +811,7 @@
     }
     frame(performance.now()); await rest();
     L.step(1, ko('준비 끝')); L.done(); booted = true;
-    const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
+    dressUp(); const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');
     if (old.shards) ui.toast(ko`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
     else if (!store.set('nf_check', '1')) ui.toast(ko('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다'));

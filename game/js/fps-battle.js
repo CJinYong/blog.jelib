@@ -247,9 +247,9 @@
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
 
-    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js)
+    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js, fps-ops-view.js)
     const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
-    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
+    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
     // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
     const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), light(SITE, uni('#fff', 1)), light(GEM, uni('#fff', 1)), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });
