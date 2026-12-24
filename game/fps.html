@@ -37,6 +37,10 @@ button:disabled{opacity:.5}
 #banner{position:fixed;top:22%;left:50%;transform:translateX(-50%);font-size:clamp(15px,3.2vw,24px);font-weight:900;text-shadow:0 0 12px #000,0 0 24px #5a6aff;pointer-events:none;white-space:nowrap;max-width:96vw}
 #hint{position:fixed;left:50%;top:31%;transform:translateX(-50%);background:#101540dd;border:1px solid #6a74c4;border-radius:18px;padding:6px 14px;font-size:13px;font-weight:700;width:max-content;max-width:90vw;text-align:center;pointer-events:none}
 #combo{position:fixed;left:50%;top:58%;transform:translateX(-50%);font-weight:900;font-size:18px;color:#ffd24a;text-shadow:0 0 8px #000;white-space:nowrap;pointer-events:none}
+#shop{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:5px}
+#shop button{font-size:11px;padding:3px 8px;white-space:nowrap}#shop i{font-style:normal;color:#8f9ad8}#shop em{font-style:normal;color:#ffd24a;margin-left:5px}#shop .poor{opacity:.45}
+body.touch #shop{bottom:auto;top:calc(62px + env(safe-area-inset-top))}
+@media (orientation:portrait){body.touch #shop{top:calc(130px + env(safe-area-inset-top));flex-direction:column;left:10px;transform:none}}
 #dead{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ff6a7a;text-shadow:0 0 10px #000;pointer-events:none}
 .tbtn{position:fixed;display:none;border-radius:50%;width:54px;height:54px;font-size:12px;font-weight:800;padding:0}
 body.touch .tbtn{display:block}
@@ -92,6 +96,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   <div id="dead" hidden></div>
   <div id="hint" hidden></div>
   <div id="combo" hidden></div>
+  <div id="shop" hidden></div>
 </div>
 <div class="screen" id="choice" hidden><h1>레벨 업!</h1><p>강화 하나를 선택하세요</p><div id="cards"></div></div>
 <div class="screen" id="menu">
@@ -102,7 +107,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   <div class="row"><label><input type="checkbox" id="auto"> 조준하면 자동 사격</label><label>감도 <input type="range" id="sens" min="0.4" max="2.5" step="0.1"></label></div>
   <p id="best"></p>
   <div class="help">
-    <b>PC</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 장전 · 1~4/휠 무기 · G 수류탄 · Q 궤도 폭격 · E 포탑 · Space 점프 · F 대시 · Shift 달리기 · P 일시정지<br>
+    <b>PC</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 장전 · 1~4/휠 무기 · G 수류탄 · Q 궤도 폭격 · E 포탑 · Z X C V 보급 상점(웨이브 사이) · Space 점프 · F 대시 · Shift 달리기 · P 일시정지<br>
     <b>휴대폰</b> 왼쪽 끌기 이동 · 오른쪽 끌기 조준 · 사격 버튼(누른 채 끌면 조준) · 가로 화면 권장<br>
     <b>목표</b> 4웨이브마다 거대 개체를 막으면 적 방어탑 보호막이 풀립니다. 전진해 부수고, 마지막에 적 둥지를 파괴하세요. 머리를 맞히면 2배 피해.
   </div>

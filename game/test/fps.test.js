@@ -103,3 +103,11 @@ test('보급품을 주우면 체력이 회복된다', () => {
   g.pickups.push({ x: g.p.x + 3, z: g.p.z, t: 10, kind: 'heal' });
   run(g, 1, {}); assert.ok(g.p.hp >= 70); assert.equal(g.pickups.length, 0);
 });
+
+test('상점은 웨이브 사이에만 열리고 광석을 쓴다', () => {
+  const g = quiet(); g.p.hp = 30; g.p.credits = 500;
+  assert.equal(F.buy(g, 0), false);
+  g.wave = 1; assert.equal(F.buy(g, 0), true); assert.equal(g.p.hp, g.p.max); assert.equal(g.p.credits, 420);
+  assert.equal(F.buy(g, 0), false);
+  g.queue = ['crawler']; assert.equal(F.buy(g, 3), false);
+});

@@ -495,6 +495,8 @@
     const pad = F.nearPad(g), bb = $('buildBtn');
     bb.hidden = !pad || pad.lv >= 3 || p.dead > 0;
     if (!bb.hidden) { bb.textContent = `${touch ? '' : '[E] '}${pad.lv ? '포탑 강화 Mk.' + (pad.lv + 1) : '포탑 건설'} · ${F.turretCost(pad)}◆`; bb.classList.toggle('poor', p.credits < F.turretCost(pad)); }
+    const shop = $('shop'); shop.hidden = !F.shopOpen(g);
+    if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
     const cb = $('combo'); cb.hidden = g.combo < 3;
     if (!cb.hidden) { cb.textContent = `${g.combo} 연속 처치` + (g.over_ > 0 ? ' · 과부하!' : ''); cb.style.opacity = Math.min(1, g.comboT / 1.5); }
     $('dead').hidden = !p.dead; if (p.dead) $('dead').textContent = `재투입까지 ${Math.ceil(p.dead)}초`;
@@ -541,7 +543,8 @@
     if (locked) hadLock = true;
     else if (hadLock && g && !g.over && !g.choice && !paused) togglePause(); // Esc
   });
-  document.addEventListener('mousemove', (e) => { if (locked) look(e.movementX, e.movementY, 0.0022); });
+  // 일부 브라우저는 잠금 직후 큰 값을 한 번 보내 시점이 튀므로 버린다
+  document.addEventListener('mousemove', (e) => { if (locked && Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) look(e.movementX, e.movementY, 0.0022); });
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || !g) return;
     if (e.button === 2) { zoom = true; return; }
@@ -566,6 +569,7 @@
     else if (c === 'KeyG') F.grenade(g);
     else if (c === 'KeyQ') { if (!F.ultimate(g)) A.play('deny'); }
     else if (c === 'KeyE') { if (!F.build(g)) A.play('deny'); }
+    else if (['KeyZ', 'KeyX', 'KeyC', 'KeyV'].includes(c)) { if (!F.buy(g, ['KeyZ', 'KeyX', 'KeyC', 'KeyV'].indexOf(c))) A.play('deny'); }
     else if (/^Digit[1-4]$/.test(c)) F.switchWeapon(g, Number(c[5]) - 1);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -604,6 +608,13 @@
   hold('jumpBtn', () => { jumpQ = true; }); hold('dashBtn', () => { dashQ = true; });
   hold('reloadBtn', () => F.reload(g)); hold('nade', () => F.grenade(g)); hold('ult', () => F.ultimate(g)); hold('buildBtn', () => F.build(g));
   document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (g) F.switchWeapon(g, i); }));
+
+  F.SHOP.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = `${touch ? '' : '<i>' + 'ZXCV'[i] + '</i> '}${it.name}<em>${it.cost}◆</em>`;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (g && !paused && !F.buy(g, i)) A.play('deny'); });
+    $('shop').appendChild(b);
+  });
 
   // 조준이 적에게 닿으면 자동 사격 (터치 기본)
   function onTarget() {

@@ -306,6 +306,22 @@
     return true;
   }
 
+  /* ---- 보급 상점: 웨이브 사이에만 열린다 ---- */
+  const SHOP = [
+    { id: 'heal', name: '응급 치료', cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
+    { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100, use: (g) => { g.p.ult = 100; } },
+    { id: 'core', name: '코어 수리', cost: 180, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
+    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => { for (let i = 0; i < 3 && g.allies.length < 9; i++) g.allies.push({ id: g.nextId++, x: -4 + i * 4, z: CORE_Z - 4, hp: 130 + g.wave * 10, max: 130 + g.wave * 10, cool: rand(g), dir: 0 }); } },
+  ];
+  const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2;
+  function buy(g, i) {
+    const item = SHOP[i];
+    if (!item || !shopOpen(g) || g.p.credits < item.cost || !item.ok(g)) return false;
+    g.p.credits -= item.cost; item.use(g);
+    ev(g, 'pickup', { kind: item.id === 'ult' ? 'charge' : 'heal' });
+    return true;
+  }
+
   /* ---- 진행 ---- */
   function movePlayer(g, dt, input) {
     const p = g.p;
@@ -568,6 +584,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
