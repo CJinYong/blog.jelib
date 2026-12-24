@@ -108,7 +108,7 @@
   }
 
   /* ---------------- 장치와 작전의 물건 ---------------- */
-  const IRON = S('#22303a', 0.5, { m: 0.55, w: 0.5 }), RED = S('#9a3a2c', 0.5, { m: 0.3, w: 0.55 }), BRASS = S('#7c5a30', 0.38, { c2: '#b48a4c', m: 0.65, w: 0.4 }), WHITE = S('#a9b9bd', 0.6, { m: 0.1, w: 0.4 }), DRIFT = S('#a9c3d0', 0.9), WOOD = S('#4c3a2e', 0.85, { w: 0.4 }), STONE = S('#5f6f78', 0.8, { w: 0.4 }), shapes = new Map();
+  const IRON = S('#22303a', 0.5, { m: 0.55, w: 0.5 }), RED = S('#9a3a2c', 0.5, { m: 0.3, w: 0.55 }), BRASS = S('#7c5a30', 0.38, { c2: '#b48a4c', m: 0.65, w: 0.4 }), WHITE = S('#8b9aa0', 0.6, { m: 0.1, w: 0.4 }), DRIFT = S('#7c95a3', 0.9), WOOD = S('#4c3a2e', 0.85, { w: 0.4 }), STONE = S('#5f6f78', 0.8, { w: 0.4 }), shapes = new Map();
   function make(key, bones, fill, opt) {
     const names = bones.map((b) => b[0]), shape = (n) => { const id = key + n; let g = shapes.get(id); if (g) return g; const parts = []; fill((q, s, at, rot, scl, bone) => parts.push([q, s, at, rot, scl, names.indexOf(bone || names[0])])); g = K.build(parts, opt.radius, K.STEPS[n]); g.boundingSphere.center.y = opt.mid; shapes.set(id, g); return g; };
     return K.model('hb' + key, { bones, shape, look: { rim: opt.rim, scale: 0.8, bump: 0.008 }, max: 3, radius: opt.radius, mid: opt.mid });
