@@ -427,6 +427,7 @@
     for (const u of g.pickups) {
       u.t -= dt;
       const dist = Math.hypot(u.x - p.x, u.z - p.z);
+      if (dist >= 7) pushOut(g, u, 0.3);
       if (p.dead) continue;
       if (dist < 7) { u.x += (p.x - u.x) / dist * 9 * dt; u.z += (p.z - u.z) / dist * 9 * dt; } // 가까우면 끌려온다
       if (dist < 1.3) {
@@ -471,6 +472,9 @@
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
       if (e.rush > 0) {
         e.rush -= dt; e.x = clamp(e.x + e.vx * dt, -HALF, HALF); e.z += e.vz * dt;
+        // 바위에 들이받으면 돌진이 끊긴다
+        const bx = e.x, bz = e.z; pushOut(g, e, e.r * 0.7);
+        if (e.x !== bx || e.z !== bz) e.rush = 0;
         if (!e.hitDone && !p.dead && p.y < 1.4 && Math.hypot(p.x - e.x, p.z - e.z) < e.r + 0.7) { e.hitDone = true; hurtPlayer(g, d.dmg, e.x - e.vx, e.z - e.vz); }
         if (e.z > CORE_Z - 3) { e.rush = 0; e.z = CORE_Z - 3; hurtCore(g, d.dmg * 2); }
         continue;

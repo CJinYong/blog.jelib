@@ -166,3 +166,19 @@ test('업적과 누적 기록은 무한 모드로 이어 해도 두 번 세지 �
   r = F.record(r.total, g);
   assert.equal(r.total.games, 1); assert.equal(r.total.kills, 130); assert.ok(!r.fresh.some((a) => a.id === 'win'));
 });
+
+test('돌진수는 돌진 중에도 바위를 뚫지 못한다', () => {
+  const g = F.createGame({ seed: 7, map: 'canyon' }); g.waveT = 1e9; g.core.cool = 99; g.allies = [];
+  g.p.x = -6; g.p.z = -4;
+  const e = F.spawnEnemy(g, 'charger', -6, -16); e.lane = -6; e.cool = 0; e.rush = 0.95; e.vx = 0; e.vz = 19;
+  for (let i = 0; i < 40; i++) { F.step(g, 1 / 30, {}); assert.ok(Math.hypot(e.x + 6, e.z + 12) >= 1.8, `rock z=${e.z}`); }
+});
+
+test('바위 위에서 떨어진 아이템도 주울 수 있다', () => {
+  const g = F.createGame({ seed: 7, map: 'canyon' }); g.waveT = 1e9; g.core.cool = 99;
+  const e = F.spawnEnemy(g, 'wisp', -6, -12); e.elite = 'swift';
+  F.hitEnemy(g, e, 1e6);
+  g.p.x = -6; g.p.z = -8; g.p.hp = 10;
+  for (let i = 0; i < 150; i++) F.step(g, 1 / 30, { mz: g.pickups.length ? 1 : 0 });
+  assert.equal(g.pickups.length, 0); assert.ok(g.p.hp >= 40, `hp ${g.p.hp}`);
+});

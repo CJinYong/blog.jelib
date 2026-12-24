@@ -17,7 +17,10 @@
   let groundMat, mapGroup = null;
   // 전장에 맞춰 바닥색을 바꾸고 바위와 용암을 배치
   function applyMap() {
-    if (mapGroup) scene.remove(mapGroup);
+    if (mapGroup) {
+      scene.remove(mapGroup);
+      mapGroup.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== M.solidMat && o.material !== M.glowMat) o.material.dispose(); });
+    }
     mapGroup = new T.Group(); scene.add(mapGroup);
     groundMat.color.set(g.mapKey === 'canyon' ? '#a0685a' : '#6a6e96');
     for (const q of g.map.pools) {
@@ -240,7 +243,7 @@
     const w = new T.Group(); w.add(model); return w;
   }
   // 적마다 따로 만든 발광 재질은 함께 해제한다
-  function drop(root) { root.traverse((o) => { if (o.isSprite || (o.isMesh && o.geometry === geo.ring)) o.material.dispose(); }); scene.remove(root); }
+  function drop(root) { root.traverse((o) => { if (o.isSprite || (o.isMesh && (o.geometry === geo.ring || o.userData.own))) o.material.dispose(); }); scene.remove(root); }
   function enemyModel(type) {
     const m = window.NF_FPS_MODELS.enemy(type), root = new T.Group();
     root.add(m.root);
@@ -724,7 +727,7 @@
     paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; texts.length = 0; hurtDirs.length = 0;
     for (const v of enemies.values()) drop(v.root); enemies.clear();
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
-    for (const c of corpses) scene.remove(c.v.root); corpses.length = 0;
+    for (const c of corpses) drop(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;
     bossIntroT = 0; $('bossIntro').hidden = true;
     for (const m of hazardMeshes) m.visible = false;
@@ -747,6 +750,8 @@
     if (paused) { unlock(); hadLock = false; } else lock();
   }
   function menu() {
+    // 도중에 그만둔 판도 누적 처치와 업적에 남긴다
+    if (g && !g.over && g.t > 30) store.set('nf_total', JSON.stringify(F.record(loadTotal(), g).total));
     g = null; unlock(); hadLock = false;
     for (const id of ['hud', 'result', 'pause', 'choice']) $(id).hidden = true;
     $('menu').hidden = false; buildMenu();

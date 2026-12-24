@@ -2,7 +2,11 @@
 
 ## 최전선 — 1인칭 성장 디펜스 (`fps.html`)
 정면에서 밀려오는 웨이브를 쏘아 막고, 강화 카드와 진화하는 무기로 성장해 적 방어탑 3개와 둥지를 부숩니다.
-`js/fps-sim.js`(규칙), `js/fps.js`(3D·조작·HUD). 밸런스 확인: `node tools/fps-balance.js`
+
+- 무기 5종(소총·산탄총·레일건·발사기·연쇄 전격포), 정예 적(신속·중갑·재생), 거대 개체
+- 전장 2곳(소행성 평원, 용암 협곡), 난이도 4단계, 업적 10개와 누적 기록, 무한 모드
+
+`js/fps-sim.js`(규칙), `js/fps.js`(3D·조작·HUD), `js/fps-models.js`(적 모델), `js/bloom.js`(빛 번짐). 밸런스 확인: `node tools/fps-balance.js`
 
 ## 라인 공성 전략 (`index.html`)
 

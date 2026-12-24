@@ -88,7 +88,8 @@
         ...Array.from({ length: 7 }, (_, i) => [G.cone(0.24, 1.5 - Math.abs(i - 3) * 0.2, 6), BONE, [0.9 - i * 0.45, 2.0 - Math.abs(i - 2) * 0.1, (i % 2 ? 0.45 : -0.45)], [(i % 2 ? 0.4 : -0.4), 0, 0.45]]),
         ...[-1, 1].flatMap((s) => [[G.cone(0.34, 2.2, 6), BONE, [2.45, 0.2, s * 0.8], [s * 0.2, -s * 0.3, -PI / 2 + 0.55]], [G.ball(0.17, 0), EYE, [2.4, 0.05, s * 0.35], null, null, true], [G.ball(0.12, 0), EYE, [2.3, 0.4, s * 0.5], null, null, true]])]);
       body.position.y = 2.6; r.add(body);
-      const core = new T.Mesh(new T.IcosahedronGeometry(0.55, 1), new T.MeshBasicMaterial({ color: '#ff5ae0' })); core.position.set(1.0, -1.0, 0); body.add(core);
+      if (!cache.has('boss:core')) cache.set('boss:core', new T.IcosahedronGeometry(0.55, 1));
+      const core = new T.Mesh(cache.get('boss:core'), new T.MeshBasicMaterial({ color: '#ff5ae0' })); core.userData.own = true; core.position.set(1.0, -1.0, 0); body.add(core);
       const l = legs(r, 'boss', '#a03a9a', 3, [1.3, 0, -1.3], 2.2, 1.2, 2.0, 0.42);
       return (t, w, moving, e) => {
         walk(l, w, moving, 0.7); body.position.y = 2.6 + Math.sin(t * 2) * 0.12; body.rotation.z = Math.max(0, 1 - e.stomp / 0.7) * 0.2;
