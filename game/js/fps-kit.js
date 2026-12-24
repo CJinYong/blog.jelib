@@ -143,7 +143,7 @@
 
   /* ---------------- 합치기 ---------------- */
   // part: [도형, 표면, 위치, 회전, 크기, 뼈 번호]
-  // 표면: { c 색, c2 끝 색(t 방향), m 금속, r 거칠기, g 발광 0~4, w 모서리 닳음, shade 아래쪽 그늘 }
+  // 표면: { c 색, c2 끝 색(t 방향), k 두 색이 섞이는 치우침(1 넘으면 c 가 길게), m 금속, r 거칠기, g 발광 0~4, w 모서리 닳음, shade 아래쪽 그늘 }
   function build(parts, radius) {
     let nv = 0, ni = 0;
     for (const [g] of parts) { nv += g.p.length / 3; ni += g.i.length; }
@@ -157,7 +157,7 @@
       for (let k = 0; k < count; k++) {
         v.set(g.p[k * 3], g.p[k * 3 + 1], g.p[k * 3 + 2]).applyMatrix4(m); pos.set([v.x, v.y, v.z], (o + k) * 3);
         v.set(g.n[k * 3] / s3.x, g.n[k * 3 + 1] / s3.y, g.n[k * 3 + 2] / s3.z).applyQuaternion(q).normalize(); nor.set([v.x, v.y, v.z], (o + k) * 3);
-        const t = g.t[k], w = s.shade ? 1 - s.shade * (0.5 - v.y * 0.5) : 1;
+        const t = s.k ? Math.pow(g.t[k], s.k) : g.t[k], w = s.shade ? 1 - s.shade * (0.5 - v.y * 0.5) : 1;
         col.set([(a.r + (z.r - a.r) * t) * w, (a.g + (z.g - a.g) * t) * w, (a.b + (z.b - a.b) * t) * w], (o + k) * 3);
         sf.set([(s.m || 0) * 255, (s.r == null ? 0.6 : s.r) * 255, Math.min(1, (s.g || 0) / 4) * 255, (g.e[k] * (s.w == null ? 0.6 : s.w)) * 255], (o + k) * 4);
         bone[(o + k) * 4] = b || 0;
