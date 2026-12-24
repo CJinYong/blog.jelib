@@ -82,7 +82,7 @@
   function lighthouse(kit) {
     const X = -20, Z = -232, group = new T.Group(); group.position.set(X, 0, Z);
     const prof = [[0, 0], [15, 0], [13.5, 5], [11, 9], [8.2, 11], [7.4, 11.2], [6.9, 13], [5.9, 30], [5.0, 48], [4.8, 50], [6.8, 51.2], [6.9, 52.4], [5.0, 52.6], [3.9, 52.8], [3.7, 60], [4.7, 60.4], [4.5, 61.2], [3.2, 64], [1.2, 66], [0.5, 66.6], [0.3, 70], [0, 70.2]].map(([r, y]) => new T.Vector2(r, y));
-    const u = { fog: kit.sky.fog, glow: kit.sky.glow, lamp: { value: 0 }, time: kit.shared.uTime, tM: { value: K.noise } }, geo = new T.LatheGeometry(prof, 26);
+    const u = { fog: kit.sky.fog, glow: kit.sky.glow, lamp: { value: 0 }, time: kit.shared.uTime, tM: { value: K.noise } }, geo = new T.LatheGeometry(prof, 18);
     const body = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, side: T.DoubleSide, vertexShader: 'varying vec3 n; varying vec3 q; void main(){ n = normalize(normal); q = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 fog; uniform vec3 glow; uniform float lamp; uniform sampler2D tM; varying vec3 n; varying vec3 q; void main(){ vec3 N = normalize(n); float a = atan(N.x, N.z); float k = texture2D(tM, vec2(a * 0.5, q.y * 0.045)).r, rock = smoothstep(11.4, 10.4, q.y + (k - 0.5) * 3.0); float band = smoothstep(0.0, 0.15, sin(q.y * 0.42 - 0.6)) * step(12.0, q.y) * step(q.y, 48.0); vec3 c = mix(vec3(0.50, 0.60, 0.63), vec3(0.16, 0.27, 0.32), band); c = mix(c, mix(vec3(0.10, 0.15, 0.18), vec3(0.62, 0.74, 0.78), smoothstep(0.42, 0.62, k + N.y * 0.25)), rock); c *= 0.75 + 0.5 * k;
         float roof = step(60.2, q.y); c = mix(c, vec3(0.12, 0.17, 0.19), roof); c = mix(c, vec3(0.62, 0.74, 0.78), smoothstep(0.35, 0.8, N.y) * 0.8); float l = 0.42 + 0.58 * max(0.0, dot(N, normalize(vec3(-0.6, 0.5, 0.62)))); c *= l; c += glow * 0.16 * pow(1.0 - abs(N.z), 2.0);
@@ -94,8 +94,8 @@
     const beam = new T.Mesh(bg, new T.ShaderMaterial({ uniforms: u, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'attribute vec2 e; varying vec2 v; void main(){ v = e; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float lamp; varying vec2 v; void main(){ float k = (1.0 - v.y * v.y) * pow(1.0 - v.x, 1.4) * lamp; gl_FragColor = vec4(vec3(1.0, 0.78, 0.46) * k * 0.42, 1.0); }' }));
     beam.position.y = 56.5; beam.renderOrder = 7.5; beam.frustumCulled = false; group.add(beam);
     const halo = new T.Mesh(new T.PlaneGeometry(74, 74), new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'varying vec2 q; void main(){ q = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float lamp; varying vec2 q; void main(){ float d = length(q) * 2.0; float k = pow(max(0.0, 1.0 - d), 2.6) + 0.8 * smoothstep(0.10, 0.0, d); gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * k * lamp * 0.95, 1.0); }' })); halo.position.set(0, 56.5, 4); halo.renderOrder = 7.6; group.add(halo);
-    kit.group.add(group); let to = 0; const show = () => { beam.visible = halo.visible = u.lamp.value > 0.005; }; show();
-    kit.moving.push((t, dt) => { const v = u.lamp.value; if (v !== to) { u.lamp.value = Math.abs(to - v) < 0.004 ? to : v + (to - v) * Math.min(1, (dt || 0) * 1.8); show(); } beam.rotation.y = 0.5 + t * 0.32; });
+    kit.group.add(group); let to = 0, turn = 0.5; const show = () => { beam.visible = halo.visible = u.lamp.value > 0.005; }; show();
+    kit.moving.push((t, dt) => { const v = u.lamp.value; if (v !== to) { u.lamp.value = Math.abs(to - v) < 0.004 ? to : v + (to - v) * Math.min(1, (dt || 0) * 1.8); show(); } turn += (dt || 0) * (0.3 + 0.5 * u.lamp.value * u.lamp.value); beam.rotation.y = turn; });
     return { lamp(v) { to = v; } };
   }
 
@@ -112,13 +112,14 @@
   const SNOW = { c: '#a9c3d0', m: 0, r: 0.92, w: 0, shade: 0.25 }, ICE = { c: '#8cc6d6', c2: '#d8f2f8', m: 0.05, r: 0.12, g: 0.06, w: 0 };
   const M = { red: { c: '#b8442f', m: 0.35, r: 0.55, w: 0.6, shade: 0.3 }, steel: { c: '#5f7078', m: 0.7, r: 0.45, w: 0.5 }, dark: { c: '#1d272c', m: 0.6, r: 0.55, w: 0.4 }, wood: { c: '#4c3f36', m: 0, r: 0.85, w: 0.35, shade: 0.3 }, stone: { c: '#66757b', m: 0, r: 0.85, w: 0.3, shade: 0.4 }, warm: { c: '#ffb860', g: 1.9, w: 0 }, win: { c: '#ffbe72', g: 1.1, w: 0 }, hull: { c: '#1d3a48', m: 0.35, r: 0.5, w: 0.35 }, keel: { c: '#6a2c26', m: 0.2, r: 0.7, w: 0.3 }, white: { c: '#a9b9bd', m: 0.15, r: 0.6, w: 0.45, shade: 0.35 } };
   const BOXES = ['#a8443a', '#34688a', '#bf9440', '#4a8272', '#7f8f96'];
-  const icicles = (A, x0, x1, y, z, n, r, size) => { for (let i = 0; i < n; i++) { const k = 0.35 + r() * r() * 1.1; A(gem(0.055 * size, 0.02, k * size, 4), ICE, [x0 + (x1 - x0) * (i + r() * 0.8) / n, y, z], [0, r() * 3, 0], 0, 0.1); } };
+  const icicles = (A, x0, x1, y, z, n, r, size) => { for (let i = 0; i < n; i++) { const k = 0.35 + r() * r() * 1.1; A(spike(0.06 * size, k * size), ICE, [x0 + (x1 - x0) * (i + r() * 0.8) / n, y, z], [-H, 0, r() * 3], 0, 0.1); } };
+  const spike = (w, h) => turn([[w, 0.01], [0, -h]], 4), cap = (w, h, d) => slab([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, 0], [w / 2 - h * 0.6, h / 2], [h * 0.6 - w / 2, h / 2], [-w / 2, 0]], d, 0), LIE = [0, H, 0]; // 고드름, 길게 쌓인 눈
 
   function harbor(kit, side) {
     const r = rng(61), g = kit.g;
     // 왼쪽은 짐 부리는 마당, 오른쪽은 얼어붙은 바다
     kit.sides(side, (s, x, z) => (s > 0 ? -2.1 + noise(x * 0.2, z * 0.16) * 0.5 : noise(x * 0.16, z * 0.12 + 3) * 1.1 - 0.35), 74, 26);
-    const A = bag(kit, true), B = bag(kit, false, null, 36);
+    const A = bag(kit, true), B = bag(kit, false, null, 24);
     // 문형 기중기: 길을 가로지르는 들보와 매달린 갈고리
     GATES.forEach((z, q) => {
       for (const s of [-1, 1]) {
@@ -133,11 +134,11 @@
     // 부두 가장자리: 나무 방충재, 눈, 배 묶는 기둥, 등불
     for (const s of [-1, 1]) {
       for (let z = 14, i = 0; z > -146; z -= 7, i++) {
-        A(box(0.62, 0.62, 6.5, 0.1), M.stone, [s * 15.7, 0.3, z]); B(box(0.8, 0.2, 6.3, 0.09), SNOW, [s * 15.74, 0.66, z]); if (i % 2) B(blob(0.62, 0.30, 1.8 + r(), 7, 4), SNOW, [s * (15.1 - r() * 0.2), 0.05, z + (r() - 0.5) * 4], 0, 0, 0.12);
-        if (i % 2) { A(turn([[0, 1.16], [0.36, 1.12, 1], [0.38, 0.94], [0.2, 0.84], [0.24, 0.2], [0.42, 0]], 9), M.dark, [s * 16.7, 0.55, z + 1.6], UP); B(blob(0.34, 0.14, 0.34, 6, 3), SNOW, [s * 16.7, 1.72, z + 1.6], 0, 0, 0.07); }
+        A(box(0.62, 0.62, 6.5, 0.05), M.stone, [s * 15.7, 0.3, z]); B(cap(0.8, 0.22, 6.3), SNOW, [s * 15.74, 0.66, z], LIE); if (i % 2) B(blob(0.62, 0.30, 1.8 + r(), 7, 4), SNOW, [s * (15.1 - r() * 0.2), 0.05, z + (r() - 0.5) * 4], 0, 0, 0.12);
+        if (i % 2) { A(turn([[0, 1.16], [0.36, 1.12, 1], [0.38, 0.94], [0.2, 0.84], [0.24, 0.2], [0.42, 0]], 7), M.dark, [s * 16.7, 0.55, z + 1.6], UP); B(blob(0.34, 0.14, 0.34, 6, 3), SNOW, [s * 16.7, 1.72, z + 1.6], 0, 0, 0.07); }
       }
       for (const z of LAMPS) {
-        B(tube([[0, 0, 0], [0, 3.2, 0], [0, 5.0, 0], [-s * 0.5, 5.7, 0], [-s * 1.35, 5.6, 0]], [0.15, 0.11, 0.09, 0.08, 0.06], 5, 7), M.dark, [s * 16.1, 0.4, z]); B(turn([[0.26, 0.5, 1], [0.34, 0.2], [0.26, 0]], 8), M.dark, [s * 16.1, 0.5, z], UP);
+        B(tube([[0, 0, 0], [0, 3.2, 0], [0, 5.0, 0], [-s * 0.5, 5.7, 0], [-s * 1.35, 5.6, 0]], [0.15, 0.11, 0.09, 0.08, 0.06], 5, 5), M.dark, [s * 16.1, 0.4, z]); B(turn([[0.26, 0.5, 1], [0.34, 0.2], [0.26, 0]], 8), M.dark, [s * 16.1, 0.5, z], UP);
         const at = [s * 14.75, 5.35, z]; B(turn([[0.02, 0.72], [0.16, 0.6], [0.42, 0.42, 1], [0.44, 0.36]], 6), M.dark, at, UP); B(turn([[0.30, 0.36], [0.34, 0.0], [0.22, -0.36]], 6), M.warm, at, UP); B(turn([[0.24, -0.36, 1], [0.24, -0.46]], 6), M.dark, at, UP); B(blob(0.36, 0.13, 0.36, 6, 3), SNOW, [at[0], at[1] + 0.62, z], 0, 0, 0.07); icicles(B, at[0] - 0.35, at[0] + 0.35, at[1] + 0.36, z, 4, r, 0.5);
       }
     }
@@ -145,11 +146,11 @@
     for (const { x, z, r: k } of g.map.rocks) {
       const lean = Math.sin(x * 9) * 0.1, n = Math.cos(z * 5) * 0.09, rot = [-H + n, lean, 0]; A(turn([[0, 1.46], [k * 0.62, 1.42, 1], [k * 0.98, 1.1], [k * 1.0, 0.36], [k * 0.7, -0.1]], 14), M.red, [x, 0, z], rot); A(turn([[k * 1.015, 0.92], [k * 1.03, 0.6]], 14), M.white, [x, 0, z], rot); A(turn([[k * 1.06, 0.42, 1], [k * 1.06, 0.3]], 14), M.dark, [x, 0, z], rot);
       for (let i = 0; i < 4; i++) { const a = i * H + 0.5; A(tube([[Math.cos(a) * k * 0.6, 1.36, Math.sin(a) * k * 0.6], [Math.cos(a) * 0.3, 2.85, Math.sin(a) * 0.3]], [0.07, 0.05], 4, 1), M.dark, [x, 0, z]); } A(turn([[0, 3.62], [0.22, 3.5], [0.36, 3.34, 1], [0.36, 3.22], [0.3, 2.8]], 8), M.dark, [x, 0, z], UP); A(turn([[0.31, 3.22], [0.31, 2.9]], 8), M.warm, [x, 0, z], UP); B(blob(0.36, 0.16, 0.36, 7, 3), SNOW, [x, 3.5, z], 0, 0, 0.07);
-      B(blob(k * 0.86, 0.2, k * 0.8, 9, 4), SNOW, [x - 0.1, 1.42, z]); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r() * 0.5; B(gem(0.07, 0.02, 0.3 + r() * 0.5, 4), ICE, [x + Math.cos(a) * k * 1.0, 1.02, z + Math.sin(a) * k * 1.0], 0, 0, 0.1); if (i % 2) B(blob(0.5 + r() * 0.3, 0.26, 0.42, 6, 3), SNOW, [x + Math.cos(a) * k * 1.05, 0.04, z + Math.sin(a) * k * 1.05]); }
+      B(blob(k * 0.86, 0.2, k * 0.8, 9, 4), SNOW, [x - 0.1, 1.42, z]); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r() * 0.5; B(spike(0.07, 0.3 + r() * 0.5), ICE, [x + Math.cos(a) * k * 1.0, 1.02, z + Math.sin(a) * k * 1.0], UP, 0, 0.1); if (i % 2) B(blob(0.5 + r() * 0.3, 0.26, 0.42, 6, 3), SNOW, [x + Math.cos(a) * k * 1.05, 0.04, z + Math.sin(a) * k * 1.05]); }
     }
     // 왼쪽 마당: 눈 덮인 짐 상자 무더기와 창고
     const crate = (x, y, z, yaw, c) => { const m = { c: BOXES[c % 5], m: 0.3, r: 0.6, w: 0.55, shade: 0.35 }, C = Math.cos(yaw), S = Math.sin(yaw), P = (a, b, d) => [x + C * a + S * d, y + b, z - S * a + C * d]; B(box(2.44, 2.55, 6.1, 0), m, P(0, 1.3, 0), [0, yaw, 0]); for (const d of [-2.95, 2.95]) B(box(2.54, 2.65, 0.2, 0), m, P(0, 1.3, d), [0, yaw, 0]); for (let i = -3; i <= 3; i++) B(box(2.56, 2.2, 0.2, 0), m, P(0, 1.3, i * 0.74), [0, yaw, 0], 0, 0.05); };
-    for (let z = 9, i = 0; z > -140; z -= 7.6, i++) { const n = 1 + Math.floor(r() * 2.7), x = -20.6 - r() * 1.4; let y = -0.1; for (let k = 0; k < n; k++) { crate(x + (r() - 0.5) * 0.3, y, z, (r() - 0.5) * 0.07, Math.floor(r() * 5)); y += 2.6; } B(box(2.5, 0.34, 6.1, 0.14), SNOW, [x, y + 0.12, z]); if (r() < 0.6) { crate(x - 3.4, -0.1, z + 1, 0.02, Math.floor(r() * 5)); B(box(2.5, 0.34, 6.1, 0.14), SNOW, [x - 3.4, 2.64, z + 1]); } }
+    for (let z = 9, i = 0; z > -140; z -= 7.6, i++) { const n = 1 + Math.floor(r() * 2.7), x = -20.6 - r() * 1.4; let y = -0.1; for (let k = 0; k < n; k++) { crate(x + (r() - 0.5) * 0.3, y, z, (r() - 0.5) * 0.07, Math.floor(r() * 5)); y += 2.6; } B(cap(2.5, 0.36, 6.1), SNOW, [x, y + 0.12, z], LIE); if (r() < 0.6) { crate(x - 3.4, -0.1, z + 1, 0.02, Math.floor(r() * 5)); B(cap(2.5, 0.36, 6.1), SNOW, [x - 3.4, 2.64, z + 1], LIE); } }
     for (const [z, L] of [[-14, 26], [-52, 32], [-96, 28]]) {
       const x = -36; B(box(11, 6.4, L, 0.1), M.stone, [x, 3, z]); B(slab([[-6.2, 0], [0, 3.6], [6.2, 0], [6.2, 0.5], [0, 4.2], [-6.2, 0.5]], L + 1.4, 0.05), SNOW, [x, 6.1, z], [0, H, 0]); B(slab([[-5.6, 0], [0, 3.3], [5.6, 0]], L, 0.02), M.wood, [x, 6.1, z], [0, H, 0]);
       for (let d = -L / 2 + 2.4; d < L / 2 - 1; d += 3.4) if (r() < 0.62) B(box(0.1, 1.3, 1.7, 0), M.win, [x + 5.54, 4.2, z + d]); B(box(0.16, 3.6, 4, 0.05), M.dark, [x + 5.55, 1.8, z]); icicles(B, x + 5.9, x + 5.9, 6.1, z, 1, r, 1);
@@ -159,8 +160,8 @@
     A.done(); B.done();
     // 배 둘레와 물가로 밀려 올라간 얼음 조각들
     const ice = kit.rockMaterial({ scale: 0.3, bump: 0.12, flat: true }), tone = (c, k) => c.setRGB(0.42 * k, 0.60 * k, 0.68 * k);
-    strew(kit, [rockGeo(7, 1, 0.55), rockGeo(7, 0, 0.55)], ice, 110, false, (d, i, c) => { const s = i % 3 ? 1 : -1, near = i % 3 === 1, k = 0.5 + r() * r() * 2.6, z = 16 - r() * 176; tone(c, 0.8 + r() * 0.5); if (s > 0) { const edge = near ? 35 + (r() < 0.5 ? -7 - r() * 2 : 7 + r() * 2) : 19 + r() * 40; d.position.set(edge, -2.2 + k * 0.15, near ? -26 - r() * 50 : z); } else d.position.set(-26 - r() * 26, -0.4, z); d.scale.set(k * (0.5 + r()), k * (0.35 + r() * 0.9), k * (0.7 + r() * 0.6)); d.rotation.set(r() * 0.8 - 0.4, r() * 6, r() * 1.2 - 0.6); });
-    kit.ridge(170, 4, 46, 3.3, '#8fb4be', 0.62); kit.ridge(118, -2, 16, 6.1, '#16303a', 0.8);
+    strew(kit, [rockGeo(7, 1, 0.55), rockGeo(7, 0, 0.55)], ice, 84, false, (d, i, c) => { const s = i % 3 ? 1 : -1, near = i % 3 === 1, k = 0.5 + r() * r() * 2.6, z = 16 - r() * 176; tone(c, 0.8 + r() * 0.5); if (s > 0) { const edge = near ? 35 + (r() < 0.5 ? -7 - r() * 2 : 7 + r() * 2) : 19 + r() * 40; d.position.set(edge, -2.2 + k * 0.15, near ? -26 - r() * 50 : z); } else d.position.set(-26 - r() * 26, -0.4, z); d.scale.set(k * (0.5 + r()), k * (0.35 + r() * 0.9), k * (0.7 + r() * 0.6)); d.rotation.set(r() * 0.8 - 0.4, r() * 6, r() * 1.2 - 0.6); });
+    kit.ridge(170, 14, 36, 3.3, '#8fb4be', 0.62); kit.ridge(118, -2, 16, 6.1, '#16303a', 0.8);
     stars(kit, 620, 5, 0.75); MOTE.snow = MOTE.snow || { n: 420, box: [40, 13, 40], size: 0.05, color: '#bcd8e2', move: 'q.y -= time * (1.0 + a.y * 1.3); q.x += time * (1.5 + a.x * 1.4) + sin(time * 0.8 + a.y * 9.0) * 0.5;', a: 'k = 0.75;' }; motes(kit, 'snow');
     const pit = holes(kit), light = lighthouse(kit); root.NF_HARBOR_SCENE = { group: kit.group, holes: pit, lamp: light.lamp };
   }
