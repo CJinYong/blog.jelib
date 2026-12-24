@@ -101,10 +101,11 @@
     const wrap = el('div', 'nf-set'), box = el('div', 'box'), tabs = el('div', 'tabs'), list = el('div', 'list'), foot = el('footer'), head = el('header');
     wrap.hidden = true; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '설정'); tabs.setAttribute('role', 'tablist');
     head.appendChild(el('h2', '', '설정')); box.append(head, tabs, list, foot); wrap.appendChild(box); d.body.appendChild(wrap);
-    const names = [...new Set(Object.entries(api.DEFS).filter(([k]) => !hide.has(k)).map(([, v]) => v.tab))];
-    let tab = names[0], waiting = null, back = null, refused = false;
+    // 조작 항목을 모두 숨긴 게임도 키를 등록했으면 '조작' 탭으로 갈 수 있어야 한다
+    const tabNames = () => { const keysHere = api.actionList().length > 0 && !(opt && opt.touch); return [...new Set(Object.entries(api.DEFS).filter(([k, v]) => !hide.has(k) || (keysHere && v.tab === '조작')).map(([, v]) => v.tab))]; };
+    let names = tabNames(), tab = names[0], waiting = null, back = null, refused = false;
     function draw() {
-      tabs.textContent = ''; list.textContent = '';
+      names = tabNames(); tabs.textContent = ''; list.textContent = '';
       for (const n of names) { const b = el('button', '', n); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === tab)); b.onclick = () => { tab = n; waiting = null; draw(); list.scrollTop = 0; tabs.querySelector('[aria-selected=true]').focus(); }; tabs.appendChild(b); }
       for (const [k, def] of Object.entries(api.DEFS)) {
         if (def.tab !== tab || hide.has(k)) continue;
