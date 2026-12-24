@@ -608,15 +608,18 @@
     g = null; demo = true; const want = view; load = world.key && world.key !== want ? { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) } : null;
     const d = F.createGame({ map: load ? world.key : want, seed: 11 });
     d.p.dead = 1e9; d.p.z = -14; d.wave = 1; d.waveT = 0; for (const [i, lv] of [[0, 2], [1, 3], [3, 1]]) d.pads[i].lv = lv;
+    guard.length = 0; for (const [i, at] of [[0.5, -4.4], [3.5, -8.2], [6.8, -11]].entries()) guard.push({ id: 90001 + i * 7, post: i, at, x: at[0], z: at[1], hp: 100, max: 100, cool: 0.3 * i, dir: Math.PI / 2, show: 5 + i * 2 });
     enter(d); $('hud').hidden = true;
     for (let i = 0; i < 60 * 14; i++) demoStep(1 / 60); // 이미 싸우고 있는 장면에서 시작한다
     g.ev.length = 0;
     world.snap();
   }
+  const guard = []; // 첫 화면 앞에서 자리를 지키는 병사 셋. show 는 카메라까지의 거리로, 얼마나 곱게 그릴지 정한다
   function demoStep(dt) {
     g.choice = null; g.pendingLevels = 0; g.core.hp = g.core.max; g.p.dead = 1e9;
     if (g.wave >= 3 && !g.queue.length && g.enemies.length < 3) g.wave = 1;
     F.step(g, dt, {}); g.ev.length = Math.min(g.ev.length, 60);
+    for (const a of guard) { if (!g.allies.includes(a)) g.allies.push(a); a.hp = a.max; a.x = a.at[0]; a.z = a.at[1]; }
   }
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function titleCam() {
