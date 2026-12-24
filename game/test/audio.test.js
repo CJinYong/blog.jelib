@@ -61,5 +61,6 @@ test('게임마다 제 소리를 더할 수 있고, 크기와 음 흔들림 설�
   const before = made; A.play('test-claw');
   assert.equal(times, 1); assert.equal(made - before, 3); assert.deepEqual(Object.keys(got).sort(), ['noise', 'sweep', 'tone']);
   A.play('test-claw'); assert.equal(times, 1, '짧은 사이에 겹치면 한 번만 낸다');
-  const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다');
+  const now = Date.now; Date.now = () => now() + 1000; // 앞 테스트보다 시계가 뒤로 가 있다: 그래도 소리가 나야 한다
+  try { const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다'); A.play('test-claw'); assert.equal(times, 2); } finally { Date.now = now; }
 });

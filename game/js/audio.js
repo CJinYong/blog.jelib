@@ -67,7 +67,7 @@
     if (!ac || muted) return;
     const now = Date.now();
     if (ac.state !== 'running' && now - woke > 600) return; // 멈춘 동안 쌓였다가 한꺼번에 터지지 않게
-    if (now - (last[name] || 0) < 70) return;
+    if (Math.abs(now - (last[name] || 0)) < 70) return; // 시계가 뒤로 맞춰져도 소리가 끊기지 않게 차이의 크기만 본다
     last[name] = now;
     pitch = STEADY[name] ? 1 : 0.94 + Math.random() * 0.12;
     gainMul = (LEVEL[name] || 1) * (opt && opt.gain != null ? opt.gain : 1);
