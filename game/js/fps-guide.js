@@ -55,7 +55,7 @@
       case 'shoot': return hands ? (auto ? '오른쪽을 끌어 적을 겨누면 저절로 쏩니다' : '오른쪽을 끌어 겨누고 사격을 누르세요') : pad ? '오른쪽 스틱으로 겨누고 RT로 쏘세요' : '마우스로 적을 겨누고 왼쪽 버튼으로 쏘세요';
       case 'head': return '이번에는 머리를 맞히세요. 피해가 2배입니다';
       case 'build': return hands ? '빛나는 표식으로 가서 포탑을 지으세요' : `빛나는 표식으로 가서 ${K.tag('build')}포탑을 지으세요`;
-      case 'supply': return hands ? '위쪽 버튼으로 보급을 하나 받으세요' : `${['shop1', 'shop2', 'shop3', 'shop4'].map(K.name).join(' ')} 가운데 하나로 보급을 받으세요`;
+      case 'supply': return hands ? '위쪽 버튼으로 보급을 하나 받으세요' : `${['shop1', 'shop2', 'shop3', 'shop4'].map(K.name).filter(Boolean).join(' ')} 가운데 하나로 보급을 받으세요`;
       default: return '방어탑이 열렸습니다. 나아가 부수세요';
     }
   }

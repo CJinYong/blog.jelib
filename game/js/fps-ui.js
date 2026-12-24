@@ -8,13 +8,13 @@
       ['reload', '장전', 'KeyR'], ['nade', '수류탄', 'KeyG'], ['ult', '궤도 폭격', 'KeyQ'], ['build', '포탑 짓기·강화', 'KeyE']];
     F.WEAPONS.forEach((w, i) => list.push(['w' + (i + 1), w.name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), '보급: ' + it.name, 'Key' + 'ZXCV'[i]]));
-    list.push(['pause', '일시정지', 'KeyP'], ['skip', '안내 건너뛰기', 'KeyH']);
+    list.push(['depot', '정비소 열기', 'KeyB'], ['pause', '일시정지', 'KeyP'], ['skip', '안내 건너뛰기', 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));
   }
   // 바꿀 수 없는 보조 키. 같은 키를 다른 동작에 주면 그쪽이 우선이다
   const ALT = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right', KeyJ: 'fire', Escape: 'pause' };
   // 게임패드 단추 (Xbox 배치). 무기 바꾸기·정조준·사격은 여기서만 쓰는 동작이다
-  const PADS = { a: 'jump', b: 'dash', x: 'reload', y: 'build', rb: 'weaponNext', lb: 'weaponPrev', lt: 'aim', rt: 'fire', rs: 'ult', ls: 'sprint', down: 'nade', start: 'pause', up: 'shop1', left: 'shop2', right: 'shop3', back: 'shop4' };
+  const PADS = { a: 'jump', b: 'dash', x: 'reload', y: 'build', rb: 'weaponNext', lb: 'weaponPrev', lt: 'aim', rt: 'fire', rs: 'ult', ls: 'sprint', down: 'nade', start: 'pause', up: 'shop1', left: 'shop2', right: 'shop3', back: 'depot' }; // 병사 증원은 정비소 안에서도 살 수 있다
   // o: { touch, pad } — 지금 쓰는 장치에 맞는 단추 이름을 알려 준다
   function controls(S, F, o) {
     S.actions(actions(F));
@@ -40,7 +40,7 @@
   }
 
   /* ---- 화면 ---- */
-  const MAP_NOTE = { field: '장애물 없는 넓은 평원', canyon: '바위는 탄환을 막고, 용암은 나를 태우고 적을 늦춥니다', city: '석등이 탄환을 막고, 전기가 흐르는 웅덩이가 있습니다' };
+  const MAP_NOTE = { field: '장애물 없는 넓은 평원, 고장 난 포대를 고쳐 쓸 수 있습니다', canyon: '바위는 탄환을 막고, 때마다 솟는 용암은 나와 적을 태웁니다', city: '석등이 탄환을 막고, 변압기를 쏘면 웅덩이까지 감전됩니다' };
   const num = (n) => Math.round(n).toLocaleString('ko-KR');
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => `${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
@@ -51,7 +51,7 @@
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
     const settings = S.panel({ touch }), stack = [];
-    let open = null, toastT = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
+    let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
     /* 판 사이에 남는 것. 다른 탭에서 바뀌었을 수 있으니 쓰기 전에 다시 읽는다 */
     let prof = META.load(store.get('nf_meta'));
@@ -163,6 +163,17 @@
       const mine = g.choice; setTimeout(() => { if (g.choice !== mine) return; for (const b of list.children) b.disabled = false; re.disabled = !(g.rerolls > 0); }, 450);
     }
 
+    /* 정비소: 여는 동안 전투가 멈춘다. 마지막 줄은 상점과 같은 보급 */
+    function depot(g, keep) {
+      const card = (key, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}><b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? '최고 단계' : '준비됨') : `${num(cost)}◆`}</em></button>`;
+      $('depotOre').textContent = num(g.p.credits); $('depotGun').textContent = `지금 든 무기: ${F.arm(g, g.p.weapon).name}`;
+      $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
+      $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].name, i === 2 ? '코어의 체력을 350 고칩니다' : '병사 셋이 전선에 섭니다', 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
+      for (const b of $('depot').querySelectorAll('.fit')) b.onclick = () => { const k = b.dataset.k; on.fit(k[0], Number(k.slice(1))); depot(g, k); };
+      if (!keep) { opened = root.performance.now(); show('depot'); return; }
+      const again = $('depot').querySelector(`[data-k="${keep}"]`); (again.disabled ? $('depotClose') : again).focus({ preventScroll: true });
+    }
+
     /* 결과: { g, rating, pay, fresh, newBest } */
     function result(o) {
       const g = o.g, r = o.rating, s = g.stats;
@@ -191,7 +202,7 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요'); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요'); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
     for (const id in press) $(id).onclick = press[id];
     $('quit').onclick = () => { $('quitPay').textContent = `지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
     $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };
@@ -204,6 +215,8 @@
       if (!open) return;
       // 카드가 뜰 때 이동하느라 누르고 있던 화살표는 무시한다
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
+      else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
+      else if (open === 'depot' && /^Digit[1-8]$/.test(e.code)) { const b = $('depot').querySelectorAll('.fit')[Number(e.code[5]) - 1]; if (!b.disabled) b.click(); }
       else if (e.code === 'Escape' && open !== 'pause') { if (back()) e.preventDefault(); }
       else if (e.code === 'Tab') { // 초점이 가려진 화면으로 빠져나가지 않게 한다
         const f = [...$(open).querySelectorAll('button,a[href]')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
@@ -216,11 +229,11 @@
       if (state.nav || state.raw.a) d.body.classList.add('keys');
       if (settings.isOpen()) { PAD.menu(settings.box, state, prev, settings.close); return true; }
       if (!open) return false;
-      if (open === 'pause' && hit('start')) { on.resume(); return true; }
-      PAD.menu($(open), state, prev, () => { if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
+      if ((open === 'pause' && hit('start')) || (open === 'depot' && hit('back'))) { on.resume(); return true; }
+      PAD.menu($(open), state, prev, () => { if (open === 'depot') on.resume(); else if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;
     }
-    return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
+    return { show, go, back, toast, choice, result, pause, depot, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
 
   /* 화면 갱신 간격(초)을 규칙의 걸음(1/60초)에 맞춘다. 시각이 반올림되어 오므로 그대로 더하면 60Hz 화면에서 0·1·2걸음이 섞여 움직임이 떨린다 */

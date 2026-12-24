@@ -398,7 +398,7 @@
     if (id === 'dash') { dashQ = true; return; }
     if (id === 'jump') { jumpQ = true; return; } // 화면이 느릴 때 짧게 누른 점프도 놓치지 않는다
     if (id === 'skip') { skip(); return; }
-    if (id === 'shop4' && HUD.guide.view(g) && !F.shopOpen(g)) { skip(); return; } // 패드는 남는 단추가 없어 상점이 닫혔을 때 BACK 을 쓴다
+    if (id === 'depot') { if (F.shopOpen(g)) openDepot(); else if (K.usePad && HUD.guide.view(g)) skip(); else A.play('deny'); return; } // 패드는 남는 단추가 없어 상점이 닫혔을 때 BACK 으로 안내를 건너뛴다
     if (id === 'reload') F.reload(g);
     else if (id === 'nade') F.grenade(g);
     else if (id === 'ult') { if (!F.ultimate(g)) A.play('deny'); }
@@ -406,6 +406,8 @@
     else if (id.startsWith('shop')) { if (!F.buy(g, Number(id[4]) - 1)) A.play('deny'); }
     else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, Number(id[1]) - 1);
   }
+  // 정비소: 일시정지처럼 전투를 멈추고 연다
+  function openDepot() { if (!fighting() || !F.shopOpen(g)) return; paused = true; release(); unlock(); hadLock = false; ui.depot(g); }
   function skip() { if (live() && HUD.guide.view(g)) { HUD.guide.skip(g); A.play('swap'); guideDone(); } }
   // 기본 조작을 다 해 봤으면 다음 판부터는 안내하지 않는다
   function guideDone() { if (S.get('guide') && !HUD.guide.early) S.set('guide', false); }
@@ -492,6 +494,7 @@
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live() && !paused && !F.buy(g, i)) A.play('deny'); });
     $('shop').appendChild(b);
   });
+  { const b = document.createElement('button'); b.className = 'open'; b.innerHTML = '<i></i>정비소<em>강화</em>'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) act('depot'); }); $('shop').appendChild(b); }
 
   // 조준이 적에게 닿으면 자동 사격 (터치 기본)
   function onTarget() {
@@ -707,7 +710,7 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
+      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map() { clearTimeout(mapT); if (!demo) return; if (world.key === ui.picked.map) { load = null; return; } if (load && load.key === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { const want = ui.picked.map; if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
@@ -720,7 +723,7 @@
     const put = (el, id) => { el.firstElementChild.textContent = K.name(id).replace('오른쪽 스틱', 'RS'); };
     // 패드에는 무기별 단추가 없으므로 줄의 양 끝에 앞뒤로 넘기는 단추를 적는다
     document.querySelectorAll('.wp').forEach((b, i, all) => put(b, K.usePad ? (i === 0 ? 'weaponPrev' : i === all.length - 1 ? 'weaponNext' : '') : 'w' + (i + 1)));
-    [...$('shop').children].forEach((b, i) => put(b, 'shop' + (i + 1)));
+    [...$('shop').children].forEach((b, i) => put(b, F.SHOP[i] ? 'shop' + (i + 1) : 'depot'));
     put($('nade'), 'nade'); put($('ult'), 'ult');
     $('pauseBtn').title = K.tag('pause') + '일시정지';
     ui.labels();
