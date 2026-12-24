@@ -12,6 +12,7 @@
     charger: '돌격충에게 들이받혔습니다. 노란 선 밖으로 피하세요', ram: '철갑충에게 받혔습니다. 거리를 두고 등 위의 수정을 쏘세요', veil: '장막충에게 맞았습니다. 등불을 쏘아 먼저 쓰러뜨리세요',
     boss: '거대 개체의 탄막에 쓰러졌습니다. 탄 사이의 틈으로 움직이세요', slam: '지면 강타에 맞았습니다. 붉은 원이 차오르기 전에 벗어나세요', laser: '거상의 광선에 맞았습니다. 붉은 띠에서 옆으로 벗어나세요', tower: '적 방어탑의 포격에 쓰러졌습니다. 멈추지 말고 옆으로 움직이세요', pool: '바닥의 웅덩이에 타서 쓰러졌습니다. 빛나는 웅덩이를 밟지 마세요',
     ember: '등불 나방이 떨어뜨린 불씨에 맞았습니다. 톱니 모양 원에서 벗어나세요', fire: '남은 불길에 타서 쓰러졌습니다. 불길이 꺼질 때까지 돌아가세요', net: '등불 나방의 빛줄에 걸렸습니다. 줄 사이로 피하거나 점프로 넘으세요', swoop: '등불 나방이 덮쳤습니다. 화살표 길에서 옆으로 벗어나세요', dark: '정전 속에서 쓰러졌습니다. 켜진 등불 곁으로 피하세요',
+    shell: '적이 차지한 포대의 포격에 맞았습니다. 십자 원에서 벗어나세요', vent: '솟아오른 용암에 데었습니다. 갈라진 땅이 끓으면 물러나세요', coil: '변압기가 방전해 감전됐습니다. 불꽃이 튀면 멀어지세요',
   };
 
   /* ---------------- 전장마다 다른 거대 개체의 차례 ---------------- */
@@ -56,6 +57,8 @@
     function struck(g, e, dmg, head) {
       if (e.variant === 'moth' && e.mode === 'drink' && head && (e.brk += dmg) >= e.max * MOTH.brk) { knock(g, e, MOTH.fall); g.stats.falls++; }
     }
+    // 감전되면 날개가 억지로 펴진다
+    function jolt(g, e) { if (e.variant !== 'moth' || !['sit', 'cast'].includes(e.mode)) return; died(g, e); e.left = 0; open(g, e); e.modeT = e.modeD = 3.2; }
     // 쓰러지면 그 적이 예고한 공격도 사라진다
     function died(g, e) { g.hazards = g.hazards.filter((h) => h.id !== e.id || h.kind === 'fire'); }
     function knock(g, e, sec) { e.mode = 'down'; e.modeT = e.modeD = sec; e.brk = 0; died(g, e); ev(g, 'moth', { what: 'fall', x: e.x, y: e.y, z: e.z }); }
@@ -179,7 +182,7 @@
     // 이번 걸음에 새로 생긴 위험(남은 불길)을 더한다
     function settle(g) { if (more.length) g.hazards.push(...more.splice(0)); }
 
-    return { born, guard, weak, struck, died, knock, step: (g, e, dt) => { if (e.variant !== 'moth') return false; moth(g, e, dt); return true; }, fires, strike, settle, escape };
+    return { born, guard, weak, struck, died, jolt, knock, step: (g, e, dt) => { if (e.variant !== 'moth') return false; moth(g, e, dt); return true; }, fires, strike, settle, escape };
   }
 
   const api = { NAMES, nameOf, WHY, BOSSES, bossOf, MOTH, perches, make };

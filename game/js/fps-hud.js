@@ -16,6 +16,7 @@
     const width = (id, k) => { $(id).style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; };
 
     /* 상황에 맞는 도움말: 끝까지 보여 준 것은 다시 나오지 않는다 */
+    const byGear = (g, kind, ok) => g.sites.some((s) => s.kind === kind && ok(s, Math.hypot(s.x - g.p.x, s.z - g.p.z)));
     const TIPS = [
       ['nade', (g) => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
       ['ult', (g) => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비. 폭격 버튼을 누르세요' : `${K.tag('ult')}궤도 폭격 준비. 바닥을 겨누고 누르세요`, (g) => g.p.ult >= 100],
@@ -24,6 +25,10 @@
       ['net', (g) => g.hazards.some((h) => h.kind === 'net'), () => '지그재그 빛줄은 줄 사이로 피하거나 점프로 넘으세요'],
       ['swoop', (g) => g.hazards.some((h) => h.kind === 'swoop'), () => '화살표 길은 나방이 덮칠 자리입니다. 옆으로 피하세요'],
       ['dark', (g) => g.hazards.some((h) => h.kind === 'dark'), () => '등불이 꺼지기 전에 켜진 등불 곁으로 가세요', (g) => g.hazards.some((h) => h.kind === 'dark')],
+      ['battery', (g) => g.wave && byGear(g, 'battery', (s, d) => d < 16 && s.own < 1 && s.rest <= 0), () => '고장 난 포대 곁에 잠시 서 있으면 고쳐져 적을 쏩니다'],
+      ['shell', (g) => g.hazards.some((h) => h.kind === 'shell'), () => '십자 원은 적이 차지한 포대의 포격입니다. 벗어나세요'],
+      ['vent', (g) => byGear(g, 'vent', (s, d) => d < 26 && s.state === 'warn'), () => '물결치는 땅에서 곧 용암이 솟습니다. 적은 그 위로 끌어들이세요'],
+      ['coil', (g) => g.wave && byGear(g, 'coil', (s, d) => d < 24 && s.state === 'ready'), () => '빛나는 변압기를 쏘면 방전해 둘레의 적이 마비됩니다'],
       ['laser', (g) => g.hazards.some((h) => h.line), () => '붉은 띠는 광선이 지나갈 자리입니다'],
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 안으로 들어가서 쏘세요'],
       ['anchor', (g) => F.unlocked(g, 5), () => K.tag('w6') + '중력닻은 적을 모으고 장막을 끕니다'],

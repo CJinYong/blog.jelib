@@ -4,6 +4,7 @@
   const C = typeof module !== 'undefined' ? require('./fps-cards.js') : root.NF_FPS_CARDS, PERKS = C.PERKS;
   const GOALS = typeof module !== 'undefined' ? require('./fps-goals.js') : root.NF_FPS_GOALS;
   const FOES = typeof module !== 'undefined' ? require('./fps-foes.js') : root.NF_FPS_FOES;
+  const GEARS = typeof module !== 'undefined' ? require('./fps-gear.js') : root.NF_FPS_GEAR;
   const CORE_Z = 12, HALF = 15, LANE = 11, START_CREDITS = 150;
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
   // 정예: 접두사에 따라 강해지고 보상이 크다
@@ -71,7 +72,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0 }, hold: false, task: null,
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0 }, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: START_CREDITS, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -80,7 +81,8 @@
     };
     g.seedOf = (n) => (((opt && opt.seed) || 1) + n * 7919) >>> 0; g.lot = { seed: g.seedOf(0) }; // 웨이브마다 따로 뽑는 운
     g.diff = DIFF[g.diffKey];
-    g.map = MAPS[g.mapKey];
+    g.map = MAPS[g.mapKey]; g.sites = GEARS.place(g.mapKey, g.map); g.gearLv = 0;
+    g.solids = g.map.rocks.concat(g.sites.filter((s) => s.solid).map((s) => ({ x: s.x, z: s.z, r: s.solid }))); // 몸이 지나갈 수 없는 것
     g.tower = makeTower(g);
     return g;
   }
@@ -219,7 +221,7 @@
     ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head: !!(head || crit), veiled: stopped, src });
     if (e.hp > 0) { FOE.struck(g, e, dmg, head, src); if (mine && !stopped) afflict(g, e); return; }
     const d = ENEMIES[e.type];
-    g.stats.kills++; if (head) g.stats.heads++;
+    g.stats.kills++; if (head) g.stats.heads++; if (src === 'gear') g.stats.gear++;
     // 3초 안에 이어서 처치하면 콤보: 광석 보너스, 10콤보마다 과부하
     g.combo++; g.comboT = 3; g.bestCombo = Math.max(g.bestCombo, g.combo);
     g.p.credits += Math.round(d.cr * (1 + Math.min(1, g.combo * 0.03)) * (e.elite ? 3 : 1));
@@ -307,7 +309,7 @@
     if (g.core.hp <= 0) { g.core.hp = 0; g.over = { win: false, time: g.t }; }
   }
   function explode(g, x, y, z, radius, dmg) {
-    ev(g, 'boom', { x, y, z, r: radius });
+    ev(g, 'boom', { x, y, z, r: radius }); GEAR.blast(g, x, z, radius);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - x, e.z - z, e.y + e.h * 0.5 - y) - e.r;
       if (e.hp > 0 && d < radius) hitEnemy(g, e, dmg * (1 - Math.max(0, d) / radius * 0.4), false, false, { x, z }, 'boom');
@@ -377,7 +379,7 @@
   const blocked = (g, x, y, z) => y < 3.2 && g.map.rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r);
   // slide: 바위에 닿은 채 (tx, tz) 쪽으로 돌아가는 거리
   function pushOut(g, o, radius, slide, tx, tz) {
-    for (const r of g.map.rocks) {
+    for (const r of g.solids) {
       let dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
       const min = r.r + radius;
       if (d >= min) continue;
@@ -480,6 +482,7 @@
         if (w.burst) explode(g, h.e.x, h.e.y + h.e.h * 0.5, h.e.z, 3.5, dmg * w.burst);
         if (pierce-- <= 0) { end = h.t; break; }
       }
+      if (n === 0 || n % 3 === 0) GEAR.shot(g, o, d, end);
       ends.push({ x: o.x + d.x * end, y: o.y + d.y * end, z: o.z + d.z * end });
     }
     ev(g, 'fire', { weapon: w.id, evo: p.evo[w.id], ends });
@@ -562,6 +565,7 @@
   }
 
   const FOE = FOES.make({ ev, rand, spawnEnemy, hurtPlayer, HALF, CORE_Z });
+  const GEAR = GEARS.make({ ev, hitEnemy, hurtPlayer, raySphere, jolt: FOE.jolt });
   const RULES = { rand, spawnEnemy, makeElite, ev, perStage: WAVES_PER_STAGE, resting: (g) => shopOpen(g) && !g.tower.open && (g.endless || g.wave < (g.stage + 1) * WAVES_PER_STAGE) };
   function step(g, dt, input) {
     if (g.over || g.choice) return;
@@ -613,7 +617,7 @@
       ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
     }
 
-    pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES);
+    pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES); GEAR.step(g, dt);
     if (g.choice || g.over) return;
 
     // 적
@@ -770,7 +774,7 @@
     for (const h of g.hazards) {
       h.t -= dt;
       if (h.t > 0) continue;
-      if (h.kind) { FOE.strike(g, h); continue; }
+      if (h.kind) { if (h.kind === 'shell') GEAR.land(g, h); else FOE.strike(g, h); continue; }
       if (h.line) {
         ev(g, 'laser', { x: h.x, z: h.z });
         if (!p.dead && p.z > h.z && Math.abs(p.x - h.x) < h.r) hurtPlayer(g, h.dmg, h.x, h.z, 'laser');
@@ -826,14 +830,14 @@
 
   // 자동 조종도 예고를 보고 0.5초쯤 뒤에 몸을 피한다: 가야 할 방향을 조작 값으로 바꾼다
   function dodge(g, skill) {
-    const p = g.p; if (p.dead || (skill == null ? 0.6 : skill) < 0.5) return null;
+    if (g.p.dead || (skill == null ? 0.6 : skill) < 0.5) return null;
     for (const h of g.hazards) {
       if (!h.kind || (h.kind !== 'fire' && !h.live && h.max - h.t < 0.5)) continue;
-      const v = FOE.escape(g, h); if (!v) continue;
-      const l = Math.hypot(v.x, v.z) || 1, x = v.x / l, z = v.z / l; return { mx: Math.cos(p.yaw) * x - Math.sin(p.yaw) * z, mz: -Math.sin(p.yaw) * x - Math.cos(p.yaw) * z };
+      const v = FOE.escape(g, h); if (v) return walk(g, v);
     }
-    return null;
+    const v = GEAR.escape(g); return v && walk(g, v);
   }
+  const walk = (g, v) => { const l = Math.hypot(v.x, v.z) || 1, x = v.x / l, z = v.z / l, a = g.p.yaw; return { mx: Math.cos(a) * x - Math.sin(a) * z, mz: -Math.sin(a) * x - Math.cos(a) * z }; };
   /* 밸런스 검증용 자동 조종: 가장 가까운 적을 조준해 쏜다 */
   function bot(g, skill) {
     const p = g.p;
@@ -842,7 +846,7 @@
     // 장막에 가린 적은 뒤로 미룬다 (장막충이 있으면 그쪽이 먼저 잡힌다)
     for (const e of g.enemies) { const d = Math.hypot(e.x - p.x, e.z - p.z) - (e.type === 'bomber' ? 6 : 0) + (veiled(g, e, p) ? 12 : 0) + (FOE.guard(g, e, p) < 0.4 ? 24 : 0); if (d < bd) { bd = d; t = e; } }
     const tower = g.tower.open && (!t || bd > 14);
-    const aim = tower ? { x: 0, y: 5, z: g.tower.z, h: 0 } : t;
+    const luck = tower ? null : GEAR.chance(g), aim = tower ? { x: 0, y: 5, z: g.tower.z, h: 0 } : luck && luck.shoot ? { x: luck.shoot.x, y: luck.shoot.y, z: luck.shoot.z, h: 0 } : t;
     // 중력닻: 셋 이상 뭉쳤거나 장막이 가렸을 때
     const hidden = !!t && veiled(g, t, p);
     const bunch = !!t && !tower && t.type !== 'boss' && (hidden || g.enemies.filter((e) => e.type !== 'boss' && Math.hypot(e.x - t.x, e.z - t.z) < 6).length >= 3);
@@ -868,6 +872,7 @@
       if ((flat < 14 || (hidden && flat < 22)) && !tower) grenade(g);
     }
     const away = dodge(g, skill); if (away) return Object.assign({ fire }, away);
+    if (luck && luck.go) { const v = { x: luck.go.x - p.x, z: luck.go.z - p.z }; return Math.hypot(v.x, v.z) > 2.6 ? Object.assign({ fire }, walk(g, v)) : { fire }; }
     const goal = g.tower.open ? g.tower.z + 24 : Math.max(g.tower.z + 26, -14 - g.stage * 30);
     // 가려진 적밖에 없으면 장막 안으로 파고든다
     const forward = hidden ? (Math.hypot(t.x - p.x, t.z - p.z) > 5 ? 1 : 0) : t && bd < 7 ? -1 : p.z > goal ? 1 : p.z < goal - 3 ? -1 : 0;
