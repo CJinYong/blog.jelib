@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const ko = root.NF_LANG.ko;
+  const DATA = root.NF_DATA;
   const KINDS = [['hero', ko('지휘관'), '#c98500'], ['unit', ko('병력'), '#199e70'], ['fort', ko('방어탑'), '#9085e9']]; // 어두운 바탕에서 색각 이상에도 구분되는지 확인한 색
   const DEEDS = { tower: ko('방어탑 파괴'), boss: ko('수호자 처치'), hero: ko('지휘관 처치') };
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.min(59, Math.round(t % 60))}초`;
@@ -30,6 +31,11 @@
     const row = (d, name) => { const sum = d.hero + d.unit + d.fort || 1; return `<div class="dr"><span>${name}</span><div class="db">${KINDS.map(([k, label, c]) => { const p = d[k] / sum * 100; return p < 0.5 ? '' : `<i style="flex:${p.toFixed(2)};background:${c}" title="${label} ${big(d[k])} (${Math.round(p)}%)">${p >= 13 ? Math.round(p) + '%' : ''}</i>`; }).join('')}</div><b>${big(d.hero + d.unit + d.fort)}</b></div>`; };
     return `<div class="rk">${KINDS.map(([, label, c]) => `<span><i style="background:${c}"></i>${label}</span>`).join('')}</div>${row(r.dmg[0], ko('우리'))}${row(r.dmg[1], ko('적'))}`;
   }
+  // 두 지휘관이 맞춘 장비
+  function gear(r) {
+    if (!r.gear || !r.gear.some((l) => l.length)) return ''; const chip = (o) => { const q = DATA.GEAR.find((x) => x.id === o.id), t = ko`${q.name} ${o.lv}단계`; return `<span style="--c:${DATA.GEAR_KINDS[q.kind].color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${q.icon}"/></svg>${t}</span>`; };
+    return `<h3>${ko('지휘관 장비')}</h3>${r.gear.map((l, i) => `<div class="dg"><span>${i ? ko('적') : ko('우리')}</span><div>${l.map(chip).join('') || `<em>${ko('없음')}</em>`}</div></div>`).join('')}`;
+  }
   function table(r) {
     const rows = []; for (let t = 60; t < r.time; t += 60) { const p = r.track.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), r.track[0] || { t: 0, v: 0.5 }); rows.push([t, place(p.v)]); }
     for (const e of r.log) if (DEEDS[e.type]) rows.push([e.t, deed(e)]); rows.sort((a, b) => a[0] - b[0]);
@@ -41,7 +47,7 @@
   function draw(box, r, col) {
     if (!r.track || r.track.length < 3) { box.innerHTML = ''; return; }
     const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = ko`평균 ${place(avg)}`;
-    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${['tower', 'boss', 'hero'].filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r)}${table(r)}`;
+    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${['tower', 'boss', 'hero'].filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + gear(r)}${table(r)}`;
     const svg = box.querySelector('svg'), cur = svg.querySelector('.cur'), out = box.querySelector('output'); let at = -1;
     const show = (i) => {
       at = Math.max(0, Math.min(c.pts.length - 1, i)); const p = c.pts[at], x = c.x(p.t); cur.removeAttribute('hidden');

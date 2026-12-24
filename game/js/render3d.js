@@ -80,7 +80,7 @@
   }
 
   // 유닛이 사라질 때 그 유닛만 쓰던 재질(방어막·발밑 고리)을 정리
-  function forget(r) { if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } crowd.remove(r.group); }
+  function forget(r) { if (r.kit) scene.remove(r.kit); if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } crowd.remove(r.group); }
 
   function reset(g) {
     game = g; time = 0; setWorld(g); fx.clear();
@@ -250,6 +250,7 @@
     else if (f.type === 'well') { fx.shockwave(x, z, 120, col, 0.7); fx.burst(x, 22, z, '#ffd24a', 34, 130, 0.8, 120, 9); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 240, z), 14, col, 0.6); }
     else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
     else if (f.type === 'card') { for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 34, y: 3 + i * 1.2, z: z + Math.sin(a) * 34, vy: 60, life: 1, size: 10, color: col, power: 1.6 }); } fx.shockwave(x, z, 110, col, 0.8); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 260, z), 18, col, 0.6); }
+    else if (f.type === 'gear') { const c = kitCol[f.id]; for (let i = 0; i < 36; i++) { const a = i / 36 * TAU * 3, d = 46 - i * 0.7; fx.spark.emit({ x: x + Math.cos(a) * d, y: 4 + i * 1.6, z: z + Math.sin(a) * d, vx: -Math.cos(a) * 26, vy: 34, vz: -Math.sin(a) * 26, life: 0.9, size: 9, color: c, power: 1.7 }); } fx.shockwave(x, z, 80, c, 0.6); fx.flash(x, 26, z, c, 90, 0.2); }
     else if (f.type === 'die') {
       const color = side ? (f.team === 0 ? ALLY : FOE)[key] : { magma: '#4a3630', warden: '#a9e2f7' }[game.map.guardian] || '#8a7a60', y = Math.min(40, f.r);
       if (f.kind === 'unit' || f.kind === 'hero') {
@@ -350,6 +351,8 @@
 
   /* ---- 매 프레임 ---- */
   const TYPE0 = { iron: 'gun', spore: 'thorn', crystal: 'prism' }, CORE0 = { iron: 'gun', spore: 'pod', crystal: 'prism' };
+  const kitGeo = new T.OctahedronGeometry(3.8), kitMats = {}, kitMat = (c) => kitMats[c] || (kitMats[c] = new T.MeshBasicMaterial({ color: new T.Color(c).convertSRGBToLinear(), toneMapped: false, fog: false })); kitGeo.scale(0.72, 1.35, 0.72);
+  const kitCol = Object.fromEntries(window.NF_DATA.GEAR.map((q) => [q.id, window.NF_DATA.GEAR_KINDS[q.kind].color]));
   const look = (hid) => { const h = window.NF_DATA.HEROES[hid]; return h && window.NF_DATA.FACTIONS[h.faction].heroes[0] !== h ? hid : true; }; // 첫 지휘관은 true
   let worn = {}; const dress = (o) => { worn = o; }; // 내 지휘관이 입은 겉모습: { 지휘관: { id, color, dye } }
   function born(e, g) {
@@ -405,6 +408,8 @@
     if (r.hero) {
       if (e.guardT > 0 && Math.random() < dt * 60) { const a = time * 7 + Math.floor(Math.random() * 6) * TAU / 6; fx.spark.emit({ x: x + Math.cos(a) * 30, y: 8 + Math.random() * 40, z: z + Math.sin(a) * 30, vy: 10, life: 0.35, size: 13, color: Math.random() < 0.5 ? '#ffffff' : '#c99bff', power: 1.6 }); }
       if (e.mode && Math.random() < dt * 40) fx.spark.emit({ x: x + Math.random() * 40 - 20, y: 10 + Math.random() * 40, z: z + Math.random() * 40 - 20, vy: 60, life: 0.5, size: 10, color: '#ffb347', power: 1.6 });
+      if (gift.gear.length && !r.kit) { r.kit = new T.Group(); scene.add(r.kit); } // 갖춘 장비마다 그 갈래 색의 결정이 지휘관을 돈다
+      if (r.kit) { while (r.kit.children.length < gift.gear.length) r.kit.add(new T.Mesh(kitGeo, kitMat(kitCol[gift.gear[r.kit.children.length].id]))); r.kit.position.set(x, 0, z); r.kit.children.forEach((m, i) => { const a = time * 1.5 + i * TAU / 3; m.position.set(Math.cos(a) * 31, 32 + Math.sin(time * 2.3 + i * 2) * 5, Math.sin(a) * 31); m.rotation.y = time * 3; m.scale.setScalar(gift.gear[i].lv > 1 ? 1.5 : 1); }); }
       const haste = e.hasteT > 0;
       r.mark.position.x = x; r.mark.position.z = z; r.mark.rotation.z = time * 0.6; r.mark.scale.setScalar(1 + Math.sin(time * 3) * 0.03);
       if (e.recallT > 0) { if (Math.random() < dt * 90) { const a = time * 9 + Math.random(); fx.spark.emit({ x: x + Math.cos(a) * 26, y: 3, z: z + Math.sin(a) * 26, vy: 120, life: 0.9, size: 9, color: '#8ff4ff', power: 1.5 }); } if (Math.random() < dt * 3) fx.shockwave(x, z, 44, '#8ff4ff', 0.5); }
@@ -423,12 +428,12 @@
     const seen = new Set(); lost.clear();
     blobs.begin();
     for (const e of g.ents) {
-      if (e.hp <= 0) { const r = rec.get(e.id); if (r && e.kind === 'hero') { seen.add(e.id); r.group.visible = r.mark.visible = false; r.down = true; } continue; }
+      if (e.hp <= 0) { const r = rec.get(e.id); if (r && e.kind === 'hero') { seen.add(e.id); r.group.visible = r.mark.visible = false; if (r.kit) r.kit.visible = false; r.down = true; } continue; }
       seen.add(e.id);
       const r = rec.get(e.id) || born(e, g);
       if (r.down) { r.down = false; r.px = e.x; r.py = e.y; fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 240, Z(e.y)), 20, TEAM[e.team], 0.6); fx.shockwave(X(e.x), Z(e.y), 80, TEAM[e.team], 0.6); }
       const visible = !e.dead && (view.all || S.visibleTo(g, 0, e));
-      r.group.visible = visible; if (r.mark) r.mark.visible = visible;
+      r.group.visible = visible; if (r.kit) r.kit.visible = visible; if (r.mark) r.mark.visible = visible;
       const q = r.building ? e : at(e, view); r.x = q.x; r.y = q.y;
       const dx = q.x - r.px, dy = q.y - r.py; let moved = Math.hypot(dx, dy);
       r.px = q.x; r.py = q.y;

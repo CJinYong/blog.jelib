@@ -22,7 +22,7 @@
         for (const id of s.pressed) {
           const q = id.length === 1 ? 'qwer'.indexOf(id) : -1;
           if (q >= 0) api.skill(q, self.aim ? { x: self.aim.x, y: self.aim.y } : null);
-          else if (id === 'hit') { const n = api.near(); if (n) { if (n.slot != null) api.act('build', n.slot); else api.order({ type: 'attack', id: n.id }); } }
+          else if (id === 'hit') { const n = api.near(); if (n) { if (n.act) api.act(n.act); else if (n.slot != null) api.act('build', n.slot); else api.order({ type: 'attack', id: n.id }); } }
           else api.act(id);
         }
       },
