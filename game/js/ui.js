@@ -78,7 +78,7 @@
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
     endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
     hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
-    $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on');
+    $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on'); chain = chainT = 0; $('combo').hidden = true;
   }
   function startText() {
     if (g.rules.hold) return ko`${run.title} — 물결 ${g.rules.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없습니다`;
@@ -516,6 +516,10 @@
     beatT -= dt; if (low && beatT <= 0) { beatT = 1.1; A.play('lowhp', { gain: 0.8 }); }
     windT -= dt; if (g.stormT > 1 && windT <= 0) { windT = 3.8; NOISE.play('wind', { gain: 0.8 }); }
   }
+  // 막타를 잇달아 넣으면 센다. 2.2초 안에 다음 막타를 넣어야 이어진다
+  let chain = 0, chainT = 0;
+  function combo() { chain = chainT > 0 ? chain + 1 : 1; chainT = 2.2; if (chain < 3) return; const c = $('combo'); c.firstChild.textContent = '×' + chain; c.classList.toggle('hot', chain >= 8); c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); NOISE.play('combo', { gain: 0.7 }, Math.min(12, chain - 3)); }
+  function coolCombo(dt) { if (chainT > 0 && (chainT -= dt) <= 0) { chain = 0; $('combo').hidden = true; } }
   let stopT = 0, crawl = 1; const STOP = { hero: 0.12, boss: 0.14, tower: 0.12, core: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
@@ -532,7 +536,7 @@
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'num') { if (f.team === 0 && SET.get('nums')) R.number(f); continue; }
-          if (f.type === 'gold' && f.team === 0) R.bounty(f);
+          if (f.type === 'gold' && f.team === 0) { R.bounty(f); combo(); }
           if (f.type === 'die' && f.team !== 0 && STOP[f.kind] && Math.abs(f.x - view.cam) < 700 && SET.get('shake') > 0) stopT = STOP[f.kind]; // 큰 적이 쓰러지는 순간 잠깐 멈칫
           if (f.type === 'card' && f.team === 1) banner(ko`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3); else if (f.type === 'card' && film) banner(ko`'${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
           if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
@@ -557,6 +561,7 @@
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
+      coolCombo(dt * rate);
       if (!film) { drawGuide(dt * speed); hints(dt); scout(); peril(dt); }
     }
     if (film && !film.ended && film.p.done && (!g.over || g.over.judged || runOutro(dt))) { film.ended = film.hold = true; endOutro(); banner(ko('다시 보기가 끝났습니다'), 3); reel.draw(); }

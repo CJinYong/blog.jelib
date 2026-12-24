@@ -242,6 +242,7 @@
     else if (f.type === 'guard') { fx.shockwave(x, z, 62, '#e6ccff', 0.5); fx.flash(x, 26, z, '#e6ccff', 90, 0.18); }
     else if (f.type === 'blast' && f.soft) { fx.shockwave(x, z, f.r * 1.4, col, 0.4); fx.puff(x, 4, z, '#6a6478', 8, { size: 16, grow: 30, spread: 16, speed: 40, rise: 12, life: 0.9 }); fx.burst(x, 12, z, '#ffd9a0', 16, 100, 0.4, 200, 7); }
     else if (f.type === 'blast') castBlast(f, key, col, x, z);
+    else if (f.type === 'skill') castSelf(f, key, x, z);
     else if (f.type === 'pop') { shoveAll(x, z, f.r + 8, f.team, 1.2); const c = key === 'crystal' ? '#c99bff' : key === 'spore' ? '#c8f531' : '#ffa040'; fx.shockwave(x, z, f.r * 1.2, c, 0.32); fx.burst(x, 14, z, c, 12, 110, 0.4, 200, 8); }
     else if (f.type === 'well') { fx.shockwave(x, z, 120, col, 0.7); fx.burst(x, 22, z, '#ffd24a', 34, 130, 0.8, 120, 9); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 240, z), 14, col, 0.6); }
     else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
@@ -273,6 +274,29 @@
     for (let i = 0; i <= 14; i++) fx.burst(x + (b.x - x) * i / 14, 20, z + (b.z - z) * i / 14, col, 3, 60, 0.45);
   }
   // 광역 기술
+  // 잔상: 지금 모습을 그 자리에 빛으로 잠깐 남긴다
+  function ghost(r, x, z, color, life, opacity) {
+    const out = new T.Group(), m = fx.glow(color, opacity); r.group.updateMatrixWorld(true);
+    r.group.traverse((o) => { if (o.isMesh && o.visible && SKINS.has(o.material)) { const q = new T.Mesh(o.geometry, m); q.matrixAutoUpdate = false; q.matrix.copy(o.matrixWorld); out.add(q); } });
+    out.position.set(x - r.group.position.x, 0, z - r.group.position.z); out.material = m; fx.effect(out, life, (k) => { m.opacity = opacity * (1 - k) * (1 - k); });
+  }
+  const GLOW = { iron: '#8fe9ff', spore: '#c8f531', crystal: '#c99bff' }, spiral = (x, z, r, n, color) => { for (let i = 0; i < n; i++) { const a = i / n * TAU * 3; fx.spark.emit({ x: x + Math.cos(a) * r, y: 3 + i * 0.7, z: z + Math.sin(a) * r, vx: -Math.sin(a) * 40, vz: Math.cos(a) * 40, vy: 80, life: 0.8, size: 11, color, power: 1.7 }); } };
+  // 제 몸에 쓰는 스킬: 각성, 돌진, 회복, 보호막, 변신, 부르기
+  function castSelf(f, key, x, z) {
+    const tone = GLOW[key], r = rec.get(f.id), k = f.kind;
+    if (k === 'haste') { spiral(x, z, 26, 54, '#ffd24a'); fx.shockwave(x, z, 78, '#ffd24a', 0.45); fx.shockwave(x, z, 46, '#ffffff', 0.3); fx.flash(x, 26, z, '#ffd24a', 130, 0.26); if (r) ghost(r, x, z, '#ffd24a', 0.45, 0.8); }
+    else if (k === 'dash') { // 지나간 길에 잔상을 남긴다
+      const ax = X(f.px), az = Z(f.py), dx = x - ax, dz = z - az, len = Math.hypot(dx, dz), n = Math.max(2, Math.min(5, Math.round(len / 46)));
+      if (r) for (let i = 0; i < n; i++) ghost(r, ax + dx * i / n, az + dz * i / n, tone, 0.22 + i / n * 0.3, 0.26);
+      if (key === 'crystal') { fx.lightning(new T.Vector3(ax, 24, az), new T.Vector3(x, 24, z), tone, 0.28); fx.spikes(ax, az, 7, 20, '#9a55ff', 34); fx.flash(ax, 24, az, tone, 100, 0.24); fx.burst(ax, 20, az, '#ecd9ff', 24, 120, 0.6, 30, 10); fx.shockwave(x, z, 58, tone, 0.4); fx.flash(x, 24, z, '#ffffff', 80, 0.18); }
+      else for (let i = 0; i <= n; i++) { const px = ax + dx * i / n, pz = az + dz * i / n; if (key === 'spore') { fx.burst(px, 12, pz, '#b6e03a', 8, 90, 0.5, 260, 9); fx.puff(px, 5, pz, '#5c7a2a', 2, { size: 14, grow: 28, spread: 8, speed: 24, rise: 12, life: 0.7, alpha: 0.4 }); } else { fx.burst(px, 6, pz, '#ffb35a', 7, 80, 0.35, 120, 9); fx.puff(px, 5, pz, '#8a8694', 2, { size: 16, grow: 34, spread: 8, speed: 28, rise: 12, life: 0.8, alpha: 0.4 }); } }
+    } else if (k === 'heal') { fx.chunks.throw(x, 20, z, '#a9bd5a', 18, 120, 4.5); spiral(x, z, 24, 40, '#9cff6a'); fx.shockwave(x, z, 70, '#9cff6a', 0.5); fx.flash(x, 24, z, '#9cff6a', 120, 0.26); fx.puff(x, 8, z, '#5c7a2a', 6, { size: 18, grow: 34, spread: 14, speed: 30, rise: 14, life: 0.9, alpha: 0.4 }); if (r) ghost(r, x, z, '#d8f56a', 0.6, 0.7); }
+    else if (k === 'shield') { // 둥근 막이 퍼지고, 감싸인 아군이 하나씩 반짝인다
+      const dome = new T.Mesh(fx.geo.ball, fx.glow(tone, 0.3)); dome.position.set(x, 0, z); fx.effect(dome, 0.7, (q) => { const s = f.r * (0.15 + 0.85 * (1 - Math.pow(1 - q, 3))); dome.scale.set(s, s * 0.55, s); dome.material.opacity = 0.34 * (1 - q); });
+      fx.shockwave(x, z, f.r, tone, 0.6); fx.flash(x, 26, z, tone, 110, 0.22); for (const e of game.ents) if (e.team === f.team && e.hp > 0 && !e.dead && e.armor !== 'building' && Math.hypot(e.x - f.x, e.y - f.y) < f.r) { fx.flash(X(e.x), 18, Z(e.y), tone, 46, 0.34); fx.shockwave(X(e.x), Z(e.y), 24, tone, 0.5); }
+    } else if (k === 'mode') { fx.shockwave(x, z, 92, '#ffb347', 0.5); fx.shockwave(x, z, 50, '#ffffff', 0.3); fx.flash(x, 30, z, '#ffb347', 150, 0.28); fx.burst(x, 26, z, '#ffd9a0', 40, 170, 0.5, 220, 9); fx.puff(x, 8, z, '#c9ccd8', 14, { size: 20, grow: 46, spread: 20, speed: 60, rise: 26, life: 1, alpha: 0.5 }); fx.scorch.put(x, z, 120, 8); fx.jolt(7); if (r) ghost(r, x, z, '#ffb347', 0.5, 0.9); }
+    else if (k === 'summon') { fx.shockwave(x, z, f.r, '#c8f531', 0.5); fx.jolt(4); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, px = x + Math.cos(a) * 45, pz = z + Math.sin(a) * 45; fx.burst(px, 5, pz, '#c8f531', 8, 120, 0.6, 280, 9); fx.chunks.throw(px, 3, pz, '#4a4236', 3, 110, 3.6); fx.puff(px, 4, pz, '#5a5244', 2, { size: 14, grow: 30, spread: 8, speed: 26, rise: 16, life: 0.9, alpha: 0.5 }); fx.scorch.put(px, pz, 42, 7); } }
+  }
   function castBlast(f, key, col, x, z) {
     if (f.r >= 60) shoveAll(x, z, f.r + 12, f.team, 2);
     if (f.look === 'golem') { // 지진
@@ -484,9 +508,10 @@
     nums.push({ id: f.id, v: f.v, x: f.x, y: f.y, age: 0, idle: 0, pop: 1, side: f.id % 2 ? 1 : -1 }); if (nums.length > 26) nums.shift();
   }
   function bounty(f) { nums = nums.filter((n) => n.x !== f.x || n.y !== f.y); } // 막타로 받은 광석을 보여 줄 때는 그 숫자를 거둔다
+  let put = []; // 이번 화면에 놓은 글자 자리
   function drawNums(x, view) {
-    nums = nums.filter((n) => n.idle < 0.75);
-    for (const n of nums) { if (n.v < 1) continue; const p = project(view, n.x, n.y, 42 + n.id % 3 * 13 + Math.min(1, n.age) * 34); if (!p.front) continue; const big = Math.min(11, n.v / 32); x.globalAlpha = Math.min(1, (0.75 - n.idle) * 4); x.font = `800 ${(13 + big) * (1 + n.pop * 0.35)}px sans-serif`; x.lineWidth = 3; x.strokeStyle = 'rgba(8,10,24,.85)'; x.fillStyle = n.v >= 150 ? '#ffb35a' : '#ffffff'; const s = Math.round(n.v), dx = n.side * (16 + n.age * 14); x.strokeText(s, p.x + dx, p.y); x.fillText(s, p.x + dx, p.y); }
+    nums = nums.filter((n) => n.idle < 0.75); // 뭉친 적을 함께 맞혀도 숫자가 겹치지 않게 위로 비킨다
+    for (const n of nums) { if (n.v < 1) continue; const p = project(view, n.x, n.y, 42 + Math.min(1, n.age) * 34); if (!p.front) continue; const big = Math.min(11, n.v / 32); x.globalAlpha = Math.min(1, (0.75 - n.idle) * 4); x.font = `800 ${(13 + big) * (1 + n.pop * 0.35)}px sans-serif`; x.lineWidth = 3; x.strokeStyle = 'rgba(8,10,24,.85)'; x.fillStyle = n.v >= 150 ? '#ffb35a' : '#ffffff'; const s = Math.round(n.v), dx = p.x + n.side * (16 + n.age * 14), wide = String(s).length * (13 + big) * 0.6 + 4, tall = 14 + big; let y = p.y; for (let k = 0, hit; k < 6 && (hit = put.find((q) => Math.abs(q.x - dx) < (q.w + wide) / 2 && Math.abs(q.y - y) < (q.h + tall) / 2)); k++) y = hit.y - (hit.h + tall) / 2; put.push({ x: dx, y, w: wide, h: tall }); x.strokeText(s, dx, y); x.fillText(s, dx, y); }
     x.globalAlpha = 1;
   }
 
@@ -509,15 +534,16 @@
       if (e.kind === 'hero') { x.fillStyle = '#ffd24a'; x.font = `bold ${13 * k}px sans-serif`; x.textAlign = 'right'; x.fillText(e.level, x0 - 4, p.y + bh); }
       if (e.lv > 1) { x.fillStyle = '#ffd24a'; x.font = `${11 * k}px sans-serif`; x.textAlign = 'center'; x.fillText('★'.repeat(e.lv - 1), p.x, p.y - 3); }
     }
-    x.textAlign = 'center'; drawNums(x, view);
+    x.textAlign = 'center'; put = [];
     for (const f of view.fx) {
       if (f.type !== 'gold' && f.type !== 'level') continue;
       if (f.row === undefined) { const used = view.fx.filter((o) => o !== f && o.type === 'gold' && o.row >= 0 && Math.abs(o.x - f.x) < 60 && Math.abs(o.y - f.y) < 40).map((o) => o.row); f.row = 0; while (f.type === 'gold' && used.includes(f.row)) f.row++; } // 한꺼번에 받은 광석은 층층이 쌓아 겹치지 않게
       const p = project(view, f.x, f.y, 50 + (1 - f.t / f.max) * 40); p.y -= f.row * 17;
       x.globalAlpha = Math.min(1, f.t * 3); x.fillStyle = '#ffd24a'; x.strokeStyle = '#000'; x.lineWidth = 3;
       const text = f.type === 'gold' ? '+' + f.v : 'LEVEL UP'; x.font = `900 ${f.type === 'gold' ? 17 : 21}px sans-serif`;
-      x.strokeText(text, p.x, p.y); x.fillText(text, p.x, p.y); x.globalAlpha = 1;
+      x.strokeText(text, p.x, p.y); x.fillText(text, p.x, p.y); x.globalAlpha = 1; put.push({ x: p.x, y: p.y, w: text.length * 10 + 4, h: 16 });
     }
+    drawNums(x, view);
   }
 
   /* 초상화: 실제 모델을 작은 그림으로 찍어 버튼에 쓴다 */

@@ -79,3 +79,9 @@ test('지휘관이 준 피해는 숫자로 띄울 수 있게 알려 주고, 병�
   assert.ok(sum > 50, String(sum)); assert.ok(Math.abs(sum - (5000 - a.hp)) < 0.01, `${sum} ${5000 - a.hp}`);
   h.x = 300; h.order = null; S.spawnUnit(g, 0, { id: 'x', hp: 500, dmg: 30, range: 200, atk: 0.5, spd: 0, armor: 'light', r: 10, cost: 60 }, a.x - 100, a.y); const was = a.hp; let n = 0; for (let i = 0; i < 60; i++) { S.step(g, 1 / 30); n += g.fx.filter((f) => f.type === 'num').length; g.fx.length = 0; } assert.ok(a.hp < was); assert.equal(n, 0);
 });
+test('눈에 보이는 결과가 없는 스킬도 연출 사건을 남긴다', () => {
+  const seen = {}; for (const id in D.HEROES) { const h0 = D.HEROES[id]; for (let i = 0; i < 4; i++) { const g = S.createGame({ faction: h0.faction, enemy: 'iron', seed: 2, heroes: [id, null] }), h = g.sides[0].hero; h.level = 6; h.x = 900; h.y = 380; g.fx.length = 0; assert.ok(S.command(g, 0, { type: 'skill', i, x: 1100, y: 380 }), `${id} ${i}`); const f = g.fx.find((q) => q.type === 'skill'), type = h0.skills[i].type;
+    if (['haste', 'dash', 'heal', 'shield', 'mode', 'summon'].includes(type)) { assert.ok(f, `${id} ${type}`); assert.equal(f.kind, type); assert.equal(f.id, h.id); assert.deepEqual([f.px, f.py], [900, 380]); assert.deepEqual([f.x, f.y], [h.x, h.y]); seen[type] = 1; } else assert.equal(f, undefined, type);
+    assert.ok(!g.fx.some((q) => q.type === 'level'), '레벨이 오른 것으로 보이지 않는다'); } }
+  assert.equal(Object.keys(seen).length, 6);
+});
