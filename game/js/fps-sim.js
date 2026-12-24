@@ -17,6 +17,7 @@
     spitter: { hp: 65, spd: 2.5, dmg: 9, range: 19, rate: 2.2, h: 1.8, r: 0.8, xp: 11, cr: 8, shot: 15 },
     bomber: { hp: 38, spd: 5.2, dmg: 28, range: 1.8, rate: 1, h: 1.4, r: 0.75, xp: 10, cr: 8, boom: 4 },
     wisp: { hp: 50, spd: 3.0, dmg: 7, range: 17, rate: 1.8, h: 1.2, r: 0.75, xp: 12, cr: 9, shot: 19, fly: 2.8 },
+    charger: { hp: 110, spd: 2.8, dmg: 24, range: 15, rate: 3.2, h: 1.9, r: 1.0, xp: 20, cr: 14, rush: 19 },
     ram: { hp: 330, spd: 1.7, dmg: 34, range: 2.6, rate: 1.6, h: 2.6, r: 1.5, xp: 34, cr: 25 },
     boss: { hp: 1500, spd: 1.35, dmg: 30, range: 24, rate: 2.6, h: 5.2, r: 2.4, xp: 200, cr: 150, shot: 15 },
   };
@@ -52,7 +53,7 @@
   function createGame(opt) {
     const g = {
       t: 0, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
-      enemies: [], allies: [], shots: [], strikes: [], ev: [], queue: [], spawnT: 0,
+      enemies: [], allies: [], shots: [], strikes: [], hazards: [], endless: false, ev: [], queue: [], spawnT: 0,
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 },
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
@@ -118,7 +119,7 @@
     const d = ENEMIES[type];
     const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6 };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false };
     g.enemies.push(e);
     return e;
   }
@@ -131,6 +132,7 @@
     if (n >= 2) add('spitter', 2 + Math.floor(n / 1.7));
     if (n >= 3) add('bomber', Math.floor(n / 2));
     if (n >= 5) add('wisp', Math.floor((n - 3) / 2));
+    if (n >= 4) add('charger', Math.floor((n - 2) / 2.5));
     if (n >= 3) add('ram', Math.floor((n - 1) / 2.2));
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     if (n % WAVES_PER_STAGE === 0) q.splice(Math.floor(q.length / 2), 0, 'boss');
@@ -197,7 +199,7 @@
       const d = Math.hypot(e.x - x, e.z - z, e.y + e.h * 0.5 - y) - e.r;
       if (e.hp > 0 && d < radius) hitEnemy(g, e, dmg * (1 - Math.max(0, d) / radius * 0.4), false);
     }
-    if (Math.hypot(g.tower.x - x, g.tower.z - z) < radius + 3) hitTower(g, dmg * 0.7);
+    if (g.tower.hp > 0 && Math.hypot(g.tower.x - x, g.tower.z - z) < radius + 3) hitTower(g, dmg * 0.7);
   }
 
   /* ---- 사격 ---- */
@@ -218,7 +220,7 @@
       const t = head >= 0 ? head : body;
       if (t >= 0 && t < maxDist) hits.push({ t, e, head: head >= 0 });
     }
-    for (const cy of [2, 5, 8]) {
+    for (const cy of g.tower.hp > 0 ? [2, 5, 8] : []) {
       const t = raySphere(o, d, g.tower.x, cy, g.tower.z, 2.6);
       if (t >= 0 && t < maxDist) { hits.push({ t, tower: true }); break; }
     }
@@ -334,7 +336,7 @@
     if (g.choice || g.over) return;
 
     // 웨이브: 4웨이브를 막으면 적 방어탑의 보호막이 풀린다
-    const stageDone = g.wave >= (g.stage + 1) * WAVES_PER_STAGE;
+    const stageDone = !g.endless && g.wave >= (g.stage + 1) * WAVES_PER_STAGE;
     if (g.queue.length) {
       g.spawnT -= dt;
       if (g.spawnT <= 0) {
@@ -355,12 +357,25 @@
       if (e.hp <= 0) continue;
       const d = ENEMIES[e.type];
       e.cool -= dt;
+      // 돌진: 예비 동작 뒤 정해 둔 방향으로 질주한다 (옆으로 피할 수 있다)
+      if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
+      if (e.rush > 0) {
+        e.rush -= dt; e.x = clamp(e.x + e.vx * dt, -HALF, HALF); e.z += e.vz * dt;
+        if (!e.hitDone && !p.dead && p.y < 1.4 && Math.hypot(p.x - e.x, p.z - e.z) < e.r + 0.7) { e.hitDone = true; hurtPlayer(g, d.dmg, e.x - e.vx, e.z - e.vz); }
+        if (e.z > CORE_Z - 3) { e.rush = 0; e.z = CORE_Z - 3; hurtCore(g, d.dmg * 2); }
+        continue;
+      }
       let tx = e.lane, tz = CORE_Z - 1.5, kind = 'core';
       const dp = Math.hypot(p.x - e.x, p.z - e.z);
       if (!p.dead && e.type !== 'ram' && dp < Math.max(d.range, 11)) { tx = p.x; tz = p.z; kind = 'player'; }
       for (const a of g.allies) if (a.hp > 0 && kind !== 'player' && Math.hypot(a.x - e.x, a.z - e.z) < Math.max(3, d.range * 0.7)) { tx = a.x; tz = a.z; kind = a; break; }
       const dx = tx - e.x, dz = tz - e.z, dist = Math.hypot(dx, dz) || 1;
       e.dir = Math.atan2(-dz, dx);
+      if (d.rush && kind === 'player' && dist < d.range && e.cool <= 0) {
+        e.cool = d.rate; e.wind = 0.8; e.vx = dx / dist * d.rush; e.vz = dz / dist * d.rush;
+        ev(g, 'wind', { x: e.x, z: e.z, tx: e.x + e.vx * 0.95, tz: e.z + e.vz * 0.95 });
+        continue;
+      }
       const reach = kind === 'core' ? (d.shot ? d.range * 0.8 : d.range + 1.5) : d.range;
       if (dist > reach) {
         const s = d.spd * (1 + g.wave * 0.012);
@@ -381,6 +396,13 @@
         else kind.hp -= d.dmg;
       }
       if (e.type === 'boss') {
+        // 지면 강타: 플레이어 발밑에 경고 원이 생기고 잠시 뒤 폭발
+        e.stomp -= dt;
+        if (e.stomp <= 0 && !p.dead && dp < 45) {
+          e.stomp = 5.5;
+          for (let i = 0; i < 1 + g.stage; i++) g.hazards.push({ x: p.x + (i ? (rand(g) - 0.5) * 12 : 0), z: p.z + (i ? (rand(g) - 0.5) * 9 : 0), r: 4, t: 1.4, max: 1.4, dmg: 40 });
+          ev(g, 'warn', {});
+        }
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 8; for (let i = 0; i < 3; i++) spawnEnemy(g, 'crawler', clamp(e.x - 4 + i * 4, -LANE, LANE), e.z + 3); }
       }
@@ -443,6 +465,13 @@
       if (w.hive && rand(g) < 0.3 && g.enemies.length < 14) spawnEnemy(g, 'crawler', (rand(g) - 0.5) * LANE * 2, w.z + 4);
     }
 
+    for (const h of g.hazards) {
+      h.t -= dt;
+      if (h.t > 0) continue;
+      ev(g, 'boom', { x: h.x, y: 0.5, z: h.z, r: h.r });
+      if (!p.dead && p.y < 0.9 && Math.hypot(p.x - h.x, p.z - h.z) < h.r) hurtPlayer(g, h.dmg, h.x, h.z);
+    }
+    g.hazards = g.hazards.filter((h) => h.t > 0);
     for (const s of g.shots) {
       s.life -= dt; s.vy -= s.grav * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
@@ -452,7 +481,7 @@
         else if (s.y < 0) s.life = 0;
       } else {
         const touch = g.enemies.some((e) => e.hp > 0 && Math.hypot(s.x - e.x, s.z - e.z, s.y - e.y - e.h * 0.5) < e.r + 0.25) ||
-          (Math.hypot(s.x - w.x, s.z - w.z) < 2.8 && s.y < 10);
+          (w.hp > 0 && Math.hypot(s.x - w.x, s.z - w.z) < 2.8 && s.y < 10);
         if (touch || s.y <= 0 || s.life <= 0) { s.life = 0; explode(g, s.x, Math.max(0.3, s.y), s.z, s.radius, s.dmg); }
       }
     }
@@ -462,16 +491,25 @@
     g.enemies = g.enemies.filter((e) => e.hp > 0);
   }
 
+  // 승리한 뒤 끝없이 이어지는 웨이브에 도전
+  function goEndless(g) {
+    if (!g.over || !g.over.win) return false;
+    g.over = null; g.endless = true; g.tower.hp = 0; g.tower.open = false; g.waveT = 6;
+    g.hazards = []; g.shots = [];
+    ev(g, 'banner', { text: '무한 모드 — 어디까지 버틸 수 있을까?' });
+    return true;
+  }
+
   function rating(g) {
     if (!g.over) return null;
     const st = g.stats;
     let score = st.kills * 12 + st.heads * 15 + g.wave * 200 + st.towers * 900 - st.deaths * 400;
-    if (g.over.win) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
+    if (g.over.win || g.endless) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
     score = Math.max(0, Math.round(score * g.diff.score));
     const table = [['SSS', 20000], ['SS', 16000], ['S', 13000], ['A', 10000], ['B', 7000], ['C', 4500], ['D', 2000], ['F', 0]];
     let grade = table.find((r) => score >= r[1])[0];
-    if (!g.over.win && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
-    return { grade, score, win: g.over.win };
+    if (!g.over.win && !g.endless && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
+    return { grade, score, win: g.over.win, endless: g.endless };
   }
 
   /* 밸런스 검증용 자동 조종: 가장 가까운 적을 조준해 쏜다 */
@@ -501,6 +539,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, createGame, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

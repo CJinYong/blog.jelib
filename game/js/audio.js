@@ -38,6 +38,7 @@
     else if (name === 'head') tone(2100, 0.09, 'triangle', 0.12, 0.6);
     else if (name === 'hurt') tone(90, 0.18, 'sawtooth', 0.16, 0.6);
     else if (name === 'reload') { tone(240, 0.05, 'square', 0.06); tone(360, 0.06, 'square', 0.06, 0, 0.18); }
+    else if (name === 'warn') [620, 620].forEach((f, i) => tone(f, 0.12, 'square', 0.09, 0.8, i * 0.18));
     else if (name === 'dash') tone(400, 0.16, 'sine', 0.08, 3);
   }
   function music() {

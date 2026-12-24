@@ -35,6 +35,7 @@ button:disabled{opacity:.5}
 #buildBtn{position:fixed;left:50%;top:64%;transform:translateX(-50%);border-color:#4ee1ff;font-weight:800;white-space:nowrap}
 #buildBtn.poor{opacity:.55}
 #banner{position:fixed;top:22%;left:50%;transform:translateX(-50%);font-size:clamp(15px,3.2vw,24px);font-weight:900;text-shadow:0 0 12px #000,0 0 24px #5a6aff;pointer-events:none;white-space:nowrap;max-width:96vw}
+#hint{position:fixed;left:50%;top:31%;transform:translateX(-50%);background:#101540dd;border:1px solid #6a74c4;border-radius:18px;padding:6px 14px;font-size:13px;font-weight:700;width:max-content;max-width:90vw;text-align:center;pointer-events:none}
 #dead{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ff6a7a;text-shadow:0 0 10px #000;pointer-events:none}
 .tbtn{position:fixed;display:none;border-radius:50%;width:54px;height:54px;font-size:12px;font-weight:800;padding:0}
 body.touch .tbtn{display:block}
@@ -88,6 +89,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   <div id="stick" hidden><div></div></div>
   <div id="banner" hidden></div>
   <div id="dead" hidden></div>
+  <div id="hint" hidden></div>
 </div>
 <div class="screen" id="choice" hidden><h1>레벨 업!</h1><p>강화 하나를 선택하세요</p><div id="cards"></div></div>
 <div class="screen" id="menu">
@@ -104,7 +106,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   </div>
 </div>
 <div class="screen" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
-<div class="screen" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
+<div class="screen" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><button class="big" id="endless">무한 모드 계속</button><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/models.js"></script>

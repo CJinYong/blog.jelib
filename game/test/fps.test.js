@@ -57,3 +57,28 @@ test('자동 조종으로 끝까지 진행된다', () => {
   while (!g.over && g.t < 1500) { F.step(g, 1 / 30, F.bot(g, 0.6)); g.ev.length = 0; }
   assert.ok(g.over);
 });
+
+test('보스의 강타는 원 안에 있으면 맞고 벗어나면 피한다', () => {
+  const g = quiet();
+  g.hazards.push({ x: g.p.x, z: g.p.z, r: 4, t: 0.5, max: 0.5, dmg: 40 });
+  run(g, 1, {}); assert.ok(g.p.sh < g.p.maxSh);
+  g.p.sh = g.p.maxSh;
+  g.hazards.push({ x: g.p.x + 9, z: g.p.z, r: 4, t: 0.5, max: 0.5, dmg: 40 });
+  run(g, 1, {}); assert.equal(g.p.sh, g.p.maxSh);
+});
+
+test('돌진수는 예비 동작 뒤에 직선으로 달려든다', () => {
+  const g = quiet(); g.core.cool = 99;
+  const e = F.spawnEnemy(g, 'charger', 0, -6); e.cool = 0;
+  run(g, 0.2, {}); assert.ok(e.wind > 0); const z = e.z;
+  run(g, 0.4, {}); assert.equal(e.z, z);
+  run(g, 1.2, {}); assert.ok(e.z > z + 6); assert.ok(g.p.sh < g.p.maxSh);
+});
+
+test('승리하면 무한 모드로 이어 할 수 있고 웨이브가 16을 넘긴다', () => {
+  const g = F.createGame({ seed: 4 });
+  assert.equal(F.goEndless(g), false);
+  g.stage = 3; g.wave = 16; g.over = { win: true };
+  assert.equal(F.goEndless(g), true);
+  run(g, 8, {}); assert.equal(g.wave, 17); assert.equal(g.over, null);
+});
