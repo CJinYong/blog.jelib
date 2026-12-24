@@ -70,5 +70,5 @@
   };
   // 한도를 넘어도 늘 나야 하는 소리
   const ALWAYS = ['rifle', 'rifleb', 'shotgun', 'rail', 'rocket', 'arc', 'arcb', 'anchor', 'downhead', 'downlast', 'downend', 'rack', 'rackheavy', 'empty', 'hurt', 'warn', 'lowhp', 'shieldbreak', 'roar', 'mark', 'strike', 'over', 'level', 'banner', 'digwarn', 'ventwarn'];
-  return { VOICES, ALWAYS, MAX: 46, state, attach(A) { for (const k in VOICES) A.add(k, VOICES[k][0], VOICES[k][1] || 1, !!VOICES[k][2]); if (A.setVoices) A.setVoices(this.MAX, ALWAYS); } };
+  return { VOICES, ALWAYS, MAX: 46, state, attach(A) { for (const k in VOICES) A.add(k, VOICES[k][0], VOICES[k][1] || 1, !!VOICES[k][2]); if (A.setVoices) A.setVoices(this.MAX, ALWAYS); if (A.setCeiling) A.setCeiling(0.94); } };
 });
