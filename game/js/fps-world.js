@@ -254,13 +254,13 @@
     const shared = { uTime: time, uHorizon: { value: lin('#74709c') }, uZenith: { value: lin('#262c4c') } };
     K.prepare(); // 공용 잡음 그림을 먼저 만든다
     const shadows = blobShadows(scene);
-    // 저화질에서는 넓은 장면의 반사를 끄고 하늘빛으로 대신한다 (총은 화면이 작아 그대로 둔다)
+    // 저화질에서는 반사 그림을 끄고 셰이더가 계산한 하늘빛으로 대신한다
     function apply() {
       const L = LOOKS[key]; if (!L) return;
-      scene.environment = K.high && env ? env.texture : null; gunScene.environment = env ? env.texture : null;
+      scene.environment = K.high && env ? env.texture : null; gunScene.environment = scene.environment;
       hemi.color.copy(lin(L.hemi[0])); hemi.groundColor.copy(lin(L.hemi[1])); hemi.intensity = L.hemi[2] * (K.high ? 1 : 1.9);
       sun.color.copy(lin(L.sun[0])); sun.intensity = L.sun[1];
-      gunHemi.color.copy(hemi.color); gunHemi.groundColor.copy(hemi.groundColor); gunHemi.intensity = L.hemi[2] * 0.55;
+      gunHemi.color.copy(hemi.color); gunHemi.groundColor.copy(hemi.groundColor); gunHemi.intensity = L.hemi[2] * (K.high ? 0.55 : 1.4);
       gunSun.color.copy(sun.color); gunSun.intensity = 1.8;
       renderer.toneMappingExposure = L.exposure;
       if (bloom) bloom.grade(L.grade);
@@ -298,7 +298,7 @@
         if (env) env.dispose();
         env = root.NF_LOOK ? root.NF_LOOK.environment(renderer, L.env) : null;
         themes = L.stages.map((s) => s.map(raw)); first = true;
-        shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky));
+        K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky));
         scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1];
         group = new T.Group(); scene.add(group);
         const size = Math.min(1024, renderer.capabilities.maxTextureSize), pick = { field: ['field', 'regolith'], canyon: ['canyon', 'lavarock'], city: ['city', 'paver'] }[key];
@@ -308,7 +308,7 @@
           canyon: [{ gloss: 0.16, bump: 1.2, tint: '#c8bcc4', shine: 18, spec: '#8a7468' }, { gloss: 0.08, bump: 1.2, tint: '#c0b0b0', shine: 12, spec: '#6a5448' }],
           city: [{ gloss: 0.4, bump: 0.8, tint: '#b8bccc', shine: 60, spec: '#8a94b0' }, { gloss: 0.3, bump: 0.9, tint: '#b8b8c4', shine: 40, spec: '#707a94' }] }[key], mir = key === 'city' ? 'street' : 'plain';
         const road = groundMaterial(shared, A, pick[0], mir, spec[0]), side = groundMaterial(shared, B, pick[1], mir, spec[1]);
-        const dome = new T.Mesh(new T.SphereGeometry(600, 32, 20), skyMaterial(sky, key)); dome.renderOrder = -2; group.add(dome);
+        const dome = new T.Mesh(new T.SphereGeometry(600, 32, 20), skyMaterial(sky, key)); dome.renderOrder = 9; group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
         lane(road);
         root.NF_SCENERY[key](kit, side);
         if (g.map.pools.length) group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key));
