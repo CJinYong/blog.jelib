@@ -10,6 +10,7 @@
     if (g.glow) o.add(new T.Mesh(g.glow, M.glowMat));
     return o;
   };
+  const lin = (hex) => new T.Color(hex).convertSRGBToLinear(), tint = (color, hex) => color.set(hex).convertSRGBToLinear();
   const EYE = '#ffe45c', BONE = '#e9e2c8', DARK = '#2a1a2c';
 
   // 두 마디 다리: 고관절에서 바깥-위로 뻗었다가 아래로 꺾인다
@@ -89,11 +90,11 @@
         ...[-1, 1].flatMap((s) => [[G.cone(0.34, 2.2, 6), BONE, [2.45, 0.2, s * 0.8], [s * 0.2, -s * 0.3, -PI / 2 + 0.55]], [G.ball(0.17, 0), EYE, [2.4, 0.05, s * 0.35], null, null, true], [G.ball(0.12, 0), EYE, [2.3, 0.4, s * 0.5], null, null, true]])]);
       body.position.y = 2.6; r.add(body);
       if (!cache.has('boss:core')) cache.set('boss:core', new T.IcosahedronGeometry(0.55, 1));
-      const core = new T.Mesh(cache.get('boss:core'), new T.MeshBasicMaterial({ color: '#ff5ae0' })); core.userData.own = true; core.position.set(1.0, -1.0, 0); body.add(core);
+      const core = new T.Mesh(cache.get('boss:core'), new T.MeshBasicMaterial({ toneMapped: false, color: lin('#ff5ae0') })); core.userData.own = true; core.position.set(1.0, -1.0, 0); body.add(core);
       const l = legs(r, 'boss', '#a03a9a', 3, [1.3, 0, -1.3], 2.2, 1.2, 2.0, 0.42);
       return (t, w, moving, e) => {
         walk(l, w, moving, 0.7); body.position.y = 2.6 + Math.sin(t * 2) * 0.12; body.rotation.z = Math.max(0, 1 - e.stomp / 0.7) * 0.2;
-        core.material.color.set(e.enraged ? '#ff2a3a' : '#ff5ae0'); core.scale.setScalar(1 + Math.sin(t * (e.enraged ? 12 : 4)) * 0.2);
+        tint(core.material.color, e.enraged ? '#ff2a3a' : '#ff5ae0'); core.scale.setScalar(1 + Math.sin(t * (e.enraged ? 12 : 4)) * 0.2);
       };
     },
   };
@@ -107,7 +108,7 @@
       ...[-1, 1].flatMap((s) => [[G.cone(0.1, 1.2, 5), '#8a78d8', [-0.2, 0.75, s * 0.5], [-s * 0.45, 0, 0.1]], [G.cone(0.08, 0.8, 5), '#8a78d8', [-0.6, 0.5, s * 0.45], [-s * 0.6, 0, 0.6]]])]);
     body.position.y = 0.85; r.add(body);
     if (!cache.has('veil:lamp')) cache.set('veil:lamp', new T.OctahedronGeometry(0.26));
-    const lamp = new T.Mesh(cache.get('veil:lamp'), new T.MeshBasicMaterial({ color: '#b89aff' })); lamp.userData.own = true; lamp.position.set(-0.23, 1.65, 0); lamp.scale.y = 1.4; body.add(lamp);
+    const lamp = new T.Mesh(cache.get('veil:lamp'), new T.MeshBasicMaterial({ toneMapped: false, color: lin('#b89aff') })); lamp.userData.own = true; lamp.position.set(-0.23, 1.65, 0); lamp.scale.y = 1.4; body.add(lamp);
     const halo = part('veil:halo', () => [[G.ring(0.5, 0.035), '#b89aff', [0, 0, 0], [PI / 2, 0, 0], null, true], ...[0, 1, 2].map((i) => [G.ball(0.07, 0), '#e8dcff', [Math.cos(i * 2.09) * 0.5, 0, Math.sin(i * 2.09) * 0.5], null, null, true])], false);
     halo.position.copy(lamp.position); body.add(halo);
     const l = legs(r, 'veil', '#4a3c90', 3, [0.45, 0, -0.45], 0.75, 0.42, 0.85, 0.1);
@@ -115,7 +116,7 @@
       const on = e.veilOff <= 0;
       walk(l, w, moving, 0.7); body.position.y = 0.85 + Math.abs(Math.sin(w)) * 0.05;
       halo.visible = on; halo.rotation.y = t * 2; halo.rotation.z = Math.sin(t * 1.3 + e.id) * 0.3;
-      lamp.rotation.y = t * 1.5; lamp.material.color.set(on ? '#b89aff' : '#4a4466');
+      lamp.rotation.y = t * 1.5; tint(lamp.material.color, on ? '#b89aff' : '#4a4466');
     };
   };
 
@@ -126,16 +127,16 @@
       ...[-1, 1].flatMap((s) => [[G.oct(0.75), '#6a5ad0', [0, 1.3, s * 2.1], [s * 0.4, 0, 0], [1, 1.4, 1]], [G.oct(0.55), '#b88aff', [0.4, -0.6, s * 2.5], [-s * 0.2, 0, 0], [1, 2.2, 1]]]),
       [G.cone(0.9, 2.2, 5), '#24245a', [0, -2.6, 0], [PI, 0, 0]]]);
     body.position.y = 3.6; r.add(body);
-    const core = new T.Mesh(cache.get('boss:core') || cache.set('boss:core', new T.IcosahedronGeometry(0.55, 1)).get('boss:core'), new T.MeshBasicMaterial({ color: '#8ff0ff' }));
+    const core = new T.Mesh(cache.get('boss:core') || cache.set('boss:core', new T.IcosahedronGeometry(0.55, 1)).get('boss:core'), new T.MeshBasicMaterial({ toneMapped: false, color: lin('#8ff0ff') }));
     core.userData.own = true; core.position.set(1.35, 0, 0); body.add(core);
     const orbit = new T.Group(); body.add(orbit);
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2, s = part('colossus:shard', () => [[G.oct(0.28), '#aee8ff', [0, 0, 0], null, [1, 2.4, 1], true]], false); s.position.set(Math.cos(a) * 3.1, Math.sin(a * 2) * 0.5, Math.sin(a) * 3.1); orbit.add(s); }
     if (!cache.has('colossus:dome')) cache.set('colossus:dome', new T.IcosahedronGeometry(3.6, 2));
-    const dome = new T.Mesh(cache.get('colossus:dome'), new T.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
+    const dome = new T.Mesh(cache.get('colossus:dome'), new T.MeshBasicMaterial({ toneMapped: false, color: lin('#8fe8ff'), transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
     dome.userData.own = true; body.add(dome);
     return (t, w, moving, e) => {
       body.position.y = 3.6 + Math.sin(t * 1.6) * 0.35; orbit.rotation.y = t * (e.enraged ? 2.4 : 0.9);
-      core.material.color.set(e.enraged ? '#ff5a8a' : '#8ff0ff'); core.scale.setScalar(1 + Math.sin(t * 5) * 0.2);
+      tint(core.material.color, e.enraged ? '#ff5a8a' : '#8ff0ff'); core.scale.setScalar(1 + Math.sin(t * 5) * 0.2);
       dome.visible = e.shield > 0;
     };
   };

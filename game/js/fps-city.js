@@ -13,7 +13,7 @@
     x.fillStyle = color; x.font = '900 68px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     [...text].forEach((ch, i) => x.fillText(ch, 48, 66 + i * 96));
     const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding;
-    const m = new T.Mesh(new T.PlaneGeometry(1.5, 1.5 * c.height / c.width), new T.MeshBasicMaterial({ map: tex, color: '#c8c8c8' }));
+    const m = new T.Mesh(new T.PlaneGeometry(1.5, 1.5 * c.height / c.width), new T.MeshBasicMaterial({ map: tex, toneMapped: false }));
     return m;
   }
 
@@ -46,7 +46,7 @@
     const town = M.merge(parts);
     group.add(new T.Mesh(town.solid, M.solidMat), new T.Mesh(town.glow, M.glowMat));
     // 먼 산과 그 위의 전파탑 (안개에 묻히지 않는 실루엣)
-    const flat = (color) => new T.MeshBasicMaterial({ color, fog: false });
+    const flat = (color) => new T.MeshBasicMaterial({ color: new T.Color(color).convertSRGBToLinear(), toneMapped: false, fog: false });
     const hill = (x, z, rad, h, color) => { const m = new T.Mesh(new T.ConeGeometry(rad, h, 9), flat(color)); m.position.set(x, h / 2 - 3, z); group.add(m); };
     hill(-20, -235, 75, 40, '#171634'); hill(70, -250, 110, 34, '#121230'); hill(12, -270, 120, 24, '#0f0f28');
     const bar = (w, h, y, color) => { const m = new T.Mesh(new T.BoxGeometry(w, h, w), flat(color)); m.position.set(-20, y, -233); group.add(m); };
