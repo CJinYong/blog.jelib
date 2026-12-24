@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
+  const { FACTIONS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -24,7 +24,7 @@
   (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; else if (!prof().stats.wins) pick.difficulty = 'easy'; if (MAPS[p.map]) pick.map = p.map; pick.heroes = {}; for (const k in FACTIONS) { const h = HEROES[p.heroes && p.heroes[k]]; pick.heroes[k] = h && h.faction === k ? h.id : FACTIONS[k].heroes[0].id; } })();
 
   /* 키: 설정 창에서 바꿀 수 있다 */
-  const ACTIONS = [['q', ko('스킬 1'), 'KeyQ'], ['w', ko('스킬 2'), 'KeyW'], ['e', ko('스킬 3'), 'KeyE'], ['r', ko('궁극기'), 'KeyR'], ['recall', ko('귀환'), 'KeyB'], ['stop', ko('멈추기'), 'KeyS'], ['u1', ko('병력 1'), 'Digit1'], ['u2', ko('병력 2'), 'Digit2'], ['u3', ko('병력 3'), 'Digit3'], ['u4', ko('결전 병기'), 'Digit4'], ['eco', ko('채굴 강화'), 'Digit5'], ['weapon', ko('무기 강화'), 'Digit6'], ['path', ko('진군로 바꾸기'), 'KeyT'], ['call', ko('다음 물결 부르기'), 'KeyN'], ['reroll', ko('카드 다시 뽑기'), 'KeyF'], ['follow', ko('지휘관 보기'), 'Space'], ['pause', ko('일시정지'), 'KeyP']];
+  const ACTIONS = [['q', ko('스킬 1'), 'KeyQ'], ['w', ko('스킬 2'), 'KeyW'], ['e', ko('스킬 3'), 'KeyE'], ['r', ko('궁극기'), 'KeyR'], ['recall', ko('귀환'), 'KeyB'], ['stop', ko('멈추기'), 'KeyS'], ['u1', ko('병력 1'), 'Digit1'], ['u2', ko('병력 2'), 'Digit2'], ['u3', ko('병력 3'), 'Digit3'], ['u4', ko('결전 병기'), 'Digit4'], ['eco', ko('채굴 강화'), 'Digit5'], ['weapon', ko('무기 강화'), 'Digit6'], ['path', ko('진군로 바꾸기'), 'KeyT'], ['gear', ko('장비 상점'), 'KeyG'], ['call', ko('다음 물결 부르기'), 'KeyN'], ['reroll', ko('카드 다시 뽑기'), 'KeyF'], ['follow', ko('지휘관 보기'), 'Space'], ['pause', ko('일시정지'), 'KeyP']];
   SET.actions(ACTIONS.map(([id, name, code]) => ({ id: 'lane_' + id, name, code })));
   const keyOf = (id) => LANG.word(SET.keyName(SET.key('lane_' + id)));
   // 언어를 바꾸면 자료부터 새로 읽어야 하므로 다시 연다. 싸우던 판은 이어하기로 돌아온다
@@ -113,7 +113,7 @@
     $('enemyName').textContent = `${g.sides[1].f.name} · ${DIFFICULTY[g.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
     endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
-    hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
+    hintT = 0; $('hint').hidden = true; drawn = null; decks = gearKey = ''; $('shop').hidden = true; rookie = !prof().stats.games; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on'); chain = chainT = 0; $('combo').hidden = true;
   }
   function startText() {
@@ -155,7 +155,7 @@
     film = reel.open(p, e, g.sides.map((s) => s.f.hero.short)); view.all = true; document.body.classList.add('film'); enter(); banner(ko`다시 보기: ${run.title}`, 3); $('film').querySelector('button').focus({ preventScroll: true });
   }
   // 옮기는 중이면 조금씩 나눠 계산한다. 다 되면 그때의 전투로 화면을 새로 꾸민다
-  function seekFilm() { if (!film || !film.p.seeking) return false; if (film.p.work(24)) { g = film.p.g; view.fx = []; acc = 0; drawn = null; decks = ''; R.reset(g); drawDecks(); film.x = front(); lookAt(1); updateHud(); } reel.draw(); return true; }
+  function seekFilm() { if (!film || !film.p.seeking) return false; if (film.p.work(24)) { g = film.p.g; view.fx = []; acc = 0; drawn = null; decks = gearKey = ''; R.reset(g); drawDecks(); drawGear(); film.x = front(); lookAt(1); updateHud(); } reel.draw(); return true; }
   const front = () => { let a = S.BASE_X[0], b = S.BASE_X[1]; for (const e of g.ents) if (e.hp > 0 && !e.dead && e.armor !== 'building') { if (e.team === 0) a = Math.max(a, e.x); else if (e.team === 1) b = Math.min(b, e.x); } return (a + b) / 2; }; // 두 편의 맨 앞이 만나는 곳
   // 시점: 우리 지휘관, 적 지휘관, 싸움이 벌어지는 곳
   function lookAt(k) {
@@ -222,7 +222,7 @@
       const h = s.hero, locked = h.level < (sk.minLv || 1);
       return { text: locked ? ko`Lv.${sk.minLv} 해금` : h.skillCd[i] > 0 ? Math.ceil(h.skillCd[i]) + ko('초') : ko('준비'), off: locked || h.skillCd[i] > 0 || !!h.dead, cd: h.skillCd[i] / S.skillCd(s, sk) };
     }, icon(sk.type), sk));
-    mkBtn($('skills'), tag('recall'), ko('귀환'), () => ko('<b>귀환</b>4초 동안 가만히 있으면 본진으로 돌아가 빠르게 회복합니다. 맞으면 끊깁니다.'), () => order({ type: 'recall' }), () => ({ text: s.hero.recallT > 0 ? s.hero.recallT.toFixed(1) : ko('4초'), off: !!s.hero.dead }), icon('recall'));
+    mkBtn($('skills'), tag('recall'), ko('귀환'), () => ko`<b>귀환</b>${4 - (s.mods.recall || 0)}초 동안 가만히 있으면 본진으로 돌아가 빠르게 회복합니다. 맞으면 끊깁니다.`, () => order({ type: 'recall' }), () => ({ text: s.hero.recallT > 0 ? s.hero.recallT.toFixed(1) : ko`${4 - (s.mods.recall || 0)}초`, off: !!s.hero.dead }), icon('recall'));
     s.f.units.forEach((u, i) => mkBtn($('army'), tag('u' + (i + 1)), u.name, () => unitText(u), () => order({ type: 'unit', i }, 'build'), () => {
       const cd = s.unitCd[u.id] || 0;
       return { text: ko`${S.unitCost(s, u)} 광석`, off: s.gold < S.unitCost(s, u) || cd > 0, cd: cd / S.unitCd(s, u) };
@@ -276,9 +276,9 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, tale && $('story'), !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), tour && $('tour'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, tale && $('story'), !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), tour && $('tour'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, g && shopOpen() && $('shop'), !$('build').hidden && $('build')].find(Boolean) || null;
   // 창이 열려 있으면 Tab 이 그 창 안에서만 돈다
-  const MODAL = ['story', 'shot', 'versus', 'tour', 'result', 'pause', 'draft'];
+  const MODAL = ['story', 'shot', 'versus', 'tour', 'result', 'pause', 'draft', 'shop'];
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Tab') return; const box = screens(); if (!box || !MODAL.includes(box.id)) return; // 설정 창은 스스로 한다
     const l = [...box.querySelectorAll('button,a[href],input,select,summary,[tabindex]')].filter((q) => !q.disabled && q.tabIndex >= 0 && q.getClientRects().length); if (!l.length) return;
@@ -287,8 +287,8 @@
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
     extra: (box) => { if (box === $('draft') && !$('rerollBtn').disabled) reroll(); },
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('story')) turn(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('tour')) endTour(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
-    near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('story')) turn(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('tour')) endTour(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('shop')) closeShop(); else if (box === $('result')) toMenu(); else peek(false); },
+    near: () => { if (!$('gearBtn').hidden && canBuy()) return { act: 'gear' }; const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
@@ -332,6 +332,35 @@
       g.sides[k].cards.forEach((cid) => { const c = cardOf(cid), b = document.createElement('button'); b.className = 'chip'; b.style.setProperty('--c', TIERS[c.tier].color); b.innerHTML = art(c); b.setAttribute('aria-label', (k ? ko('적 카드 ') : ko('내 카드 ')) + c.name); b.onclick = b.onmouseenter = () => showTip(c, k === 1); b.onmouseleave = () => { $('tip').hidden = true; }; $(id).appendChild(b); });
     });
   }
+
+  /* ---- 지휘관 장비 ---- */
+  let gearKey = '', rookie = false; // rookie: 첫 전투에서는 장비를 꺼내지 않는다
+  const pips = (lv) => `<span class="pips">${[1, 2].map((n) => `<u class="${n <= lv ? 'on' : ''}"></u>`).join('')}</span>`, gearOf = (id) => GEAR.find((q) => q.id === id), kindCol = (q) => GEAR_KINDS[q.kind].color;
+  const shopOpen = () => !$('shop').hidden, halted = () => !!g.sides[0].offer || shopOpen(); // 카드나 장비를 고르는 동안 시간은 멈춘다
+  const canBuy = () => { const s = g.sides[0]; return S.canShop(s) && GEAR.some((q, i) => { const c = S.gearCost(s, i); return c && s.gold >= c; }); };
+  function drawGear() {
+    $('gearBtn').hidden = !!guide || rookie && !film; const s = g.sides[0], can = !film && canBuy(), key = g.sides.map((q) => q.gear.map((o) => o.id + o.lv).join()).join('|') + can + pad.on; if (key === gearKey) return; gearKey = key;
+    const b = $('gearBtn'); b.classList.toggle('can', can); b.innerHTML = [0, 1, 2].map((i) => { const o = s.gear[i], q = o && gearOf(o.id); return q ? `<span class="slot on" style="--c:${kindCol(q)}">${art(q)}${pips(o.lv)}</span>` : '<span class="slot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>'; }).join('') + `<span>${can ? ko('장비 사기') : ko('장비')}</span>${tag('gear') && !pad.on ? `<kbd>${tag('gear')}</kbd>` : ''}`;
+    $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
+  }
+  function drawShop() {
+    const s = g.sides[0], home = S.canShop(s), liked = s.f.hero.gear || [], box = $('shop').querySelector('.racks'), at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.gear : null; box.innerHTML = '';
+    $('shop').querySelector('.purse').textContent = ko`${Math.floor(s.gold)} 광석`; const say = $('shop').querySelector('.say'); say.classList.toggle('away', !home);
+    say.textContent = !home ? ko('장비는 본진에 있거나 쓰러져 있을 때 살 수 있습니다. 미리 골라 두었다가 귀환해서 사세요.') : s.gear.length >= 3 ? ko('세 칸이 다 찼습니다. 같은 장비를 한 번 더 사면 2단계가 됩니다.') : ko('서로 다른 장비를 세 개까지 맞춥니다. 같은 것을 한 번 더 사면 2단계가 됩니다. 고르는 동안 시간은 멈춥니다.');
+    for (const k of Object.keys(GEAR_KINDS)) {
+      const rack = document.createElement('div'); rack.className = 'rack'; rack.style.setProperty('--c', GEAR_KINDS[k].color); rack.innerHTML = `<h4>${GEAR_KINDS[k].name}</h4>`;
+      GEAR.forEach((q, i) => {
+        if (q.kind !== k) return; const own = s.gear.find((o) => o.id === q.id), lv = own ? own.lv : 0, cost = S.gearCost(s, i), b = document.createElement('button'), poor = cost > s.gold; b.type = 'button'; b.className = 'gear' + (own ? ' own' : '') + (!cost && !own ? ' no' : ''); b.dataset.gear = q.id; b.disabled = !home || !cost || poor;
+        b.innerHTML = `<span class="face">${art(q)}</span><b>${q.name}${pips(lv)}${!lv && liked.includes(q.id) && s.gear.length < 3 ? `<i>${ko('추천')}</i>` : ''}</b><small>${q.desc[Math.min(1, lv)]}</small><em>${lv >= 2 ? ko('완성') : !cost ? ko('빈 칸 없음') : lv ? ko`2단계 ${cost} 광석` : ko`${cost} 광석`}</em>${touchUi || pad.on ? '' : `<kbd>${i + 1}</kbd>`}`;
+        b.onclick = () => buyGear(i); rack.appendChild(b);
+      }); box.appendChild(rack);
+    }
+    $('shopHome').hidden = home || s.hero.recallT > 0; const next = (at && box.querySelector(`[data-gear="${at}"]:not(:disabled)`)) || box.querySelector('.gear:not(:disabled) i') || box.querySelector('.gear:not(:disabled)'); (next ? next.closest('button') : $('shopHome').hidden ? $('shopClose') : $('shopHome')).focus({ preventScroll: true });
+  }
+  function buyGear(i) { if (give({ type: 'gear', i })) { A.play('level'); drawGear(); drawShop(); if (!canBuy()) closeShop(); } else A.play('deny'); }
+  function openShop() { if (!g || film || paused || g.over || tour || g.sides[0].offer || $('gearBtn').hidden) return; closeBuild(); $('btip').hidden = true; $('shop').hidden = false; $('notice').hidden = true; A.play('click'); drawShop(); }
+  function closeShop() { if (!shopOpen()) return; $('shop').hidden = true; $('notice').hidden = false; if (document.activeElement) document.activeElement.blur(); }
+  $('gearBtn').onclick = openShop; $('shopClose').onclick = () => { A.play('click'); closeShop(); }; $('shopHome').onclick = () => { closeShop(); order({ type: 'recall' }); };
 
   /* ---- 건설 창 ---- */
   function openBuild(slot) {
@@ -426,12 +455,13 @@
       if (id === 'reroll') return reroll();
     }
     if (paused) { if (c === 'Escape' || id === 'pause') togglePause(); return; }
+    if (shopOpen()) { if (/^(Digit|Numpad)[1-9]$/.test(c)) buyGear(Number(c.slice(-1)) - 1); else if (c === 'Escape' || id === 'gear') closeShop(); return; }
     const q = id.length === 1 ? 'qwer'.indexOf(id) : -1;
     if (id === 'follow') e.preventDefault();
     if (q >= 0) skill(q, true); else act(c === 'Escape' ? 'pause' : id);
   });
   function act(id) { // 키보드와 게임패드가 함께 쓰는 동작
-    if (id === 'recall') order({ type: 'recall' });
+    if (id === 'recall') order({ type: 'recall' }); else if (id === 'gear') openShop();
     else if (id === 'path' && pad.on && S.callable(g)) act('call'); // 게임패드는 남는 단추가 없어 LT 를 함께 쓴다
     else if (id === 'path' && g.map.lake) march();
     else if (id === 'stop') { const h = g.sides[0].hero; order({ type: 'move', x: h.x, y: h.y }); }
@@ -463,6 +493,8 @@
     ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? ko('진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다') : ko`${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
     ['finisher', (s) => S.finisherReady(g, s), () => { const f = g.sides[0].f.finisher; return ko`결전 병기 ${f.name}: 이제 광석 ${f.cost}(으)로 부를 수 있습니다. 한 번에 하나만 거느립니다`; }],
+    ['gear', () => g.t > 30 && !$('gearBtn').hidden && canBuy(), () => (pad.on ? ko('본진입니다. A 를 눌러 지휘관 장비를 살 수 있습니다') : touchUi ? ko('본진입니다. 왼쪽 아래의 장비 버튼을 눌러 지휘관을 강하게 만드세요') : ko`본진입니다. ${keyOf('gear')} 키나 왼쪽 아래의 장비 버튼으로 지휘관을 강하게 만드세요`)],
+    ['home', (s) => !$('gearBtn').hidden && s.gold >= 300 && !s.gear.length && s.hero.hp < s.hero.maxHp * 0.5 && !s.hero.dead, () => ko('지휘관이 지쳤습니다. 귀환하면 빠르게 회복하고 장비도 살 수 있습니다')],
     ['boss', () => g.t > 150, () => { const q = GUARDIANS[g.map.guardian]; return ko`전선 위쪽의 ${q.name}: ${q.tip}. 잡으면 거상과 ${q.power}을(를) 얻습니다`; }],
   ];
   /* 첫 전투 길잡이: 할 일을 하나씩 보여 주고, 눌러야 할 버튼과 가야 할 곳을 빛나게 한다 */
@@ -531,7 +563,7 @@
   /* 본진이 무너지는 마지막 장면: 화면이 그리로 가고, 터진 뒤에 결과를 보여 준다. 누르면 건너뛴다 */
   let outro = null;
   function runOutro(dt) {
-    if (!outro) { const loser = 1 - g.over.winner; outro = { t: 0, n: 1, loser, x: S.BASE_X[loser], boom: false, from: performance.now() }; closeBuild(); view.aim = null; view.outro = true; document.body.classList.add('outro'); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0); R.finale(g, loser); for (const f of g.fx) if (f.type === 'die') { f.max = f.t; view.fx.push(f); } g.fx.length = 0; }
+    if (!outro) { const loser = 1 - g.over.winner; outro = { t: 0, n: 1, loser, x: S.BASE_X[loser], boom: false, from: performance.now() }; closeBuild(); view.aim = null; view.outro = true; document.body.classList.add('outro'); $('draft').hidden = $('peek').hidden = $('shop').hidden = true; A.setIntensity(0); R.finale(g, loser); for (const f of g.fx) if (f.type === 'die') { f.max = f.t; view.fx.push(f); } g.fx.length = 0; }
     const o = outro; o.t += dt; view.cam += (o.x - view.cam) * Math.min(1, dt * 3.2); view.zoom += (0.8 - view.zoom) * Math.min(1, dt * 1.6);
     if (o.n < 9 && o.t > o.n * 0.24) { o.n++; A.play('blast'); }
     if (!o.boom && o.t > R.FINALE) { // 진 쪽의 남은 병력도 함께 무너진다
@@ -567,8 +599,8 @@
   $('shotClose').onclick = closeShot; $('shotSend').onclick = () => { navigator.share({ files: [shot.file], title: shot.name.replace(/\.png$/, '') }).catch(() => {}); };
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
-    const r = Object.assign(META.summary(g, run), { today: UI.today() }), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
-    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
+    const r = Object.assign(META.summary(g, run), { today: UI.today(), shop: !$('gearBtn').hidden }), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
+    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = $('shop').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = ko`${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ko` · 새 기록! (이전 ${pay.old})` : ko(' · 첫 기록!')) : ko` · 최고 ${p.horde[r.map]}번째`}`; }
     else if (r.hold) $('verdict').textContent = r.win ? ko`방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : ko`패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
@@ -611,7 +643,7 @@
       const rate = film ? film.speed : speed; if (performance.now() - keptAt > 5000) keepRun();
       crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * rate * crawl;
       const ear = { cam: view.cam, half: view.cw * R.unitsPerPixel(view) / 2 };
-      while (acc >= 1 / 30 && (film ? !film.p.done : !g.sides[0].offer)) {
+      while (acc >= 1 / 30 && (film ? !film.p.done : !halted())) {
         acc -= 1 / 30; R.before(g); if (film) film.p.step(); else { S.step(g, 1 / 30); if (run.tape) run.tape.n++; }
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
@@ -619,6 +651,7 @@
           if (f.type === 'gold' && f.team === 0) { R.bounty(f); combo(); }
           if (f.type === 'die' && f.team !== 0 && STOP[f.kind] && Math.abs(f.x - view.cam) < 700 && SET.get('shake') > 0) stopT = STOP[f.kind]; // 큰 적이 쓰러지는 순간 잠깐 멈칫
           if (f.type === 'card' && f.kin && !f.team) { const n = S.kinOf(g.sides[0])[f.kin], k = KINDS[f.kin]; banner(ko`${k.name} 계열 ${n}장! ${stepAt(f.kin, n).desc}`, 3.5); } else if (f.type === 'card' && f.team === 1) banner(ko`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3); else if (f.type === 'card' && film) banner(ko`'${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
+          if (f.type === 'gear' && f.team === 1 && g.sides[1].gear.some((o) => o.id === f.id && o.lv === 1)) banner(ko`적 지휘관이 '${gearOf(f.id).name}' 장비를 갖췄습니다`, 2.5); else if (f.type === 'gear' && film) banner(ko`'${gearOf(f.id).name}' 장비를 샀습니다`, 2.5);
           if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? ko`${f.name} 출격!` : ko`적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           if (f.type === 'vent') { if (f.first) banner(ko('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!'), 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
@@ -635,9 +668,9 @@
         g.fx.length = 0;
         if (g.over) break;
       }
-      if (g.sides[0].offer && !film) acc = Math.min(acc, 1 / 30);
-      if (!film) draft(); drawDecks(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
-      if (film || !g.sides[0].offer) for (const f of view.fx) f.t -= dt * rate;
+      if (!film && halted()) acc = Math.min(acc, 1 / 30);
+      if (!film) draft(); drawDecks(); drawGear(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
+      if (film || !halted()) for (const f of view.fx) f.t -= dt * rate;
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
@@ -651,7 +684,7 @@
     if (film && !drag && !outro) lookAt(dt * 6); else if (view.follow && !drag && !outro && !tour) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
     { const eye = !film || film.eye === 0 ? hp : film.eye === 1 ? R.at(g.sides[1].hero, view) : { y: S.LANE_Y }, off = view.follow && !outro ? eye.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
     if (!tour) clampCam();
-    R.draw(g, view, outro ? dt * 0.85 : tour ? dt * 0.6 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
+    R.draw(g, view, outro ? dt * 0.85 : tour ? dt * 0.6 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || halted() ? 0 : dt * speed * crawl);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && SET.get('quality') === 'auto' && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) setHigh(false); }
     R.minimap(mctx, g, view, mm.width, mm.height);

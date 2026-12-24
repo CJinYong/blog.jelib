@@ -12,7 +12,7 @@
   }
 
   /* 명령 하나는 "걸음 차이 + 글자 + 값". 좌표는 정수로 다듬어, 적은 것과 실제로 내린 것이 같다 */
-  const CODE = { move: ['m', 'x', 'y'], attack: ['a', 'id'], skill: ['s', 'i', 'x', 'y'], unit: ['u', 'i'], build: ['b', 'slot', 'i'], upgradeTower: ['g', 'slot'], card: ['c', 'i'], reroll: ['r'], eco: ['e'], weapon: ['w'], recall: ['h'], path: ['p', 'v'], call: ['l'] };
+  const CODE = { move: ['m', 'x', 'y'], attack: ['a', 'id'], skill: ['s', 'i', 'x', 'y'], unit: ['u', 'i'], build: ['b', 'slot', 'i'], upgradeTower: ['g', 'slot'], card: ['c', 'i'], gear: ['q', 'i'], reroll: ['r'], eco: ['e'], weapon: ['w'], recall: ['h'], path: ['p', 'v'], call: ['l'] };
   const TYPE = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v[0], k]));
   function tidy(c) { const o = { type: c.type }; for (const k of CODE[c.type].slice(1)) if (Number.isFinite(c[k])) o[k] = Math.round(c[k]); return o; }
   const begin = (o) => ({ rules: mark(), o: JSON.parse(JSON.stringify(o)), n: 0, at: 0, s: '' }); // n: 지금까지 흐른 걸음, at: 마지막 명령의 걸음

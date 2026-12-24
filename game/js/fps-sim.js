@@ -98,7 +98,7 @@
     g.map = MAPS[g.mapKey]; g.sites = GEARS.place(g.mapKey, g.map); DEP.start(g);
     g.solids = g.map.rocks.concat(g.sites.filter((s) => s.solid).map((s) => ({ x: s.x, z: s.z, r: s.solid }))); // 몸이 지나갈 수 없는 것
     g.tower = makeTower(g);
-    if (def) OP.begin(g);
+    if (def) { OP.begin(g); dry(g); }
     return g;
   }
 
@@ -403,6 +403,8 @@
     return best;
   }
   const inPool = (g, x, z) => g.map.pools.some((q) => Math.hypot(x - q.x, z - q.z) < q.r);
+  // 시작하거나 다시 투입되는 자리가 웅덩이 위라면 옆으로 비켜 세운다
+  function dry(g) { const p = g.p; while (p.x < HALF && inPool(g, p.x, p.z)) p.x += 0.5; if (p.x) p.x += 0.5; }
   const blocked = (g, x, y, z) => y < 3.2 && g.map.rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r);
   // slide: 바위에 닿은 채 (tx, tz) 쪽으로 돌아가는 거리
   function pushOut(g, o, radius, slide, tx, tz) {
@@ -582,7 +584,7 @@
     const p = g.p;
     if (p.dead) {
       p.dead -= dt;
-      if (p.dead <= 0) { p.dead = 0; p.hp = p.max; p.sh = p.maxSh; p.x = p.rise ? p.rise.x : 0; p.z = p.rise ? p.rise.z : g.op ? OP.home(g) : 4; p.y = 0; if (p.rise) { p.safe = g.t + 1.2; ev(g, 'pickup', { kind: 'heal' }); } p.ammo = WEAPONS.map((w, i) => magSize(g, i)); }
+      if (p.dead <= 0) { p.dead = 0; p.hp = p.max; p.sh = p.maxSh; p.x = p.rise ? p.rise.x : 0; p.z = p.rise ? p.rise.z : g.op ? OP.home(g) : 4; p.y = 0; if (!p.rise) dry(g); if (p.rise) { p.safe = g.t + 1.2; ev(g, 'pickup', { kind: 'heal' }); } p.ammo = WEAPONS.map((w, i) => magSize(g, i)); }
       return;
     }
     let mx = input.mx || 0, mz = input.mz || 0;
