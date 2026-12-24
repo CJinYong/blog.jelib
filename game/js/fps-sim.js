@@ -521,11 +521,11 @@
   /* ---- 보급 상점: 웨이브 사이에만 열린다 ---- */
   const SHOP = [
     { id: 'heal', name: '응급 치료', cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
-    { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100, use: (g) => { g.p.ult = 100; } },
+    { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100 && g.struck !== g.wave, use: (g) => { g.p.ult = 100; g.struck = g.wave; } }, // 웨이브마다 한 번
     { id: 'core', name: '코어 수리', cost: 180, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
     { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => enlist(g, 130 + g.wave * 10) },
   ];
-  const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2;
+  const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2 && !g.enemies.some((e) => e.type === 'boss' && e.hp > 0);
   function buy(g, i) {
     const item = SHOP[i];
     if (!item || !shopOpen(g) || g.p.credits < item.cost || !item.ok(g)) return false;

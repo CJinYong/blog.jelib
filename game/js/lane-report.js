@@ -1,46 +1,47 @@
 /* 성운 전선 — 전투 분석: 전선의 흐름과 피해 비중을 결과 화면에 그린다 */
 (function (root) {
   'use strict';
-  const KINDS = [['hero', '지휘관', '#c98500'], ['unit', '병력', '#199e70'], ['fort', '방어탑', '#9085e9']]; // 어두운 바탕에서 색각 이상에도 구분되는지 확인한 색
-  const DEEDS = { tower: '방어탑 파괴', boss: '수호자 처치', hero: '지휘관 처치' };
-  const clock = (t) => `${Math.floor(t / 60)}분 ${Math.round(t % 60)}초`.replace(/ 60초/, ' 59초');
-  const big = (n) => (n < 10000 ? Math.round(n).toLocaleString('ko-KR') : (n / 10000).toFixed(1).replace('.0', '') + '만');
-  const place = (v) => (Math.abs(v - 0.5) < 0.04 ? '전장 한가운데' : v > 0.5 ? `적 진영 쪽 ${Math.round((v - 0.5) * 200)}%` : `우리 진영 쪽 ${Math.round((0.5 - v) * 200)}%`);
+  const ko = root.NF_LANG.ko;
+  const KINDS = [['hero', ko('지휘관'), '#c98500'], ['unit', ko('병력'), '#199e70'], ['fort', ko('방어탑'), '#9085e9']]; // 어두운 바탕에서 색각 이상에도 구분되는지 확인한 색
+  const DEEDS = { tower: ko('방어탑 파괴'), boss: ko('수호자 처치'), hero: ko('지휘관 처치') };
+  const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.min(59, Math.round(t % 60))}초`;
+  const big = (n) => ko.big(n);
+  const place = (v) => (Math.abs(v - 0.5) < 0.04 ? ko('전장 한가운데') : v > 0.5 ? ko`적 진영 쪽 ${Math.round((v - 0.5) * 200)}%` : ko`우리 진영 쪽 ${Math.round((0.5 - v) * 200)}%`);
   const shape = (type, x, y, c) => { const a = `fill="${c}" stroke="#0d1126" stroke-width="2"`; return type === 'tower' ? `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" ${a}/>` : type === 'boss' ? `<path d="M${x} ${y - 7}l7 7-7 7-7-7z" ${a}/>` : `<circle cx="${x}" cy="${y}" r="5" ${a}/>`; };
-  const deed = (e) => `${e.by === 0 ? '우리' : '적'}: ${DEEDS[e.type]}`;
+  const deed = (e) => `${e.by === 0 ? ko('우리') : ko('적')}: ${DEEDS[e.type]}`;
 
   // 5초마다 적은 전선 위치. 위쪽 절반은 우리가 민 때, 아래쪽 절반은 밀린 때
   function flow(r, col) {
-    const W = 380, H = 156, L = 46, R = 8, T = 16, B = 22, end = Math.max(r.time, 30), x = (t) => L + Math.min(1, t / end) * (W - L - R), y = (v) => T + (1 - v) * (H - T - B), mid = y(0.5);
+    const W = 380, H = 156, L = root.NF_LANG.lang === 'en' ? 68 : 46, R = 8, T = 16, B = 22, end = Math.max(r.time, 30), x = (t) => L + Math.min(1, t / end) * (W - L - R), y = (v) => T + (1 - v) * (H - T - B), mid = y(0.5);
     const pts = [{ t: 0, v: 0.5 }, ...r.track, { t: end, v: r.log.some((e) => e.type === 'core') ? (r.win ? 1 : 0) : r.track.length ? r.track[r.track.length - 1].v : 0.5 }];
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(''), area = `${path}L${x(end)} ${mid}L${x(0)} ${mid}Z`;
     const step = [1, 2, 3, 5, 10].find((m) => end / 60 / m <= 6) || 10, ticks = []; for (let m = step; m * 60 < end - step * 12; m += step) ticks.push(m);
     const half = (id, y0, h, c) => `<clipPath id="${id}"><rect x="0" y="${y0}" width="${W}" height="${h}"/></clipPath><g clip-path="url(#${id})"><path d="${area}" fill="${c}" opacity=".2"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>`;
     const marks = r.log.filter((e) => DEEDS[e.type]).map((e) => shape(e.type, x(e.t).toFixed(1) * 1, e.by === 0 ? T - 6 : H - B + 5, e.by === 0 ? col.ally : col.enemy)).join('');
-    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="시간에 따른 전선 위치. 좌우 화살표로 살펴볼 수 있고, 아래 표에 같은 내용이 있습니다">
+    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="${ko('시간에 따른 전선 위치. 좌우 화살표로 살펴볼 수 있고, 아래 표에 같은 내용이 있습니다')}">
       <line x1="${L}" y1="${T}" x2="${W - R}" y2="${T}" class="gl"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="gl"/><line x1="${L}" y1="${mid}" x2="${W - R}" y2="${mid}" class="ml"/>
-      <text x="${L - 6}" y="${T + 4}" text-anchor="end">적 본진</text><text x="${L - 6}" y="${mid + 4}" text-anchor="end">가운데</text><text x="${L - 6}" y="${H - B + 4}" text-anchor="end">내 본진</text>
-      ${ticks.map((m) => `<text x="${x(m * 60)}" y="${H - 3}" text-anchor="middle">${m}분</text>`).join('')}
+      <text x="${L - 6}" y="${T + 4}" text-anchor="end">${ko('적 본진')}</text><text x="${L - 6}" y="${mid + 4}" text-anchor="end">${ko('가운데')}</text><text x="${L - 6}" y="${H - B + 4}" text-anchor="end">${ko('내 본진')}</text>
+      ${ticks.map((m) => ko`<text x="${x(m * 60)}" y="${H - 3}" text-anchor="middle">${m}분</text>`).join('')}
       ${half('flUp', 0, mid, col.ally)}${half('flDn', mid, H, col.enemy)}${marks}
       <g class="cur" hidden><line y1="${T}" y2="${H - B}"/><circle r="4.5"/></g></svg>`;
     return { svg, pts, x, y, end, L, W, R };
   }
   function bars(r) {
     const row = (d, name) => { const sum = d.hero + d.unit + d.fort || 1; return `<div class="dr"><span>${name}</span><div class="db">${KINDS.map(([k, label, c]) => { const p = d[k] / sum * 100; return p < 0.5 ? '' : `<i style="flex:${p.toFixed(2)};background:${c}" title="${label} ${big(d[k])} (${Math.round(p)}%)">${p >= 13 ? Math.round(p) + '%' : ''}</i>`; }).join('')}</div><b>${big(d.hero + d.unit + d.fort)}</b></div>`; };
-    return `<div class="rk">${KINDS.map(([, label, c]) => `<span><i style="background:${c}"></i>${label}</span>`).join('')}</div>${row(r.dmg[0], '우리')}${row(r.dmg[1], '적')}`;
+    return `<div class="rk">${KINDS.map(([, label, c]) => `<span><i style="background:${c}"></i>${label}</span>`).join('')}</div>${row(r.dmg[0], ko('우리'))}${row(r.dmg[1], ko('적'))}`;
   }
   function table(r) {
     const rows = []; for (let t = 60; t < r.time; t += 60) { const p = r.track.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), r.track[0] || { t: 0, v: 0.5 }); rows.push([t, place(p.v)]); }
     for (const e of r.log) if (DEEDS[e.type]) rows.push([e.t, deed(e)]); rows.sort((a, b) => a[0] - b[0]);
-    return `<details><summary>표로 보기</summary><table><tr><th>때</th><th>전선 위치와 일어난 일</th></tr>${rows.map(([t, s]) => `<tr><td>${clock(t)}</td><td>${s}</td></tr>`).join('')}</table>
+    return ko`<details><summary>표로 보기</summary><table><tr><th>때</th><th>전선 위치와 일어난 일</th></tr>${rows.map(([t, s]) => `<tr><td>${clock(t)}</td><td>${s}</td></tr>`).join('')}</table>
       <table><tr><th>준 피해</th><th>우리</th><th>적</th></tr>${KINDS.map(([k, label]) => `<tr><td>${label}</td><td>${big(r.dmg[0][k])}</td><td>${big(r.dmg[1][k])}</td></tr>`).join('')}</table></details>`;
   }
 
   // box 안에 그린다. col: { ally, enemy }
   function draw(box, r, col) {
     if (!r.track || r.track.length < 3) { box.innerHTML = ''; return; }
-    const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = `평균 ${place(avg)}`;
-    box.innerHTML = `<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${['tower', 'boss', 'hero'].filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') ? '<span>위는 우리, 아래는 적이 한 일</span>' : ''}</div><h3>준 피해</h3>${bars(r)}${table(r)}`;
+    const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = ko`평균 ${place(avg)}`;
+    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${['tower', 'boss', 'hero'].filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r)}${table(r)}`;
     const svg = box.querySelector('svg'), cur = svg.querySelector('.cur'), out = box.querySelector('output'); let at = -1;
     const show = (i) => {
       at = Math.max(0, Math.min(c.pts.length - 1, i)); const p = c.pts[at], x = c.x(p.t); cur.removeAttribute('hidden');

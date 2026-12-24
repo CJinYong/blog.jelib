@@ -25,7 +25,7 @@ test('이동 포탑: 그 자리에서 쏘다가 시간이 되면 사라지고, �
   const x = e.x, gold = g.sides[1].gold; run(g, 3); assert.ok(Math.abs(e.x - x) < 3); assert.ok(t.hp < 5000); const inc = g.sides[1].gold - gold; run(g, 13); assert.ok(!g.ents.includes(e)); assert.ok(g.sides[1].gold - gold < inc / 3 * 16 * 1.3);
 });
 
-test('거신 장갑: 잠시 체력과 공격력이 크게 오르고, 끝나면 정확히 되돌아온다', () => {
+test('거인 장갑: 잠시 체력과 공격력이 크게 오르고, 끝나면 정확히 되돌아온다', () => {
   const { g, h } = make('rowan'), max = h.maxHp; assert.ok(cast(g, 3)); assert.ok(h.maxHp > max * 1.3 && h.hp > max); const t = dummy(g, 1430, 380); const hp = t.hp; h.cool = 0; S.step(g, 1 / 30); assert.ok(hp - t.hp > h.dmg * 1.3);
   run(g, 14); assert.ok(Math.abs(h.maxHp - max) < 1e-6); assert.ok(h.hp <= h.maxHp); assert.equal(h.splash, D.HEROES.rowan.splash);
   const q = make('rowan'), m = q.h.maxHp; cast(q.g, 3); S.damage(q.g, q.foe, q.h, 1e6); assert.ok(Math.abs(q.h.maxHp - m) < 1e-6, '쓰러져도 되돌아온다');
@@ -72,4 +72,10 @@ test('두 번째 지휘관은 그 종족으로 한 번 이기면 열린다', () 
   const p = M.load(null); assert.ok(M.heroOpen(p, 'sera')); assert.ok(!M.heroOpen(p, 'rowan')); p.factionWins.iron = 1; assert.ok(M.heroOpen(p, 'rowan')); assert.ok(!M.heroOpen(p, 'irion')); assert.ok(!M.heroOpen(p, '없음'));
   const g = S.createGame({ faction: 'spore', enemy: 'iron', seed: 2 }); g.over = { winner: 0, time: 300 }; assert.equal(M.settle(p, M.summary(g, {})).joined, 'sirak'); assert.equal(M.settle(p, M.summary(g, {})).joined, null);
   for (const s of D.STAGES) assert.ok(!s.hero || D.HEROES[s.hero].faction === s.enemy, s.id); assert.ok(D.STAGES.filter((s) => s.hero).length >= 4);
+});
+
+test('지휘관이 준 피해는 숫자로 띄울 수 있게 알려 주고, 병력이 준 피해는 알리지 않는다', () => {
+  const { g, h } = make('sera'), a = dummy(g, h.x + 80, h.y); g.fx.length = 0; S.command(g, 0, { type: 'attack', id: a.id }); let sum = 0; for (let i = 0; i < 90; i++) { S.step(g, 1 / 30); for (const f of g.fx) if (f.type === 'num') { assert.equal(f.id, a.id); assert.equal(f.team, 0); sum += f.v; } g.fx.length = 0; }
+  assert.ok(sum > 50, String(sum)); assert.ok(Math.abs(sum - (5000 - a.hp)) < 0.01, `${sum} ${5000 - a.hp}`);
+  h.x = 300; h.order = null; S.spawnUnit(g, 0, { id: 'x', hp: 500, dmg: 30, range: 200, atk: 0.5, spd: 0, armor: 'light', r: 10, cost: 60 }, a.x - 100, a.y); const was = a.hp; let n = 0; for (let i = 0; i < 60; i++) { S.step(g, 1 / 30); n += g.fx.filter((f) => f.type === 'num').length; g.fx.length = 0; } assert.ok(a.hp < was); assert.equal(n, 0);
 });

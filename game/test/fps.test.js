@@ -112,6 +112,15 @@ test('상점은 웨이브 사이에만 열리고 광석을 쓴다', () => {
   g.queue = ['crawler']; assert.equal(F.buy(g, 3), false);
 });
 
+test('거대 개체와 싸우는 동안에는 상점이 닫혀 폭격을 사서 연달아 퍼부을 수 없다', () => {
+  const g = quiet(); g.wave = 4; g.p.credits = 13000; g.p.ult = 0;
+  const e = F.spawnEnemy(g, 'boss', 0, -20); e.held = 1e9;
+  assert.equal(F.buy(g, 1), false); assert.equal(F.shopOpen(g), false);
+  g.enemies = []; assert.equal(F.buy(g, 1), true, '쓰러뜨린 뒤에는 열린다');
+  g.p.ult = 0; assert.equal(F.buy(g, 1), false, '폭격 충전은 웨이브마다 한 번'); assert.equal(g.p.credits, 12800);
+  g.wave = 5; assert.equal(F.buy(g, 1), true);
+});
+
 test('전선 가장자리에서 쏜 원거리 공격도 코어에 피해를 준다', () => {
   const g = quiet(); g.p.z = -40; g.p.x = -14; g.core.cool = 99;
   const e = F.spawnEnemy(g, 'spitter', 8.5, -1); e.lane = 8.5; e.cool = 0;

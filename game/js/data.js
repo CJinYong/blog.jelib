@@ -10,7 +10,7 @@
         { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커' },
         { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리' },
       ],
-      finisher: { id: 'juggernaut', name: '거신 전차', from: 300, cost: 520, cd: 50, hp: 2300, dmg: 92, range: 210, atk: 1.7, spd: 40, armor: 'heavy', r: 24, splash: 60, vsBuilding: 1.5, ward: 0.15, wardR: 190, desc: '결전 병기. 곁의 병사가 받는 피해 −15%' },
+      finisher: { id: 'juggernaut', name: '초중전차', from: 300, cost: 520, cd: 50, hp: 2300, dmg: 92, range: 210, atk: 1.7, spd: 40, armor: 'heavy', r: 24, splash: 60, vsBuilding: 1.5, ward: 0.15, wardR: 190, desc: '결전 병기. 곁의 병사가 받는 피해 −15%' },
       towers: [
         { id: 'gun', name: '기관포탑', cost: 160, hp: 700, dmg: 22, range: 210, atk: 0.45, desc: '빠른 단일 사격' },
         { id: 'mortar', name: '박격포탑', cost: 230, hp: 650, dmg: 55, range: 250, atk: 1.9, splash: 75, desc: '범위 포격' },
@@ -58,14 +58,14 @@
         { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 120, dmg: 25, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함' },
         { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성' },
       ],
-      finisher: { id: 'archon', name: '성광 집정체', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1110, dmg: 80, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
+      finisher: { id: 'avatar', name: '성광 화신', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1110, dmg: 80, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
       towers: [
         { id: 'prism', name: '분광탑', cost: 180, hp: 500, sh: 300, dmg: 40, range: 220, atk: 0.85, desc: '강한 단일 광선' },
         { id: 'nova', name: '파동탑', cost: 250, hp: 450, sh: 300, dmg: 40, range: 200, atk: 1.4, splash: 90, desc: '넓은 범위' },
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '집정관 네리스', hp: 780, sh: 210, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '섭정 네리스', hp: 780, sh: 210, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -84,10 +84,10 @@
         { key: 'Q', name: '견인 사슬', type: 'hook', cd: 10, dmg: 90, up: 17, range: 330, width: 24, stun: 0.7 },
         { key: 'W', name: '이동 포탑', type: 'sentry', cd: 16, range: 220, radius: 40, life: 14 },
         { key: 'E', name: '방벽 전개', type: 'shield', cd: 15, amount: 130, radius: 160 },
-        { key: 'R', name: '거신 장갑', type: 'mode', cd: 60, dur: 11, hp: 0.4, power: 0.5, splash: 70, minLv: 4 },
+        { key: 'R', name: '거인 장갑', type: 'mode', cd: 60, dur: 11, hp: 0.4, power: 0.5, splash: 70, minLv: 4 },
       ],
     },
-    veska: Object.assign(FACTIONS.spore.hero, { id: 'veska', faction: 'spore', short: '베스카', trait: '여왕: 스스로 상처를 낫게 합니다', role: '돌진과 무리', tip: '적진에 뛰어들어 싸우고 무리를 불러냅니다' }),
+    veska: Object.assign(FACTIONS.spore.hero, { id: 'veska', faction: 'spore', short: '베스카', trait: '모체의 피: 스스로 상처를 낫게 합니다', role: '돌진과 무리', tip: '적진에 뛰어들어 싸우고 무리를 불러냅니다' }),
     sirak: {
       id: 'sirak', faction: 'spore', name: '독술사 시라크', short: '시라크', role: '독과 은신', tip: '독으로 서서히 무너뜨리고, 흐려져 달아나거나 뒤를 칩니다', hp: 720, dmg: 44, range: 170, atk: 0.9, spd: 114, hpUp: 94, dmgUp: 6, trait: '맹독: 독으로 쓰러뜨려도 막타로 칩니다',
       skills: [
@@ -223,7 +223,7 @@
       ['수정 행렬', 'rift', 'crystal', 'normal', [], '성좌의 정예가 균열을 건너온다', [['lost', 1], ['lastHits', 35]]],
       ['불의 비', 'rift', 'iron', 'normal', ['meteor'], '하늘에서도 불이 쏟아진다. 표시된 곳을 피하라', [['deaths', 4], ['time', 780]]],
       ['유리 다리', 'rift', 'spore', 'normal', ['glass', 'gale'], '빠르고 부서지기 쉬운 전투. 한 번의 실수가 승부를 가른다', [['kills', 90], ['grade', 'S']]],
-      ['균열의 주인', 'rift', 'crystal', 'hard', [], '균열을 다스리는 집정관이 직접 나섰다', [['bosses', 1], ['time', 840]]],
+      ['균열의 주인', 'rift', 'crystal', 'hard', [], '균열을 다스리는 섭정이 직접 나섰다', [['bosses', 1], ['time', 840]]],
     ]],
     ['3장 성운의 심장', [
       ['전술의 밤', 'plain', 'crystal', 'normal', ['cards'], '쉴 새 없이 바뀌는 전술. 카드를 잘 엮어라', [['time', 720], ['lost', 1]]],

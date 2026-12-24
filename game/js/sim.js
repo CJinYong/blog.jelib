@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function (root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -223,6 +223,7 @@
       const k = hero || src.kind === 'dot' || src.kind === 'reflect' || src.type === 'sentry' ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
       g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
     }
+    if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
     const drink = hero ? (m.leech || 0) + (src.drain || 0) : 0;
     if (drink && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * drink);
     if (tgt.sh > 0) {
@@ -298,12 +299,12 @@
       if (side) {
         side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0)); side.buff = e.type;
         spawnColossus(g, team);
-        g.fx.push({ type: 'banner', t: 3.5, team, text: `${side.f.name} — ${GUARDIANS[e.type].name} 처치! ${GUARDIANS[e.type].power}을 얻었습니다` });
+        g.fx.push({ type: 'banner', t: 3.5, team, text: ko`${side.f.name} — ${GUARDIANS[e.type].name} 처치! ${GUARDIANS[e.type].power}을 얻었습니다` });
       }
     } else {
       if (e.kind === 'tower' && side) {
         side.gold += 300; side.stats.towers++;
-        g.fx.push({ type: 'banner', t: 3, team, text: side.f.name + '이(가) 방어탑을 파괴했습니다' });
+        g.fx.push({ type: 'banner', t: 3, team, text: ko`${side.f.name}이(가) 방어탑을 파괴했습니다` });
       }
       if (e.kind === 'turret') { if (side) side.gold += 60; g.slots[e.slot].ent = null; }
       if (e.kind === 'core' && !g.over) g.over = { winner: 1 - e.team, time: g.t };
@@ -609,7 +610,7 @@
   // n번째 물결에 오는 것: 네 가지가 돌아가고, 다섯 번째마다 결전 병기가 이끈다
   function hordePlan(g, n) {
     const f = g.sides[1].f, boss = n % HORDE.boss === 0, kind = HORDE.kinds[(n - 1 - Math.floor((n - 1) / HORDE.boss)) % HORDE.kinds.length], big = boss ? 1 + Math.floor(n / 15) : 0;
-    return { n, boss, big, mix: boss ? HORDE.kinds[3].mix : kind.mix, name: boss ? `${f.finisher.name}${big > 1 ? ` ${big}기` : ''}` : kind.name };
+    return { n, boss, big, mix: boss ? HORDE.kinds[3].mix : kind.mix, name: boss ? `${f.finisher.name}${big > 1 ? ko` ${big}기` : ''}` : kind.name };
   }
   function hordeWave(g) {
     const n = g.waveN, s = g.sides[1], plan = hordePlan(g, n), k = HORDE.power[g.difficulty] || 1, hp = (1 + 0.04 * (n - 1)) * Math.pow(1.03, n - 1) * Math.pow(k, 0.8), dmg = (1 + 0.035 * (n - 1)) * Math.pow(k, 0.4); // 난이도는 수보다 단단함으로: 수가 늘면 광석도 늘어 오히려 쉬워진다
@@ -805,7 +806,7 @@
       g.bossT -= dt;
       if (g.bossT <= 0) {
         const d = GUARDIANS[g.map.guardian]; add(g, { team: 2, kind: 'boss', type: d.id, x: g.map.pit.x, y: g.map.pit.y, hp: d.hp + g.t * 3, dmg: d.dmg + g.t / 15, range: d.range, atk: d.atk, spd: d.spd, armor: 'heavy', r: 38, castT: 3.5 });
-        g.fx.push({ type: 'banner', t: 3.5, team: 2, text: `${d.wake} 깨어났습니다 (전장 위쪽)` });
+        g.fx.push({ type: 'banner', t: 3.5, team: 2, text: ko`${d.wake} 깨어났습니다 (전장 위쪽)` });
       }
     }
 
@@ -821,7 +822,7 @@
     // 전장 붕괴: 건물이 점점 빨리 무너진다. 본진은 1 아래로는 저절로 내려가지 않는다
     const crumble = doomed(g) ? 0.002 + (g.t - COLLAPSE_T) * 0.00005 : 0;
     if (crumble) {
-      if (!g.collapse) { g.collapse = true; g.fx.push({ type: 'banner', t: 4, team: 2, text: '전장 붕괴! 모든 건물이 무너져 내립니다' }); }
+      if (!g.collapse) { g.collapse = true; g.fx.push({ type: 'banner', t: 4, team: 2, text: ko('전장 붕괴! 모든 건물이 무너져 내립니다') }); }
       for (const e of g.ents) if (isBuilding(e) && e.hp > 0) { e.hitT = 0; e.sh = 0; e.hp -= e.maxHp * crumble * (e.kind === 'turret' ? 2 : 1) * dt; if (e.kind === 'core') e.hp = Math.max(1, e.hp); else if (e.hp <= 0) kill(g, null, e); }
     }
 

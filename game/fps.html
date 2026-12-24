@@ -14,7 +14,7 @@ html,body{height:100%;overflow:hidden;background:#05070f;color:var(--ink);font-f
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;background:#1b2040cc;border:1px solid var(--line);border-radius:10px;cursor:pointer;padding:.4rem .8rem;touch-action:none}
 button:disabled{opacity:.5}
-#game,#overlay{position:fixed;inset:0;width:100vw;height:100vh;touch-action:none}
+#game,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #overlay{pointer-events:none}
 
 /* ---- 전투 화면: 크기 단위 --u 는 휴대폰에서 화면 짧은 쪽에 맞춰 상한을 둔다 ---- */
@@ -61,7 +61,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #slots{bottom:calc(10px + var(--sab));left:50%;transform:translateX(-50%);display:flex;gap:calc(.3*var(--u));width:max-content}
 .wp,.skill{width:var(--slot);height:calc(2.9*var(--u));padding:2px 0;font-size:min(calc(.72*var(--u)),calc(var(--slot)*.24));display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
 .wp i,.skill i{font-size:calc(.62*var(--u));font-style:normal;color:var(--mute)}
-.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.45}
+.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.62}
 .skill{border-color:var(--ally);font-weight:800}.skill.ready{background:#b8860bdd;border-color:var(--gold)}.skill.ready i{color:#fff}
 #shop{display:flex;gap:calc(.3*var(--u));font-size:calc(.74*var(--u))}
 body:not(.touch) #shop{position:fixed;left:50%;bottom:calc(3.7*var(--u) + 12px + var(--sab));transform:translateX(-50%)}
@@ -271,7 +271,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>

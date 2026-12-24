@@ -4,11 +4,14 @@
   let ac = null, master = null, sfx = null, bgm = null, room = null, dest = null;
   let muted = false, intensity = 0, volume = 1, musicVolume = 1, sfxVolume = 1, pitch = 1, gainMul = 1;
   const last = {};
+  let woke = 0;
+  // 멈춰 있으면 깨운다. 브라우저가 거절해도(조작 전, 통화 중) 다음 조작 때 다시 시도한다
+  function wake() { if (!ac || ac.state === 'running' || (root.document && root.document.hidden)) return; woke = Date.now(); const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
   function init() {
-    if (ac) { ac.resume(); return; }
+    if (ac) { wake(); return; }
     const C = root.AudioContext || root.webkitAudioContext;
     if (!C) return;
-    ac = new C();
+    ac = new C(); woke = Date.now();
     // 효과음·음악 → 전체 음량 → 압축기: 폭발이 겹쳐도 찢어지지 않는다
     const limit = ac.createDynamicsCompressor();
     limit.threshold.value = -14; limit.knee.value = 10; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.18;
@@ -22,6 +25,9 @@
     const wetBgm = ac.createGain(); wetBgm.gain.value = 0.5; bgm.connect(wetBgm); wetBgm.connect(room);
     dest = sfx; apply();
     setInterval(() => pump(), 100);
+    if (!root.document) return;
+    root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden) wake(); else { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } });
+    for (const t of ['pointerup', 'keydown']) root.addEventListener(t, wake);
   }
   function tone(freq, dur, type, vol, slide, delay) {
     if (!ac || muted) return;
@@ -60,7 +66,8 @@
   function play(name, opt) {
     if (!ac || muted) return;
     const now = Date.now();
-    if (now - (last[name] || 0) < 70) return;
+    if (ac.state !== 'running' && now - woke > 600) return; // 멈춘 동안 쌓였다가 한꺼번에 터지지 않게
+    if (Math.abs(now - (last[name] || 0)) < 70) return; // 시계가 뒤로 맞춰져도 소리가 끊기지 않게 차이의 크기만 본다
     last[name] = now;
     pitch = STEADY[name] ? 1 : 0.94 + Math.random() * 0.12;
     gainMul = (LEVEL[name] || 1) * (opt && opt.gain != null ? opt.gain : 1);
@@ -68,7 +75,11 @@
     voice(name);
     pitch = 1; gainMul = 1; dest = sfx;
   }
+  // 게임마다 제 소리를 더한다. make 는 { tone, noise, sweep } 으로 소리를 만들고, level 은 크기, steady 는 음을 흔들지 않는 선율 소리
+  const MORE = {};
+  function add(name, make, level, steady) { MORE[name] = make; LEVEL[name] = level || 1; if (steady) STEADY[name] = 1; else delete STEADY[name]; }
   function voice(name) {
+    if (MORE[name]) { MORE[name]({ tone, noise, sweep }); return; }
     if (name === 'step') noise(0.07, 0.07, 500);
     else if (name === 'land') { noise(0.16, 0.16, 700); tone(70, 0.14, 'sine', 0.12, 0.5); }
     else if (name === 'kill') { noise(0.12, 0.12, 1400); tone(150, 0.12, 'sine', 0.14, 0.35); tone(1319, 0.09, 'sine', 0.06, 0, 0.04); }
@@ -152,7 +163,7 @@
   }
   // 조금 앞서 예약해 화면이 버벅여도 박자가 흔들리지 않는다
   function pump(until) {
-    if (!ac || (ac.state === 'suspended' && until == null)) return;
+    if (!ac || (ac.state !== 'running' && until == null)) return;
     const end = until == null ? ac.currentTime + 0.35 : until;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < end) { if (!muted) musicStep(nextT); nextT += STEP; }
@@ -163,5 +174,5 @@
   function setSfxVolume(v) { sfxVolume = v; apply(); }
   function setMusicVolume(v) { musicVolume = v; apply(); }
   function setIntensity(v) { intensity = v; }
-  root.NF_AUDIO = { init, play, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
+  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
 })(window);

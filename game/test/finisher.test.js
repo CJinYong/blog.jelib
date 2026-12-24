@@ -12,7 +12,7 @@ test('5분이 지나야 뽑을 수 있고, 한 번에 하나만 거느린다', (
     g.sides[0].unitCd[f.id] = 0; assert.equal(buy(g), false, '살아 있는 동안은 더 못 뽑는다'); mine(g, f.id)[0].hp = 0; g.ents = g.ents.filter((e) => e.hp > 0); assert.equal(buy(g), true);
   }
 });
-test('거신 전차 곁의 병사는 피해를 덜 받고, 전차 자신은 그대로 받는다', () => {
+test('초중전차 곁의 병사는 피해를 덜 받고, 전차 자신은 그대로 받는다', () => {
   const g = make('iron', 'spore'); g.t = 301; g.sides[0].gold = 999; buy(g); const t = mine(g, 'juggernaut')[0]; t.x = 1500; t.y = 380; const foe = S.spawnUnit(g, 1, g.sides[1].f.units[0], 2000, 380), near = S.spawnUnit(g, 0, g.sides[0].f.units[0], 1560, 380), far = S.spawnUnit(g, 0, g.sides[0].f.units[0], 1000, 380);
   S.step(g, 1 / 30); const hit = (e) => { const had = e.hp; S.damage(g, foe, e, 50); return had - e.hp; };
   assert.ok(Math.abs(hit(near) - 42.5) < 0.01); assert.ok(Math.abs(hit(far) - 50) < 0.01); assert.ok(Math.abs(hit(t) - 50) < 0.01);
@@ -22,8 +22,8 @@ test('둥지 어미는 새끼를 낳되 끝없이 쌓이지 않고, 새끼는 �
   run(g, 9, () => { m.hp = m.maxHp; }); const kids = mine(g, 'fang'); assert.equal(kids.length, 2); assert.ok(kids[0].bounty <= 5);
   run(g, 80, () => { m.hp = m.maxHp; for (const e of mine(g, 'fang')) { e.x = 700; e.hp = e.maxHp; } }); assert.ok(mine(g, 'fang').length <= 8, '한 번에 여덟까지');
 });
-test('성광 집정체의 광선은 곁의 셋에게 더 튄다', () => {
-  const g = make('crystal', 'iron'); g.t = 301; g.sides[0].gold = 999; buy(g); const a = mine(g, 'archon')[0]; a.x = 1500; a.y = 380; a.spd = 0;
+test('성광 화신의 광선은 곁의 셋에게 더 튄다', () => {
+  const g = make('crystal', 'iron'); g.t = 301; g.sides[0].gold = 999; buy(g); const a = mine(g, 'avatar')[0]; a.x = 1500; a.y = 380; a.spd = 0;
   const foes = Array.from({ length: 6 }, (_, i) => { const e = S.spawnUnit(g, 1, g.sides[1].f.units[0], 1620 + i * 12, 380); e.spd = 0; e.dmg = 0; return e; }); run(g, 0.2);
   assert.equal(foes.filter((e) => e.hp < e.maxHp).length, 4, '맞은 하나와 튄 셋'); assert.ok(g.fx.some((f) => f.type === 'arc'));
 });

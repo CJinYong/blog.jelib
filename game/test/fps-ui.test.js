@@ -60,3 +60,10 @@ test('입력 처리: 정조준한 채 사격, 여러 손가락, 전화로 끊긴
   assert.match(src, /canvas\.addEventListener\('mousedown'/); assert.match(src, /window\.addEventListener\('mouseup'/);
   assert.match(src, /pointercancel', endTouch/); assert.match(src, /e\.pointerId === fireId/);
 });
+
+test('60Hz 화면에서는 한 번 그릴 때마다 꼭 한 걸음씩 나아가고, 다른 주사율에서도 시간이 어긋나지 않는다', () => {
+  // 브라우저는 화면 갱신 시각을 0.1ms(사파리는 1ms) 단위로 반올림해 준다
+  const run = (hz, round, sec) => { let acc = 0, last = 0, steps = 0; const uneven = []; for (let n = 1; n <= hz * sec; n++) { const now = Math.round(n * 1000 / hz / round) * round; acc += U.pace((now - last) / 1000); last = now; let k = 0; while (acc >= 1 / 60) { acc -= 1 / 60; k++; } steps += k; if (k !== 1) uneven.push(n); } return { steps, uneven: uneven.length }; };
+  for (const round of [0.005, 0.1, 1]) for (const hz of [60, 59.94]) assert.ok(run(hz, round, 30).uneven <= 1, `${hz}Hz ${round}ms: 고르지 않은 화면 ${run(hz, round, 30).uneven}번`);
+  for (const hz of [30, 75, 90, 120, 144, 165, 240]) { const r = run(hz, 0.1, 30); assert.ok(Math.abs(r.steps - 1800) <= 2, `${hz}Hz: 30초에 ${r.steps}걸음`); }
+});

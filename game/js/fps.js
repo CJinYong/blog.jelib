@@ -214,6 +214,7 @@
 
   }
 
+  const from = { x: 0, y: 0, z: 0 }; // 한 걸음 전의 내 자리
   function draw(dt, moving) {
     const p = g.p;
     shake = Math.max(0, shake - dt * 2.2);
@@ -221,7 +222,9 @@
     shock = Math.max(0, shock - dt * 3.5);
     pulseA = Math.max(0, pulseA - dt * 0.9);
     if (bloom) bloom.effect(calm ? 0 : shock * 0.07, hurtA > 0 ? S.colors().warn : pulseA > 0 ? pulseC : null, (hurtA > 0 ? hurtA : pulseA) * (calm ? 0.35 : 0.8));
-    camera.position.set(p.x + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : p.y + 1.7) + (Math.random() - 0.5) * sh, p.z);
+    // 규칙은 1초에 60번 나아간다. 더 자주 그리는 화면에서도 걸음이 끊겨 보이지 않게 앞 걸음과 이번 걸음 사이를 잇는다
+    const mid = !demo && Math.hypot(p.x - from.x, p.z - from.z) < 1 ? Math.max(0, 1 - acc * 60) : 0, back = (k) => p[k] + (from[k] - p[k]) * mid;
+    camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012);
     if (demo) titleCam();
     camera.updateMatrixWorld(); world.update(dt, g.stage, camera.position.z);
@@ -266,7 +269,8 @@
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
-      if (d < 45) [[e.burnT, '#ff8a2a'], [e.chillT, '#7fd8ff'], [e.mark, '#ffd24a']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillRect(s.x - bw / 2 + i * 7, s.y + 6, 5, 5); }); // 불, 냉기, 표식
+      // 불, 냉기, 표식. 색을 가리지 못해도 알 수 있게 모양을 달리한다
+      if (d < 45) { x.font = font(9); [[e.burnT, '#ff8a2a', '▲'], [e.chillT, '#7fd8ff', '◆'], [e.mark, '#ffd24a', '●']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillText(m[2], s.x - bw / 2 + 4 * ui + i * 10 * ui, s.y + 5 + 9 * ui); }); }
       if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? '정찰체' : F.ELITES[e.elite].name), s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
@@ -283,7 +287,7 @@
       x.strokeStyle = '#fff'; x.lineWidth = 2;
       x.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * spread, cy + dy * spread); x.lineTo(cx + dx * (spread + 7), cy + dy * (spread + 7)); } x.stroke();
       x.fillStyle = col.ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
-      if (hitA > 0) { x.strokeStyle = hitHead ? '#ffe45c' : '#ff6a7a'; x.globalAlpha = hitA; x.lineWidth = 3; x.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(cx + dx * 7, cy + dy * 7); x.lineTo(cx + dx * 15, cy + dy * 15); } x.stroke(); x.globalAlpha = 1; }
+      if (hitA > 0) { x.strokeStyle = hitHead ? '#ffe45c' : '#ff6a7a'; x.globalAlpha = hitA; x.lineWidth = 3; x.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(cx + dx * 7, cy + dy * 7); x.lineTo(cx + dx * (hitHead ? 21 : 14), cy + dy * (hitHead ? 21 : 14)); } x.stroke(); x.globalAlpha = 1; } // 머리는 표시가 더 길다
       if (p.reloadT > 0) { x.fillStyle = '#ffd24a'; x.font = font(14, 700); x.fillText('재장전 중', cx, cy + 28 + 14 * ui); }
     }
     hitA = Math.max(0, hitA - dt * 5);
@@ -489,7 +493,7 @@
   function onTarget() {
     const p = g.p, d = F.aimDir(p.yaw, p.pitch), ox = p.x, oy = p.y + 1.7, oz = p.z;
     const near = (x, y, z, r, max) => { const t = (x - ox) * d.x + (y - oy) * d.y + (z - oz) * d.z; return t > 0 && t < max && Math.hypot(x - ox - d.x * t, y - oy - d.y * t, z - oz - d.z * t) < r; };
-    const max = F.arm(g, p.weapon).range || 60;
+    const max = Math.min(F.arm(g, p.weapon).range || 60, F.wallDist(g, { x: ox, y: oy, z: oz }, d)); // 바위에 가린 적에게는 쏘지 않는다
     return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 
@@ -603,7 +607,7 @@
   let shown = null; // 결과를 이미 보여 준 판
   function goEndless() {
     if (!live() || !F.goEndless(g)) return;
-    shown = null; ui.show(null); release(); lock();
+    shown = null; HUD.notice.clear(); ui.show(null); release(); lock();
   }
 
   function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
@@ -617,11 +621,11 @@
     time += dt;
     if (demo) demoStep(dt * 0.7);
     if (running) {
-      acc += dt;
-      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
+      acc += U.pace(dt);
+      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; from.x = g.p.x; from.y = g.p.y; from.z = g.p.z; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
       // 느린 기기는 자동으로 화질을 낮춘다
       if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
-    } else acc = 0;
+    } else acc = Math.min(acc, 1 / 60);
     if (running) { announce(dt); cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
     events();
     camera.fov += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - camera.fov) * Math.min(1, dt * 12);
@@ -647,11 +651,13 @@
   function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); coreLight.visible = boomLight.visible = high; for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
 
   /* ---------------- 메뉴 연결 ---------------- */
+  let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
       start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
-      map: () => title(),
+      // 전장을 새로 만드는 동안 화면이 멈추므로 먼저 알리고 시작한다. 이미 보이는 전장을 다시 고르면 할 일이 없다
+      map() { clearTimeout(mapT); if (g.mapKey === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { if (demo) title(); }, 60); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
