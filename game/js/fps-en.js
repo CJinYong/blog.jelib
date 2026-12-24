@@ -657,7 +657,7 @@
     '작전 열둘을 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다': 'All twelve operations are complete. The remaining stars and Endless await',
     // 작전 지도: 전투 화면
     '수레 전진 중': 'Cart moving',
-    '적이 수레를 막고 있습니다': 'Enemies are blocking the cart',
+    '적이 수레를 막고 있습니다': 'Enemies block the cart',
     '수레 곁으로 가세요': 'Get back to the cart',
     '{0}초 뒤 출발': 'Leaving in {0}s',
     '방어탑 {0}/{1}': 'Tower {0}/{1}',

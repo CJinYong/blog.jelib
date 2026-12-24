@@ -50,6 +50,7 @@
     function opLine(g) {
       const o = g.op, slim = slimClock(g), left = g.enemies.length + g.queue.length, foes = ko`남은 적 ${left}`, ph = o.def.phases[o.n], first = !g.wave && !g.tower.open, count = o.total ? ko`웨이브 ${Math.max(1, g.wave)}/${o.total}` : ko`방어탑 ${o.n + 1}/${o.def.phases.length}`;
       if (o.cart) return `${count} · ${o.cart.state === 'rest' ? ko`${Math.max(0, Math.ceil(o.rest))}초 뒤 출발` : CART[o.cart.state] || foes}`;
+      if (ph.tower && o.calling && !slim) return ko`부른 무리를 모두 잡으세요 · ${foes}`; // 세로 휴대폰에서 앞에 웨이브까지 적으면 남은 수가 일시정지 단추 뒤로 숨는다
       if (ph.tower) return `${slim ? ko`남은 시간 ${mmss(o.clock)}` : count} · ${o.calling ? ko`부른 무리를 모두 잡으세요 · ${foes}` : g.tower.hive ? ko('적 둥지를 부수세요') : ko('방어탑을 부수세요')}`;
       if (first) return g.hold ? ko('첫 웨이브 대기 중') : ko`첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
       return `${count} · ${o.k < ph.hold.length && !g.queue.length && g.enemies.length <= 2 ? (g.hold ? ko('보급 시간') : ko`다음까지 ${Math.max(0, Math.ceil(g.waveT))}초`) : foes}`;

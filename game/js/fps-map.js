@@ -67,7 +67,7 @@
   /* ctx: { $, F, A, prof() 저장, got() 달성한 업적, edit(fn), num, line, clock, go(화면), looks() 겉모습이 바뀜 } */
   function create(ctx) {
     const { $, F, A, line } = ctx, d = root.document, state = { op: 'f1', seen: false, tale: [], at: 0, then: null }, now = () => OPS.progress(ctx.prof().ops, ctx.got());
-    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all); };
+    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all); };
     const count = (n) => ko`별 ${n}/${OPS.OPS.length * 3}`;
 
     /* 첫 화면: 가장 큰 단추는 언제나 다음에 할 작전이다. 아직 아무것도 해 보지 않았으면 나머지는 접어 둔다 */
