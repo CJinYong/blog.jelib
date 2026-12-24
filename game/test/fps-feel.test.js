@@ -54,3 +54,11 @@ test('무기와 손동작의 소리는 모두 실제로 소리를 만들고, 음
   for (const k in SH.VOICES) { made.length = 0; SH.VOICES[k][0](kit); assert.ok(made.length, k); } for (const k of SH.ALWAYS) assert.ok(k, k);
   const pick = (key) => { const old = SH.state.key; SH.state.key = () => key; made.length = 0; SH.VOICES.level[0](kit); SH.state.key = old; return made[0]; }; assert.ok(Math.abs(pick(9) / pick(2) - Math.pow(2, 7 / 12)) < 1e-6);
 });
+
+test('경고와 처치 소리에는 낮은 소리를 못 내는 휴대폰에서도 들리는 높이가 들어 있다', () => {
+  const V = require('../js/fps-shots.js').VOICES;
+  for (const name of ['lowhp', 'hurt', 'empty', 'rack', 'rackheavy', 'downhead', 'downlast', 'downend', 'level', 'banner', 'rifle', 'shotgun', 'rail', 'rocket', 'arc', 'anchor']) {
+    let best = 0; V[name][0]({ tone: (f, d, w, v) => { if (f >= 400) best = Math.max(best, v); }, noise: (d, v, f) => { if (!f || f >= 600) best = Math.max(best, v); }, sweep: (d, v, a, b) => { if (Math.max(a, b) >= 600) best = Math.max(best, v); } });
+    assert.ok(best * (V[name][1] || 1) >= 0.07, `${name} ${best}`);
+  }
+});
