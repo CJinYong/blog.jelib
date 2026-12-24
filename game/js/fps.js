@@ -31,7 +31,7 @@
   const lin = (hex) => new T.Color(hex).convertSRGBToLinear(), tint = (color, hex) => color.set(hex).convertSRGBToLinear();
   // 전장(바닥·하늘·장식·조명)은 fps-world.js 가 만들고, 같은 전장이면 그대로 다시 쓴다
   const applyMap = () => world.setMap(g);
-  let bloom = null, muzzleLight, boomLight, guns = null, muzzle, flashLight;
+  let bloom = null, muzzleLight, boomLight, coreLight, guns = null, muzzle, flashLight;
   let fx = null, battle = null; // 불꽃·연기(fps-fx.js)와 전투 장면(fps-battle.js)
 
   /* ---------------- 장면 ---------------- */
@@ -55,7 +55,7 @@
     sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
-    const coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
+    coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
     muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
@@ -107,7 +107,7 @@
   const viewAngle = () => S.get('fov') + (window.innerWidth < window.innerHeight ? 17 : 0);
   function resize() {
     if (!renderer) return;
-    const w = window.innerWidth, h = window.innerHeight, dpr = high ? Math.min(2, window.devicePixelRatio || 1) : 0.85;
+    const w = window.innerWidth, h = window.innerHeight, dpr = high ? Math.min(touch && S.get('quality') !== 'high' ? 1.5 : 2, window.devicePixelRatio || 1) : 0.85; // 휴대폰의 자동 화질은 점 수를 줄여 속도를 지킨다
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     $('overlay').width = w * dpr; $('overlay').height = h * dpr;
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -639,7 +639,7 @@
   let fpsN = 0, fpsT = 0;
   function countFps(raw) { fpsN++; fpsT += raw; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; } }
 
-  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
+  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); coreLight.visible = boomLight.visible = high; for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
 
   /* ---------------- 메뉴 연결 ---------------- */
   const ui = U.create({
@@ -666,7 +666,7 @@
     if (k === 'master') A.setVolume(v.master);
     else if (k === 'music') A.setMusicVolume(v.music);
     else if (k === 'sfx') A.setSfxVolume(v.sfx);
-    else if (k === 'quality') { if (renderer && ok3d && high !== (v.quality !== 'low')) toggleQuality(); slow = 0; }
+    else if (k === 'quality') { if (renderer && ok3d) { if (high !== (v.quality !== 'low')) toggleQuality(); else resize(); } slow = 0; }
     else if (k === 'showFps') $('fps').hidden = !v.showFps;
     else if (k === 'uiScale') document.documentElement.style.setProperty('--ui', v.uiScale);
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
@@ -697,7 +697,7 @@
     }
     if (S.get('quality') === 'low' && high) toggleQuality();
     L.step(0.88, '병력을 배치하는 중'); await rest();
-    title(); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
+    title(); window.NF_FPS_MODELS.warm(renderer, scene, camera); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
     L.step(1, '준비 끝'); L.done(); booted = true;
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');

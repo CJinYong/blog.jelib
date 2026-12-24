@@ -35,7 +35,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend'], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide'], 1);
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
     return p;
   }
@@ -125,12 +125,13 @@
       eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
+  function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
   // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
   function advice(r) {
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
     if (r.deaths >= 3) return `지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
     if (!r.eco && min > 3) return '채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.';
-    if (r.foeBosses > r.bosses) return '적이 고대 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.';
+    if (r.foeBosses > r.bosses) return '적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.';
     if (r.lastHits < min * 4) return `막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
     if (map.fire && !r.wells) return '화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.';
     if (map.wells.length && !r.wells) return '광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.';
@@ -167,6 +168,6 @@
     return { joined, lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
-  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice };
+  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -11,21 +11,21 @@
   /* 전장 분위기: 하늘·조명·지면 색 */
   const THEMES = {
     plain: {
-      fog: '#0b0d1e', sky: '#1a2450', horizon: '#7a5fc0', under: '#1a1626', key: '#ffe9c8', rim: '#5fd8ff',
+      altar: ['#3f3b50', '#ffb84a'], fog: '#0b0d1e', sky: '#1a2450', horizon: '#7a5fc0', under: '#1a1626', key: '#ffe9c8', rim: '#5fd8ff',
       sun: '#ffdcb0', sunPower: 2.5, hemiTop: '#8fb0ff', hemiLow: '#2c2140', hemiPower: 0.4, exposure: 1.08,
       rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954',
       crystal: '#3f5cf0', crystalGlow: '#2a48ff', grass: ['#06302c', '#2fc9a0'], nebula: ['#0a0c20', '#3a2470', '#0f4a6a'], planet: ['#2b1c52', '#8a63b8', '#e0a878'],
       grade: { contrast: 0.2, sat: 1.1, shade: '#dfe4ff', light: '#fff8ee' },
     },
     rift: {
-      fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
+      altar: ['#473a3e', '#ff6a1a'], fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
       sun: '#ffe0c0', sunPower: 2.2, hemiTop: '#c9a6b4', hemiLow: '#481a10', hemiPower: 0.42, exposure: 1.06,
       rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', veins: '#ff5a1a',
       crystal: '#4a2a9a', crystalGlow: '#6a34ff', grass: ['#1d0c2e', '#b45af0'], nebula: ['#14060c', '#5c1c1c', '#5a2c10'], planet: ['#3a1410', '#a8481e', '#ffb468'],
       grade: { contrast: 0.22, sat: 1.08, shade: '#ffe2d8', light: '#fff2e0' }, weather: { n: 240, color: '#ff9a5a', size: 5, fall: 0.05, wind: 34, alpha: 0.55, add: true },
     },
     frost: {
-      fog: '#1c2a42', sky: '#2c4a78', horizon: '#9fc4ea', under: '#2a3854', key: '#fff1de', rim: '#a8c8ff',
+      altar: ['#2f4364', '#8fe4ff'], fog: '#1c2a42', sky: '#2c4a78', horizon: '#9fc4ea', under: '#2a3854', key: '#fff1de', rim: '#a8c8ff',
       sun: '#ffe6c8', sunPower: 2.3, hemiTop: '#8fb4f0', hemiLow: '#2c3a60', hemiPower: 0.34, exposure: 1.0,
       rock: ['#1c2740', '#4a5d80', '#8d9fbd'], lane: '#53617c', laneDark: '#28334a', prop: '#4a5a78', snow: '#94a4bf', ice: '#246a8c',
       crystal: '#8f9ff0', crystalGlow: '#3a4ad0', grass: ['#16384a', '#c9f0ff'], nebula: ['#0c1424', '#1f4a78', '#2f6a72'], planet: ['#24405e', '#7fa8c8', '#eef6ff'],
@@ -316,11 +316,17 @@
     const pod = new T.MeshBasicMaterial({ color: C(theme.grass[1]).multiplyScalar(1.5), toneMapped: false });
     instanced(new T.IcosahedronGeometry(1.7, 0), pod, 14 * bushes.length, (d, i) => { const b = bushes[Math.floor(i / 14)], a = r() * TAU, k = b.r * Math.sqrt(r()) * 0.9; d.position.set(X(b.x) + Math.cos(a) * k, 22 + r() * 16, Z(b.y) + Math.sin(a) * k); }, { cast: false });
 
-    /* 고대 수호자의 제단 */
-    const stone = std({ color: C('#6b5a48'), roughness: 0.85, metalness: 0.1, flatShading: true }), gold = new T.MeshBasicMaterial({ color: C('#ffb84a'), toneMapped: false });
-    [[128, 1.4], [96, 2.6], [62, 3.8]].forEach(([rad, y], i) => { const m = add(new T.CylinderGeometry(rad - 3, rad, 3, 40), stone); m.position.set(pit.x, y - 1.4, pit.z); m.scale.z = 0.62; const e = add(new T.TorusGeometry(rad - 5, 0.9, 4, 64), gold, false, false); e.rotation.x = Math.PI / 2; e.position.set(pit.x, y + 0.4, pit.z); e.scale.y = 0.62; });
-    const pillar = new T.CylinderGeometry(6, 9, 1, 5); pillar.translate(0, 0.5, 0);
-    instanced(pillar, stone, 9, (d, i) => { const a = Math.PI + (i + 0.5) / 9 * Math.PI, broken = i % 3 === 1; d.position.set(pit.x + Math.cos(a) * 146, 0, pit.z + Math.sin(a) * 92); d.scale.set(1, broken ? 24 : 62 + (i % 2) * 14, 1); d.rotation.set((r() - 0.5) * 0.16, r() * 3, (r() - 0.5) * 0.16); });
+    /* 수호자의 제단: 조각난 돌판 세 단, 빛나는 홈, 둘러선 기둥 */
+    const [slabCol, runeCol] = theme.altar, slab = std({ color: C(slabCol), roughness: 0.8, metalness: 0.12, flatShading: true }), rune = new T.MeshBasicMaterial({ color: C(runeCol), toneMapped: false }), altar = new T.Group(); altar.position.set(pit.x, 0, pit.z); altar.scale.z = 0.62; group.add(altar);
+    const wedge = (r0, r1, n, h) => { const q = new T.Shape(), a = Math.PI / n - 0.012, m = 5; for (let k = 0; k <= m; k++) q.lineTo(Math.cos(-a + 2 * a * k / m) * r1, Math.sin(-a + 2 * a * k / m) * r1); for (let k = m; k >= 0; k--) q.lineTo(Math.cos(-a + 2 * a * k / m) * r0, Math.sin(-a + 2 * a * k / m) * r0); const g = new T.ExtrudeGeometry(q, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; };
+    for (const [r0, r1, n, y] of [[97, 128, 20, 0], [63, 95, 14, 2], [30, 61, 9, 3.6], [2, 28, 5, 4.6]]) altar.add(instanced(wedge(r0, r1, n, 3), slab, n, (d, i, c) => { d.position.set(0, y - 1.4 - r() * 1.3, 0); d.rotation.set(0, i / n * TAU, 0); d.scale.set(1, 1, 1); c.setScalar(0.72 + r() * 0.55); }, { tint: true }));
+    for (const [rad, y, w] of [[96, 2.2, 1.5], [62, 4.2, 1.5], [29, 5.8, 1.2]]) { const m = new T.Mesh(new T.RingGeometry(rad - w, rad + w, 64), rune); m.rotation.x = -Math.PI / 2; m.position.y = y; altar.add(m); }
+    const nick = new T.PlaneGeometry(1, 1); nick.rotateX(-Math.PI / 2);
+    altar.add(instanced(nick, rune, 24, (d, i) => { const out = i % 2, a = (i + 0.5) / 24 * TAU, k = out ? 112 : 78; d.position.set(Math.cos(a) * k, out ? 1.9 : 3.8, Math.sin(a) * k); d.rotation.set(0, -a, 0); d.scale.set(out ? 15 : 11, 1, out ? 1.7 : 1.3); }, { cast: false }));
+    const pillar = new T.CylinderGeometry(5.5, 9, 1, 5), post = (i) => { const a = Math.PI + (i + 0.5) / 9 * Math.PI; return [Math.cos(a) * 146, Math.sin(a) * 148, i % 3 === 1 ? 24 : 58 + (i % 2) * 16]; }; pillar.translate(0, 0.5, 0);
+    altar.add(instanced(pillar, slab, 9, (d, i, c) => { const [x, z, h] = post(i); d.position.set(x, 0, z); d.scale.set(1, h, 1); d.rotation.set(0, i * 1.3, 0); c.setScalar(0.8 + r() * 0.4); }, { tint: true }));
+    altar.add(instanced(new T.CylinderGeometry(9.5, 7.5, 7, 5), slab, 6, (d, i, c) => { const [x, z, h] = post([0, 2, 3, 5, 6, 8][i]); d.position.set(x, h + 2, z); d.rotation.set(0, i, 0); d.scale.set(1, 1, 1); c.setScalar(1.1); }, { tint: true }));
+    altar.add(instanced(new T.OctahedronGeometry(4.5, 0), rune, 6, (d, i) => { const [x, z, h] = post([0, 2, 3, 5, 6, 8][i]); d.position.set(x, h + 14, z); d.rotation.set(0, i, 0); d.scale.set(1, 1.9, 1.6); }, { cast: false }));
 
     /* 본진 바닥 문양 */
     for (const [x, col] of [[X(S.BASE_X[0]), teams[0]], [X(S.BASE_X[1]), teams[1]]]) {

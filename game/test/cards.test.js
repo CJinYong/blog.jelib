@@ -65,7 +65,7 @@ test('경제 카드: 즉시 광석, 이자, 막타 보상', () => {
 
 test('건설 카드: 비용이 줄고, 전설 카드는 2단계로 짓는다', () => {
   const g = make(), s = g.sides[0], def = s.f.towers[0]; s.gold = 5000;
-  give(g, 0, 'kit'); assert.ok(S.towerCost(s, def) < def.cost);
+  give(g, 0, 'kit'); s.gold = 5000; assert.ok(S.towerCost(s, def) < def.cost);
   S.command(g, 0, { type: 'build', slot: 0, i: 0 }); assert.equal(s.gold, 5000 - S.towerCost(s, def)); assert.ok(g.slots[0].ent.maxHp > def.hp * 1.08);
   give(g, 0, 'fortress'); assert.equal(g.slots[0].ent.lv, 2);
   S.command(g, 0, { type: 'build', slot: 1, i: 0 }); assert.equal(g.slots[1].ent.lv, 2);

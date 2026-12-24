@@ -40,13 +40,14 @@
     const N = 1800, L = 160, u = { time: { value: 0 }, tM: { value: K.noise }, lit: { value: new T.Color(0.6, 0.6, 0.65) } };
     const mat = new T.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
     const pool = quads(N), live = quads(L), mk = (q, order) => { const m = new T.Mesh(q.g, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return m; };
-    mk(pool, 5); mk(live, 6); for (let i = 0; i < N; i++) pool.A[0].array[i * 4 + 3] = -99; live.g.instanceCount = 0;
+    const poolMesh = mk(pool, 5), liveMesh = mk(live, 6); for (let i = 0; i < N; i++) pool.A[0].array[i * 4 + 3] = -99; live.g.instanceCount = 0;
+    let last = 0, used = 0; // 살아 있는 조각이 없으면 그리지 않고 앞에서부터 다시 채운다
     let next = 0, from = N, to = -1, wrapped = false, time = 1, count = 0;
     const c = new T.Color(), hex = new Map(), tone = (v) => { if (v && v.isColor) return v; if (!hex.has(v)) hex.set(v, new T.Color(v)); return hex.get(v); };
     const write = (A, i, x, y, z, b, vx, vy, vz, life, col, size, kind, grav, drag) => { const o = i * 4; let a = A[0].array; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = b; a = A[1].array; a[o] = vx; a[o + 1] = vy; a[o + 2] = vz; a[o + 3] = life; a = A[2].array; a[o] = col.r; a[o + 1] = col.g; a[o + 2] = col.b; a[o + 3] = size; a = A[3].array; a[o] = kind; a[o + 1] = grav; a[o + 2] = drag; a[o + 3] = Math.random(); };
     // 조각 하나. o: { v 속도, life, size, grav, drag, delay }
     function one(kind, x, y, z, color, o) {
-      const i = next; next++; if (next >= N) { next = 0; wrapped = true; } from = Math.min(from, i); to = Math.max(to, i); const v = o.v || [0, 0, 0];
+      const i = next; next++; if (next >= N) { next = 0; wrapped = true; } from = Math.min(from, i); to = Math.max(to, i); used = Math.max(used, i + 1); last = Math.max(last, time + (o.delay || 0) + (o.life || 1)); const v = o.v || [0, 0, 0];
       write(pool.A, i, x, y, z, time + (o.delay || 0), v[0], v[1], v[2], o.life || 1, tone(color), o.size || 0.1, KIND[kind], o.grav || 0, o.drag || 0);
     }
     // n 개를 둥글게(또는 dir 쪽 원뿔로) 뿌린다. o: { speed, life, size, grav, drag, dir, cone, up, jitter }
@@ -87,11 +88,12 @@
       update(dt) {
         moveShards(dt); u.time.value = time;
         if (to >= 0) { for (const a of pool.A) { if (wrapped) { a.updateRange.offset = 0; a.updateRange.count = -1; } else { a.updateRange.offset = from * 4; a.updateRange.count = (to - from + 1) * 4; } a.needsUpdate = true; } from = N; to = -1; wrapped = false; }
-        live.g.instanceCount = count; for (const a of live.A) { a.updateRange.offset = 0; a.updateRange.count = Math.max(4, count * 4); a.needsUpdate = true; }
+        poolMesh.visible = time < last; pool.g.instanceCount = used; if (time >= last) next = used = 0;
+        liveMesh.visible = count > 0; live.g.instanceCount = count; for (const a of live.A) { a.updateRange.offset = 0; a.updateRange.count = Math.max(4, count * 4); a.needsUpdate = true; }
         time += dt;
       },
       // 새 판: 남은 조각을 모두 지운다
-      clear() { const a = pool.A[0].array; for (let i = 0; i < N; i++) a[i * 4 + 3] = -99; from = 0; to = N - 1; wrapped = true; for (const p of D) p.life = 0; },
+      clear() { const a = pool.A[0].array; for (let i = 0; i < N; i++) a[i * 4 + 3] = -99; from = 0; to = N - 1; wrapped = true; last = next = used = 0; for (const p of D) p.life = 0; },
     };
     return api;
   }

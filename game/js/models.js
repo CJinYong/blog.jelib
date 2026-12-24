@@ -69,6 +69,17 @@
     return g;
   }
 
+  // 갈라진 껍질: 둥근 겉면을 조각내어 틈을 벌린다. 안에 빛나는 덩어리를 넣으면 용암처럼 보인다
+  function crust(r, gap, thick, seed) {
+    const src = new T.IcosahedronGeometry(1, 1).attributes.position, p = [];
+    for (let i = 0; i < src.count; i += 3) {
+      const v = [0, 1, 2].map((k) => new T.Vector3().fromBufferAttribute(src, i + k)), c = v[0].clone().add(v[1]).add(v[2]).multiplyScalar(1 / 3), lift = 1 + 0.07 * Math.sin(i * 2.7 + seed), top = v.map((q) => q.clone().lerp(c, gap + 0.05).multiplyScalar(r * lift)), low = v.map((q) => q.clone().lerp(c, gap).multiplyScalar(r * (lift - thick)));
+      const tri = (a, b, d) => p.push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z); tri(top[0], top[1], top[2]);
+      for (let k = 0; k < 3; k++) { const n = (k + 1) % 3; tri(low[k], low[n], top[n]); tri(low[k], top[n], top[k]); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+  }
+
   const G = {
     box: (w, h, d) => new T.BoxGeometry(w, h, d),
     cyl: (a, b, h, n) => new T.CylinderGeometry(a, b, h, n || 8),
@@ -143,7 +154,7 @@
 
     if (key === 'iron') ironUnit(); else if (key === 'spore') sporeUnit(); else crystalUnit();
     root3.add(body);
-    const size = { drone: 0.95, drone2: 0.85, rifle: 1.1, fang: 0.95, spitter: 1.1, lancer: 1.1, orb: 1.05, bulwark: 1.35, cannon: 1.35, ram: 1.45, resonator: 1.5, colossus: 2.4 }[type] || 1;
+    const size = { drone: 0.95, drone2: 0.85, rifle: 1.1, fang: 0.95, spitter: 1.1, lancer: 1.1, orb: 1.05, bulwark: 1.35, cannon: 1.35, ram: 1.45, resonator: 1.5, juggernaut: 1.7, broodmother: 1.75, archon: 1.75, colossus: 2.4 }[type] || 1;
     root3.scale.setScalar(hero ? 1.75 : size * 1.15);
     return u;
 
@@ -185,6 +196,14 @@
         arms(() => [P(cbox(14, 8, 11.6, { kx: 0.74, kz: 0.8 }), color, 'paint', [-1, 3.2, 0]), P(cbox(3, 6.4, 9), lite, 'paint', [5.4, 2.6, 0], [0, 0, 0.24]), P(limb([4, 3.6, 0], [17, 6.6, 0], 2.7, 2.3, 12), GUN, 'metal'), P(limb([16, 6.4, 0], [28, 9.2, 0], 1.8, 1.7, 12), METAL, 'metal'), P(cbox(4, 4.4, 4.8), GUN, 'metal', [28.4, 9.3, 0], [0, 0, 0.23]),
           L(new T.TorusGeometry(2.8, 0.6, 6, 18), AMBER, [16.4, 6.5, 0], [0, PI / 2, 0.23]), ...both((s) => [P(limb([-2, 2, s * 6], [9, 4.6, s * 4], 0.9), METAL, 'metal')]), P(new T.CylinderGeometry(3.4, 3.4, 9, 12), DARK, 'dark', [-8.4, 3.4, 0], [PI / 2, 0, 0]), P(limb([-6, 6, 3.4], [-8, 15, 3.6], 0.3, 0.15), METAL, 'metal')], [-1, 13, 0]);
         u.muzzle = [31, 23, 0];
+      } else if (type === 'juggernaut') { // 거신 전차: 네 개의 궤도 위에 쌍포와 지휘탑
+        u.gait = 'tracks'; u.heavy = true;
+        part(':hull', () => [...both((s) => [1, -1].flatMap((f) => [P(cbox(17, 7.4, 7.4, { kx: 0.86, c: 1.6 }), DARK, 'rubber', [f * 11, 4, s * 11.4]), P(cbox(18, 2, 8.6, { c: 0.8 }), color, 'paint', [f * 11, 8.4, s * 11.4]), P(cbox(7, 3, 9, { kx: 0.7 }), lite, 'paint', [f * 19, 7.6, s * 11.4], [0, 0, f * -0.5]), ...[-5, 0, 5].map((x) => P(new T.CylinderGeometry(2.9, 2.9, 1, 12), METAL, 'metal', [f * 11 + x, 3.7, s * 15.3], [PI / 2, 0, 0])), L(cbox(8, 0.8, 0.5), teamCol, [f * 11, 8.6, s * 15.8])])),
+          P(cbox(38, 7, 17, { kx: 0.88, kz: 0.9 }), deep, 'paint', [0, 10, 0]), P(cbox(9, 5, 15, { kx: 0.6 }), color, 'paint', [18, 11, 0], [0, 0, -0.35]), P(cbox(10, 6, 14), GUN, 'metal', [-17, 13, 0]), ...both((s) => [L(cbox(0.8, 1.6, 3), '#fff0c0', [22, 9.6, s * 5]), P(limb([-19, 13, s * 5], [-23, 21, s * 5.4], 1.5, 1.2), METAL, 'metal'), L(new T.CylinderGeometry(1, 1, 0.6, 10), AMBER, [-23.2, 21.4, s * 5.4])]), P(new T.CylinderGeometry(9.4, 10.4, 2.6, 18), GUN, 'metal', [0, 14.4, 0]), ring(9.8, 0.5, teamCol, [0, 15.6, 0])]);
+        arms(() => [P(cbox(21, 9, 17, { kx: 0.76, kz: 0.78, c: 1.8 }), color, 'paint', [-1, 4, 0]), P(cbox(5, 8, 14, { kz: 0.8 }), lite, 'paint', [8.6, 3.4, 0], [0, 0, 0.26]), ...both((s) => [P(limb([7, 3.6, s * 4.2], [24, 5.6, s * 4.2], 2.5, 2.1, 12), GUN, 'metal'), P(limb([23, 5.5, s * 4.2], [36, 7.2, s * 4.2], 1.7, 1.6, 12), METAL, 'metal'), P(cbox(4.4, 4.2, 4.6), GUN, 'metal', [36.6, 7.2, s * 4.2], [0, 0, 0.12]), L(new T.TorusGeometry(2.6, 0.55, 6, 18), AMBER, [23, 5.6, s * 4.2], [0, PI / 2, 0.12]), P(cbox(9, 5, 4, { kz: 0.8 }), deep, 'paint', [-3, 3.6, s * 9.6]), ...[0, 1, 2].map((i) => P(new T.CylinderGeometry(1, 1, 5, 8), DARK, 'dark', [-0.2 - i * 2.7, 6.4, s * 9.8], [0, 0, -0.5]))]),
+          P(cbox(9, 5, 8, { kx: 0.8, kz: 0.8 }), GUN, 'metal', [-4, 10.6, 0]), L(cbox(0.8, 1.6, 5.4), teamCol, [0.4, 11, 0]), P(limb([-6, 12, 0], [-6, 23, 0], 0.7, 0.4), METAL, 'metal'), L(G.ball(1.4, 1), teamCol, [-6, 23.6, 0]), P(limb([-9, 7, -5], [-11, 20, -5.4], 0.35, 0.15), METAL, 'metal')], [0, 15.6, 0]);
+        const dish = part(':dish', () => [ring(6.2, 0.55, teamCol, [0, 0, 0]), ...around(3, (a) => [P(limb([0, 0, 0], [Math.cos(a) * 6, 0, Math.sin(a) * 6], 0.4), METAL, 'metal')])], [-6, 35.4, 0]); u.spinners.push([dish, 'y', 1.4]);
+        u.muzzle = [39, 23, 4.2];
       } else if (type === 'bulwark') { // 큰 방패와 충격봉
         twoLegs(10.5, 4.4, 1.12, deep); u.attack = 'melee';
         part(':torso', () => [...torso(10.5, 1.08, true), ...helmet(26, 0.98)]);
@@ -248,6 +267,12 @@
         part(':bug', () => [P(blob(6.4, 0.05, 1), color, 'shell', [1, 11.6, 0], null, [1.3, 0.85, 1]), P(blob(4, 0.04, 6), color, 'shell', [9.4, 12, 0]), ...eyes(12.4, 13.6, 2, 0.9), ...both((s) => [P(limb([12, 10.6, s * 2], [16, 8.4, s * 1], 0.9, 0.1), BONE, 'bone')]), ...[0, 1, 2].map((i) => P(limb([4 - i * 4, 16.4, 0], [1 - i * 4.4, 21, 0], 1.1, 0.1), BONE, 'bone')), L(G.ball(1.3, 0), teamCol, [6, 16.6, 0])]);
         arms(() => [P(limb([0, -2, 0], [-2, 6, 0], 3.4, 4), FLESH, 'flesh'), P(blob(6.4, 0.07, 3), color, 'shell', [-1.4, 9, 0], null, [1.05, 0.9, 1]), L(G.ball(4.4, 1), '#c8f531', [-3.6, 11.4, 0]), P(limb([3, 9.6, 0], [10.4, 11.4, 0], 2.6, 1.5), FLESH, 'flesh'), L(new T.CylinderGeometry(1.2, 1.2, 0.8, 8), '#e2ff6a', [10.8, 11.5, 0], [0, 0, -PI / 2])], [-5.4, 13, 0]);
         u.muzzle = [6, 24.5, 0];
+      } else if (type === 'broodmother') { // 둥지 어미: 알주머니를 진 여덟 다리 여왕
+        tripod(8, (row, s) => { const x = 12 - row * 7.4, out = [15, 19, 19, 16][row], fwd = [6, 2, -2, -6][row]; return [P(limb([x, 13, s * 5], [x + fwd * 0.5, 21, s * (out * 0.62)], 2.1, 1.6), color, 'shell'), P(limb([x + fwd * 0.5, 21, s * (out * 0.62)], [x + fwd, 8, s * out], 1.7, 1.1), FLESH, 'flesh'), P(limb([x + fwd, 8, s * out], [x + fwd * 1.2, 0, s * (out + 1.4)], 1.2, 0.15), BONE, 'bone'), P(G.ball(1.9, 1), FLESH, 'flesh', [x + fwd * 0.5, 21, s * (out * 0.62)])]; });
+        part(':queen', () => [P(blob(9, 0.05, 2), FLESH, 'flesh', [4, 13, 0], null, [1.5, 0.8, 0.95]), ...[0, 1, 2].map((i) => P(blob(8.4 - i * 0.8, 0.04, i + 3), i % 2 ? shade(color, -0.07) : color, 'shell', [11 - i * 6, 16.4, 0], [0, 0, 0.14], [0.66, 0.78, 1.14])),
+          P(blob(13, 0.05, 6), shade(color, -0.12), 'flesh', [-15, 19, 0], [0, 0, -0.32], [1.2, 0.96, 1.02]), ...[[-7.4, 11.4], [-13.6, 13.3], [-20.4, 12.4]].map(([x, q], i) => P(new T.TorusGeometry(q, 1.5, 6, 22), i % 2 ? FLESH : shade(color, -0.24), 'shell', [x, 16.6 - x * 0.16, 0], [0, PI / 2, -0.32], [1.05, 0.98, 1])), ...[[-9, 27, 5], [-15, 31, -4], [-19, 26, 8], [-22, 27, -7], [-13, 25, -10], [-25, 21, 3], [-16, 24, 11]].map(([x, y, z], i) => L(blob(3 - (i % 3) * 0.5, 0.05, i, 1), i % 2 ? '#ffd24a' : '#d8f56a', [x, y, z])), ...[0, 1, 2, 3].map((i) => P(limb([9 - i * 5.4, 22 + i * 0.4, 0], [5 - i * 6, 31 + i * 1.2, 0], 1.7, 0.15), BONE, 'bone')), ...both((s) => [P(limb([-20, 14, s * 6], [-31, 20, s * 11], 1.8, 0.15), BONE, 'bone'), L(cbox(6, 1, 1), teamCol, [6, 21.6, s * 6]), L(cbox(5, 1, 1), teamCol, [-1, 21.4, s * 6.4])])]);
+        arms(() => [P(limb([-4, -3, 0], [2, 3, 0], 4, 3.4), FLESH, 'flesh'), P(blob(5.8, 0.05, 9), color, 'shell', [4, 5, 0], null, [1.2, 0.86, 1.05]), ...[-2, -1, 0, 1, 2].map((i) => P(limb([1, 8, i * 2.4], [-6 - Math.abs(i) * -1, 19 - Math.abs(i) * 3, i * 5.2], 1.2, 0.12), BONE, 'bone')), ...both((s) => [P(limb([7, 1.6, s * 3], [14, -1.4, s * 5.2], 1.7, 1.1), BONE, 'bone'), P(limb([14, -1.4, s * 5.2], [18, 1.4, s * 1.8], 1.2, 0.1), BONE, 'bone'), L(G.ball(1.2, 1), '#ffe45c', [9.4, 6, s * 3]), L(G.ball(0.8, 1), '#ffe45c', [8.4, 8, s * 1.8])])], [17, 19, 0]);
+        u.muzzle = [32, 22, 0]; u.heavy = true;
       } else if (type === 'ram') { // 파성갑충
         u.attack = 'melee'; tripod(6, leg([8, 0, -8], 6.4, 8.4, 1.1));
         part(':beetle', () => [P(blob(8.4, 0.04, 2), FLESH, 'flesh', [0, 10.4, 0], null, [1.45, 0.7, 1]), ...[0, 1, 2].map((i) => P(blob(9.2 - i * 0.9, 0.03, i), i % 2 ? shade(color, -0.07) : color, 'shell', [4.4 - i * 6.6, 13.4 - i * 0.6, 0], [0, 0, 0.12 * i], [0.72, 0.82, 1.12])), ...[0, 1, 2].map((i) => P(limb([4 - i * 6.6, 20, 0], [0.6 - i * 6.6, 25 - i, 0], 1.6, 0.15), BONE, 'bone')), ...both((s) => [P(limb([4, 16, s * 7], [1, 21, s * 10.6], 1.3, 0.1), BONE, 'bone'), P(limb([-3, 15, s * 7.4], [-6.4, 19.6, s * 11], 1.2, 0.1), BONE, 'bone'), L(cbox(4, 0.9, 0.9), teamCol, [-2, 18.6, s * 5])])]);
@@ -287,6 +312,13 @@
         part(':orb', () => [...base(), P(shard(6.6, 13, 8, 0.5), color, 'gem', [0, 20, 0]), L(G.ball(3.4, 2), '#ffffff', [5, 20, 0]), ...around(4, (a) => [P(shard(1.8, 9, 5, 0.4), pale, 'gem', [Math.cos(a) * 8, 20 + Math.sin(a) * 8, 0], [0, 0, a - PI / 2])], PI / 4)]);
         const halo = part(':halo', () => [P(new T.TorusGeometry(11.6, 0.8, 6, 36), GOLD, 'gold'), ...around(3, (a) => [L(shard(1.3, 4, 4, 0.5), teamCol, [Math.cos(a) * 11.6, Math.sin(a) * 11.6, 0], [0, 0, a - PI / 2])])], [0, 20, 0]); u.spinners.push([halo, 'y', 1.6]);
         u.muzzle = [9, 20, 0];
+      } else if (type === 'archon') { // 성광 집정체: 떠 있는 빛의 거인, 둘레를 도는 여섯 칼날
+        u.attack = 'beam'; u.heavy = true;
+        part(':being', () => [ring(11, 0.7, teamCol, [0, 2.6, 0]), ring(7, 0.4, teamCol, [0, 5, 0]), ...around(8, (a, i) => [P(shard(2.6, 20 + (i % 2) * 4, 5, 0.76), i % 2 ? color : deep, 'gem', [Math.cos(a) * 5.4, 13, Math.sin(a) * 5.4], [Math.sin(a) * -0.24, 0, Math.cos(a) * 0.24])]), P(shard(7, 24, 8, 0.66), color, 'gem', [0, 30, 0]), P(new T.TorusGeometry(6.4, 1, 6, 24), GOLD, 'gold', [0, 22, 0], [PI / 2, 0, 0]), L(G.ball(3.2, 2), '#ffffff', [4.6, 32, 0]), P(new T.TorusGeometry(4, 0.8, 6, 20), GOLD, 'gold', [4.8, 32, 0], [0, PI / 2, 0]),
+          ...both((s) => [P(shard(4.2, 21, 5, 0.3), color, 'gem', [-1, 42, s * 11], [s * 0.72, 0, 0]), P(shard(2.4, 13, 5, 0.3), pale, 'gem', [-1, 36, s * 15.4], [s * 1.25, 0, 0]), P(cbox(5, 1.8, 7), GOLD, 'gold', [0, 38, s * 8], [s * 0.42, 0, 0]), L(shard(1, 6, 4, 0.5), teamCol, [2.6, 39, s * 9.6], [s * 0.6, 0, 0])]), P(shard(3.6, 11, 6, 0.55), pale, 'gem', [0.8, 47, 0]), L(cbox(0.7, 1.2, 3.2), teamCol, [4, 47.6, 0]), ...[-2, -1, 0, 1, 2].map((i) => P(shard(1.1, 11 - Math.abs(i) * 2.4, 4, 0.2), GOLD, 'gold', [-1, 55 - Math.abs(i) * 1.4, i * 2.6], [i * 0.36, 0, 0.16])), ring(6.6, 0.45, '#fff3cf', [-0.4, 57, 0], [PI / 2 + 0.2, 0.12, 0])]);
+        const blades = part(':blades', () => around(6, (a, i) => [P(shard(2.3, 19, 4, 0.66), i % 2 ? pale : color, 'gem', [Math.cos(a) * 21, 0, Math.sin(a) * 21], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3]), L(shard(1, 6, 4, 0.5), teamCol, [Math.cos(a) * 21, 12, Math.sin(a) * 21])]), [0, 25, 0]); u.spinners.push([blades, 'y', 0.9]);
+        arms(() => both((s) => [P(limb([0, 0, s * 9], [8, -5, s * 12], 1.9, 1.5), color, 'gem'), P(limb([8, -5, s * 12], [16, -1, s * 8.6], 1.7, 1.2), pale, 'gem'), P(cbox(2.4, 3, 3.4), GOLD, 'gold', [9, -5, s * 12]), L(G.ball(2, 1), '#ffffff', [18.6, 0.6, s * 8])]), [0, 37, 0]);
+        u.muzzle = [21, 38, 8];
       } else if (type === 'resonator') { // 공명 거상: 두 갈래 소리굽쇠 포
         part(':resonator', () => [...base(), P(shard(6.8, 22, 7, 0.62), color, 'gem', [-1, 18, 0]), ...around(5, (a) => [P(shard(2, 11, 5, 0.3), deep, 'gem', [-1 + Math.cos(a) * 7, 14, Math.sin(a) * 7], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5])]), P(new T.TorusGeometry(6.2, 0.9, 6, 20), GOLD, 'gold', [-1, 23, 0], [PI / 2, 0, 0])]);
         arms(() => [...both((s) => [P(shard(3, 27, 5, 0.24), color, 'gem', [7, 4, s * 7.4], [s * -0.08, 0, -PI / 2 + 0.24]), P(cbox(4, 4, 3), GOLD, 'gold', [-3, 1.4, s * 7])]), P(limb([-3, 1.4, -7], [-3, 1.4, 7], 1.1), GOLD, 'gold'), L(shard(2.6, 7, 6, 0.5), '#ffffff', [2, 3, 0], [0, 0, -PI / 2]), ring(4.4, 0.5, teamCol, [6, 4, 0], [0, PI / 2, 0.24])], [0, 30, 0]);
@@ -355,8 +387,40 @@
     return { group, turret, spin, barrel, muzzle, top, float: false };
   }
 
+  /* ---- 용암 거수: 등에 분화구를 진 네발짐승 ---- */
+  function magma() {
+    const group = new T.Group(), body = new T.Group(), ROCK = '#2c2428', DEEP = '#191417', CRUST = '#43342f', HOT = '#ff5a14', legs = []; group.add(body);
+    body.add(mesh('magma:body', () => [L(blob(25, 0.03, 3, 2), HOT, [-3, 34, 0], null, [1.22, 0.76, 1.02]), P(crust(29, 0.09, 0.2, 2), ROCK, 'stone', [-3, 34, 0], null, [1.22, 0.76, 1.02]),
+      P(new T.CylinderGeometry(9, 20, 15, 9, 1), CRUST, 'stone', [-7, 57, 0], [0, 0.2, 0.08]), P(new T.TorusGeometry(9.4, 2.8, 5, 9), DEEP, 'stone', [-7.6, 64, 0], [PI / 2, 0, 0]), L(G.ball(8.6, 2), '#ffc04a', [-7.6, 62, 0], null, [1, 0.5, 1]), ...around(5, (a, i) => [L(limb([-7.6 + Math.cos(a) * 9, 63, Math.sin(a) * 9], [-7 + Math.cos(a + 0.2) * 20, 47, Math.sin(a + 0.2) * 20], 1.5, 0.6 + (i % 2) * 0.5, 5), HOT)], 0.5),
+      ...around(9, (a, i) => [P(shard(5, 26 + (i % 3) * 8, 5, 0.2), i % 2 ? DEEP : CRUST, 'stone', [-7 + Math.cos(a) * 22, 55 - (i % 2) * 5, Math.sin(a) * 20], [Math.sin(a) * 0.6, a, -Math.cos(a) * 0.6])]),
+      P(limb([-30, 32, 0], [-47, 21, 0], 10, 6, 7), ROCK, 'stone'), P(limb([-47, 21, 0], [-62, 25, 0], 5.6, 2.4, 6), DEEP, 'stone'), L(new T.TorusGeometry(6, 1, 5, 12), HOT, [-46, 21.6, 0], [0, PI / 2, 0]), P(shard(6, 19, 5, 0.3), CRUST, 'stone', [-65, 27, 0], [0, 0, 0.9]), ...[0, 1, 2].map((i) => P(shard(2.4, 11 - i * 2, 4, 0.2), CRUST, 'stone', [-34 - i * 9, 41 - i * 6, 0], [0, 0, 0.5]))]));
+    const arms = mesh('magma:head', () => [P(limb([-10, 2, 0], [6, 0, 0], 12, 10, 9), DEEP, 'stone'), P(cbox(21, 15, 21, { kx: 0.78, kz: 0.72, c: 3 }), ROCK, 'stone', [12, 3, 0]), P(cbox(14, 7, 15, { kx: 0.8, kz: 0.8 }), CRUST, 'stone', [18, 8, 0], [0, 0, -0.16]), P(cbox(17, 5.6, 16, { kx: 1.1, kz: 1.1 }), DEEP, 'stone', [13, -9, 0], [0, 0, -0.2]), L(cbox(12, 2.6, 12), '#ff8a2a', [14, -4.6, 0], [0, 0, -0.1]),
+      ...both((q) => [L(G.ball(2.5, 1), '#ffe08a', [20.4, 5.6, q * 6.4], null, [0.9, 0.7, 1]), P(limb([6, 9, q * 9], [2, 21, q * 17], 4.2, 2.6, 7), CRUST, 'stone'), P(limb([2, 21, q * 17], [13, 31, q * 19], 2.6, 0.3, 7), BONE, 'bone'), ...[0, 1, 2].map((i) => P(shard(1.4, 5.4, 4, 0.7), BONE, 'bone', [12 + i * 4.2, -5.6, q * (7.4 - i * 1.3)], [PI, 0, 0]))])], [24, 36, 0]);
+    body.add(arms);
+    for (const set of [0, 1]) { const l = mesh('magma:legs' + set, () => [[17, 1], [17, -1], [-22, -1], [-22, 1]].filter((_, i) => i % 2 === set).flatMap(([x, q]) => [P(limb([x * 0.8, 29, q * 19], [x + 3, 14, q * 28], 9.4, 7.6, 8), ROCK, 'stone'), P(limb([x + 3, 15, q * 28], [x + 5, 3, q * 28], 7.4, 8.8, 8), DEEP, 'stone'), L(new T.TorusGeometry(7.5, 1.1, 5, 14), HOT, [x + 3.4, 14.5, q * 28], [PI / 2, 0, 0]), ...[-1, 0, 1].map((i) => P(shard(2.4, 9, 4, 0.3), BONE, 'bone', [x + 13, 2.4, q * 28 + i * 5], [0, 0, -1.5]))])); group.add(l); legs.push(l); }
+    group.scale.setScalar(1.12);
+    return { group, body, legs, arms, spinners: [], muzzle: [40, 40, 0], gait: 'tripod', float: false, attack: 'gun' };
+  }
+
+  /* ---- 서리 파수꾼: 얼음 갑주만 남은 떠 있는 기사 ---- */
+  function warden() {
+    const group = new T.Group(), body = new T.Group(), ICE = '#a9e2f7', BLUE = '#4d8fbd', STEEL = '#6f83ad', PALE = '#d8f4ff'; group.add(body);
+    body.add(mesh('warden:body', () => [P(shard(17, 58, 8, 0.86), BLUE, 'gem', [0, 27, 0]), ...around(8, (a, i) => [P(shard(5.4, 34 + (i % 2) * 10, 5, 0.85), i % 2 ? ICE : BLUE, 'gem', [Math.cos(a) * 13, 25, Math.sin(a) * 15], [Math.sin(a) * -0.16, 0, Math.cos(a) * 0.16])]),
+      P(cbox(23, 22, 31, { kx: 1.12, kz: 1.2, c: 4 }), STEEL, 'paint', [0, 60, 0]), P(cbox(7, 17, 20, { kz: 1.35, c: 2 }), '#9db0d6', 'paint', [11, 61, 0]), L(shard(4.4, 15, 6, 0.5), PALE, [15.2, 62, 0]), P(new T.TorusGeometry(6.4, 1, 6, 6), '#c9d6ee', 'metal', [15, 62, 0], [0, PI / 2, 0]),
+      ...both((q) => [P(cbox(21, 12, 18, { kx: 0.72, kz: 0.6 }), STEEL, 'paint', [-1, 74, q * 24], [q * 0.35, 0, 0]), ...[0, 1, 2].map((i) => P(shard(4.4 - i * 0.7, 27 - i * 5, 5, 0.22), i % 2 ? PALE : ICE, 'gem', [-3 + i * 5, 84 - i * 2, q * (23 + i * 5)], [q * (0.42 + i * 0.2), 0, 0.16])), L(cbox(15, 1.3, 1.3), '#8fe8ff', [1, 68.5, q * 30], [q * 0.35, 0, 0])]),
+      P(cbox(13, 17, 13, { kx: 0.86, kz: 0.8, c: 2.6 }), '#9db0d6', 'paint', [4, 82, 0]), P(cbox(3, 15, 9, { kz: 0.5 }), STEEL, 'paint', [10.6, 81, 0]), L(cbox(1.4, 1.8, 9.5), PALE, [11.6, 84, 0]), L(cbox(1.4, 6, 1.4), '#8fe8ff', [12.2, 79, 0]),
+      ...[-2, -1, 0, 1, 2].map((i) => P(shard(2.5, 25 - Math.abs(i) * 5, 5, 0.18), i % 2 ? ICE : PALE, 'gem', [1, 99 - Math.abs(i) * 3, i * 4.4], [i * 0.24, 0, 0.14]))]));
+    // 오른손의 얼음 칼과 왼손
+    const arms = mesh('warden:arms', () => [...both((q) => [P(cbox(10, 21, 10, { kx: 1.2, kz: 1.2 }), STEEL, 'paint', [9, -16, q * 33], [0, 0, 0.5]), P(cbox(12, 10, 11), '#9db0d6', 'paint', [18, -27, q * 32]), L(new T.TorusGeometry(6.6, 0.9, 5, 14), '#8fe8ff', [12, -20, q * 33], [PI / 2, 0.5, 0])]),
+      P(limb([18, -35, 32], [18, -17, 32], 1.9, 1.9, 7), '#c9d6ee', 'metal'), P(cbox(5, 4, 16), '#c9d6ee', 'metal', [18, -14, 32]), P(shard(6.4, 66, 4, 0.2), ICE, 'gem', [21, 18, 32], [0, 0, -0.1], [1, 1, 0.45]), L(limb([18.4, -11, 32], [23.4, 43, 32], 0.8, 0.2, 5), PALE)], [0, 70, 0]); body.add(arms);
+    const halo = mesh('warden:halo', () => around(6, (a, i) => [P(shard(i % 2 ? 3 : 4.4, i % 2 ? 17 : 27, 5, 0.4), i % 2 ? PALE : ICE, 'gem', [Math.cos(a) * 45, (i % 2) * 8, Math.sin(a) * 45], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3]), ...(i % 2 ? [L(shard(1.6, 7, 4, 0.5), '#8fe8ff', [Math.cos(a) * 40, -9, Math.sin(a) * 40])] : [])]).concat([ring(39, 0.6, '#8fe8ff', [0, -3, 0])]), [0, 30, 0]); body.add(halo);
+    group.scale.setScalar(1.08);
+    return { group, body, legs: [], arms, spinners: [[halo, 'y', -0.8]], muzzle: [22, 60, 0], gait: 'float', float: true, attack: 'melee' };
+  }
+
   /* ---- 고대 수호자: 떠 있는 석상 기계 ---- */
-  function boss() {
+  function boss(kind) {
+    if (kind === 'magma') return magma(); if (kind === 'warden') return warden();
     const group = new T.Group(), body = new T.Group(); group.add(body);
     body.add(mesh('boss:body', () => [P(cbox(22, 27, 22, { kx: 1.15, kz: 1.75, c: 3 }), STONE, 'stone', [0, 41, 0]), P(cbox(9, 20, 17, { kz: 1.5, c: 2.4 }), '#85745c', 'stone', [10.4, 43, 0]), P(cbox(7, 18, 20, { kz: 1.4 }), '#4b4238', 'stone', [-11, 42, 0]), P(shard(10, 26, 6, 0.8), '#4b4238', 'stone', [0, 21, 0]), ...around(5, (a) => [P(shard(3.6, 17, 5, 0.75), '#85745c', 'stone', [Math.cos(a) * 11, 22, Math.sin(a) * 13], [Math.sin(a) * -0.25, 0, Math.cos(a) * 0.25])]), L(G.ball(5.6, 2), '#ffb347', [14.6, 44, 0], null, [0.5, 1, 1]), P(new T.TorusGeometry(7.4, 1.7, 7, 24), GOLD, 'gold', [15.4, 44, 0], [0, PI / 2, 0]), ...around(6, (a) => [L(limb([15.6, 44 + Math.sin(a) * 8.6, Math.cos(a) * 8.6], [14.4, 44 + Math.sin(a) * 13, Math.cos(a) * 13], 0.6), '#ffb347')]),
       ...both((s) => [P(cbox(18, 11, 14, { kx: 0.7, kz: 0.75 }), '#85745c', 'stone', [0, 54, s * 22], [s * 0.3, 0, 0]), P(shard(3.4, 24, 5, 0.2), GOLD, 'gold', [-3, 66, s * 24], [s * 0.4, 0, 0.1]), L(cbox(10, 1.2, 1.2), '#ffb347', [6, 52, s * 16], [s * 0.3, 0, 0])]), P(cbox(13, 12, 12, { kx: 0.75, kz: 0.8 }), STONE, 'stone', [4, 60, 0]), L(cbox(1, 2, 7), '#ffe2a0', [10, 61, 0]), ...[-1, 0, 1].map((i) => P(shard(2.2, 17 - Math.abs(i) * 4, 5, 0.2), GOLD, 'gold', [2, 72 - Math.abs(i) * 2, i * 5], [i * 0.35, 0, 0.12])),
