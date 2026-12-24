@@ -15,6 +15,8 @@
     const api = {
       steps, edge, top,
       get at() { return at; }, get step() { return steps[at]; },
+      // 약한 기기: 아직 아무것도 재지 않았을 때 가벼운 갈래에서 시작한다. 지난번에 쓰던 단계가 있으면 그것을 믿는다
+      humble() { if (!(Number.isInteger(o.at) && o.at >= 0 && o.at <= top)) at = Math.min(at, edge - 1); return at; },
       // 단계를 정한다. 바꾼 직후 잠깐은 재지 않는다
       set(i) { i = Math.max(0, Math.min(top, i)); if (i < at) { fails[at]++; until[at] = t + 30 * Math.pow(2, Math.min(4, fails[at])); } at = i; hold = t + 1.5; sum = count = good = 0; },
       // 처음 한 장면을 그리는 데 걸린 시간(ms)으로 시작할 단계를 고른다. 자바스크립트와 그래픽이 겹치지 않고 잰 값이라 실제보다 넉넉하다
@@ -35,6 +37,9 @@
     };
     return api;
   }
-  const api = { create };
+  /* 그래픽 장치의 이름만 보고도 고화질이 무리인 기기인가: 그래픽 칩 없이 도는 것(가상 컴퓨터, 하드웨어 가속을 끈 브라우저)과 오래된 내장 그래픽.
+     모르는 이름은 약하다고 보지 않는다. 틀려도 첫 장면을 재어 본 뒤 올라가므로 화질이 묶이지는 않는다 */
+  const weak = (name) => /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name || '') || /intel.{0,12}\b(gma|hd graphics)\b/i.test(name || '');
+  const api = { create, weak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_GRADE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

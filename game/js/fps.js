@@ -816,6 +816,7 @@
     if (to) yield* KIT.heavy(renderer, {}, 1, () => bloom.render(new T.Scene(), camera));
     yield* KIT.heavy(renderer, {}, 1, () => {}); // 맡긴 일이 다 끝난 뒤에 첫 장면을 그린다
   }
+  const gpuName = () => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } };
   async function boot() {
     const L = window.NF_LOAD, KIT = window.NF_KIT, rest = (ms) => new Promise((r) => setTimeout(r, ms || 0)); // 화면을 그릴 틈
     // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다. 기기가 끝내기를 기다리는 동안(음수)에는 놀지 않고 적의 모양을 만든다
@@ -827,6 +828,7 @@
       ok3d = false; console.warn(e);
       L.fail(renderer ? '' : ko('이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.')); return;
     }
+    if (window.NF_GRADE.weak(gpuName())) grade.humble();
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
     window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm();
     const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
