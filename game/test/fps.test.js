@@ -143,3 +143,26 @@ test('정예는 더 단단하고 처치 보상이 크다', () => {
   const c0 = g.p.credits; F.hitEnemy(g, a, 1e6); const normal = g.p.credits - c0;
   F.hitEnemy(g, b, 1e6); assert.ok(g.p.credits - c0 - normal >= normal * 2.5); assert.equal(g.stats.elites, 1);
 });
+
+test('용암 협곡: 바위는 사격을 막고 용암은 플레이어를 태운다', () => {
+  const g = F.createGame({ seed: 7, map: 'canyon' }); g.waveT = 1e9; g.core.cool = 99;
+  g.p.x = -6; g.p.z = -4; const e = F.spawnEnemy(g, 'ram', -6, -22);
+  face(g, e); F.fire(g); assert.equal(e.hp, e.max);
+  g.enemies = []; g.p.x = 7; g.p.z = -10; const sh = g.p.sh; run(g, 1, {}); assert.ok(g.p.sh < sh);
+  g.p.x = -6; g.p.z = -12; run(g, 0.1, {}); assert.ok(Math.hypot(g.p.x + 6, g.p.z + 12) >= 2.2);
+});
+
+test('용암 협곡도 자동 조종으로 끝까지 진행된다', () => {
+  const g = F.createGame({ seed: 2, map: 'canyon', difficulty: 'easy' });
+  while (!g.over && g.t < 1800) { F.step(g, 1 / 30, F.bot(g, 0.7)); g.ev.length = 0; }
+  assert.ok(g.over && g.over.win, `wave ${g.wave} stage ${g.stage}`);
+});
+
+test('업적과 누적 기록은 무한 모드로 이어 해도 두 번 세지 않는다', () => {
+  const g = quiet(); g.stats.kills = 100; g.over = { win: true };
+  let r = F.record(null, g);
+  assert.equal(r.total.games, 1); assert.equal(r.total.kills, 100); assert.ok(r.fresh.some((a) => a.id === 'win'));
+  F.goEndless(g); g.stats.kills = 130; g.over = { win: false };
+  r = F.record(r.total, g);
+  assert.equal(r.total.games, 1); assert.equal(r.total.kills, 130); assert.ok(!r.fresh.some((a) => a.id === 'win'));
+});

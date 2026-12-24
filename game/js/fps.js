@@ -6,12 +6,29 @@
   const TAU = Math.PI * 2;
   const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } } };
-  let g = null, paused = false, difficulty = 'normal', sens = Number(store.get('nf_sens')) || 1, autoFire = touch, high = true, slow = 0;
+  let g = null, paused = false, difficulty = 'normal', mapKey = 'field', sens = Number(store.get('nf_sens')) || 1, autoFire = touch, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   const keys = {}, input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], effects = [], texts = [], hurtDirs = [];
   const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
     .map((t) => t.map((c) => new T.Color(c)));
+  const CANYON = [['#5a2410', '#2c130c', '#d0601a'], ['#601a10', '#300e0a', '#e04a10'], ['#48102a', '#240a18', '#d02a50'], ['#601408', '#300804', '#ff5a00']]
+    .map((t) => t.map((c) => new T.Color(c)));
+  let groundMat, mapGroup = null;
+  // 전장에 맞춰 바닥색을 바꾸고 바위와 용암을 배치
+  function applyMap() {
+    if (mapGroup) scene.remove(mapGroup);
+    mapGroup = new T.Group(); scene.add(mapGroup);
+    groundMat.color.set(g.mapKey === 'canyon' ? '#a0685a' : '#6a6e96');
+    for (const q of g.map.pools) {
+      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: '#a02e08' })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive('#ff7a10', 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive('#ff9a20', 0.2));
+      for (const [m, y] of [[lava, 0.04], [rim, 0.06], [core, 0.07]]) { m.rotation.x = -Math.PI / 2; m.position.set(q.x, y, q.z); mapGroup.add(m); }
+    }
+    for (const [i, rk] of g.map.rocks.entries()) {
+      const m = M.merge([[new T.DodecahedronGeometry(1), '#3a2420', [0, 1.3, 0], [i, i * 2, 0], [rk.r, 2, rk.r]], [new T.DodecahedronGeometry(1), '#2a1814', [rk.r * 0.4, 0.5, rk.r * 0.3], [1, i, 2], [rk.r * 0.7, 0.8, rk.r * 0.7]], [M.G.oct(0.3), '#ff8a2a', [0, 3.3, 0], null, [1, 2, 1], true]]);
+      const o = new T.Group(), a = new T.Mesh(m.solid, M.solidMat); a.castShadow = true; o.add(a, new T.Mesh(m.glow, M.glowMat)); o.position.set(rk.x, 0, rk.z); mapGroup.add(o);
+    }
+  }
   const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
   let bloom = null, muzzleLight, boomLight, dust;
   let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], gun = null, gunKey = '', muzzle, particles;
@@ -76,7 +93,8 @@
 
   function buildWorld() {
     let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const ground = new T.Mesh(new T.PlaneGeometry(56, 180), new T.MeshStandardMaterial({ map: groundTex(), color: '#6a6e96', roughness: 0.8, metalness: 0.2 }));
+    groundMat = new T.MeshStandardMaterial({ map: groundTex(), color: '#6a6e96', roughness: 0.8, metalness: 0.2 });
+    const ground = new T.Mesh(new T.PlaneGeometry(56, 180), groundMat);
     ground.rotation.x = -Math.PI / 2; ground.position.z = -65; ground.receiveShadow = true; scene.add(ground);
     const rock = new T.MeshStandardMaterial({ color: '#1c1c34', flatShading: true, roughness: 0.95 });
     const inst = (gm, mat, n, place) => {
@@ -407,7 +425,7 @@
 
     const key = g.stage + ':' + g.seed0;
     if (key !== towerKey) buildTower();
-    const theme = THEMES[g.stage % 4], k = Math.min(1, dt * 0.6);
+    const theme = (g.mapKey === 'canyon' ? CANYON : THEMES)[g.stage % 4], k = Math.min(1, dt * 0.6);
     skyU.low.value.lerp(theme[0], k); skyU.glow.value.lerp(theme[2], k); scene.fog.color.lerp(theme[1], k);
     A.setIntensity(g.enemies.some((e) => e.type === 'boss') ? 1 : Math.min(0.9, g.enemies.length / 18));
 
@@ -702,7 +720,7 @@
   function start() {
     if (!ok3d) return;
     const seed = (Date.now() % 100000) + 1;
-    g = F.createGame({ difficulty, seed }); g.seed0 = seed;
+    g = F.createGame({ difficulty, seed, map: mapKey }); g.seed0 = seed; applyMap();
     paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; texts.length = 0; hurtDirs.length = 0;
     for (const v of enemies.values()) drop(v.root); enemies.clear();
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
@@ -740,6 +758,9 @@
     $('verdict').textContent = r.endless ? `무한 모드 종료 — 웨이브 ${g.wave}` : r.win ? '승리! 적 둥지를 파괴했습니다' : '패배… 코어가 파괴되었습니다';
     const s = g.stats;
     $('detail').innerHTML = `점수 <b>${r.score}</b><br>${Math.floor(g.t / 60)}분 ${Math.floor(g.t % 60)}초 · 웨이브 ${g.wave} · Lv.${g.p.level}<br>처치 ${s.kills} · 약점 처치 ${s.heads} · 사망 ${s.deaths} · 최대 연속 ${g.bestCombo}`;
+    const rec = F.record(loadTotal(), g);
+    store.set('nf_total', JSON.stringify(rec.total));
+    $('unlocked').textContent = rec.fresh.length ? '새 업적: ' + rec.fresh.map((a) => a.name).join(', ') : '';
     if (r.score > Number(store.get('nf_fps_score') || 0)) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}점, ${F.DIFF[g.diffKey].name})`); }
     A.play(r.win ? 'level' : 'deny');
   }
@@ -767,7 +788,21 @@
     $('hint').textContent = h[2]; $('hint').hidden = false; hintT = 4;
   }
 
+  function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
+  function showRecords() {
+    const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, loadTotal());
+    $('totals').textContent = `출격 ${t.games} · 승리 ${t.wins} · 누적 처치 ${t.kills} · 최고 웨이브 ${t.bestWave} · 업적 ${t.got.length}/${F.ACHIEVEMENTS.length}`;
+    $('achList').innerHTML = F.ACHIEVEMENTS.map((a) => `<div class="ach${t.got.includes(a.id) ? ' got' : ''}"><b>${t.got.includes(a.id) ? '★' : '☆'} ${a.name}</b><span>${a.desc}</span></div>`).join('');
+    $('menu').hidden = true; $('records').hidden = false;
+  }
+
   function buildMenu() {
+    const maps = $('maps'); maps.innerHTML = '';
+    for (const [k, m] of Object.entries(F.MAPS)) {
+      const b = document.createElement('button'); b.className = 'opt' + (k === mapKey ? ' on' : ''); b.textContent = m.name;
+      b.onclick = () => { mapKey = k; buildMenu(); };
+      maps.appendChild(b);
+    }
     const box = $('diffs'); box.innerHTML = '';
     for (const [k, d] of Object.entries(F.DIFF)) {
       const b = document.createElement('button'); b.className = 'opt' + (k === difficulty ? ' on' : ''); b.textContent = d.name;
@@ -808,6 +843,8 @@
   try { init(); } catch (e) { ok3d = false; console.warn(e); }
   $('start').onclick = start; $('again').onclick = start;
   $('endless').onclick = goEndless;
+  $('recordsBtn').onclick = showRecords;
+  $('back').onclick = () => { $('records').hidden = true; $('menu').hidden = false; };
   $('toMenu').onclick = menu; $('quit').onclick = menu;
   $('resume').onclick = togglePause; $('pauseBtn').onclick = togglePause;
   $('muteBtn').onclick = () => { $('muteBtn').textContent = A.toggle() ? '소리 끔' : '소리 켬'; };

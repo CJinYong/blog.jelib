@@ -12,6 +12,15 @@
   const WAVES_PER_STAGE = 4, FINAL_WAVE = 12;
   const PADS = [[-13, -4], [13, -4], [-13, -24], [13, -24], [-13, -58], [13, -58], [-13, -92], [13, -92]];
 
+  // 전장: 장애물은 이동과 탄환을 막고, 용암은 플레이어를 태우고 적을 늦춘다
+  const MAPS = {
+    field: { name: '소행성 평원', rocks: [], pools: [] },
+    canyon: {
+      name: '용암 협곡',
+      rocks: [[-6, -12, 1.8], [6.5, -30, 2], [-7, -52, 2], [5, -68, 1.8], [-5, -88, 2], [7, -104, 1.8]].map(([x, z, r]) => ({ x, z, r })),
+      pools: [[7, -10, 3], [-7, -34, 3.2], [3, -46, 2.6], [-8, -72, 3], [6, -90, 3], [-4, -108, 2.8]].map(([x, z, r]) => ({ x, z, r })),
+    },
+  };
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
@@ -59,10 +68,10 @@
 
   function createGame(opt) {
     const g = {
-      t: 0, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
+      t: 0, mapKey: (opt && MAPS[opt.map]) ? opt.map : 'field', recorded: null, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
       enemies: [], allies: [], shots: [], strikes: [], hazards: [], pickups: [], endless: false, combo: 0, comboT: 0, bestCombo: 0, over_: 0, ev: [], queue: [], spawnT: 0,
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
-      core: { hp: 1500, max: 1500, cool: 0 },
+      core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
       stats: { kills: 0, heads: 0, deaths: 0, towers: 0, elites: 0, bosses: 0 },
       p: {
@@ -72,6 +81,7 @@
       },
     };
     g.diff = DIFF[g.diffKey];
+    g.map = MAPS[g.mapKey];
     g.tower = makeTower(g);
     return g;
   }
@@ -232,6 +242,32 @@
     const q = lx * lx + ly * ly + lz * lz - t * t;
     return q > r * r ? -1 : Math.max(0, t - Math.sqrt(r * r - q));
   }
+  // 조준선이 바위에 막히는 거리 (바위는 높이 3.2m 기둥)
+  function wallDist(g, o, d) {
+    let best = Infinity;
+    const a = d.x * d.x + d.z * d.z;
+    if (a < 1e-6) return best;
+    for (const r of g.map.rocks) {
+      const ox = o.x - r.x, oz = o.z - r.z, b = ox * d.x + oz * d.z, q = b * b - a * (ox * ox + oz * oz - r.r * r.r);
+      if (q < 0) continue;
+      const t = (-b - Math.sqrt(q)) / a;
+      if (t > 0 && t < best && o.y + d.y * t < 3.2) best = t;
+    }
+    return best;
+  }
+  const inPool = (g, x, z) => g.map.pools.some((q) => Math.hypot(x - q.x, z - q.z) < q.r);
+  const blocked = (g, x, y, z) => y < 3.2 && g.map.rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r);
+  function pushOut(g, o, radius, slide) {
+    for (const r of g.map.rocks) {
+      let dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
+      const min = r.r + radius;
+      if (d >= min) continue;
+      if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
+      o.x = r.x + dx / d * min; o.z = r.z + dz / d * min;
+      if (slide) o.x += (dx >= 0 ? 1 : -1) * slide; // 옆으로 돌아가게 한다
+    }
+  }
+
   function trace(g, o, d, maxDist) {
     const hits = [];
     for (const e of g.enemies) {
@@ -245,7 +281,8 @@
       const t = raySphere(o, d, g.tower.x, cy, g.tower.z, 2.6);
       if (t >= 0 && t < maxDist) { hits.push({ t, tower: true }); break; }
     }
-    return hits.sort((a, b) => a.t - b.t);
+    const wall = wallDist(g, o, d);
+    return hits.filter((h) => h.t < wall).sort((a, b) => a.t - b.t);
   }
 
   // 맞은 적에서 가까운 적으로 전류가 옮겨 붙는다
@@ -286,12 +323,12 @@
     for (let n = 0; n < w.pellets; n++) {
       const d = aimDir(p.yaw + (rand(g) - 0.5) * w.spread * 2, p.pitch + (rand(g) - 0.5) * w.spread * 2);
       if (w.rocket) { g.shots.push({ kind: 'rocket', x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * w.rocket, vy: d.y * w.rocket, vz: d.z * w.rocket, life: 4, dmg: w.dmg * dmgMul(g), radius: 5.5 + tier * 0.5, grav: 0 }); continue; }
-      const max = w.range || 110;
+      const max = Math.min(w.range || 110, wallDist(g, o, d));
       let pierce = w.pierce || 0, end = max;
       for (const h of trace(g, o, d, max)) {
         const crit = rand(g) < 0.12 * perk(g, 'crit');
         let dmg = w.dmg * dmgMul(g) * (crit ? 2 : 1) * (h.head ? 2 : 1);
-        if (w.range) dmg *= 1 - 0.5 * h.t / max;
+        if (w.id === 'shotgun') dmg *= 1 - 0.5 * h.t / w.range;
         if (h.tower) { hitTower(g, dmg); end = h.t; break; }
         hitEnemy(g, h.e, dmg, h.head || crit);
         if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1);
@@ -372,6 +409,7 @@
     p.x += (Math.cos(p.yaw) * mx - Math.sin(p.yaw) * mz) * s * dt;
     p.z += (-Math.sin(p.yaw) * mx - Math.cos(p.yaw) * mz) * s * dt;
     p.x = clamp(p.x, -HALF, HALF); p.z = clamp(p.z, g.tower.z + 6, CORE_Z - 3);
+    pushOut(g, p, 0.5);
     if (input.jump && p.y <= 0) p.vy = 6.5;
     p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0 && p.vy < 0) p.vy = 0;
   }
@@ -398,6 +436,10 @@
       }
     }
     g.pickups = g.pickups.filter((u) => u.t > 0);
+    if (!p.dead && p.y < 0.3 && inPool(g, p.x, p.z)) {
+      g.burnT -= dt;
+      if (g.burnT <= 0) { g.burnT = 0.5; hurtPlayer(g, 5, p.x, p.z - 1); }
+    } else g.burnT = 0;
     if (!p.dead && p.hitT > 4) { p.sh = Math.min(p.maxSh, p.sh + 25 * dt); p.hp = Math.min(p.max, p.hp + 3 * dt); }
     if (input.fire) fire(g);
     if (g.choice || g.over) return;
@@ -446,7 +488,7 @@
       }
       const reach = kind === 'core' ? (d.shot ? d.range * 0.8 : d.range + 1.5) : d.range;
       if (dist > reach) {
-        const s = d.spd * e.spd * (1 + g.wave * 0.012);
+        const s = d.spd * e.spd * (1 + g.wave * 0.012) * (!d.fly && inPool(g, e.x, e.z) ? 0.6 : 1);
         e.x += dx / dist * s * dt; e.z += dz / dist * s * dt;
       } else if (e.cool <= 0) {
         e.cool = d.rate;
@@ -484,6 +526,7 @@
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 8; for (let i = 0; i < 3; i++) spawnEnemy(g, 'crawler', clamp(e.x - 4 + i * 4, -LANE, LANE), e.z + 3); }
       }
+      if (!d.fly) pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5);
       e.x = clamp(e.x, -HALF, HALF);
     }
     // 적끼리 겹치지 않게
@@ -553,6 +596,7 @@
     for (const s of g.shots) {
       s.life -= dt; s.vy -= s.grav * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      if (blocked(g, s.x, s.y, s.z)) { s.life = 0; if (s.kind !== 'enemy') explode(g, s.x, s.y, s.z, s.radius, s.dmg); continue; }
       if (s.kind === 'enemy') {
         if (!p.dead && Math.hypot(s.x - p.x, s.z - p.z) < 0.7 && s.y > p.y && s.y < p.y + 2.1) { hurtPlayer(g, s.dmg, s.x - s.vx, s.z - s.vz); s.life = 0; }
         else if (s.z > CORE_Z - 2.5 && (s.core || Math.abs(s.x) < 5)) { hurtCore(g, s.dmg); s.life = 0; }
@@ -577,6 +621,32 @@
     g.hazards = []; g.shots = [];
     ev(g, 'banner', { text: '무한 모드 — 어디까지 버틸 수 있을까?' });
     return true;
+  }
+
+  /* ---- 업적과 누적 기록 ---- */
+  const ACHIEVEMENTS = [
+    { id: 'win', name: '첫 승리', desc: '적 둥지를 파괴', ok: (g) => g.endless || !!(g.over && g.over.win) },
+    { id: 'boss', name: '거대 사냥꾼', desc: '한 판에 거대 개체 4마리 처치', ok: (g) => g.stats.bosses >= 4 },
+    { id: 'head', name: '명사수', desc: '한 판에 약점 처치 50회', ok: (g) => g.stats.heads >= 50 },
+    { id: 'combo', name: '폭풍', desc: '30연속 처치', ok: (g) => g.bestCombo >= 30 },
+    { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', ok: (g) => g.stats.elites >= 20 },
+    { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', ok: (g) => !!(g.over && g.over.win) && g.stats.deaths === 0 },
+    { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', ok: (g) => g.mapKey === 'canyon' && !!(g.over && g.over.win) },
+    { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', ok: (g) => g.wave >= 25 },
+    { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', ok: (g) => !!g.over && rating(g).grade === 'SSS' },
+    { id: 'thousand', name: '천 마리 학살', desc: '누적 1000 처치', ok: (g, total) => total.kills >= 1000 },
+  ];
+  // 판이 끝날 때 호출. 무한 모드로 이어 한 판은 두 번 세지 않는다
+  function record(prev, g) {
+    const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, prev);
+    const before = g.recorded || { kills: 0, counted: false };
+    if (!before.counted) { t.games++; if (g.over && g.over.win) t.wins++; }
+    t.kills += g.stats.kills - before.kills;
+    t.bestWave = Math.max(t.bestWave, g.wave);
+    g.recorded = { kills: g.stats.kills, counted: true };
+    const fresh = ACHIEVEMENTS.filter((a) => !t.got.includes(a.id) && a.ok(g, t));
+    t.got = t.got.concat(fresh.map((a) => a.id));
+    return { total: t, fresh };
   }
 
   function rating(g) {
@@ -618,6 +688,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, MAPS, ACHIEVEMENTS, record, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
