@@ -161,6 +161,9 @@
       else fx.shoot(f.big ? 'shell' : 'tracer', a, b, c, src && (src.building || src.hero));
     } else if (f.type === 'beam') castLine(f, key, col, x, z);
     else if (f.type === 'blast') castBlast(f, key, col, x, z);
+    else if (f.type === 'pop') { const c = key === 'crystal' ? '#c99bff' : key === 'spore' ? '#c8f531' : '#ffa040'; fx.shockwave(x, z, f.r * 1.2, c, 0.32); fx.burst(x, 14, z, c, 12, 110, 0.4, 200, 8); }
+    else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
+    else if (f.type === 'card') { for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 34, y: 3 + i * 1.2, z: z + Math.sin(a) * 34, vy: 60, life: 1, size: 10, color: col, power: 1.6 }); } fx.shockwave(x, z, 110, col, 0.8); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 260, z), 18, col, 0.6); }
     else if (f.type === 'die') {
       const color = side ? (f.team === 0 ? ALLY : FOE)[key] : '#8a7a60', y = Math.min(40, f.r);
       if (f.kind === 'unit' || f.kind === 'hero') {

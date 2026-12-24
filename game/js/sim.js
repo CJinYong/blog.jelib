@@ -1,13 +1,15 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function (root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, CARDS } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
 
   const W = 3200, H = 640, LANE_Y = 380, LANE_HALF = 120;
   const BUSHES = [{ x: 1340, y: 235, r: 62 }, { x: 1860, y: 235, r: 62 }, { x: 1600, y: 535, r: 68 }];
   const PIT = { x: 1600, y: 110 };
   const BASE_X = [170, W - 170];
   const SLOT_X = [380, 500, 790, 930, 1230];
+  const CARD_T = [45, 165, 300, 450]; // 전술 카드를 고르는 때(초)
+  const ARMOR_T = 300, COLLAPSE_T = 720; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -16,19 +18,20 @@
   function createGame(opt) {
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], over: null,
-      waveT: 5, waveN: 0, bossT: 75, difficulty: opt.difficulty || 'normal', sides: [], slots: [],
+      waveT: 5, waveN: 0, bossT: 110, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
     };
     [opt.faction, opt.enemy].forEach((key, team) => {
       const isAI = team === 1 || !!opt.autoplay;
       const diff = DIFFICULTY[team === 1 ? g.difficulty : (opt.allyDifficulty || 'normal')];
       g.sides.push({
         team, key, f: FACTIONS[key], isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
+        cards: [], mods: {}, offer: null, rerolls: 1,
         stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0 },
       });
       const x = BASE_X[team], d = dirOf(team);
-      addBuilding(g, team, 'core', { x, y: LANE_Y, hp: 3200, dmg: 60, range: 230, atk: 0.8, r: 56, tier: 3 });
-      addBuilding(g, team, 'tower', { x: x + d * 500, y: LANE_Y, hp: 1600, dmg: 85, range: 235, atk: 1.0, r: 30, tier: 2 });
-      addBuilding(g, team, 'tower', { x: x + d * 1060, y: LANE_Y, hp: 1400, dmg: 72, range: 235, atk: 1.0, r: 28, tier: 1 });
+      addBuilding(g, team, 'core', { x, y: LANE_Y, hp: 4200, dmg: 60, range: 230, atk: 0.8, r: 56, tier: 3 });
+      addBuilding(g, team, 'tower', { x: x + d * 500, y: LANE_Y, hp: 2500, dmg: 85, range: 235, atk: 1.0, r: 30, tier: 2 });
+      addBuilding(g, team, 'tower', { x: x + d * 1060, y: LANE_Y, hp: 2000, dmg: 72, range: 235, atk: 1.0, r: 28, tier: 1 });
       SLOT_X.forEach((off, i) => g.slots.push({
         team, x: x + d * off, y: LANE_Y + (i % 2 ? 1 : -1) * (LANE_HALF + 42), id: g.slots.length, ent: null,
       }));
@@ -66,12 +69,71 @@
 
   function spawnUnit(g, team, def, x, y, extra) {
     const s = g.sides[team];
-    return add(g, Object.assign({
+    const e = add(g, Object.assign({
       team, kind: 'unit', type: def.id, x, y, hp: def.hp, sh: def.sh || 0, dmg: def.dmg * (1 + 0.12 * s.atkUp),
       range: def.range, atk: def.atk, spd: def.spd, armor: def.armor, r: def.r, splash: def.splash,
       vsBuilding: def.vsBuilding, vsHeavy: def.vsHeavy, bounty: Math.round(def.cost * 0.22 / (def.count || 1)) + 4,
     }, extra));
+    for (const id of s.cards) outfit(e, cardOf(id).mods);
+    return e;
   }
+
+  /* ---- 전술 카드 ---- */
+  const cardOf = (id) => CARDS.find((c) => c.id === id);
+  const times = (e, k, v) => { if (e[k]) e[k] *= 1 + v; };
+  // 카드 한 장이 병사·지휘관 한 명의 능력치를 바꾼다
+  function outfit(e, m) {
+    const unit = e.kind === 'unit', wave = e.type === 'drone' || e.type === 'drone2';
+    const hp = unit ? (1 + (m.hp || 0)) * (1 + (wave && m.waveHp || 0)) : 1;
+    e.maxHp *= hp; e.hp *= hp;
+    if (m.spd) e.spd *= 1 + m.spd;
+    if (m.shield) { e.maxSh *= 1 + m.shield; e.sh *= 1 + m.shield; }
+    if (unit && e.range > 60) { times(e, 'range', m.range || 0); times(e, 'dmg', m.shot || 0); }
+    if (m.type && e.type === m.type) { times(e, 'dmg', m.typeDmg); times(e, 'splash', m.typeSplash); }
+  }
+  function outfitTower(e, m) {
+    const hp = 1 + (m.towerHp || 0); e.maxHp *= hp; e.hp *= hp;
+    times(e, 'range', m.towerRange || 0); times(e, 'dmg', m.towerDmg || 0);
+  }
+  function towerUp(e) { e.lv++; e.dmg *= 1.45; e.range += 15; e.maxHp *= 1.3; e.hp = e.maxHp; e.maxSh *= 1.3; e.sh = e.maxSh; }
+
+  const TIER_ODDS = [[0.75, 1], [0.3, 0.9], [0, 0.6], [0, 0.25]]; // 차례마다 기본/정예가 나올 확률 경계
+  function drawCards(g, s, tier, skip) {
+    const pool = CARDS.filter((c) => c.tier === tier && (!c.faction || c.faction === s.key) && !s.cards.includes(c.id) && !skip.includes(c.id)), out = [];
+    while (out.length < 3 && pool.length) {
+      const w = pool.map((c) => (c.faction ? 1.8 : 1)); let r = rand(g) * w.reduce((a, b) => a + b, 0), i = 0;
+      while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
+      out.push(pool.splice(i, 1)[0].id);
+    }
+    return out;
+  }
+  // 양쪽이 같은 등급의 카드를 받는다. 고르지 않은 채 다음 차례가 오면 첫 장을 받은 것으로 친다
+  function offerCards(g, n) {
+    const r = rand(g), odds = TIER_ODDS[Math.min(n, 3)], tier = r < odds[0] ? 1 : r < odds[1] ? 2 : 3;
+    for (const s of g.sides) { if (s.offer) takeCard(g, s, 0); s.offer = { cards: drawCards(g, s, tier, []), tier, t: g.t }; }
+  }
+  function takeCard(g, s, i) {
+    const id = s.offer && s.offer.cards[i]; if (!id) return false;
+    const c = cardOf(id), m = c.mods; s.offer = null; s.cards.push(id);
+    for (const k in m) if (typeof m[k] === 'number') s.mods[k] = (s.mods[k] || 0) + m[k]; else if (k === 'extra') s.mods.extra = m[k];
+    s.gold += m.gold || 0;
+    for (const e of g.ents) if (e.team === s.team) { if (e.kind === 'unit' || e.kind === 'hero') outfit(e, m); else if (e.kind === 'turret') { outfitTower(e, m); if (m.towerLv && e.lv < 3) towerUp(e); } }
+    for (let n = 0; n < (m.titan || 0); n++) { const c = spawnColossus(g, s.team); c.y += n ? 45 : -45; }
+    g.fx.push({ type: 'card', x: s.hero.x, y: s.hero.y, t: 1.2, team: s.team, id });
+    return true;
+  }
+  function pickCard(g, s) { // 인공지능의 선택: 상황에 맞는 카드에 점수를 더 준다
+    const foe = g.sides[1 - s.team], behind = foe.stats.towers - s.stats.towers, turrets = g.slots.filter((q) => q.team === s.team && q.ent).length;
+    const like = { comeback: behind * 0.6 - 0.2, phoenix: s.stats.deaths * 0.15 - 0.1, siege: s.stats.towers * 0.2 + 0.2, kit: turrets * 0.08, longgun: turrets * 0.1, fortress: turrets * 0.12 + behind * 0.2, golden: 0.2, titan: 0.3, legion: 0.3, vein: g.t < 60 ? 0.3 : 0, interest: -0.3, hunter: s.diff.skill - 0.7, warden: s.hero.level >= 6 ? 0.1 : -0.2 };
+    let best = 0, top = -9;
+    s.offer.cards.forEach((id, i) => { const v = (like[id] || 0) * s.diff.skill + (cardOf(id).faction ? 0.2 : 0) + rand(g) * 0.8; if (v > top) { top = v; best = i; } });
+    takeCard(g, s, best);
+  }
+  function burst(g, src, x, y, r, dmg, slow) {
+    g.fx.push({ type: 'pop', x, y, r, t: 0.3, team: src.team, slow: !!slow });
+    for (const o of g.ents.filter((e) => e.team !== src.team && e.kind !== 'boss' && living(e) && Math.hypot(e.x - x, e.y - y) < r + e.r)) { if (slow && !isBuilding(o)) { o.slowT = 1.5; o.slow = slow; } damage(g, { team: src.team, kind: 'burst' }, o, isBuilding(o) ? dmg * 0.4 : dmg); }
+  }
+  const spawnColossus = (g, team) => spawnUnit(g, team, { id: 'colossus', hp: 1000 + g.t * 3.4, dmg: 50 + g.t * 0.09, range: 40, atk: 1.3, spd: 55, armor: 'heavy', r: 26, vsBuilding: 1.9, splash: 60, cost: 500 }, BASE_X[team] + dirOf(team) * 90, LANE_Y);
 
   function spawnHero(g, team) {
     const h = g.sides[team].f.hero;
@@ -124,16 +186,27 @@
     return m;
   }
 
+  const NONE = {};
   function damage(g, src, tgt, amount) {
     if (!living(tgt) || !vulnerable(g, tgt)) return;
     tgt.hitT = 0;
-    if (tgt.armor === 'building' && g.t > 480) amount *= 1 + (g.t - 480) / 240;
+    if (isBuilding(tgt) && g.t > 480) amount *= 1 + (g.t - 480) / 240;
+    if (tgt.kind === 'tower' || tgt.kind === 'core') amount *= Math.min(1, 0.55 + 0.45 * g.t / ARMOR_T);
     if (tgt.recallT > 0) tgt.recallT = 0;
-    if (tgt.sh > 0) { const a = Math.min(tgt.sh, amount); tgt.sh -= a; amount -= a; }
+    const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
+    if (m.siege && isBuilding(tgt) && (hero || src.kind === 'unit')) amount *= 1 + m.siege;
+    if (m.boss && tgt.kind === 'boss') amount *= 1 + m.boss;
+    if (m.comeback && g.sides[1 - src.team].stats.towers > g.sides[src.team].stats.towers) amount *= 1 + m.comeback;
+    if (m.overcharge && src.sh > 0) amount *= 1 + m.overcharge;
+    if (m.leech && hero && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * m.leech);
+    if (tgt.sh > 0) {
+      const a = Math.min(tgt.sh, amount); tgt.sh -= a; amount -= a;
+      if (tgt.sh <= 0 && tgt.team < 2 && !isBuilding(tgt)) { const e = g.sides[tgt.team].mods.echo; if (e) burst(g, tgt, tgt.x, tgt.y, 85, e); }
+    }
     tgt.hp -= amount;
     if (src && src.kind === 'hero' && tgt.kind === 'hero') src.aggroT = 2.5;
     if (tgt.kind === 'boss') tgt.foe = src;
-    if (tgt.hp <= 0) kill(g, src, tgt);
+    if (tgt.hp <= 0 && !tgt.gone && !tgt.dead) kill(g, src, tgt);
   }
 
   function gainXp(g, team, x, y, xp) {
@@ -150,29 +223,32 @@
   }
 
   function kill(g, src, e) {
-    e.hp = 0;
+    e.hp = 0; if (e.kind !== 'hero') e.gone = true;
     g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
     if (e.kind === 'unit') {
       if (side) {
         const last = src && src.kind === 'hero';
-        side.gold += last ? e.bounty * 2 : Math.round(e.bounty * 0.5);
+        const prize = last ? Math.round(e.bounty * 2 * (1 + (side.mods.lastHit || 0))) : Math.round(e.bounty * 0.5);
+        side.gold += prize;
         side.stats.kills++;
-        if (last) { side.stats.lastHits++; g.fx.push({ type: 'gold', x: e.x, y: e.y, t: 0.9, v: e.bounty * 2, team }); }
+        if (last) { side.stats.lastHits++; g.fx.push({ type: 'gold', x: e.x, y: e.y, t: 0.9, v: prize, team }); }
         gainXp(g, team, e.x, e.y, 14 + e.bounty);
       }
+      const m = e.team < 2 && g.sides[e.team].mods;
+      if (m && m.burst && src && src.kind !== 'burst') burst(g, e, e.x, e.y, 60, m.burst, m.burstSlow);
     } else if (e.kind === 'hero') {
       const s = g.sides[e.team];
       s.stats.deaths++;
-      e.dead = 7 + e.level * 2.2;
+      e.dead = (7 + e.level * 2.2) * (1 - (s.mods.revive || 0));
       e.order = null; e.recallT = 0;
       if (side) { side.gold += 150 + e.level * 20; side.stats.kills++; gainXp(g, team, e.x, e.y, 90 + e.level * 20); }
     } else if (e.kind === 'boss') {
       g.bossT = 120;
       if (side) {
-        side.stats.bosses++; side.gold += 250; side.buffT = 60;
-        spawnUnit(g, team, { id: 'colossus', hp: 2400, dmg: 90, range: 40, atk: 1.3, spd: 55, armor: 'heavy', r: 26, vsBuilding: 2.5, splash: 60, cost: 500 }, BASE_X[team] + dirOf(team) * 90, LANE_Y);
+        side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0));
+        spawnColossus(g, team);
         g.fx.push({ type: 'banner', t: 3.5, team, text: side.f.name + ' — 고대 수호자 처치!' });
       }
     } else {
@@ -203,6 +279,8 @@
     e.revealT = g.t + 1.2;
     const buff = g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.2 : 1;
     let amount = e.dmg * buff;
+    const crit = e.kind === 'hero' && g.sides[e.team].mods.crit;
+    if (crit && (e.combo = (e.combo || 0) + 1) % 4 === 0) { amount *= 1 + crit; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     if (e.kind === 'tower' && tgt.kind === 'hero') { e.ramp = e.rampId === tgt.id ? Math.min(2.2, e.ramp + 0.3) : 1; e.rampId = tgt.id; amount *= e.ramp; }
     g.fx.push({ type: e.range > 60 ? 'shot' : 'slash', x: e.x, y: e.y, tx: tgt.x, ty: tgt.y, t: 0.14, team: e.team, big: !!e.splash, id: e.id, tid: tgt.id });
     const hits = e.splash ? g.ents.filter((o) => dist(o, tgt) <= e.splash && canHit(g, e, o)) : [tgt];
@@ -275,27 +353,33 @@
     }
     if (c.type === 'recall') { if (h.dead || h.recallT > 0) return false; h.order = null; h.recallT = 4; return true; }
     if (c.type === 'skill') return castSkill(g, team, c.i, c.x, c.y);
+    if (c.type === 'card') return takeCard(g, s, c.i);
+    if (c.type === 'reroll') {
+      if (!s.offer || s.rerolls <= 0) return false;
+      s.rerolls--; s.offer.cards = drawCards(g, s, s.offer.tier, s.offer.cards); return true;
+    }
     if (c.type === 'unit') {
       const def = s.f.units[c.i];
       if (!def || s.gold < def.cost || (s.unitCd[def.id] || 0) > 0) return false;
-      s.gold -= def.cost; s.unitCd[def.id] = def.cd;
-      for (let i = 0; i < (def.count || 1); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
+      s.gold -= def.cost; s.unitCd[def.id] = unitCd(s, def);
+      for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
       return true;
     }
     if (c.type === 'build') {
       const slot = g.slots[c.slot], def = s.f.towers[c.i];
-      if (!slot || !def || slot.team !== team || slot.ent || s.gold < def.cost) return false;
-      s.gold -= def.cost;
+      if (g.t > COLLAPSE_T || !slot || !def || slot.team !== team || slot.ent || s.gold < towerCost(s, def)) return false;
+      s.gold -= towerCost(s, def);
       slot.ent = addBuilding(g, team, 'turret', { x: slot.x, y: slot.y, type: def.id, hp: def.hp, sh: def.sh, dmg: def.dmg, range: def.range, atk: def.atk, splash: def.splash, slow_: def.slow, r: 20, lv: 1, cost: def.cost, slot: slot.id });
+      for (const id of s.cards) outfitTower(slot.ent, cardOf(id).mods);
+      if (s.mods.towerLv) towerUp(slot.ent);
       return true;
     }
     if (c.type === 'upgradeTower') {
       const slot = g.slots[c.slot], e = slot && slot.ent;
-      if (!e || slot.team !== team || e.lv >= 3) return false;
+      if (g.t > COLLAPSE_T || !e || slot.team !== team || e.lv >= 3) return false;
       const cost = upgradeCost(e);
       if (s.gold < cost) return false;
-      s.gold -= cost; e.lv++;
-      e.dmg *= 1.45; e.range += 15; e.maxHp *= 1.3; e.hp = e.maxHp; e.maxSh *= 1.3; e.sh = e.maxSh;
+      s.gold -= cost; towerUp(e);
       return true;
     }
     if (c.type === 'eco') {
@@ -316,14 +400,17 @@
   const ecoCost = (s) => 200 + s.eco * 150;
   const weaponCost = (s) => 250 + s.atkUp * 200;
   const upgradeCost = (e) => Math.round(e.cost * (e.lv === 1 ? 0.8 : 1.2));
-  const incomeRate = (g, s) => (8 + s.eco * 3 + Math.min(8, g.t / 90)) * (s.isAI ? s.diff.income : 1);
+  const towerCost = (s, def) => Math.round(def.cost * (1 - (s.mods.towerCost || 0)));
+  const unitCd = (s, def) => def.cd * (1 - (s.mods.prod || 0));
+  const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
+  const incomeRate = (g, s) => (8 + s.eco * 3 + Math.min(8, g.t / 90) + (s.mods.income || 0)) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
 
   function castSkill(g, team, i, x, y) {
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
     if (!sk || h.dead || h.stunT > 0 || h.skillCd[i] > 0 || h.level < (sk.minLv || 1)) return false;
     if (x == null) { x = h.x + h.face * 100; y = h.y; }
     const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-    const power = (sk.dmg || 0) + (sk.up || 0) * (h.level - 1);
+    const power = ((sk.dmg || 0) + (sk.up || 0) * (h.level - 1)) * (1 + (s.mods.skill || 0));
     const reach = Math.min(d, sk.range || 0);
     const src = { team, kind: 'hero', id: h.id, x: h.x, y: h.y, aggroT: 0 };
     const hurt = (o, amt) => { damage(g, h, o, isBuilding(o) ? amt * 0.3 : amt); };
@@ -355,7 +442,7 @@
         spawnUnit(g, team, s.f.units[0], h.x + Math.cos(a) * 45, h.y + Math.sin(a) * 45, { dmg: 18 + h.level * 3 });
       }
     }
-    h.skillCd[i] = sk.cd;
+    h.skillCd[i] = skillCd(s, sk);
     return true;
   }
 
@@ -366,8 +453,8 @@
       const s = g.sides[team], d = dirOf(team);
       const melee = { id: 'drone', hp: 190 * grow, dmg: 13 * grow, range: 24, atk: 1.0, spd: 58, armor: 'light', r: 9, cost: 60 };
       const ranged = { id: 'drone2', hp: 120 * grow, dmg: 17 * grow, range: 140, atk: 1.3, spd: 58, armor: 'light', r: 8, cost: 60 };
-      for (let i = 0; i < 3; i++) spawnUnit(g, team, melee, BASE_X[team] + d * (100 - i * 6), LANE_Y - 45 + i * 45);
-      for (let i = 0; i < 2 + (s.buffT > 0 ? 2 : 0); i++) spawnUnit(g, team, ranged, BASE_X[team] + d * 55, LANE_Y - 30 + i * 30);
+      for (let i = 0; i < 3 + (s.mods.wave || 0); i++) spawnUnit(g, team, melee, BASE_X[team] + d * (100 - i * 6), LANE_Y - 45 + (i % 3) * 45 + (i > 2 ? 22 : 0));
+      for (let i = 0; i < 2 + (s.buffT > 0 ? 2 : 0) + (s.mods.waveR || 0); i++) spawnUnit(g, team, ranged, BASE_X[team] + d * 55, LANE_Y - 30 + i * 30);
     }
   }
 
@@ -474,11 +561,20 @@
       }
     }
 
+    if (g.cardN < CARD_T.length && g.t >= CARD_T[g.cardN]) offerCards(g, g.cardN++);
     for (const s of g.sides) {
+      if (s.isAI && s.offer && g.t - s.offer.t > 1) pickCard(g, s);
       s.gold += incomeRate(g, s) * dt;
       s.buffT = Math.max(0, s.buffT - dt);
       for (const k in s.unitCd) s.unitCd[k] = Math.max(0, s.unitCd[k] - dt);
       if (s.isAI) { s.aiT -= dt; if (s.aiT <= 0) { s.aiT = s.diff.think; thinkAI(g, s.team); } }
+    }
+
+    // 전장 붕괴: 건물이 점점 빨리 무너진다. 본진은 1 아래로는 저절로 내려가지 않는다
+    const crumble = g.t > COLLAPSE_T ? 0.002 + (g.t - COLLAPSE_T) * 0.00005 : 0;
+    if (crumble) {
+      if (!g.collapse) { g.collapse = true; g.fx.push({ type: 'banner', t: 4, team: 2, text: '전장 붕괴! 모든 건물이 무너져 내립니다' }); }
+      for (const e of g.ents) if (isBuilding(e) && e.hp > 0) { e.hitT = 0; e.sh = 0; e.hp -= e.maxHp * crumble * (e.kind === 'turret' ? 2 : 1) * dt; if (e.kind === 'core') e.hp = Math.max(1, e.hp); else if (e.hp <= 0) kill(g, null, e); }
     }
 
     for (const p of g.pending) {
@@ -499,17 +595,18 @@
       if (e.kind === 'hero' && e.dead) {
         e.dead -= dt;
         if (e.dead <= 0) {
-          e.dead = 0; e.hp = e.maxHp; e.sh = e.maxSh; e.stunT = 0; e.slowT = 0;
+          e.dead = 0; e.hp = e.maxHp; e.sh = e.maxSh + (g.sides[e.team].mods.reviveSh || 0); e.stunT = 0; e.slowT = 0;
           e.x = BASE_X[e.team] + dirOf(e.team) * 90; e.y = LANE_Y;
         }
         continue;
       }
       if (!living(e)) continue;
       e.cool -= dt; e.hitT += dt; e.slowT -= dt; e.stunT -= dt;
-      const key = e.team < 2 ? g.sides[e.team].key : null;
-      if (e.sh < e.maxSh && e.hitT > 5) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
-      if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025 * dt);
-      if (key === 'iron' && e.kind === 'turret' && e.hitT > 4) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
+      const key = e.team < 2 ? g.sides[e.team].key : null, m = e.team < 2 ? g.sides[e.team].mods : NONE;
+      if (e.sh < e.maxSh && e.hitT > 5 - (m.shDelay && !isBuilding(e) ? m.shDelay : 0)) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
+      if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025 * (1 + (m.regen || 0)) * dt);
+      if (key === 'iron' && e.kind === 'turret' && e.hitT > 4 && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
+      if (m.repair && isBuilding(e) && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
       if (e.kind === 'hero') {
         e.hasteT -= dt; e.aggroT -= dt;
         for (let k = 0; k < 4; k++) e.skillCd[k] = Math.max(0, e.skillCd[k] - dt);
@@ -549,6 +646,6 @@
     return { win, score, grade };
   }
 
-  const api = { W, H, LANE_Y, LANE_HALF, BUSHES, PIT, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit };
+  const api = { W, H, LANE_Y, LANE_HALF, BUSHES, PIT, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, spawnColossus, offerCards, towerCost, unitCd, skillCd };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
