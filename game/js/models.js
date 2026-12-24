@@ -368,8 +368,15 @@
   }
 
   /* 광맥 거점: 가운데 광석과 채굴 팔 */
-  function well() {
+  function well(fire) {
     const group = new T.Group();
+    if (fire) { // 화로: 돌그릇에 담긴 불씨
+      group.add(mesh('fire:base', () => [P(new T.CylinderGeometry(24, 30, 5, 8), '#4a5468', 'dark', [0, 2.5, 0]), P(new T.CylinderGeometry(9, 15, 14, 8), '#39404f', 'metal', [0, 11, 0]), P(new T.CylinderGeometry(21, 11, 9, 10, 1), '#2a2f3c', 'metal', [0, 21, 0]), P(new T.TorusGeometry(20.5, 1.7, 6, 20), GOLD, 'gold', [0, 25.4, 0], [Math.PI / 2, 0, 0]),
+        ...around(4, (a) => [P(limb([Math.cos(a) * 26, 2, Math.sin(a) * 26], [Math.cos(a) * 22, 33, Math.sin(a) * 22], 2.8, 1.4, 6), '#6b7690', 'metal'), P(cbox(5, 5, 5), '#8a5a2c', 'paint', [Math.cos(a) * 26, 5, Math.sin(a) * 26], [0, -a, 0])])]));
+      const coal = mesh('fire:coal', () => around(7, (a, i) => [i % 2 ? L(G.ball(4.2, 1), '#ff7a2a', [Math.cos(a) * 9, -1, Math.sin(a) * 9]) : P(G.ball(5, 1), '#2a1a16', 'dark', [Math.cos(a) * 10, -1.4, Math.sin(a) * 10])]).concat([L(shard(5, 13, 5, 0.3), '#ffb347', [0, 3, 0])]));
+      coal.position.y = 25; group.add(coal);
+      return { group, ore: coal };
+    }
     group.add(mesh('well:base', () => [P(new T.CylinderGeometry(25, 29, 4, 8), '#39404f', 'metal', [0, 2, 0]), P(new T.CylinderGeometry(17, 20, 3, 8), '#1c2130', 'dark', [0, 5, 0]),
       ...around(4, (a) => [P(limb([Math.cos(a) * 24, 3, Math.sin(a) * 24], [Math.cos(a) * 19, 30, Math.sin(a) * 19], 3, 2, 6), '#596277', 'metal'), P(cbox(9, 5, 6), '#8a5a2c', 'paint', [Math.cos(a) * 24, 5, Math.sin(a) * 24], [0, -a, 0])])]));
     const ore = mesh('well:ore', () => [P(shard(8, 30, 6, 0.35), GOLD, 'gem', [0, 0, 0]), P(shard(4, 15, 5, 0.3), '#ffe08a', 'gem', [8, -5, 3], [0, 0, -0.5]), P(shard(3.6, 13, 5, 0.3), '#ffb03a', 'gem', [-7, -6, -4], [0.3, 0, 0.5])]);

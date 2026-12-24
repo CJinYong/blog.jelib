@@ -6,7 +6,7 @@
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
   const CARD_T = [45, 165, 300, 450]; // 전술 카드를 고르는 때(초)
-  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
+  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2, WARM = 150; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -16,9 +16,9 @@
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], zones: [], over: null,
       waveT: 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
-      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0,
+      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5,
     };
-    const map = g.map; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
+    const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
     [opt.faction, opt.enemy].forEach((key, team) => {
       const isAI = team === 1 || !!opt.autoplay;
       const pick = HEROES[opt.heroes && opt.heroes[team]], f = pick && pick.faction === key ? Object.assign({}, FACTIONS[key], { hero: pick }) : FACTIONS[key];
@@ -26,7 +26,7 @@
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0 },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
@@ -209,6 +209,10 @@
       const back = amount * tgt.guard.back; amount *= 1 - tgt.guard.cut;
       if (src.id && living(src)) damage(g, { team: tgt.team, kind: 'reflect' }, src, isBuilding(src) ? back * 0.3 : back);
     }
+    if (src && src.team < 2 && src.team !== tgt.team) { // 준 피해를 지휘관·병력·방어탑 몫으로 나눠 센다 (스킬, 독, 이동 포탑은 지휘관 몫)
+      const k = hero || src.kind === 'dot' || src.kind === 'reflect' || src.type === 'sentry' ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
+      g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
+    }
     const drink = hero ? (m.leech || 0) + (src.drain || 0) : 0;
     if (drink && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * drink);
     if (tgt.sh > 0) {
@@ -256,6 +260,7 @@
     g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
+    if (e.kind !== 'unit') g.log.push({ t: g.t, type: e.kind, team: e.team, by: team });
     if (e.kind === 'unit') {
       if (side) {
         const last = src && (src.kind === 'hero' || src.kind === 'dot' || src.kind === 'reflect'); // 독과 되받기도 지휘관의 공
@@ -290,7 +295,8 @@
     }
   }
 
-  /* 용암 호수: 안으로 들어가지 못하고, 건너편으로 가려면 끝을 돌아간다 */
+  /* 용암 호수와 빙벽: 안으로 들어가지 못하고, 건너편으로 가려면 끝을 돌아간다 */
+  for (const m of Object.values(MAPS)) m.blocks = m.lake ? [m.lake] : m.rocks || [];
   const inLake = (L, x, y, pad) => Math.hypot((x - L.x) / (L.rx + pad), (y - L.y) / (L.ry + pad));
   function shore(L, p, pad) { // 호수 안의 점을 물가로 민다
     let k = inLake(L, p.x, p.y, pad); if (k >= 1) return;
@@ -298,13 +304,12 @@
     // 길쭉한 호수라서 위아래로 밀어야 가장 가깝다
     const u = clamp((p.x - L.x) / (L.rx + pad), -0.999, 0.999), side = p.y < L.y ? -1 : 1; p.y = L.y + side * Math.sqrt(1 - u * u) * (L.ry + pad);
   }
-  function crosses(L, ax, ay, bx, by) {
-    const k = L.rx / L.ry, x = ax - L.x, y = (ay - L.y) * k, dx = bx - ax, dy = (by - ay) * k, q = dx * dx + dy * dy; if (!q) return false;
-    const t = clamp(-(x * dx + y * dy) / q, 0, 1); return Math.hypot(x + dx * t, y + dy * t) < L.rx * 0.985;
+  function crosses(L, ax, ay, bx, by, pad) { // pad: 밀어내는 크기와 같아야 끝에서 멈추지 않는다
+    const rx = L.rx + pad, k = rx / (L.ry + pad), x = ax - L.x, y = (ay - L.y) * k, dx = bx - ax, dy = (by - ay) * k, q = dx * dx + dy * dy; if (!q) return false;
+    const t = clamp(-(x * dx + y * dy) / q, 0, 1); return Math.hypot(x + dx * t, y + dy * t) < rx * 0.985;
   }
   function moveToward(g, e, x, y, dt) {
-    const L = g.map.lake;
-    if (L && (e.y - L.y) * (y - L.y) <= 0 && Math.abs(e.x - L.x) < L.rx + 90 && crosses(L, e.x, e.y, x, y)) { // 건너편이면 가까운 쪽 끝으로 돌아간다
+    for (const L of g.map.blocks) if ((e.y - L.y) * (y - L.y) <= 0 && Math.abs(e.x - L.x) < L.rx + 90 && crosses(L, e.x, e.y, x, y, Math.min(18, e.r))) { // 건너편이면 가까운 쪽 끝으로 돌아간다
       const end = L.rx + 40, cost = (v) => Math.abs(e.x - L.x - v) + Math.abs(x - L.x - v), way = cost(-end) < cost(end) ? -1 : 1;
       if ((e.x - L.x) * way < L.rx + 24) step1(g, e, L.x + way * end, L.y, dt); else step1(g, e, e.x, L.y + (y > L.y ? 12 : -12), dt);
       return false;
@@ -314,15 +319,16 @@
   function step1(g, e, x, y, dt) {
     const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
     if (d < 2) return true;
-    const sp = e.spd * (g.rules.speed || 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.12 : 1);
+    const sp = e.spd * (g.rules.speed || 1) * (e.cold ? 0.8 : 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.12 : 1);
     const step = Math.min(d, sp * dt);
     e.x += (dx / d) * step; e.y += (dy / d) * step;
     if (Math.abs(dx) > 1) e.face = dx > 0 ? 1 : -1;
     return d - step < 2;
   }
 
+  const reach = (e) => (e.cold && e.range > 100 ? e.range * 0.75 : e.range); // 눈보라 속에서는 멀리 쏘지 못한다
   function tryAttack(g, e, tgt) {
-    if (dist(e, tgt) - tgt.r > e.range) return false;
+    if (dist(e, tgt) - tgt.r > reach(e)) return false;
     e.face = tgt.x >= e.x ? 1 : -1;
     if (e.cool > 0) return true;
     e.cool = e.atk * (e.hasteT > 0 ? 0.6 : 1);
@@ -347,14 +353,14 @@
     let tgt = null;
     if (e.kind === 'tower' || e.kind === 'core') {
       // 적 지휘관이 우리 지휘관을 때리면 타워가 지휘관을 노린다
-      tgt = nearest(g, e, e.range, (o) => o.kind === 'hero' && o.aggroT > 0) ||
-        nearest(g, e, e.range, (o) => o.kind === 'unit') || nearest(g, e, e.range, (o) => o.kind === 'hero');
-    } else tgt = nearest(g, e, e.range, (o) => o.kind !== 'boss');
+      tgt = nearest(g, e, reach(e), (o) => o.kind === 'hero' && o.aggroT > 0) ||
+        nearest(g, e, reach(e), (o) => o.kind === 'unit') || nearest(g, e, reach(e), (o) => o.kind === 'hero');
+    } else tgt = nearest(g, e, reach(e), (o) => o.kind !== 'boss');
     if (tgt) tryAttack(g, e, tgt);
   }
 
   function thinkUnit(g, e, dt) {
-    const tgt = nearest(g, e, Math.max(e.range, 170), (o) => o.kind !== 'boss');
+    const tgt = nearest(g, e, Math.max(reach(e), 170), (o) => o.kind !== 'boss');
     if (tgt) {
       if (!tryAttack(g, e, tgt)) moveToward(g, e, tgt.x, tgt.y, dt);
       return;
@@ -373,7 +379,7 @@
     const o = e.order;
     if (o && o.type === 'move') {
       if (moveToward(g, e, o.x, o.y, dt)) e.order = null;
-      const t = nearest(g, e, e.range); // 이동 중 사거리 안의 적은 지나가며 사격
+      const t = nearest(g, e, reach(e)); // 이동 중 사거리 안의 적은 지나가며 사격
       if (t && e.range > 100) tryAttack(g, e, t);
       return;
     }
@@ -382,7 +388,7 @@
       if (!t || !canHit(g, e, t)) e.order = null;
       else { if (!tryAttack(g, e, t)) moveToward(g, e, t.x, t.y, dt); return; }
     }
-    const t = nearest(g, e, e.range + 40, (x) => x.kind !== 'boss');
+    const t = nearest(g, e, reach(e) + 40, (x) => x.kind !== 'boss');
     if (t && !tryAttack(g, e, t)) moveToward(g, e, t.x, t.y, dt);
   }
 
@@ -402,7 +408,7 @@
       if (h.dead) return false;
       h.recallT = 0;
       h.order = c.type === 'move' ? { type: 'move', x: clamp(c.x, 20, W - 20), y: clamp(c.y, 40, H - 40) } : { type: 'attack', id: c.id };
-      if (g.map.lake && c.type === 'move') shore(g.map.lake, h.order, h.r + 2);
+      if (c.type === 'move') for (const L of g.map.blocks) shore(L, h.order, h.r + 2);
       return true;
     }
     if (c.type === 'path') { // 진군로: 아직 갈림길에 닿지 않은 병사도 함께 따른다
@@ -463,7 +469,7 @@
   const towerCost = (s, def) => Math.round(def.cost * (1 - (s.mods.towerCost || 0)));
   const unitCd = (s, def) => def.cd * (1 - (s.mods.prod || 0));
   const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
-  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
+  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + (g.map.fire ? 0 : g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME)) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
 
   function castSkill(g, team, i, x, y) {
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
@@ -534,6 +540,17 @@
       if (w.owner !== was && w.owner >= 0) g.fx.push({ type: 'well', x: w.x, y: w.y, t: 1, team: w.owner });
     }
   }
+  // 눈보라: 화로 곁에 있는 주인 편만 추위를 타지 않고, 화로는 언제나 주인 편을 조금씩 낫게 한다
+  function thinkStorm(g, dt) {
+    const st = g.map.storm, before = g.stormWait;
+    if (g.stormT > 0) { if ((g.stormT -= dt) <= 0) { g.stormT = 0; g.stormWait = st.every - st.dur; g.fx.push({ type: 'storm', phase: 'end', x: W / 2, y: LANE_Y, t: 0.5, team: 2 }); } }
+    else if ((g.stormWait -= dt) <= 0) { g.stormT = st.dur; g.stormN++; g.fx.push({ type: 'storm', phase: 'start', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: g.stormN === 1 }); }
+    else if (before > st.warn && g.stormWait <= st.warn) g.fx.push({ type: 'storm', phase: 'warn', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: !g.stormN });
+    for (const e of g.ents) {
+      const warm = g.wells.some((w) => w.owner === e.team && Math.hypot(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm;
+      if (warm && living(e) && !isBuilding(e)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
+    }
+  }
   // 용암 분출: 한쪽 길에 세 군데, 2.4초 전에 예고한다
   function erupt(g) {
     g.ventT += g.rules.ventEvery || 34; g.ventN++;
@@ -598,6 +615,7 @@
       // 모으는 성향은 광석을 쌓았다가 한꺼번에 내보낸다. 밀리는 중이면 바로 쓴다
       if (st.sync) s.push = invaders.length > 3 || g.waveT < 8 || g.waveT > 21 || s.gold > 420; // 물결과 함께 몰려간다
       else if (!st.save || invaders.length > 3 || s.gold >= st.save + g.t * 0.25) s.push = true; else if (s.gold < 110) s.push = false;
+      if (st.save && s.gold > 150 && (g.stormT > 4 || g.stormWait < 3)) s.push = true; // 눈보라가 치면 탑이 짧아지니 모아 둔 병력을 푼다
       if (s.push) {
         if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
         if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
@@ -686,9 +704,18 @@
     }
   }
 
+  // 전선 위치: 양쪽에서 가장 앞선 병사의 가운데. 0 은 우리 본진, 1 은 적 본진
+  function trackLine(g) {
+    const front = [0, 1].map((team) => {
+      const d = dirOf(team), list = g.ents.filter((e) => e.team === team && living(e) && !isBuilding(e) && e.type !== 'sentry'), units = list.filter((e) => e.kind === 'unit');
+      return (units.length ? units : list).reduce((x, e) => ((e.x - x) * d > 0 ? e.x : x), BASE_X[team]);
+    });
+    const v = clamp(((front[0] + front[1]) / 2 - BASE_X[0]) / (BASE_X[1] - BASE_X[0]), 0, 1); g.line += (v - g.line) * 0.5; g.track.push({ t: g.t, v: g.line });
+  }
+
   function step(g, dt) {
     if (g.over) return;
-    g.t += dt;
+    g.t += dt; if ((g.trackT -= dt) <= 0) { g.trackT += 5; trackLine(g); }
     if (g.t >= END_T) { // 최종 판정: 부순 탑 → 본진에 남은 체력 → 처치 수
       const v = g.sides.map((s) => s.stats.towers * 1e6 + g.forts.find((f) => f.team === s.team && f.kind === 'core').hp / 50 * 1e3 + s.stats.kills);
       g.over = { winner: v[0] >= v[1] ? 0 : 1, time: g.t, judged: true }; return;
@@ -721,6 +748,7 @@
     }
 
     if (g.wells.length) thinkWells(g, dt);
+    if (g.map.storm) thinkStorm(g, dt);
     if ((g.map.lake || g.rules.ventEvery) && (g.ventT -= dt) <= 0) erupt(g);
 
     for (const p of g.pending) {
@@ -779,7 +807,7 @@
       const push = (min - d) * 0.25, ny = d > 0.01 ? dy / d : 1, nx = d > 0.01 ? (b.x - a.x) / d : 0;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
     }
-    if (g.map.lake) for (const e of mob) shore(g.map.lake, e, Math.min(18, e.r));
+    for (const L of g.map.blocks) for (const e of mob) shore(L, e, Math.min(18, e.r));
     g.ents = g.ents.filter((e) => e.hp > 0 || e.kind === 'hero');
   }
 
@@ -795,6 +823,6 @@
     return { win, score, grade };
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit };
+  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

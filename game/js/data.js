@@ -39,7 +39,7 @@
         { id: 'web', name: '점액 둥지', cost: 160, hp: 800, dmg: 12, range: 195, atk: 0.8, slow: 0.55, desc: '강한 감속' },
       ],
       hero: {
-        name: '군락모 베스카', hp: 1100, dmg: 62, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
+        name: '군락모 베스카', hp: 980, dmg: 62, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
         skills: [
           { key: 'Q', name: '산성 폭발', type: 'area', cd: 7, dmg: 120, up: 20, range: 300, radius: 90, delay: 0.35 },
           { key: 'W', name: '탈피', type: 'heal', cd: 15, frac: 0.28 },
@@ -62,7 +62,7 @@
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '집정관 네리스', hp: 800, sh: 225, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '집정관 네리스', hp: 780, sh: 210, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -76,7 +76,7 @@
   const HEROES = {
     sera: Object.assign(FACTIONS.iron.hero, { id: 'sera', faction: 'iron', short: '세라', trait: '저격: 가장 먼 거리에서 공격합니다', role: '원거리 화력', tip: '긴 사거리로 줄을 꿰뚫고 궤도 폭격으로 전선을 엽니다' }),
     rowan: {
-      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1100, dmg: 60, range: 55, atk: 1.0, spd: 108, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.36, vsBuilding: 1.8, trait: '중장갑: 받는 피해 −36%, 건물에 1.8배 피해, 넓게 휘두르기',
+      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1180, dmg: 65, range: 55, atk: 1.0, spd: 112, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.4, vsBuilding: 1.9, trait: '중장갑: 받는 피해 −40%, 건물에 1.9배 피해, 넓게 휘두르기',
       skills: [
         { key: 'Q', name: '견인 사슬', type: 'hook', cd: 10, dmg: 90, up: 17, range: 330, width: 24, stun: 0.7 },
         { key: 'W', name: '이동 포탑', type: 'sentry', cd: 16, range: 220, radius: 40, life: 14 },
@@ -96,7 +96,7 @@
     },
     neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
     irion: {
-      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 840, sh: 160, dmg: 64, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.21, trait: '흡혈: 입힌 피해의 21%만큼 체력을 되찾습니다',
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 960, sh: 170, dmg: 66, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.25, trait: '흡혈: 입힌 피해의 25%만큼 체력을 되찾습니다',
       skills: [
         { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 90, up: 16, radius: 70, reset: true },
         { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
@@ -161,6 +161,14 @@
       bushes: [{ x: 1395, y: 236, r: 40 }, { x: 1805, y: 236, r: 40 }, { x: 1395, y: 524, r: 40 }, { x: 1805, y: 524, r: 40 }],
       lake: { x: 1600, y: 380, rx: 300, ry: 76 }, pathY: 126, wells: [{ x: 1600, y: 254 }, { x: 1600, y: 506 }],
     },
+    // rocks: 지나갈 수 없는 빙벽, fire: 거점이 광맥 대신 화로, storm: 눈보라 때(초)
+    frost: {
+      id: 'frost', name: '서리 협곡', theme: 'frost', desc: '빙벽 사이 좁은 길목을 두고 다툰다. 눈보라가 치면 탑의 사거리가 줄어드니, 화로를 쥐고 그때를 노려라',
+      half: 150, towers: [500, 1030], slotX: [380, 500, 790, 930, 1210], slotY: 192, pit: { x: 1600, y: 100 },
+      bushes: [{ x: 1392, y: 296, r: 42 }, { x: 1808, y: 464, r: 42 }, { x: 1600, y: 592, r: 40 }],
+      rocks: [{ x: 1600, y: 268, rx: 170, ry: 58 }, { x: 1600, y: 492, rx: 170, ry: 58 }],
+      wells: [{ x: 1400, y: 440 }, { x: 1800, y: 320 }], fire: true, storm: { first: 70, every: 80, dur: 16, warn: 6 },
+    },
   };
   /* 적 지휘관의 성향. towers: 처음 몇 개 + 몇 초마다 하나, eco: 채굴 목표와 간격(초), arms: 무기 강화 간격(초),
      units: 병력 셋의 비중, save: 모았다가 한꺼번에 내보낼 광석, brave: 물러나는 체력, boss: 수호자를 노리는 레벨, sync: 병력 물결에 맞춰 함께 내보낸다 */
@@ -208,10 +216,17 @@
       ['심장을 지키는 자', 'plain', 'crystal', 'hard', ['rage'], '수호자를 빼앗기면 거상이 우리를 향한다', [['bosses', 2], ['grade', 'S']], { hp: 0.05, towerHp: 0.05 }],
       ['성운 전선', 'rift', 'spore', 'nightmare', [], '마지막 전투. 성운의 주인이 정해진다', [['deaths', 5], ['grade', 'SS']]],
     ]],
+    ['4장 얼어붙은 변방', [
+      ['좁은 문', 'frost', 'iron', 'normal', [], '성운 끝의 얼음 행성. 빙벽 사이의 문을 두드려라', [['lost', 1], ['time', 900]]],
+      ['눈 속의 그림자', 'frost', 'spore', 'normal', ['gale'], '눈보라 너머에서 독을 품은 그림자가 다가온다', [['deaths', 3], ['lastHits', 35]]],
+      ['화로 쟁탈전', 'frost', 'crystal', 'hard', [], '불씨를 쥔 쪽이 겨울을 난다', [['wells', 2], ['bosses', 1]]],
+      ['얼음 위의 칼날', 'frost', 'crystal', 'hard', ['glass'], '얇은 얼음 위에서 검무관이 춤춘다', [['kills', 90], ['grade', 'S']]],
+      ['겨울의 끝', 'frost', 'iron', 'nightmare', ['cards'], '변방의 공병장이 마지막 문을 지킨다. 겨울을 끝내라', [['deaths', 5], ['grade', 'SS']]],
+    ]],
   ];
   const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null })));
-  'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
-  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
+  'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
+  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan' })) STAGES.find((s) => s.no === no).hero = hero;
 
   const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
