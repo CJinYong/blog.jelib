@@ -46,13 +46,14 @@
       width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0);
     }
 
-    // 배운 강화: 많이 올린 것부터 짧은 이름과 단계로
+    // 배운 강화: 진화와 결합을 앞에, 나머지는 많이 올린 것부터 짧은 이름과 단계로
     function drawPerks(g) {
-      const key = JSON.stringify(g.p.perks);
+      const key = JSON.stringify([g.p.perks, g.p.evo]);
       if (key === tiles) return;
       tiles = key;
-      const list = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.PERKS.find((k) => k.id === id), n]).sort((a, b) => b[1] - a[1]);
-      $('perks').innerHTML = list.map(([k, n]) => `<span title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
+      const rank = { evo: 100, combo: 50 }, list = Object.values(g.p.evo).map((id) => [F.card(id), 1]).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.card(id), n]));
+      list.sort((a, b) => (rank[b[0].tier] || 0) + b[1] - (rank[a[0].tier] || 0) - a[1]);
+      $('perks').innerHTML = list.map(([k, n]) => `<span class="${k.tier}" title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
     }
 
     function drawNotice(g, dt) {
@@ -80,13 +81,13 @@
       reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
       update(g, dt) {
-        const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
+        const p = g.p, w = F.arm(g, p.weapon), tw = g.tower;
         width('hpBar', p.hp / p.max); width('shBar', p.maxSh ? p.sh / p.maxSh : 0); text('hpText', `${Math.ceil(p.hp)} + ${Math.ceil(p.sh)}`);
-        text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
+        text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); $('ammo').classList.toggle('hot', p.ventT > 0); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
         text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
         text('wave', waveLine(g)); width('coreBar', g.core.hp / g.core.max);
         $('towerBox').hidden = g.endless; text('towerName', tw.hive ? '적 둥지' : `적 방어탑 ${g.stage + 1}/3`); width('towerBar', tw.hp / tw.max); $('towerBox').classList.toggle('shut', !tw.open);
-        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, t = ok ? F.WEAPONS[i].name.split(' ').pop() : 'Lv.' + F.WEAPONS[i].lv; if (s.textContent !== t) s.textContent = t; });
+        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? 'Lv.' + a.lv : a.tag || a.name.split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
         $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
         $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');

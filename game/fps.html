@@ -41,7 +41,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 .guide #skip{display:block;flex:none;padding:calc(.2*var(--u)) calc(.6*var(--u));font-size:.82em;color:var(--mute);border-color:#39427f}#skip i{font-style:normal;color:#fff}.guide #noticeBar{display:block;position:absolute;left:0;bottom:0;height:3px;background:var(--ally)}
 #mine{display:contents}
 #perks{position:fixed;left:10px;top:calc(2.7*var(--u) + 14px + var(--sat));width:min(18vw,calc(16*var(--u)));display:flex;flex-wrap:wrap;gap:3px;font-size:calc(.74*var(--u));line-height:1.35;font-weight:700}
-#perks span{padding:0 calc(.35*var(--u));background:#0b0f2ab8;border:1px solid #4a55a0;border-radius:4px;color:#d5dbff;white-space:nowrap}#perks b{margin-left:.3em;color:var(--gold)}
+#perks span{padding:0 calc(.35*var(--u));background:#0b0f2ab8;border:1px solid #4a55a0;border-radius:4px;color:#d5dbff;white-space:nowrap}#perks b{margin-left:.3em;color:var(--gold)}#perks .combo{border-color:#b88aff}#perks .evo{border-color:var(--gold);color:var(--gold)}
 #tl{top:calc(8px + var(--sat));left:10px;font-size:calc(.82*var(--u));width:min(18vw,calc(16*var(--u)));min-width:calc(7*var(--u))}
 #level{font-size:calc(1.25*var(--u));font-weight:900;color:var(--gold)}
 #purse{color:var(--gold);white-space:nowrap}
@@ -59,7 +59,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #slots{bottom:calc(10px + var(--sab));left:50%;transform:translateX(-50%);display:flex;gap:calc(.3*var(--u));width:max-content}
 .wp,.skill{width:var(--slot);height:calc(2.9*var(--u));padding:2px 0;font-size:min(calc(.72*var(--u)),calc(var(--slot)*.24));display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
 .wp i,.skill i{font-size:calc(.62*var(--u));font-style:normal;color:var(--mute)}
-.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.locked{opacity:.45}
+.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.45}
 .skill{border-color:var(--ally);font-weight:800}.skill.ready{background:#b8860bdd;border-color:var(--gold)}.skill.ready i{color:#fff}
 #shop{display:flex;gap:calc(.3*var(--u));font-size:calc(.74*var(--u))}
 body:not(.touch) #shop{position:fixed;left:50%;bottom:calc(3.7*var(--u) + 12px + var(--sab));transform:translateX(-50%)}
@@ -162,7 +162,10 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
 body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p{text-wrap:balance}
-.card kbd{min-width:1.8rem;color:var(--mute)}.card b{font-size:1.12rem;color:var(--gold)}.card span{font-size:.9rem}.card .pips{margin:0}
+.card{--tier:#8b96cf}.card.rare{--tier:var(--ally)}.card.combo{--tier:#c39bff}.card.evo{--tier:var(--gold)}
+.screen .card{border-color:color-mix(in srgb,var(--tier) 55%,#1a1f52)}.screen .card.evo{background:#2b2a4c;border-color:var(--gold)}
+.card kbd{min-width:1.6rem;margin-right:.5rem;color:var(--mute)}.screen .card>small{display:flex;align-items:center;font-size:.82rem;font-weight:800;color:var(--tier)}.card b{font-size:1.12rem;color:#fff}.card span{font-size:.9rem}.card .pips{margin:0}
+.card .mix{display:grid;gap:.15rem;margin-top:.1rem;font-size:.78rem;line-height:1.35;color:var(--mute)}.mix:empty{display:none}.mix em{font-style:normal}.mix .open{color:var(--gold);font-weight:700}
 #grade{font-size:3.4rem;line-height:1;font-weight:900;color:var(--gold);min-width:4.2rem;text-align:center}
 #result header{justify-content:flex-start}#resultSub{color:var(--mute);font-size:.86rem}
 .split{display:grid;grid-template-columns:1.2fr 1fr;gap:0 2rem}
@@ -176,12 +179,12 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
 .split{grid-template-columns:1fr}
 }
-@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem}.card kbd{display:none}}
+@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
-.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.25rem;padding:.4rem}
+.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
 #pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
 }
@@ -265,7 +268,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
@@ -352,6 +355,7 @@ THE SOFTWARE.</pre>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-props.js"></script>
+<script src="js/fps-cards.js"></script>
 <script src="js/fps-sim.js"></script>
 <script src="js/fps-battle.js"></script>
 <script src="js/fps-meta.js"></script>

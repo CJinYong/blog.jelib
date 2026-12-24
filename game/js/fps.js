@@ -109,6 +109,12 @@
         tint(muzzle.material.color, hot); muzzle.material.rotation = Math.random() * TAU; tint(flashLight.color, hot); flashLight.intensity = calm ? 1.5 : 5;
         muzzleLight.position.copy(from); tint(muzzleLight.color, hot); muzzleLight.intensity = calm ? 2 : 5;
         battle.shot(e, from);
+        if (e.evo === 'shotgun_flame') { const d = V(0, 0, -1).applyQuaternion(camera.quaternion); fx.spray('fire', from.x, from.y, from.z, '#ff7a2a', 16, { speed: 26, life: 0.45, size: 0.5, drag: 2.5, up: 0.5, dir: [d.x, d.y, d.z], cone: 0.22 }); }
+        if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V(b.x, b.y, b.z), 0.07, '#ffe0a0', 0.22);
+      } else if (e.type === 'evolve') { HUD.notice.push('news', `무기 진화: ${e.name}`); A.play('unlock'); fx.wave(g.p.x, 0.12, g.p.z, 5, '#ffb82a', 0.9); fx.burst(g.p.x, 1, g.p.z - 1.5, '#ffb82a', 80, 5, 1, -2);
+      } else if (e.type === 'chill') { fx.one('flash', e.x, e.y, e.z, '#5ac8ff', { size: 0.9, life: 0.18 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 12, 2.5, 0.6, 2);
+      } else if (e.type === 'shatter') { fx.wave(e.x, 0.12, e.z, e.r, '#5ac8ff', 0.5); fx.one('flash', e.x, e.y, e.z, '#8fe0ff', { size: 2.6, life: 0.16 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); fx.spray('fire', e.x, e.y, e.z, '#ff8a2a', 10, { speed: 6, life: 0.5, size: 0.9, drag: 4 }); A.play('blast');
+      } else if (e.type === 'nova') { fx.wave(e.x, 0.12, e.z, e.r, '#9a5aff', 0.6); fx.wave(e.x, 1.1, e.z, e.r * 0.8, '#9a5aff', 0.45); fx.burst(e.x, 1, e.z, '#b88aff', 70, 11, 0.5, 2); A.play('blast');
       } else if (e.type === 'chain') {
         for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; battle.zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
       } else if (e.type === 'well') {
@@ -116,9 +122,11 @@
       } else if (e.type === 'laser') {
         battle.laser(e); A.play('blast');
       } else if (e.type === 'hit') {
-        battle.hit(e);
-        hitA = 1; hitHead = e.head; A.play(e.veiled ? 'deflect' : e.head ? 'head' : 'hit');
-        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.veiled ? 12 : e.head ? 22 : 15 });
+        // 조준점 표시와 타격음은 내 공격에만. 포탑·병사의 사격과 불길은 작은 숫자만 띄운다
+        const other = e.src && e.src !== 'gun' && e.src !== 'boom', fire = e.src === 'burn';
+        if (fire) fx.spray('fire', e.x, e.y, e.z, '#ff7a2a', 4, { speed: 1, life: 0.5, size: 0.5, drag: 2, up: 1.8, jitter: 0.4 }); else battle.hit(e);
+        if (!other) { hitA = 1; hitHead = e.head; A.play(e.veiled ? 'deflect' : e.head ? 'head' : 'hit'); }
+        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') A.play('kill'); // 쓰러지는 장면은 종류마다 다르게 fps-battle.js 가 맡는다
       else if (e.type === 'boom') { if (e.big) battle.towerFell(e); else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
@@ -227,6 +235,7 @@
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
+      if (d < 45) [[e.burnT, '#ff8a2a'], [e.chillT, '#7fd8ff'], [e.mark, '#ffd24a']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillRect(s.x - bw / 2 + i * 7, s.y + 6, 5, 5); }); // 불, 냉기, 표식
       if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + F.ELITES[e.elite].name, s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
@@ -239,7 +248,7 @@
     goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
-      const spread = 6 + F.WEAPONS[p.weapon].spread * 260 + kick * 10;
+      const spread = 6 + F.arm(g, p.weapon).spread * 260 + kick * 10;
       x.strokeStyle = '#fff'; x.lineWidth = 2;
       x.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * spread, cy + dy * spread); x.lineTo(cx + dx * (spread + 7), cy + dy * (spread + 7)); } x.stroke();
       x.fillStyle = col.ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
@@ -438,7 +447,7 @@
   function onTarget() {
     const p = g.p, d = F.aimDir(p.yaw, p.pitch), ox = p.x, oy = p.y + 1.7, oz = p.z;
     const near = (x, y, z, r, max) => { const t = (x - ox) * d.x + (y - oy) * d.y + (z - oz) * d.z; return t > 0 && t < max && Math.hypot(x - ox - d.x * t, y - oy - d.y * t, z - oz - d.z * t) < r; };
-    const max = F.WEAPONS[p.weapon].range || 60;
+    const max = F.arm(g, p.weapon).range || 60;
     return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 

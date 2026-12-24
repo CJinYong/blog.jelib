@@ -58,8 +58,7 @@
   }
   function reroll(F, g) {
     if (!g.choice || !(g.rerolls > 0)) return false;
-    const pool = F.PERKS.filter((k) => (g.p.perks[k.id] || 0) < k.max && !g.choice.includes(k)), out = [];
-    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    const out = F.deal(g, g.choice);
     if (!out.length) return false;
     g.rerolls--; g.choice = out; return true;
   }
