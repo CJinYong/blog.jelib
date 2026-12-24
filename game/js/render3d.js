@@ -55,7 +55,7 @@
   }
 
   function setQuality(high) {
-    useBloom = high;
+    useBloom = high; if (world) world.setQuality(high);
     renderer.shadowMap.enabled = high; sun.castShadow = high;
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
@@ -65,7 +65,7 @@
     const info = Object.assign({}, g.map, { slots: g.slots, teams: TEAM.slice(0, 2) }), key = g.map.id + TEAM[0] + TEAM[1];
     if (world && world.key === key) return;
     if (world) world.dispose();
-    world = W3.build(scene, renderer, info); world.key = key;
+    world = W3.build(scene, renderer, info); world.key = key; world.setQuality(useBloom);
     sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower; if (bloom) bloom.grade(world.theme.grade);
   }
   // 영토 경계 = 양쪽에서 가장 앞에 살아 있는 건물의 가운데
@@ -368,20 +368,36 @@
       r.yaw += (((want - r.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI) * Math.min(1, dt * 12);
       if (r.building) moveBuilding(r, e, g, dt); else moveMobile(r, e, g, moved, dt);
     }
-    for (const [id, r] of rec) if (!seen.has(id)) { rec.delete(id); lit(r, false); if (r.group.visible && !(r.key === 'crystal' && !r.building)) { if (r.dome) r.dome.visible = false; fallen.push({ r, t: 0, life: r.building ? 2.2 : 1.5, dir: Math.random() < 0.5 ? 1 : -1 }); } else forget(r); }
+    for (const [id, r] of rec) if (!seen.has(id)) { rec.delete(id); lit(r, false); if (r.group.visible && !(r.key === 'crystal' && !r.building)) { if (r.dome) r.dome.visible = false; fallen.push({ r, t: 0, core: r.kind === 'core', life: r.kind === 'core' ? FINALE + 0.08 : r.building ? 2.2 : 1.5, dir: Math.random() < 0.5 ? 1 : -1 }); } else forget(r); }
     // 쓰러짐: 사람형은 넘어지고, 건물은 기울며 가라앉고, 벌레는 주저앉는다
     for (let i = fallen.length - 1; i >= 0; i--) {
       const f = fallen[i], q = f.r.group; f.t += dt; const k = Math.min(1, f.t / f.life);
       if (k >= 1) { forget(f.r); fallen.splice(i, 1); continue; }
-      if (f.r.building) { q.rotation.x = f.dir * k * k * 0.5; q.rotation.z = k * k * 0.28; q.position.y = -k * k * 80 * f.r.scale; q.position.x += (Math.random() - 0.5) * 1.6 * (1 - k); if (Math.random() < dt * 24) fx.puff(q.position.x, 6, q.position.z, '#3a3642', 1, { size: 26, grow: 50, spread: 24, life: 1.6 }); }
+      if (f.core) { q.rotation.z = k * k * 0.12 * f.dir; q.position.y = -k * k * 12; q.position.x += (Math.random() - 0.5) * 3 * k; if (Math.random() < dt * 30) fx.puff(q.position.x, 40, q.position.z, '#3a3642', 1, { size: 30, grow: 60, spread: 60, life: 1.4 }); }
+      else if (f.r.building) { q.rotation.x = f.dir * k * k * 0.5; q.rotation.z = k * k * 0.28; q.position.y = -k * k * 80 * f.r.scale; q.position.x += (Math.random() - 0.5) * 1.6 * (1 - k); if (Math.random() < dt * 24) fx.puff(q.position.x, 6, q.position.z, '#3a3642', 1, { size: 26, grow: 50, spread: 24, life: 1.6 }); }
       else { const fall = Math.min(1, f.t / 0.42); if (f.r.key === 'spore') q.scale.set(f.r.scale * (1 + fall * 0.2), f.r.scale * (1 - fall * 0.7), f.r.scale * (1 + fall * 0.2)); else q.rotation.z = fall * fall * 1.5; q.position.y = -Math.max(0, f.t - 0.75) * 16; }
     }
     blobs.end();
   }
 
+  /* 본진 파괴: 잇달아 터지다가 FINALE 초에 크게 터진다 */
+  const FINALE = 2.2; let fin = null;
+  function finale(g, loser) { fin = { g, x: X(S.BASE_X[loser]), t: 0, n: 0, key: g.sides[loser].key, col: TEAM[loser], win: TEAM[1 - loser] }; }
+  function drawFinale(dt) {
+    const f = fin, rnd = (n) => (Math.random() - 0.5) * n, heat = Math.min(1, f.t / FINALE); f.t += dt;
+    for (let i = Math.floor(dt * (60 + heat * 260) + Math.random()); i > 0; i--) { const c = Math.random(); fx.spark.emit({ x: f.x + rnd(110), y: 6 + Math.random() * 60, z: rnd(90), vx: rnd(30), vy: 70 + Math.random() * 130 * heat, vz: rnd(30), life: 0.5 + Math.random() * 0.4, size: 14 + Math.random() * 20 * heat, color: c < 0.45 ? '#ff7a2a' : c < 0.8 ? '#ffb347' : f.col, power: 1.4 }); }
+    if (Math.random() < dt * 22) fx.puff(f.x + rnd(80), 50, rnd(60), '#2f2c36', 1, { size: 34, grow: 80, spread: 30, rise: 70, life: 1.6, alpha: 0.5 });
+    while (f.n < 9 && f.t > f.n * 0.24) { f.n++; const x = f.x + rnd(150), z = rnd(120); fx.explosion(x, z, 24 + Math.random() * 26, f.n % 2 ? '#ff9b3a' : f.col, { y: 14 + Math.random() * 60 }); (f.key === 'crystal' ? fx.shards : fx.chunks).throw(x, 40, z, f.col, 8, 170, 6); fx.jolt(5 + f.n * 0.7); }
+    if (f.t > FINALE) {
+      fx.flash(f.x, 50, 0, '#ffe9c8', 380, 0.35); fx.explosion(f.x, 0, 120, '#ffb347', { y: 40 }); for (const [r, t, c] of [[520, 1.1, f.win], [330, 0.8, '#ffb35a'], [210, 0.6, f.col]]) fx.shockwave(f.x, 0, r, c, t);
+      fx.laser(new T.Vector3(f.x, 0, 0), new T.Vector3(f.x, 900, -60), 30, '#ffd9a0', 0.9); fx.laser(new T.Vector3(f.x, 0, 0), new T.Vector3(f.x, 900, -60), 9, '#ffffff', 0.7); (f.key === 'crystal' ? fx.shards : fx.chunks).throw(f.x, 40, 0, f.col, 46, 300, 10); fx.chunks.throw(f.x, 40, 0, '#3a4156', 30, 260, 9);
+      fx.puff(f.x, 16, 0, '#2f2c36', 26, { size: 50, grow: 90, spread: 90, speed: 90, rise: 40, life: 2.6, alpha: 0.55 }); fx.jolt(26); fin = null;
+    }
+  }
+
   function draw(g, view, dt) {
     if (g !== game) reset(g);
-    time += dt;
+    time += dt; if (fin) { if (fin.g !== g) fin = null; else drawFinale(dt); }
     aimCamera(view);
     world.update(time, { cx: camera.position.x, storm: g.stormT > 0 ? 1 : 0, scale: view.ch * view.dpr / (2 * Math.tan(camera.fov * Math.PI / 360)) }); world.setBorder(border(g));
     sync(g, view, dt); drawWells(g); drawZones(g, dt); drawAim(g, view);
@@ -407,7 +423,7 @@
 
   function drawOverlay(g, view) {
     const x = octx;
-    x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine) return;
+    x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine || view.outro) return;
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
@@ -466,5 +482,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { FINALE, finale, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

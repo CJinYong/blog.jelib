@@ -275,11 +275,10 @@
     /* 바위, 수정, 잔해: 건설 자리와 길은 비워 둔다 */
     const free = (x, z, pad) => Math.abs(z) > HALF + 26 + pad && Math.hypot((x - pit.x) / 1.25, z - pit.z) > 118 + pad && !mapInfo.slots.some((q) => Math.hypot(X(q.x) - x, Z(q.y) - z) < 46 + pad) && !mapInfo.bushes.some((b) => Math.hypot(X(b.x) - x, Z(b.y) - z) < b.r + pad);
     const spot = (pad, zMin, zMax) => { for (let n = 0; n < 40; n++) { const x = -1560 + r() * 3120, z = zMin + r() * (zMax - zMin); if (free(x, z, pad)) return [x, z]; } return [-1560 + r() * 3120, -470]; };
-    const rockGeo = new T.IcosahedronGeometry(1, 2), rp = rockGeo.attributes.position;
-    for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 0.72 + 0.4 * Math.abs(Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.9 - y * 2.3)) + 0.12 * Math.sin(x * 9 + z * 7); rp.setXYZ(i, x * k, y * k, z * k); }
-    rockGeo.computeVertexNormals();
+    const rockGeo = new T.IcosahedronGeometry(1, 2), pebble = new T.IcosahedronGeometry(1, 1); // 잔돌은 면을 적게
+    for (const q of [rockGeo, pebble]) { const rp = q.attributes.position; for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 0.72 + 0.4 * Math.abs(Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.9 - y * 2.3)) + 0.12 * Math.sin(x * 9 + z * 7); rp.setXYZ(i, x * k, y * k, z * k); } q.computeVertexNormals(); }
     const rockMat = std({ color: C(theme.prop), roughness: 0.9, metalness: 0.05, flatShading: true, envMapIntensity: 0.5 });
-    const rock = (n, lo, hi, zMin, zMax) => instanced(rockGeo, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = spot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
+    const rock = (n, lo, hi, zMin, zMax) => instanced(hi > 12 ? rockGeo : pebble, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = spot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
     rock(70, 12, 46, -350, -175); rock(150, 3, 10, -340, 250); rock(40, 10, 34, 195, 290); rock(50, 30, 90, -470, -375);
     if (theme.snow) { // 길가와 절벽 아래에 쌓인 눈
       const drift = new T.SphereGeometry(1, 14, 6, 0, TAU, 0, Math.PI / 2);
@@ -364,14 +363,14 @@
     const motes = new T.Points(dg, dm); motes.frustumCulled = false; group.add(motes);
 
     /* 날씨: 화면을 따라다니는 눈송이나 재. 눈보라 때는 옆으로 빠르게 흩날린다 */
-    const wx = theme.weather, air = { drift: { value: 0 }, sink: { value: 0 }, cx: { value: 0 }, storm: { value: 0 }, scale: { value: 700 } }; let sheet = null;
+    const wx = theme.weather, lite = { flakes: null, n: 0 }, air = { drift: { value: 0 }, sink: { value: 0 }, cx: { value: 0 }, storm: { value: 0 }, scale: { value: 700 } }; let sheet = null;
     if (wx) {
       const n = wx.n * (mapInfo.storm ? 2 : 1), seed = new Float32Array(n * 4), wg = new T.BufferGeometry(); for (let i = 0; i < seed.length; i++) seed[i] = r();
       wg.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); wg.setAttribute('seed', new T.BufferAttribute(seed, 4));
       const flakes = new T.Points(wg, new T.ShaderMaterial({ uniforms: Object.assign({ time: uniforms.time, map: { value: dot }, color: { value: C(wx.color) }, size: { value: wx.size }, alpha: { value: wx.alpha }, base: { value: mapInfo.storm ? 0.5 : 1 } }, air), transparent: true, depthWrite: false, blending: wx.add ? T.AdditiveBlending : T.NormalBlending,
         vertexShader: 'attribute vec4 seed; uniform float time, drift, sink, cx, storm, size, scale, base; varying float k; void main(){ float W = 1900.0, y = fract(seed.y - sink * (0.6 + seed.w * 0.8)); vec3 p = vec3(mod(seed.x * W + drift * (0.7 + seed.w * 0.6) - cx, W) - W * 0.5 + cx, 4.0 + y * 420.0, -430.0 + seed.z * 760.0); p.x += sin(time * (0.6 + seed.w) + seed.z * 60.0) * 14.0; p.z += cos(time * (0.5 + seed.w) + seed.x * 60.0) * 10.0; k = (seed.w * 0.999 < base + storm * (1.0 - base) ? 1.0 : 0.0) * min(1.0, y * 14.0) * (0.55 + 0.45 * seed.x); vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = size * (0.6 + seed.x * 0.9) * (1.0 + storm * 2.4) * scale / -v.z; gl_Position = projectionMatrix * v; }',
         fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float alpha, storm; varying float k; void main(){ if (k < 0.01) discard; vec2 c = gl_PointCoord - 0.5; c.y = (c.y + c.x * 0.16 * storm) * (1.0 + storm * 3.4); gl_FragColor = vec4(color, max(c.y * c.y, c.x * c.x) > 0.25 ? 0.0 : texture2D(map, c + 0.5).a * alpha * k);\n#include <encodings_fragment>\n}' }));
-      flakes.frustumCulled = false; flakes.renderOrder = 6; group.add(flakes);
+      flakes.frustumCulled = false; flakes.renderOrder = 6; group.add(flakes); lite.flakes = wg; lite.n = n;
     }
     if (mapInfo.storm) { // 바닥을 훑고 가는 눈안개
       sheet = add(new T.PlaneGeometry(3300, 900), new T.ShaderMaterial({ uniforms: Object.assign({ time: uniforms.time, color: { value: C('#dce8f6') } }, air), transparent: true, depthWrite: false,
@@ -395,6 +394,7 @@
 
     return {
       theme, height, setBorder,
+      setQuality(high) { if (lite.flakes) lite.flakes.setDrawRange(0, high ? lite.n : lite.n * 0.45 | 0); }, // 낮은 화질에서는 눈송이를 줄인다
       // o: { cx 화면 가운데(세계 좌표), storm 0|1, scale 점 크기 기준(세로 픽셀) }
       update(time, o) {
         const dt = Math.max(0, Math.min(0.1, time - last)); last = time; uniforms.time.value = time;

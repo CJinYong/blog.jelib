@@ -16,7 +16,7 @@
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], zones: [], over: null,
       waveT: 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
-      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0,
+      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5,
     };
     const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
     [opt.faction, opt.enemy].forEach((key, team) => {
@@ -26,7 +26,7 @@
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0 },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
@@ -209,6 +209,10 @@
       const back = amount * tgt.guard.back; amount *= 1 - tgt.guard.cut;
       if (src.id && living(src)) damage(g, { team: tgt.team, kind: 'reflect' }, src, isBuilding(src) ? back * 0.3 : back);
     }
+    if (src && src.team < 2 && src.team !== tgt.team) { // 준 피해를 지휘관·병력·방어탑 몫으로 나눠 센다 (스킬, 독, 이동 포탑은 지휘관 몫)
+      const k = hero || src.kind === 'dot' || src.kind === 'reflect' || src.type === 'sentry' ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
+      g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
+    }
     const drink = hero ? (m.leech || 0) + (src.drain || 0) : 0;
     if (drink && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * drink);
     if (tgt.sh > 0) {
@@ -256,6 +260,7 @@
     g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
+    if (e.kind !== 'unit') g.log.push({ t: g.t, type: e.kind, team: e.team, by: team });
     if (e.kind === 'unit') {
       if (side) {
         const last = src && (src.kind === 'hero' || src.kind === 'dot' || src.kind === 'reflect'); // 독과 되받기도 지휘관의 공
@@ -699,9 +704,18 @@
     }
   }
 
+  // 전선 위치: 양쪽에서 가장 앞선 병사의 가운데. 0 은 우리 본진, 1 은 적 본진
+  function trackLine(g) {
+    const front = [0, 1].map((team) => {
+      const d = dirOf(team), list = g.ents.filter((e) => e.team === team && living(e) && !isBuilding(e) && e.type !== 'sentry'), units = list.filter((e) => e.kind === 'unit');
+      return (units.length ? units : list).reduce((x, e) => ((e.x - x) * d > 0 ? e.x : x), BASE_X[team]);
+    });
+    const v = clamp(((front[0] + front[1]) / 2 - BASE_X[0]) / (BASE_X[1] - BASE_X[0]), 0, 1); g.line += (v - g.line) * 0.5; g.track.push({ t: g.t, v: g.line });
+  }
+
   function step(g, dt) {
     if (g.over) return;
-    g.t += dt;
+    g.t += dt; if ((g.trackT -= dt) <= 0) { g.trackT += 5; trackLine(g); }
     if (g.t >= END_T) { // 최종 판정: 부순 탑 → 본진에 남은 체력 → 처치 수
       const v = g.sides.map((s) => s.stats.towers * 1e6 + g.forts.find((f) => f.team === s.team && f.kind === 'core').hp / 50 * 1e3 + s.stats.kills);
       g.over = { winner: v[0] >= v[1] ? 0 : 1, time: g.t, judged: true }; return;

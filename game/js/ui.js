@@ -56,7 +56,7 @@
     if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.title = `${st.no} ${st.name}`; run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.title = '오늘의 작전'; run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
     o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; g = S.createGame(o); demo = null;
-    paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
+    endOutro(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = `${FACTIONS[o.enemy].name} · ${DIFFICULTY[o.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
@@ -383,27 +383,34 @@
     }
   }
 
-  // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
-  function advice(r) {
-    const [a, b] = g.sides, min = r.time / 60, built = g.slots.filter((q) => q.team === 0 && q.ent).length;
-    if (r.deaths >= 3) return `지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
-    if (a.eco === 0 && min > 3) return '채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.';
-    if (b.stats.bosses > r.bosses) return '적이 고대 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.';
-    if (r.lastHits < min * 4) return `막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
-    if (g.map.fire && !r.wells) return '화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.';
-    if (g.wells.length && !r.wells) return '광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.';
-    return built < 2 ? '방어탑이 적었습니다. + 자리에 두 개쯤 세우면 지휘관이 자리를 비워도 버팁니다.' : '연구소에서 성운석으로 연구하면 다음 전투가 쉬워집니다.';
+  /* 본진이 무너지는 마지막 장면: 화면이 그리로 가고, 터진 뒤에 결과를 보여 준다. 누르면 건너뛴다 */
+  let outro = null;
+  function runOutro(dt) {
+    if (!outro) { const loser = 1 - g.over.winner; outro = { t: 0, n: 1, loser, x: S.BASE_X[loser], boom: false, from: performance.now() }; closeBuild(); view.aim = null; view.outro = true; document.body.classList.add('outro'); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0); R.finale(g, loser); for (const f of g.fx) if (f.type === 'die') { f.max = f.t; view.fx.push(f); } g.fx.length = 0; }
+    const o = outro; o.t += dt; view.cam += (o.x - view.cam) * Math.min(1, dt * 3.2); view.zoom += (0.8 - view.zoom) * Math.min(1, dt * 1.6);
+    if (o.n < 9 && o.t > o.n * 0.24) { o.n++; A.play('blast'); }
+    if (!o.boom && o.t > R.FINALE) { // 진 쪽의 남은 병력도 함께 무너진다
+      o.boom = true; A.play('blast'); A.play('banner'); const lost = g.ents.filter((e) => e.team === o.loser && e.armor !== 'building' && e.hp > 0 && !e.dead);
+      lost.slice(0, 16).forEach((e) => view.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, max: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind })); g.ents = g.ents.filter((e) => !lost.includes(e));
+    }
+    view.fx = view.fx.filter((f) => (f.t -= dt) > 0 || !f.seen);
+    return o.t > R.FINALE + 1.7 || performance.now() - o.from > 6000; // 아주 느린 기기에서도 결과를 오래 기다리지 않게
   }
+  const skipOutro = (e) => { if (outro && outro.t > 0.9 && $('result').hidden) { outro.t = 99; if (e.type === 'keydown') e.preventDefault(); } };
+  window.addEventListener('pointerdown', skipOutro); window.addEventListener('keydown', skipOutro);
+  function endOutro() { outro = null; view.outro = false; document.body.classList.remove('outro'); }
   function finish() {
+    endOutro();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = `${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
     $('result').hidden = false; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     $('verdict').textContent = g.over.judged ? (r.win ? '판정승! 더 많이 부쉈습니다' : '판정패… 적이 더 많이 부쉈습니다') : r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
     $('rstars').innerHTML = st ? ['승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
-    $('detail').innerHTML = `점수 <b>${r.score.toLocaleString('ko-KR')}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${advice(r)}</p>`);
+    $('detail').innerHTML = `점수 <b>${r.score.toLocaleString('ko-KR')}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? `<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith('도전') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + `<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ' · 승급!' : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = `다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
+    window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
     if (r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', `${r.grade} (${r.score}점, ${DIFFICULTY[g.difficulty].name})`); }
     A.play(r.win ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
   }
@@ -444,11 +451,11 @@
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
       hints(dt); scout();
     }
-    if (g.over && $('result').hidden) finish(); // 스킬 입력으로 끝난 경우도 포함
+    if (g.over && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
-    if (view.follow && !drag) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
+    if (view.follow && !drag && !outro) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
     clampCam();
-    R.draw(g, view, paused || g.sides[0].offer ? 0 : dt * speed);
+    R.draw(g, view, outro ? dt * 0.85 : paused || g.sides[0].offer ? 0 : dt * speed);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && SET.get('quality') === 'auto' && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) setHigh(false); }
     R.minimap(mctx, g, view, mm.width, mm.height);
