@@ -232,7 +232,7 @@
     let job = null;
     function* making(id, tier, key) {
       const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide);
-      const r = rigOf(id, tier, yield* K.building(p, 3, K.high ? 0.0006 : 0.0025)); yield; cache.set(key, yield* strip(r));
+      const r = rigOf(id, tier, yield* K.building(p, 3, key.endsWith('-') ? 0.0025 : 0.0006)); yield; cache.set(key, yield* strip(r));
     }
     /* 총은 늘 같은 쪽에서 본다. 평소·달리기·조준·사격·장전·바꿔 들기 동작을 돌려 보며 부품마다 눈의 자리와 화면의 옆면을 모으고, 한 번도 보이지 않는 삼각형을 뺀다 */
     const seen = {}; // 총마다 한 번만 모은다. 단계가 올라도 동작은 같다
@@ -256,7 +256,14 @@
           const x = o[0] - ax, y = o[1] - ay, z = o[2] - az; if (nx * x + ny * y + nz * z < -0.06 * Math.hypot(x, y, z)) continue; let cut = false; // 3도쯤 여유를 둔다
           for (let i = 6; i < 26 && !cut; i += 4) { const a = o[i], b = o[i + 1], c = o[i + 2], d = o[i + 3]; cut = a * ax + b * ay + c * az + d > 0.01 && a * bx + b * by + c * bz + d > 0.01 && a * cx + b * cy + c * cz + d > 0.01; } if (!cut) return true;
         } return false;
-      }); r.mesh.skeleton.dispose(); return out;
+      }); r.mesh.skeleton.dispose(); yield; return front(out);
+    }
+    // 넓은 삼각형을 앞으로 모아, 가릴 자리를 찍을 때는 그 앞부분만 쓴다. 넓이의 대부분을 몇 분의 1 의 삼각형으로 덮는다
+    function front(g) {
+      const P = g.attributes.position.array, I = g.index.array, n = I.length / 3, size = new Float32Array(n); let all = 0;
+      for (let k = 0; k < n; k++) { const a = I[k * 3] * 3, b = I[k * 3 + 1] * 3, c = I[k * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2]; all += size[k] = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx); }
+      const line = size.slice().sort(); let k = n, sum = 0; while (k > 0 && sum < all * 0.8) sum += line[--k]; const least = line[k], first = [], rest = []; for (let i = 0; i < n; i++) (size[i] >= least ? first : rest).push(I[i * 3], I[i * 3 + 1], I[i * 3 + 2]);
+      I.set(first); I.set(rest, first.length); const h = g.userData.hole = new T.BufferGeometry(); h.setIndex(g.index); h.setAttribute('position', g.attributes.position); for (const s of ['skinIndex', 'skinWeight']) if (g.attributes[s]) h.setAttribute(s, g.attributes[s]); h.setDrawRange(0, first.length); return g;
     }
     /* 총이 가릴 자리를 다른 물체보다 먼저 깊이로만 찍는다. 화면의 5분의 1쯤 되는 총 뒤를 바닥 셰이더가 칠하지 않게 된다. 총과 똑같은 식으로 자리를 셈해야 가장자리에 빈 점이 생기지 않는다 */
     const gp = { value: new T.Matrix4() }, gv = { value: new T.Matrix4() }, hole = new T.SkinnedMesh(K.stub(), new T.ShaderMaterial({ skinning: true, colorWrite: false, uniforms: { gp, gv }, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
@@ -265,18 +272,20 @@
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     const api = {
       hole, // 본 장면에 넣어 두고, 그리기 직전에 cover(총 카메라) 를 부른다
-      cover(cam) { hole.visible = !!cur; if (!cur) return; cam.updateMatrixWorld(); cur.root.updateMatrixWorld(true); hole.geometry = cur.mesh.geometry; hole.skeleton = cur.mesh.skeleton; hole.matrix.copy(cur.mesh.matrixWorld); gp.value.copy(cam.projectionMatrix); gv.value.copy(cam.matrixWorldInverse); },
+      cover(cam) { hole.visible = !!cur; if (!cur) return; cam.updateMatrixWorld(); cur.root.updateMatrixWorld(true); hole.geometry = cur.mesh.geometry.userData.hole; hole.skeleton = cur.mesh.skeleton; hole.matrix.copy(cur.mesh.matrixWorld); gp.value.copy(cam.projectionMatrix); gv.value.copy(cam.matrixWorldInverse); },
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
       sample() { const m = new T.SkinnedMesh(K.stub(), mat); m.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); return m; }, // 셰이더를 미리 준비할 때 쓰는 본보기
       // 아직 없는 총 모양을 조금씩 만든다. 할 일이 없으면 false
       prepare(tier) { if (job) { if (job.it.next().done) job = null; return true; } const id = Object.keys(POSE).find((k) => !cache.has(nameOf(k, tier))); if (!id) return false; const key = nameOf(id, tier); job = { key, it: making(id, tier, key) }; return true; },
+      // 화질이 바뀌었으면 들고 있는 총도 그 화질의 모양을 조금씩 만들어 슬그머니 바꾼다. 할 일이 없으면 false
+      refit() { if (!cur || cur.high === !!K.high) return false; const key = nameOf(cur.id, cur.tier); if (cache.has(key)) { cur.mesh.geometry = cache.get(key); cur.high = !!K.high; return false; } if (!job) job = { key, it: making(cur.id, cur.tier, key) }; if (job.it.next().done) job = null; return true; },
       has: (id, tier) => !!cur && cur.id === id && cur.tier === tier,
       set(id, tier) {
-        drop(old); old = null; for (const g of trash) g.dispose(); trash = []; // 내려가던 총까지 치운 뒤라 이제 지워도 된다
+        drop(old); old = null; for (const g of trash) { g.userData.hole.dispose(); g.dispose(); } trash = []; // 내려가던 총까지 치운 뒤라 이제 지워도 된다
         // 지난 단계와 다른 화질의 모양은 지운다. 진화한 총(4단계)과 지금 단계의 총은 함께 들고 다닌다
         const set = nameOf('', tier); if (tier < 4 && set !== base) { if (base) for (const [k, g] of cache) if (k.endsWith(base)) { trash.push(g); cache.delete(k); } base = set; }
         if (cur && cur.id !== id) { old = cur; oldT = 0.13; } else drop(cur);
-        cur = rigOf(id, tier, shape(id, tier)); scene.add(cur.root); st.draw = 1; st.bolt = st.pump = 0; st.last = 0;
+        cur = rigOf(id, tier, shape(id, tier)); cur.high = !!K.high; scene.add(cur.root); st.draw = 1; st.bolt = st.pump = 0; st.last = 0;
         return cur;
       },
       fire(id) {

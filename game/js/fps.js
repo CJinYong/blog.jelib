@@ -675,8 +675,8 @@
   function prepare(fighting) {
     if (load) return pump(6);
     if (change && !change.ready && (!fighting || (!change.v && --restT < 0))) { restT = 5; const q = change.it.next(); if (q.done) change.ready = true; if (fighting) return; }
-    if (fighting) { if (--restT < 0) { const end = performance.now() + 1.5; let more; do more = world.prepare(true); while (more && performance.now() < end); if (!more) restT = 15; } return; }
-    const end = performance.now() + 5, t = F.weaponTier(g), kit = window.NF_KIT; while (performance.now() < end && (kit.shapeNext(true) || world.prepare() || guns.prepare(t) || (t < 3 && guns.prepare(t + 1))));
+    if (fighting) { if (--restT < 0) { const end = performance.now() + 1.5; let more; do more = guns.refit() || world.prepare(true); while (more && performance.now() < end); if (!more) restT = 15; } return; }
+    const end = performance.now() + 5, t = F.weaponTier(g), kit = window.NF_KIT; while (performance.now() < end && (guns.refit() || kit.shapeNext(true) || world.prepare() || guns.prepare(t) || (t < 3 && guns.prepare(t + 1))));
   }
 
   // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다
