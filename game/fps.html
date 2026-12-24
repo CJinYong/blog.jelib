@@ -308,7 +308,7 @@ THE SOFTWARE.</pre>
 <script>
 /* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다 */
 (function () {
-  var FILES = 14, done = 0, bad = [], errors = [], over = false, started = false;
+  var done = 0, bad = [], errors = [], over = false, started = false;
   var $ = function (id) { return document.getElementById(id); };
   var L = window.NF_LOAD = {
     step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
@@ -321,7 +321,7 @@ THE SOFTWARE.</pre>
     }
   };
   $('loadRetry').onclick = function () { location.reload(); };
-  document.addEventListener('load', function (e) { if (!started && e.target.tagName === 'SCRIPT') $('loadBar').style.width = Math.min(70, ++done / FILES * 70) + '%'; }, true);
+  document.addEventListener('load', function (e) { if (!started && e.target.tagName === 'SCRIPT') $('loadBar').style.width = 70 * (1 - Math.pow(0.86, ++done)) + '%'; }, true);
   window.addEventListener('error', function (e) { if (over) return; if (e.target && e.target.tagName === 'SCRIPT') bad.push(e.target.getAttribute('src')); else errors.push(e.message || ''); }, true);
   // 모든 파일을 받았는데 게임이 시작을 알리지 않았으면 실패다
   window.addEventListener('load', function () { setTimeout(function () { if (!started) L.fail(); }, 50); });
@@ -335,6 +335,8 @@ THE SOFTWARE.</pre>
 <script src="js/models.js"></script>
 <script src="js/look.js"></script>
 <script src="js/bloom.js"></script>
+<script src="js/fps-kit.js"></script>
+<script src="js/fps-guns.js"></script>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-city.js"></script>

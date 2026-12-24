@@ -56,7 +56,7 @@
   }
   const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
   let bloom = null, muzzleLight, boomLight, dust;
-  let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], gun = null, gunKey = '', muzzle, particles;
+  let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], guns = null, muzzle, flashLight, particles;
   const geo = {};
 
   /* ---------------- 장면 ---------------- */
@@ -66,6 +66,15 @@
     const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, '#fff'); r.addColorStop(0.3, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = r; x.fillRect(0, 0, 64, 64);
+    return new T.CanvasTexture(c);
+  }
+  // 뾰족한 갈래가 뻗은 총구 불꽃
+  function flashTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'); x.translate(64, 64); x.globalCompositeOperation = 'lighter';
+    const spike = (a, len, w, o) => { const q = x.createLinearGradient(0, 0, len, 0); q.addColorStop(0, `rgba(255,255,255,${o})`); q.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.rotate(a); x.fillStyle = q; x.beginPath(); x.moveTo(0, -w); x.quadraticCurveTo(len * 0.5, -w * 0.5, len, 0); x.quadraticCurveTo(len * 0.5, w * 0.5, 0, w); x.fill(); x.restore(); };
+    [[0.2, 62, 9], [1.35, 46, 7], [2.3, 58, 8], [3.5, 60, 9], [4.4, 40, 6], [5.4, 54, 8], [0.8, 30, 5], [2.9, 32, 5]].forEach(([a, l, w]) => spike(a, l, w, 0.75));
+    const r = x.createRadialGradient(0, 0, 0, 0, 0, 40); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(-64, -64, 128, 128);
     return new T.CanvasTexture(c);
   }
   function sprite(color, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: geo.tex, color: lin(color), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
@@ -198,7 +207,10 @@
     vScene = new T.Scene(); vCamera = new T.PerspectiveCamera(55, 1, 0.01, 10);
     const gunHemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.4), gunSun = new T.DirectionalLight('#ffffff', 2); gunSun.position.set(-1, 2, 1); vScene.add(gunHemi, gunSun);
     world = window.NF_WORLD.create({ renderer, scene, gunScene: vScene, hemi, sun, gunHemi, gunSun, bloom });
-    muzzle = sprite('#ffd27a', 0.3); muzzle.visible = false;
+    guns = window.NF_GUNS.create(vScene);
+    // 총구 불꽃과, 그 빛이 총 몸체에 비치는 조명
+    geo.flash = flashTex(); muzzle = sprite('#ffd27a', 0.3); muzzle.material.map = geo.flash; muzzle.visible = false; vScene.add(muzzle);
+    flashLight = new T.PointLight('#ffc070', 0, 2.2, 2); vScene.add(flashLight);
     octx = $('overlay').getContext('2d');
     resize();
   }
@@ -215,54 +227,6 @@
     camera.fov = viewAngle();
     camera.updateProjectionMatrix(); vCamera.updateProjectionMatrix();
     if (bloom) bloom.resize(Math.round(w * dpr), Math.round(h * dpr));
-  }
-
-  /* ---------------- 무기 모델 (레벨에 따라 진화) ---------------- */
-  function gunModel(id, tier, drones_) {
-    const B = M.G.box, C = M.G.cyl, H = Math.PI / 2;
-    const accent = tier === 3 ? '#ffd24a' : tier === 2 ? '#c58bff' : '#4ee1ff';
-    const body = tier === 3 ? '#8a7a4a' : tier === 2 ? '#5b5890' : '#56627f';
-    const p = [[B(0.09, 0.2, 0.11), '#1d2236', [0, -0.11, 0.1], [0.35, 0, 0]], [B(0.13, 0.13, 0.4), body, [0, 0, -0.04]], [B(0.14, 0.03, 0.3), accent, [0, 0.005, -0.04], null, null, true],
-      [B(0.12, 0.16, 0.16), '#2b3352', [-0.02, -0.09, 0.2]], [B(0.11, 0.1, 0.32), '#c9a58a', [0.02, -0.17, 0.3], [0.45, 0, 0]], [B(0.1, 0.1, 0.4), '#2b3352', [-0.2, -0.2, -0.04], [0.3, -0.55, 0]]];
-    for (const s of [-1, 1]) { // 측면 장갑판, 방열 홈, 고정 나사
-      p.push([B(0.012, 0.085, 0.24), '#2b3352', [s * 0.07, 0.01, -0.02]]);
-      for (let i = 0; i < 4; i++) p.push([B(0.006, 0.05, 0.016), '#10142a', [s * 0.078, 0.012, -0.1 + i * 0.038]]);
-      for (const z of [-0.13, 0.09]) p.push([C(0.011, 0.011, 0.008, 8), '#aab8d6', [s * 0.08, -0.02, z], [0, 0, H]]);
-    }
-    p.push([B(0.1, 0.11, 0.14), '#2b3352', [0, -0.01, 0.23]], [B(0.11, 0.13, 0.03), '#10142a', [0, -0.01, 0.31]]); // 개머리판
-    for (let i = 0; i < 3; i++) p.push([B(0.03, 0.028, 0.07), '#d8b598', [0.085, -0.075 - i * 0.033, 0.14]]); // 손가락
-    p.push([B(0.135, 0.085, 0.09), '#1d2236', [0.015, -0.135, 0.18], [0.45, 0, 0]], [B(0.125, 0.02, 0.05), accent, [0.02, -0.1, 0.27], [0.45, 0, 0], null, true]); // 장갑
-    for (let i = 0; i < 5; i++) p.push([B(0.05, 0.016, 0.022), '#10142a', [0, 0.072, -0.17 + i * 0.045]]); // 상부 레일
-    const barrel = (x, y, r, len, c) => p.push([C(r, r, len, 10), c || '#aab8d6', [x, y, -0.24 - len / 2], [H, 0, 0]]);
-    if (id === 'rifle') {
-      barrel(0, 0.02, 0.028, 0.34); p.push([B(0.07, 0.17, 0.09), '#1d2236', [0, -0.12, -0.1], [-0.25, 0, 0]], [B(0.035, 0.06, 0.12), '#222a40', [0, 0.095, -0.02]], [B(0.012, 0.012, 0.012), '#ff5050', [0, 0.14, -0.06], null, null, true]);
-      if (tier >= 2) { barrel(0.055, -0.02, 0.018, 0.28); barrel(-0.055, -0.02, 0.018, 0.28); }
-      if (tier >= 3) p.push([M.G.ring(0.06, 0.009), accent, [0, 0.02, -0.5], null, null, true], [M.G.ring(0.05, 0.008), accent, [0, 0.02, -0.4], null, null, true]);
-    } else if (id === 'shotgun') {
-      barrel(-0.035, 0.02, 0.036, 0.34, '#8b96b4'); barrel(0.035, 0.02, 0.036, 0.34, '#8b96b4'); p.push([B(0.15, 0.08, 0.14), '#2b3352', [0, -0.07, -0.26]]);
-      if (tier >= 2) barrel(0, -0.045, 0.034, 0.34, '#8b96b4');
-      if (tier >= 3) p.push([B(0.17, 0.02, 0.2), accent, [0, 0.07, -0.34], null, null, true]);
-    } else if (id === 'rail') {
-      for (const s of [-1, 1]) p.push([B(0.025, 0.05, 0.6), '#aab8d6', [s * 0.045, 0.02, -0.52]]);
-      p.push([B(0.035, 0.02, 0.55), accent, [0, 0.02, -0.5], null, null, true]);
-      for (let i = 0; i < 2 + tier; i++) p.push([M.G.ring(0.075, 0.01), accent, [0, 0.02, -0.3 - i * 0.11], null, null, true]);
-    } else if (id === 'anchor') { // 갈고리 세 개가 검은 구슬을 붙들고 있다
-      p.push([C(0.085, 0.07, 0.24, 8), '#2b2350', [0, 0.02, -0.34], [H, 0, 0]], [M.G.ball(0.055, 0), '#b070ff', [0, 0.02, -0.62], null, null, true]);
-      for (let i = 0; i < 3; i++) { const a = H + i * TAU / 3, x = Math.cos(a) * 0.095, y = Math.sin(a) * 0.095; p.push([B(0.026, 0.026, 0.26), '#aab8d6', [x, 0.02 + y, -0.55]], [B(0.04, 0.04, 0.05), accent, [x * 0.75, 0.02 + y * 0.75, -0.69], null, null, true]); }
-      for (let i = 0; i < tier; i++) p.push([M.G.ring(0.082, 0.007), accent, [0, 0.02, -0.26 - i * 0.09], null, null, true]);
-    } else if (id === 'arc') {
-      for (const s of [-1, 1]) p.push([C(0.018, 0.018, 0.5, 8), '#aab8d6', [s * 0.06, 0.05, -0.45], [H, 0, 0]], [M.G.ball(0.03, 0), '#8fe8ff', [s * 0.06, 0.05, -0.72], null, null, true]);
-      p.push([C(0.035, 0.035, 0.36, 8), '#9fdcff', [0, 0.02, -0.4], [H, 0, 0], null, true]);
-      for (let i = 0; i < 2 + tier; i++) p.push([M.G.ring(0.062, 0.012), body, [0, 0.02, -0.24 - i * 0.085]]);
-    } else {
-      p.push([C(0.1, 0.1, 0.55, 10), body, [0, 0.03, -0.32], [H, 0, 0]], [C(0.075, 0.075, 0.02, 10), '#ff8a3a', [0, 0.03, -0.6], [H, 0, 0], null, true], [B(0.02, 0.1, 0.1), '#222a40', [0, 0.17, -0.1]]);
-      for (let i = 0; i < tier; i++) p.push([M.G.ring(0.11, 0.012), accent, [0, 0.03, -0.2 - i * 0.13], null, null, true]);
-    }
-    const m = M.merge(p), grp = new T.Group();
-    grp.add(new T.Mesh(m.solid, M.solidMat)); if (m.glow) grp.add(new T.Mesh(m.glow, M.glowMat));
-    grp.scale.setScalar(0.72);
-    grp.userData.tip = id === 'rail' ? -0.85 : id === 'anchor' ? -0.68 : id === 'arc' ? -0.72 : id === 'rocket' ? -0.62 : -0.6;
-    return grp;
   }
 
   /* ---------------- 적 ---------------- */
@@ -360,10 +324,7 @@
     particles.burst(b.x, b.y, b.z, '#8fe8ff', 8, 4, 0.3);
   }
 
-  function muzzleWorld() {
-    const d = new T.Vector3(0.22, -0.17, -0.9);
-    return d.applyQuaternion(camera.quaternion).add(camera.position);
-  }
+  const muzzleWorld = () => guns.tipWorld(camera, vCamera, 0.9);
 
   function events() {
     const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -376,8 +337,11 @@
           const c = new T.Vector3(0.3, -0.16, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
           particles.burst(c.x, c.y, c.z, '#ffcc55', e.weapon === 'shotgun' ? 3 : 1, 1.6, 0.45, 9);
         }
-        muzzle.visible = true; muzzle.userData.t = 0.05;
-        muzzleLight.position.copy(from); tint(muzzleLight.color, e.weapon === 'rail' ? '#8fe8ff' : '#ffc070'); muzzleLight.intensity = setting('flash', false) ? 2 : 5; muzzle.material.rotation = Math.random() * TAU;
+        guns.fire(e.weapon);
+        const hot = { rifle: '#ffc070', shotgun: '#ffb050', rail: '#8fe8ff', rocket: '#ff9a4a', arc: '#8fe8ff', anchor: '#b070ff' }[e.weapon], calm = setting('flash', false);
+        muzzle.visible = true; muzzle.userData.t = 0.045; muzzle.userData.size = { rifle: 0.2, shotgun: 0.42, rail: 0.34, rocket: 0.4, arc: 0.2, anchor: 0.3 }[e.weapon] * (0.8 + Math.random() * 0.5) * (calm ? 0.45 : 1);
+        tint(muzzle.material.color, hot); muzzle.material.rotation = Math.random() * TAU; tint(flashLight.color, hot); flashLight.intensity = calm ? 1.5 : 5;
+        muzzleLight.position.copy(from); tint(muzzleLight.color, hot); muzzleLight.intensity = calm ? 2 : 5;
         const col = e.weapon === 'rail' ? '#8fe8ff' : '#ffd27a';
         for (const end of e.ends) {
           const b = V(end.x, end.y, end.z);
@@ -568,17 +532,16 @@
     camera.updateMatrixWorld();
     sun.position.set(p.x - 20, 34, p.z + 4); sun.target.position.set(p.x, 0, p.z - 14);
 
-    const w = F.WEAPONS[p.weapon], tier = F.weaponTier(g), gk = w.id + tier;
-    if (gk !== gunKey) { if (gun) vScene.remove(gun); gun = gunModel(w.id, tier); gunKey = gk; gun.add(muzzle); muzzle.position.set(0, 0.02, gun.userData.tip); vScene.add(gun); gun.userData.draw = 1; }
-    if (moving) walk += dt * 10;
-    gun.userData.draw = Math.max(0, gun.userData.draw - dt * 4);
+    const w = F.WEAPONS[p.weapon], tier = F.weaponTier(g);
+    if (!guns.has(w.id, tier)) guns.set(w.id, tier);
     kick = Math.max(0, kick - dt * 6);
-    const narrow = vCamera.aspect < 1;
-    const reloading = p.reloadT > 0 ? Math.sin(Math.min(1, 1 - p.reloadT / (w.reload * 1.01)) * Math.PI) : 0;
-    gun.position.set((narrow ? 0.1 : 0.25) + Math.cos(walk) * 0.008 * moving, -0.21 + Math.abs(Math.sin(walk)) * 0.012 * moving - reloading * 0.2 - gun.userData.draw * 0.3, -0.52 + kick * 0.07);
-    gun.rotation.set(kick * 0.13 - reloading * 0.7, 0.04, reloading * 0.5);
-    gun.visible = !p.dead && !demo;
-    if (muzzle.visible) { muzzle.userData.t -= dt; if (muzzle.userData.t <= 0) muzzle.visible = false; }
+    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo });
+    if (muzzle.visible) {
+      const k = muzzle.userData.t / 0.045; guns.root.updateMatrixWorld(); muzzle.position.set(...guns.pose.tip).applyMatrix4(guns.root.matrixWorld);
+      muzzle.scale.setScalar(muzzle.userData.size * (1.25 - k * 0.35)); flashLight.position.copy(muzzle.position); flashLight.position.y += 0.06; flashLight.position.z += 0.1;
+      muzzle.userData.t -= dt; if (muzzle.userData.t <= 0 || p.dead) muzzle.visible = false;
+    }
+    flashLight.intensity = Math.max(0, flashLight.intensity - dt * 70);
 
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i]; e.life -= dt;
