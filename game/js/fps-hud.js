@@ -1,0 +1,96 @@
+/* 최전선 — 전투 화면의 막대·글자·알림. 규칙(g)을 읽어 보여 주기만 한다 */
+(function (root) {
+  'use strict';
+  const BOSS = { colossus: '수정 거상' }, bossName = (e) => BOSS[e.variant] || '공허의 모체';
+
+  // ctx: { F, K, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
+  function create(ctx) {
+    const { F, K, store } = ctx, $ = (id) => root.document.getElementById(id);
+    const notice = root.NF_FPS_GUIDE.notices();
+    const slots = [...root.document.querySelectorAll('.wp')], tips = new Set((store.get('nf_hints') || '').split(','));
+    let shown = null, tiles = '', bottom = 0, measured = 0;
+    const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+    const width = (id, k) => { $(id).style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; };
+
+    /* 상황에 맞는 도움말: 끝까지 보여 준 것은 다시 나오지 않는다 */
+    const TIPS = [
+      ['nade', (g) => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
+      ['ult', (g) => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비. 노란 단추를 누르세요' : `${K.tag('ult')}궤도 폭격 준비. 바닥을 겨누고 누르세요`, (g) => g.p.ult >= 100],
+      ['boss', (g) => g.hazards.some((h) => !h.line), () => '붉은 원에서 벗어나거나 점프하세요'],
+      ['laser', (g) => g.hazards.some((h) => h.line), () => '붉은 띠는 광선이 지나갈 자리입니다'],
+      ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 안으로 들어가서 쏘세요'],
+      ['anchor', (g) => F.unlocked(g, 5), () => K.tag('w6') + '중력닻은 적을 모으고 장막을 끕니다'],
+      ['charge', (g) => g.enemies.some((e) => e.wind > 0), () => '노란 선은 돌진할 길입니다. 옆으로 피하세요'],
+    ];
+    function tip(g) {
+      if (g.p.dead) return;
+      for (const [id, when, say, ok] of TIPS) if (!tips.has(id) && when(g)) notice.push('tip', say(), { ok: ok && (() => ok(g)), done: () => { tips.add(id); store.set('nf_hints', [...tips].join(',')); } });
+    }
+
+    function waveLine(g) {
+      if (!g.wave) return `첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
+      const head = g.endless ? `무한 웨이브 ${g.wave}` : `웨이브 ${g.wave}/${F.STAGES.length * F.WAVES_PER_STAGE}`, left = g.enemies.length + g.queue.length;
+      if (g.tower.open) return `${head} · ${g.tower.hive ? '적 둥지를' : '방어탑을'} 부수세요`;
+      const last = !g.endless && g.wave >= (g.stage + 1) * F.WAVES_PER_STAGE;
+      return !last && !g.queue.length && g.enemies.length <= 2 ? `${head} · 다음까지 ${Math.max(0, Math.ceil(g.waveT))}초` : `${head} · 남은 적 ${left}`;
+    }
+
+    function drawBoss(g) {
+      const list = g.enemies.filter((e) => e.type === 'boss' && e.hp > 0), e = list[0];
+      $('boss').hidden = !e;
+      if (!e) return;
+      text('bossName', bossName(e) + (list.length > 1 ? ` 외 ${list.length - 1}` : ''));
+      text('bossState', e.shield > 0 ? '보호막 · 머리를 노리세요' : (e.enraged ? '광폭화 · ' : '') + Math.ceil(e.hp / e.max * 100) + '%');
+      width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0);
+    }
+
+    // 배운 강화: 많이 올린 것부터 짧은 이름과 단계로
+    function drawPerks(g) {
+      const key = JSON.stringify(g.p.perks);
+      if (key === tiles) return;
+      tiles = key;
+      const list = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.PERKS.find((k) => k.id === id), n]).sort((a, b) => b[1] - a[1]);
+      $('perks').innerHTML = list.map(([k, n]) => `<span title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
+    }
+
+    function drawNotice(g, dt) {
+      const now = dt ? notice.tick(dt) : notice.now;
+      if (now === shown) return;
+      shown = now; const box = $('notice'); box.hidden = !now;
+      if (!now) return;
+      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text);
+    }
+
+    return {
+      notice, bossName,
+      // 위쪽 묶음이 끝나는 높이: 목표 표시가 알림과 겹치지 않게 한다
+      get bottom() { return bottom; },
+      reset() { notice.clear(); tiles = ''; $('dead').hidden = true; },
+      // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
+      update(g, dt) {
+        const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
+        width('hpBar', p.hp / p.max); width('shBar', p.maxSh ? p.sh / p.maxSh : 0); text('hpText', `${Math.ceil(p.hp)} + ${Math.ceil(p.sh)}`);
+        text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
+        text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
+        text('wave', waveLine(g)); width('coreBar', g.core.hp / g.core.max);
+        $('towerBox').hidden = g.endless; text('towerName', tw.hive ? '적 둥지' : `적 방어탑 ${g.stage + 1}/3`); width('towerBar', tw.hp / tw.max); $('towerBox').classList.toggle('shut', !tw.open);
+        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, t = ok ? F.WEAPONS[i].name.split(' ').pop() : 'Lv.' + F.WEAPONS[i].lv; if (s.textContent !== t) s.textContent = t; });
+        $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
+        $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
+        const site = F.nearPad(g), bb = $('buildBtn');
+        bb.hidden = !site || site.lv >= 3 || p.dead > 0;
+        if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
+        const shop = $('shop'); shop.hidden = !F.shopOpen(g);
+        if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
+        const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
+        if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
+        $('dead').hidden = !p.dead; if (p.dead) text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`);
+        drawBoss(g); drawPerks(g);
+        if (dt) tip(g);
+        drawNotice(g, dt);
+        if ((measured -= dt) <= 0) { measured = 0.2; bottom = $('stack').getBoundingClientRect().bottom; }
+      },
+    };
+  }
+  root.NF_FPS_HUD = { create, bossName };
+})(typeof window !== 'undefined' ? window : globalThis);

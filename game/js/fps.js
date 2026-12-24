@@ -13,6 +13,7 @@
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
+  const H = window.NF_FPS_HUD.create({ F, K, store });
   const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], wellMeshes = [], effects = [], texts = [], hurtDirs = [];
   // 접근성 설정 (설정 모듈이 없으면 기본값): 흔들림 0~1, 번쩍임 줄이기
   const setting = (k, def) => { const v = S && S.get ? S.get(k) : undefined; return v === undefined ? def : v; };
@@ -269,11 +270,11 @@
       else if (e.type === 'hurt') { hurtA = 1; shock = Math.max(shock, 0.6); shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
       else if (e.type === 'pickup') { A.play('pickup'); particles.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#3ddc84' : '#ffd24a', 25, 3, 0.6, -3); }
-      else if (e.type === 'overdrive') { banner(`${e.combo}연속 처치! 과부하 — 발사 속도 상승`); A.play('level'); }
+      else if (e.type === 'overdrive') { H.notice.push('news', `${e.combo}연속 처치. 과부하로 발사 속도가 오릅니다`); A.play('level'); }
       else if (e.type === 'enrage') { A.play('roar'); ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
       else if (e.type === 'wind') { beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.7, '#ffd23a', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) particles.burst(Math.random() * 4 - 2, 3, F.CORE_Z - 2.5, '#ff7a2a', 10, 5, 0.6, 6); }
-      else if (e.type === 'banner') { banner(e.text); A.play('banner'); }
+      else if (e.type === 'banner') { H.notice.push(e.kind || 'wave', e.text); A.play('banner'); }
       else if (e.type === 'level') { A.play('level'); particles.burst(g.p.x, 0.5, g.p.z - 2, '#ffd24a', 60, 5, 1, -3); }
       else if (e.type === 'build') { A.play('build'); ring(e.x, 0.2, e.z, 4, '#4ee1ff', 0.6); }
       else if (e.type === 'reload') A.play('reload');
@@ -309,7 +310,7 @@
       if (!v) {
         v = enemyModel(e.type, e.variant); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
         // 보스 등장 연출: 하늘에서 빛기둥, 충격파, 지진
-        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; src = e; A.play('blast'); A.play('roar'); src = null; $('bossIntro').querySelector('b').textContent = e.variant === 'colossus' ? '거대 개체 「수정 거상」' : '거대 개체 「공허의 모체」'; $('bossIntro').hidden = false; bossIntroT = 2.6; }
+        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; src = e; A.play('blast'); A.play('roar'); src = null; H.notice.push('boss', `거대 개체 「${H.bossName(e)}」`); }
       }
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
       v.born = Math.min(1, v.born + dt * (e.type === 'boss' ? 0.9 : 3));
@@ -490,9 +491,9 @@
     for (const e of g.enemies) {
       // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
       if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = font(12); x.fillText('◈ 장막충', n.x, n.y); } }
-      if (e.hp >= e.max && e.type !== 'boss' && !e.elite) continue;
+      if (e.type === 'boss' || (e.hp >= e.max && !e.elite)) continue; // 거대 개체의 체력은 위쪽 막대에 있다
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
-      const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(e.type === 'boss' ? 180 : 70, (e.type === 'boss' ? 1400 : 500) / d));
+      const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
       if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + F.ELITES[e.elite].name, s.x, s.y - 4); }
     }
@@ -505,7 +506,7 @@
     // 적 탑/둥지 방향 표시
     if (g.tower.open) {
       const s = project(0, 11, g.tower.z);
-      if (s) { x.fillStyle = '#ffd24a'; x.font = font(15); x.fillText(`▼ 목표 ${Math.round(p.z - g.tower.z)}m`, Math.max(70, Math.min(W - 70, s.x)), Math.max(96, s.y)); }
+      if (s) { x.fillStyle = '#ffd24a'; x.font = font(15); x.fillText(`▼ 목표 ${Math.round(p.z - g.tower.z)}m`, Math.max(70, Math.min(W - 70, s.x)), Math.max(H.bottom + 24, s.y)); }
     }
     // 조준점
     if (!p.dead) {
@@ -531,34 +532,7 @@
 
   /* ---------------- HUD ---------------- */
   let stepX = 0, stepZ = 0, stride = 0, inAir = false;
-  let bannerT = 0, bossIntroT = 0, choiceShown = null;
-  function banner(text) { const b = $('banner'); b.textContent = text; b.hidden = false; bannerT = 3; }
-  function hud() {
-    const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
-    $('hpBar').style.width = p.hp / p.max * 100 + '%'; $('shBar').style.width = p.sh / p.maxSh * 100 + '%';
-    $('hpText').textContent = `${Math.ceil(p.hp)} + ${Math.ceil(p.sh)}`;
-    $('ammo').textContent = p.ammo[p.weapon]; $('mag').textContent = '/ ' + F.magSize(g, p.weapon);
-    $('wname').textContent = `${w.name} · Mk.${F.weaponTier(g)}`;
-    $('level').textContent = 'Lv.' + p.level; $('xpBar').style.width = p.xp / F.xpNeed(p.level) * 100 + '%';
-    $('credits').textContent = p.credits;
-    $('wave').textContent = g.wave ? `웨이브 ${g.wave}${g.endless ? ' (무한)' : '/16'} · 남은 적 ${g.enemies.length + g.queue.length}` : `${Math.ceil(g.waveT)}초 후 시작`;
-    $('coreBar').style.width = g.core.hp / g.core.max * 100 + '%';
-    $('towerName').parentElement.hidden = g.endless;
-    $('towerName').textContent = tw.hive ? '적 둥지' : `적 방어탑 ${g.stage + 1}/3`;
-    $('towerBar').style.width = tw.hp / tw.max * 100 + '%'; $('towerBar').style.opacity = tw.open ? 1 : 0.35;
-    document.querySelectorAll('.wp').forEach((b, i) => { b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !F.unlocked(g, i)); b.lastElementChild.textContent = F.unlocked(g, i) ? F.WEAPONS[i].name.split(' ').pop() : 'Lv.' + F.WEAPONS[i].lv; });
-    $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
-    $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
-    const site = F.nearPad(g), bb = $('buildBtn');
-    bb.hidden = !site || site.lv >= 3 || p.dead > 0;
-    if (!bb.hidden) { bb.textContent = `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`; bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
-    const shop = $('shop'); shop.hidden = !F.shopOpen(g);
-    if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
-    const cb = $('combo'); cb.hidden = g.combo < 3;
-    if (!cb.hidden) { cb.textContent = `${g.combo} 연속 처치` + (g.over_ > 0 ? ' · 과부하!' : ''); cb.style.opacity = Math.min(1, g.comboT / 1.5); }
-    $('dead').hidden = !p.dead; if (p.dead) $('dead').textContent = `재투입까지 ${Math.ceil(p.dead)}초`;
-    $('perks').textContent = Object.entries(p.perks).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : '')).join(' · ');
-  }
+  let choiceShown = null;
   function showChoice() {
     const want = g.over ? null : g.choice;
     if (choiceShown === want) return;
@@ -763,7 +737,7 @@
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) drop(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;
-    bossIntroT = 0; $('bossIntro').hidden = true;
+    H.reset();
     for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
     for (const o of pads) { scene.remove(o.marker); o.marker.children.forEach((m) => m.material.dispose()); if (o.turret) scene.remove(o.turret.root); }
@@ -772,7 +746,7 @@
       a.rotation.x = -Math.PI / 2; a.scale.set(1.7, 1.7, 1); a.position.y = 0.08; b.position.y = 1.4; b.scale.y = 1.6;
       marker.add(a, b); marker.position.set(pad.x, 0, pad.z); scene.add(marker); return { marker, lv: 0, turret: null };
     });
-    release(); $('dead').hidden = true; $('hint').hidden = true; hintT = 0;
+    release();
   }
   // opt: {} 또는 { daily: '2026-12-25' }
   function start(opt) {
@@ -782,7 +756,7 @@
     enter(ui.start(lastStart.daily ? lastStart : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 }));
     ui.show(null); $('hud').hidden = false;
     A.init(); lock(); resize();
-    banner(g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 몰려옵니다. 코어를 지키며 전진하세요!');
+    H.notice.push('wave', g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 옵니다. 코어를 지키세요');
   }
   /* 첫 화면: 병사와 포탑이 싸우는 전장을 카메라가 천천히 훑는다 */
   function title() {
@@ -834,28 +808,6 @@
     shown = null; ui.show(null); release(); lock();
   }
 
-  /* 상황에 맞는 조작 안내: 처음 한 번씩만 */
-  const HINTS = [
-    ['aim', () => g.t > 0.5, () => K.hands() ? '왼쪽을 끌어 이동, 오른쪽을 끌어 조준하세요' : K.usePad ? '왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 사격 (머리는 2배 피해)' : `${['forward', 'left', 'back', 'right'].map(K.name).join(' ')} 이동 · 마우스 조준 · 클릭 사격 (머리는 2배 피해)`],
-    ['build', () => g.wave >= 1 && g.p.credits >= 120, () => K.tag('build') + '옆의 빛나는 표식 가까이에서 포탑을 지을 수 있습니다'],
-    ['nade', () => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
-    ['ult', () => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비! 노란 버튼을 누르세요' : `${K.tag('ult')}궤도 폭격 준비! 바닥을 겨누고 누르세요`],
-    ['boss', () => g.hazards.some((h) => !h.line), () => '붉은 원에서 벗어나거나 점프하세요'],
-    ['laser', () => g.hazards.some((h) => h.line), () => '붉은 띠는 광선 예고입니다. 옆으로 피하세요'],
-    ['veil', () => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 밖에서 쏘면 막힙니다. 안으로 파고들거나 안에서 폭발을 일으키세요'],
-    ['anchor', () => F.unlocked(g, 5), () => K.tag('w6') + '중력닻: 적을 끌어모으고 장막도 끕니다'],
-    ['charge', () => g.enemies.some((e) => e.wind > 0), () => '노란 선은 돌진 경고입니다. 옆으로 피하세요' + (K.hands() ? '' : ` (${K.tag('dash')}대시)`)],
-  ];
-  let hintT = 0;
-  const seenHints = new Set((store.get('nf_hints') || '').split(','));
-  function hints(dt) {
-    if (hintT > 0) { hintT -= dt; if (hintT <= 0) $('hint').hidden = true; return; }
-    const h = HINTS.find((x) => !seenHints.has(x[0]) && x[1]());
-    if (!h) return;
-    seenHints.add(h[0]); store.set('nf_hints', [...seenHints].join(','));
-    $('hint').textContent = h[2](); $('hint').hidden = false; hintT = 4;
-  }
-
   function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -881,10 +833,7 @@
     rumble();
     if (demo) { A.setIntensity(0); return; }
     showChoice();
-    if (bossIntroT > 0) { bossIntroT -= dt; if (bossIntroT <= 0) $('bossIntro').hidden = true; }
-    if (running) hints(dt);
-    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').hidden = true; }
-    hud();
+    H.update(g, running ? dt : 0);
     if (g.over && shown !== g) finish();
   }
 
@@ -961,5 +910,5 @@
     L.step(1, '준비 끝'); L.done(); ui.show('menu');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return H; } };
 })();
