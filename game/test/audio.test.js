@@ -5,8 +5,9 @@ let made = 0;
 const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
 const node = (extra) => Object.assign({ connect() {}, start() { made++; }, stop() {} }, extra);
 class Fake {
-  constructor() { this.currentTime = 0; this.sampleRate = 8000; this.destination = {}; }
-  resume() {}
+  constructor() { this.currentTime = 0; this.sampleRate = 8000; this.destination = {}; this.state = 'running'; Fake.last = this; }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
   createGain() { return node({ gain: param() }); }
   createOscillator() { return node({ frequency: param(), detune: param() }); }
   createBiquadFilter() { return node({ frequency: param() }); }
@@ -16,7 +17,9 @@ class Fake {
   createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
   createBufferSource() { return node({}); }
 }
-global.window = { AudioContext: Fake };
+const on = {}, listen = (type, fn) => { (on[type] = on[type] || []).push(fn); }, fire = (type) => (on[type] || []).forEach((fn) => fn({}));
+const page = { hidden: false, addEventListener: listen };
+global.window = { AudioContext: Fake, document: page, addEventListener: listen };
 const realInterval = global.setInterval;
 global.setInterval = () => 1;
 require('../js/audio.js');
@@ -39,4 +42,15 @@ test('전투가 격해질수록 배경음에 악기가 더해진다', () => {
 
 test('음소거하면 아무 소리도 만들지 않는다', () => {
   A.toggle(); const before = made; A.play('roar'); A.pump(1000); assert.equal(made, before); A.toggle();
+});
+
+test('다른 탭으로 가면 소리 장치를 쉬게 하고, 전화가 끼어들어 멈춘 소리는 다음 조작에서 돌아온다', () => {
+  page.hidden = true; fire('visibilitychange'); assert.equal(Fake.last.state, 'suspended', '숨긴 탭');
+  page.hidden = false; fire('visibilitychange'); assert.equal(Fake.last.state, 'running', '돌아온 탭');
+  Fake.last.state = 'interrupted'; fire('pointerup'); assert.equal(Fake.last.state, 'running', '전화 뒤 첫 조작');
+});
+
+test('소리 장치가 멈춰 있는 동안의 효과음은 쌓이지 않는다', () => {
+  const real = Date.now; let now = real() + 5000; Date.now = () => now;
+  try { Fake.last.state = 'suspended'; const before = made; for (let i = 0; i < 20; i++) { now += 100; A.play('rifle'); } assert.equal(made, before); Fake.last.state = 'running'; now += 100; A.play('rifle'); assert.ok(made > before); } finally { Date.now = real; }
 });

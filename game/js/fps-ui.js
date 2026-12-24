@@ -223,6 +223,9 @@
     return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
 
-  const api = { actions, controls, create, hear, FAR, PADS };
+  /* 화면 갱신 간격(초)을 규칙의 걸음(1/60초)에 맞춘다. 시각이 반올림되어 오므로 그대로 더하면 60Hz 화면에서 0·1·2걸음이 섞여 움직임이 떨린다 */
+  function pace(dt) { for (const n of [1, 2]) if (Math.abs(dt - n / 60) < 0.0007 * n) return n / 60; return dt; }
+
+  const api = { actions, controls, create, hear, pace, FAR, PADS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_UI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

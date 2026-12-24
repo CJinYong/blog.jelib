@@ -14,7 +14,7 @@ html,body{height:100%;overflow:hidden;background:#05070f;color:var(--ink);font-f
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;background:#1b2040cc;border:1px solid var(--line);border-radius:10px;cursor:pointer;padding:.4rem .8rem;touch-action:none}
 button:disabled{opacity:.5}
-#game,#overlay{position:fixed;inset:0;width:100vw;height:100vh;touch-action:none}
+#game,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #overlay{pointer-events:none}
 
 /* ---- 전투 화면: 크기 단위 --u 는 휴대폰에서 화면 짧은 쪽에 맞춰 상한을 둔다 ---- */
@@ -61,7 +61,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #slots{bottom:calc(10px + var(--sab));left:50%;transform:translateX(-50%);display:flex;gap:calc(.3*var(--u));width:max-content}
 .wp,.skill{width:var(--slot);height:calc(2.9*var(--u));padding:2px 0;font-size:min(calc(.72*var(--u)),calc(var(--slot)*.24));display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
 .wp i,.skill i{font-size:calc(.62*var(--u));font-style:normal;color:var(--mute)}
-.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.45}
+.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.62}
 .skill{border-color:var(--ally);font-weight:800}.skill.ready{background:#b8860bdd;border-color:var(--gold)}.skill.ready i{color:#fff}
 #shop{display:flex;gap:calc(.3*var(--u));font-size:calc(.74*var(--u))}
 body:not(.touch) #shop{position:fixed;left:50%;bottom:calc(3.7*var(--u) + 12px + var(--sab));transform:translateX(-50%)}
