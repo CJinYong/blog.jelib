@@ -13,7 +13,7 @@
      have 는 지금 값. up 은 n 이상이면 달성, max 는 n 을 넘으면 놓친다, floor 는 끝날 때 n(비율이나 초) 이상 남아 있으면 달성 */
   const pct = (n) => Math.floor(n * 100 + 1e-6), hit = (g, ...ids) => ids.reduce((s, id) => s + (g.op.hits[id] || 0), 0), least = (g) => g.op.wards.reduce((m, w) => Math.min(m, Math.max(0, w.hp) / w.max), 1);
   const STARS = {
-    built: { type: 'up', text: (n) => ko`포탑을 ${n}곳에 세우기`, have: (g) => g.pads.filter((p) => p.lv).length },
+    built: { type: 'up', text: (n) => ko`포탑을 ${n}곳에 세우기`, have: (g) => g.pads.filter((p) => p.own).length }, // 연구로 미리 놓인 포탑은 세지 않는다
     fixed: { type: 'up', text: (n) => ko`포대를 ${n}번 고치기`, have: (g) => g.stats.fixed },
     battery: { type: 'up', text: (n) => ko`고친 포대로 적 ${n}마리 처치`, have: (g) => g.stats.gear },
     vent: { type: 'up', text: (n) => ko`솟는 용암으로 적 ${n}마리 처치`, have: (g) => g.stats.gear },

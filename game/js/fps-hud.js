@@ -42,7 +42,7 @@
       ['depot', (g) => F.shopOpen(g) && g.p.credits >= 600, () => ko`${K.tag('depot')}정비소에서 광석으로 무기와 병사를 강화하세요`, (g) => F.shopOpen(g)],
       ['laser', (g) => g.hazards.some((h) => h.line), () => ko('붉은 띠는 광선이 지나갈 자리입니다')],
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => ko('보랏빛 장막 안으로 들어가서 쏘세요')],
-      ['anchor', (g) => F.unlocked(g, 5), () => ko`${K.tag('w6')}중력닻은 적을 모으고 장막을 끕니다`],
+      ['anchor', (g) => F.unlocked(g, 5), () => ko`${K.tag('w' + (F.SLOTS.indexOf(5) + 1))}중력닻은 적을 모으고 장막을 끕니다`],
       ['charge', (g) => g.enemies.some((e) => e.wind > 0), () => ko('노란 선은 돌진할 길입니다. 옆으로 피하세요')],
     ];
     function tip(g) {
@@ -119,7 +119,7 @@
     }
 
     function drawNotice(g, dt) {
-      const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
+      const now = dt ? notice.tick(dt) : notice.now, v = now || g.over ? null : guide.view(g);
       if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
         const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('depot'), key = v.id + say + by;
         if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', ko`안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = ko('건너뛰기') + (by && ` <i>${by}</i>`); }
@@ -150,14 +150,14 @@
         text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
         const [a, b] = gauges(g); text('wave', waveLine(g)); text('coreName', a[0]); width('coreBar', a[1]);
         $('towerBox').hidden = !b; if (b) { text('towerName', b[0]); width('towerBar', b[1]); $('towerBox').classList.toggle('shut', !!b[3]); $('towerBox').classList.toggle('ours', b[2]); }
-        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : (a.tag || a.name).split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
+        slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : (a.tag || a.name).split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
         $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : ko('수류탄');
         $('ult').lastElementChild.textContent = p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');
         bb.hidden = !site || site.lv >= 3 || p.dead > 0;
         if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? ko`포탑 강화 Mk.${site.lv + 1}` : ko('포탑 건설')} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
         const shop = $('shop'); shop.hidden = !F.shopOpen(g);
-        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); const n = F.depotReady(g), b = shop.lastElementChild, t = n ? ko`${n}가지 가능` : ko('강화'); b.classList.toggle('poor', !n); b.classList.toggle('can', n > 0); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }
+        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), ok = it.ok(g), t = ok || p.dead ? c + '◆' : it.id === 'ult' && p.ult < 100 ? ko('다음에') : ko('가득'); b.classList.toggle('poor', p.credits < c || !ok); b.classList.toggle('buy', ok && p.credits >= c); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); const n = F.depotReady(g), b = shop.lastElementChild, t = n ? ko`${n}가지 가능` : ko('강화'); b.classList.toggle('poor', !n); b.classList.toggle('can', n > 0); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? ko`${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? ko`과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) { text('deadT', ko`재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }

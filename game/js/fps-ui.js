@@ -7,7 +7,7 @@
   function actions(F) {
     const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로'), 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
       ['reload', ko('장전'), 'KeyR'], ['nade', ko('수류탄'), 'KeyG'], ['ult', ko('궤도 폭격'), 'KeyQ'], ['build', ko('포탑 짓기·강화'), 'KeyE']];
-    F.WEAPONS.forEach((w, i) => list.push(['w' + (i + 1), w.name, 'Digit' + (i + 1)]));
+    F.SLOTS.forEach((w, i) => list.push(['w' + (i + 1), F.WEAPONS[w].name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
     list.push(['depot', ko('정비소 열기'), 'KeyB'], ['pause', ko('일시정지'), 'KeyP'], ['skip', ko('안내 건너뛰기'), 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));

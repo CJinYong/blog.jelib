@@ -318,7 +318,7 @@
     }
     /* 포탑과 터 */
     const yard = [], spare = [], stock = [[], [], []]; let ringMat = null;
-    const take = (lv) => { const v = stock[lv - 1].pop() || hot(turret(lv)); v.kicks.fill(0); v.u.uGone.value = v.u.uThin.value = v.u.uFlash.value.w = 0; v.u.uPower.value = 1; v.posed = false; scene.add(v.root); return v; }, drop = (v) => { scene.remove(v.root); stock[v.lv - 1].push(v); };
+    const take = (lv) => { const v = stock[lv - 1].pop() || hot(turret(lv)); v.kicks.fill(0); v.u.uGone.value = v.u.uThin.value = v.veil = v.u.uFlash.value.w = 0; v.u.uPower.value = 1; v.posed = false; scene.add(v.root); return v; }, drop = (v) => { scene.remove(v.root); stock[v.lv - 1].push(v); };
     function ground(pad, i) {
       ringMat = ringMat || k.light(SITE, k.uni('#2ab8ff', 1)); const q = spare.pop() || {}, base = q.base || plinth(), mark = q.mark || new T.Mesh(k.geo.quad, ringMat); base.root.position.set(pad.x, 0, pad.z); base.mesh.castShadow = false; mark.position.set(pad.x, 0.19, pad.z); mark.scale.setScalar(1.75); scene.add(base.root, mark);
       return { i, base, mark, lv: 0, v: null, old: null, ghost: null, show: 0, t: 0, sign: 0, on: 0.1, yaw: H, aim: 0, pitch: 0, hot: 0, last: pad.aim, next: 0, ty: 1 };
@@ -346,8 +346,8 @@
         if (pad.aim !== o.last) { o.last = pad.aim; o.hot = Math.max(o.hot, 0.9); } o.hot = Math.max(0, o.hot - dt); const live = o.hot > 0; o.aim += ((live ? 1 : 0) - o.aim) * rate(live ? 9 : 2); o.yaw += bend((live ? pad.aim : H + Math.sin(now * 0.34 + i * 1.9) * 0.75) - o.yaw) * rate(live ? 13 : 1.6); o.pitch += ((live ? o.tilt || 0 : Math.sin(now * 0.5 + i) * 0.05) - o.pitch) * rate(8);
         let heat = 0; for (let n = 0; n < 3; n++) { v.kicks[n] = Math.max(0, v.kicks[n] - dt * (n ? 5 : 4.4)); heat += v.kicks[n]; }
         v.mesh.castShadow = far < 34; v.detail(far * 1.25); halo(v, far * 0.7); if (v.seen || far < 24 || !v.posed) stand(v, now, t, o); v.posed = true;
-        const lit = clamp((t - 0.78) / 0.12); v.u.uPower.value = lit ? lit * (1 + heat * 0.35 + Math.sin(now * 6 + i) * 0.04 + (1 - t) * 2.5) : 0.03; v.u.uFlash.value.set(1, 0.85, 0.55, t < 0.95 && o.lv > 1 ? clamp(1 - t * 2.6) * (calm() ? 0.2 : 0.6) : 0);
-        if (v.seen && lit && far < 70) { const w = 0.8 + clamp((far - 8) / 40) * 0.9, y = [2.2, 2.8, 2.9][pad.lv - 1]; if (pad.lv === 1) { const q = spot(v, 'arm', 0.42, 0, 0); fx.put('glow', q.x, q.y, q.z, w, '#0a3a5c'); } else fx.put('glow', pad.x - Math.cos(o.yaw) * 0.15, y + 0.14, pad.z + Math.sin(o.yaw) * 0.15, w * (pad.lv === 3 ? 1.9 : 1.2), '#5a340c'); }
+        const lit = clamp((t - 0.78) / 0.12); v.u.uPower.value = lit ? lit * (1 + heat * 0.35 + Math.sin(now * 6 + i) * 0.04 + (1 - t) * 2.5) : 0.03; const veil = 1 - 0.75 * K.veil(v, dt, g, pad.x, pad.z, 0.75 + pad.lv * 0.15, [2.4, 3.3, 4.3][pad.lv - 1], t >= 1); v.u.uFlash.value.set(1, 0.85, 0.55, t < 0.95 && o.lv > 1 ? clamp(1 - t * 2.6) * (calm() ? 0.2 : 0.6) : 0);
+        if (v.seen && lit && far < 70) { const w = (0.8 + clamp((far - 8) / 40) * 0.9) * veil, y = [2.2, 2.8, 2.9][pad.lv - 1]; if (pad.lv === 1) { const q = spot(v, 'arm', 0.42, 0, 0); fx.put('glow', q.x, q.y, q.z, w, '#0a3a5c'); } else fx.put('glow', pad.x - Math.cos(o.yaw) * 0.15, y + 0.14, pad.z + Math.sin(o.yaw) * 0.15, w * (pad.lv === 3 ? 1.9 : 1.2), '#5a340c'); }
       });
     }
     function turretShot(e) {

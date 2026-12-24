@@ -324,6 +324,8 @@
     '시작 광석 +{0}': 'Start with +{0} ore',
     '코어 외벽': 'Core Plating',
     '코어 체력 +{0}': 'Core +{0} HP',
+    '가득': 'Full',
+    '다음에': 'Later',
     '사전 배치': 'Early Emplacement',
     '포탑 {0}기로 시작': 'Start with {0} {turret|turrets}',
     '전술 재검토': 'Second Thoughts',
