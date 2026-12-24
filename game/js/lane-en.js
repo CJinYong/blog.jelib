@@ -297,6 +297,7 @@
     '지휘관 보기': 'Find commander',
     '일시정지': 'Pause',
     '언어 (Language)': 'Language',
+    '피해 숫자 표시': 'Show damage numbers',
     '왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속': 'Left stick: move · A: attack nearest enemy, or build at a nearby pad · X Y B: skills, RT: ultimate (aim with the right stick, or leave it for auto-aim) · D-pad ↑ ← →: troops, ↓: recall, click right stick: superunit · LB: mining, RB: weapons, LT: route · START: pause, BACK: speed',
     '땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.': 'Tap the ground to move your commander, tap an enemy to attack. Drag the screen or tap the minimap to look around. Skill buttons aim by themselves; hold and drag to aim yourself.',
     '땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · {0}: 스킬(마우스 방향) · {1}: 귀환 · {2}~{3}: 병력, {4}: 결전 병기 · {5}: 일시정지. 키는 설정에서 바꿀 수 있습니다.': 'Click ground: move · Click enemy: attack · Drag: look around · Wheel: zoom · {0}: skills (toward the mouse) · {1}: recall · {2}–{3}: troops, {4}: superunit · {5}: pause. You can change keys in Settings.',

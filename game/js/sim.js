@@ -223,6 +223,7 @@
       const k = hero || src.kind === 'dot' || src.kind === 'reflect' || src.type === 'sentry' ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
       g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
     }
+    if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
     const drink = hero ? (m.leech || 0) + (src.drain || 0) : 0;
     if (drink && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * drink);
     if (tgt.sh > 0) {

@@ -27,7 +27,7 @@
   SET.actions(ACTIONS.map(([id, name, code]) => ({ id: 'lane_' + id, name, code })));
   const keyOf = (id) => LANG.word(SET.keyName(SET.key('lane_' + id)));
   // 언어를 바꾸면 자료부터 새로 읽어야 하므로 다시 연다. 싸우던 판은 이어하기로 돌아온다
-  SET.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: LANG.lang, options: { ko: '한국어', en: 'English' } } });
+  SET.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: LANG.lang, options: { ko: '한국어', en: 'English' } }, nums: { tab: '화면', name: ko('피해 숫자 표시'), def: true } });
   LANG.dom(document.body); if (LANG.lang === 'en') document.title = 'Nebula Front';
   const touchUi = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const settingsPanel = SET.panel({ hide: ['fov', 'sens', 'invertY', 'autoFire'], touch: touchUi }); LANG.follow(document.querySelector('.nf-set'));
@@ -48,11 +48,11 @@
     const of = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
     if (!demo || demo.over || demo.t > 420) { const a = of(FACTIONS); let b = of(FACTIONS); if (a === b) b = Object.keys(FACTIONS).find((k) => k !== a); demo = S.createGame({ faction: a, enemy: b, map: demo && demo.map.id === 'rift' ? 'plain' : 'rift', autoplay: true, seed: Math.floor(Math.random() * 1e6) }); demoT = 0; cv.style.opacity = 0; }
     if (demo.t < 100) { for (let i = 0; i < 120; i++) S.step(demo, 1 / 20); demo.fx.length = 0; if (demo.t >= 100) { resize(); demoView.cam = 1600; } return; } // 싸움이 무르익은 때부터 보여 준다
-    demoT += dt; while (demoT >= 1 / 30) { demoT -= 1 / 30; S.step(demo, 1 / 30); for (const f of demo.fx) { f.max = f.t; demoView.fx.push(f); } demo.fx.length = 0; }
+    demoT += dt; while (demoT >= 1 / 30) { demoT -= 1 / 30; R.before(demo); S.step(demo, 1 / 30); for (const f of demo.fx) { f.max = f.t; demoView.fx.push(f); } demo.fx.length = 0; }
     for (const f of demoView.fx) f.t -= dt; demoView.fx = demoView.fx.filter((f) => f.t > 0);
     let x = 0, n = 0; for (const e of demo.ents) if (e.hp > 0 && e.armor !== 'building' && Math.abs(e.x - 1600) < 900) { x += e.x; n++; }
     if (n) demoView.cam += (x / n - demoView.cam) * Math.min(1, dt * 0.25);
-    R.draw(demo, demoView, dt); cv.style.opacity = 1;
+    demoView.alpha = demoT * 30; R.draw(demo, demoView, dt); cv.style.opacity = 1;
   }
 
   /* ---- 전투 시작 ---- */
@@ -481,6 +481,7 @@
   }
 
   let padAim = false;
+  let stopT = 0, crawl = 1; const STOP = { hero: 0.12, boss: 0.14, tower: 0.12, core: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (SET.get('showFps')) countFps(now);
@@ -488,11 +489,14 @@
     if (!g) { runDemo(dt); return; }
     if (!paused && !g.over) {
       if (performance.now() - keptAt > 5000) keepRun();
-      acc += dt * speed;
+      crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * speed * crawl;
       while (acc >= 1 / 30 && !g.sides[0].offer) {
-        acc -= 1 / 30; S.step(g, 1 / 30);
+        acc -= 1 / 30; R.before(g); S.step(g, 1 / 30);
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
+          if (f.type === 'num') { if (f.team === 0 && SET.get('nums')) R.number(f); continue; }
+          if (f.type === 'gold' && f.team === 0) R.bounty(f);
+          if (f.type === 'die' && f.team !== 0 && STOP[f.kind] && Math.abs(f.x - view.cam) < 700 && SET.get('shake') > 0) stopT = STOP[f.kind]; // 큰 적이 쓰러지는 순간 잠깐 멈칫
           if (f.type === 'card' && f.team === 1) banner(ko`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
           if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? ko`${f.name} 출격!` : ko`적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
@@ -511,7 +515,7 @@
         g.fx.length = 0;
         if (g.over) break;
       }
-      if (g.sides[0].offer) acc = 0;
+      if (g.sides[0].offer) acc = Math.min(acc, 1 / 30);
       draft(); drawDecks(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
       if (!g.sides[0].offer) for (const f of view.fx) f.t -= dt * speed;
       view.fx = view.fx.filter((f) => f.t > 0);
@@ -521,10 +525,11 @@
     }
     if (g.over && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
-    if (view.follow && !drag && !outro) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
-    { const off = view.follow && !outro ? h.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
+    view.alpha = Math.max(0, Math.min(1, acc * 30)); const hp = R.at(h, view);
+    if (view.follow && !drag && !outro) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
+    { const off = view.follow && !outro ? hp.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
     clampCam();
-    R.draw(g, view, outro ? dt * 0.85 : paused || g.sides[0].offer ? 0 : dt * speed);
+    R.draw(g, view, outro ? dt * 0.85 : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && SET.get('quality') === 'auto' && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) setHigh(false); }
     R.minimap(mctx, g, view, mm.width, mm.height);

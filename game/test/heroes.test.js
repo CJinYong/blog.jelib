@@ -73,3 +73,9 @@ test('두 번째 지휘관은 그 종족으로 한 번 이기면 열린다', () 
   const g = S.createGame({ faction: 'spore', enemy: 'iron', seed: 2 }); g.over = { winner: 0, time: 300 }; assert.equal(M.settle(p, M.summary(g, {})).joined, 'sirak'); assert.equal(M.settle(p, M.summary(g, {})).joined, null);
   for (const s of D.STAGES) assert.ok(!s.hero || D.HEROES[s.hero].faction === s.enemy, s.id); assert.ok(D.STAGES.filter((s) => s.hero).length >= 4);
 });
+
+test('지휘관이 준 피해는 숫자로 띄울 수 있게 알려 주고, 병력이 준 피해는 알리지 않는다', () => {
+  const { g, h } = make('sera'), a = dummy(g, h.x + 80, h.y); g.fx.length = 0; S.command(g, 0, { type: 'attack', id: a.id }); let sum = 0; for (let i = 0; i < 90; i++) { S.step(g, 1 / 30); for (const f of g.fx) if (f.type === 'num') { assert.equal(f.id, a.id); assert.equal(f.team, 0); sum += f.v; } g.fx.length = 0; }
+  assert.ok(sum > 50, String(sum)); assert.ok(Math.abs(sum - (5000 - a.hp)) < 0.01, `${sum} ${5000 - a.hp}`);
+  h.x = 300; h.order = null; S.spawnUnit(g, 0, { id: 'x', hp: 500, dmg: 30, range: 200, atk: 0.5, spd: 0, armor: 'light', r: 10, cost: 60 }, a.x - 100, a.y); const was = a.hp; let n = 0; for (let i = 0; i < 60; i++) { S.step(g, 1 / 30); n += g.fx.filter((f) => f.type === 'num').length; g.fx.length = 0; } assert.ok(a.hp < was); assert.equal(n, 0);
+});
