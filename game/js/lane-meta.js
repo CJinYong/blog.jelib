@@ -37,7 +37,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide', 'menu', ...STORY.FLAGS], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'geared', 'guide', 'menu', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : ''; p.quest = QUEST.clean(o.quest);
@@ -142,6 +142,7 @@
     { id: 'comeback', name: ko('역전의 명수'), desc: ko('방어탑 2개를 모두 잃고도 이기기'), pay: 120, at: flag('comeback') },
     { id: 'wells', name: ko('거점의 주인'), desc: ko('두 거점을 모두 쥔 채 이기기'), pay: 60, at: flag('wells') },
     { id: 'legend', name: ko('전설을 쥐다'), desc: ko('전설 카드를 고른 판에서 이기기'), pay: 60, at: flag('legend') },
+    { id: 'geared', name: ko('완전 무장'), desc: ko('장비 세 개를 모두 2단계로 맞추고 이기기'), pay: 80, at: flag('geared') },
     { id: 'hits60', name: ko('마지막 한 방'), desc: ko('한 판에서 막타 60번'), pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
     { id: 'hits1000', name: ko('광석 사냥꾼'), desc: ko('막타 모두 1,000번'), pay: 200, at: stat('lastHits', 1000) },
     { id: 'kills2000', name: ko('전쟁 기계'), desc: ko('적 모두 2,000명 처치'), pay: 200, at: stat('kills', 2000) },
@@ -159,7 +160,7 @@
     const home = g.forts.find((e) => e.team === 0 && e.kind === 'core'), [a, b] = g.sides, r = S.rating(g) || { win: false, score: 0, grade: 'F' };
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
-      kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(),
+      kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(), gear: [a.gear, b.gear].map((l) => l.map((q) => Object.assign({}, q))),
       wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
@@ -169,6 +170,7 @@
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
     if (r.deaths >= 3) return ko`지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
     if (!r.eco && min > 3) return ko('채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.');
+    if (r.shop && min > 6 && !r.gear[0].length) return ko('지휘관 장비를 하나도 사지 않았습니다. 귀환했을 때 본진에서 장비부터 맞추면 싸움이 한결 쉬워집니다.');
     if (r.foeBosses > r.bosses) return ko('적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.');
     if (r.lastHits < min * 4) return ko`막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
     if (map.fire && !r.wells) return ko('화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.');
@@ -201,7 +203,7 @@
       const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
       inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
       if (!r.hold) p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
-      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
+      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, geared: !!r.gear && r.gear[0].length > 2 && r.gear[0].every((q) => q.lv > 1), legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
       for (const k in f) if (f[k]) p.flags[k] = 1;
       if (r.mode === 'stage' && stage(r.stage)) {
         const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(ko`새 별 ${newStars}개`, newStars * 40);

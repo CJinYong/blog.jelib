@@ -17,6 +17,7 @@ const WHO = {
   },
   learn(g, n) {
     const s = g.sides[0], h = s.hero; if (n % 90 === 30) S.command(g, 0, { type: 'unit', i: (n / 90 | 0) % 3 });
+    if (n % 30 === 0 && S.canShop(s) && g.t > 60) { const i = S.nextGear(g, s); if (i >= 0) S.command(g, 0, { type: 'gear', i }); } // 돌아온 김에 장비를 산다
     if (n % 1500 === 900) S.command(g, 0, { type: 'eco' }); if (n % 1800 === 1200 && slot(g)) S.command(g, 0, { type: 'build', slot: slot(g).id, i: (n / 1800 | 0) % 2 });
     if (n % 60) return; if (h.hp < h.maxHp * 0.3) return S.command(g, 0, { type: 'move', x: 260, y: 380 });
     const f = near(g, 340); if (f[0]) { if (n % 180 === 0) for (let i = 0; i < 3; i++) S.command(g, 0, { type: 'skill', i, x: f[0].x, y: f[0].y }); S.command(g, 0, { type: 'attack', id: f[0].id }); } else S.command(g, 0, { type: 'move', x: Math.min(2800, front(g) - 60), y: 400 });
@@ -43,7 +44,7 @@ function career(who, seed, last, limit) {
   return out;
 }
 const each = (jobs, then) => { const res = [], cores = Math.min(4, require('os').cpus().length); Promise.all(Array.from({ length: cores }, (_, i) => new Promise((done, fail) => { const w = new Worker(__filename, { workerData: jobs.filter((_, k) => k % cores === i) }); w.on('message', (m) => res.push(m)); w.on('error', fail); w.on('exit', done); }))).then(() => then(res)); };
-if (!isMainThread) { for (const j of workerData) parentPort.postMessage(j[0] === 'career' ? career(...j.slice(1)) : play(...j)); } else if (require.main === module && process.argv[2] === 'career') {
+if (!isMainThread && Array.isArray(workerData)) { for (const j of workerData) parentPort.postMessage(j[0] === 'career' ? career(...j.slice(1)) : play(...j)); } else if (require.main === module && process.argv[2] === 'career') {
   // node tools/novice.js career [사람 수] [마지막 단계] [learn|new] : 단계마다 이긴 사람 수, 도전 횟수(가운데·가장 많이), 지원받은 판, 그때의 연구 단계 합
   const N = Number(process.argv[3] || 8), last = process.argv[4] || '3-1', who = process.argv[5] || 'learn';
   each(Array.from({ length: N }, (_, s) => ['career', who, s, last]), (res) => { for (const st of STAGES) { const r = res.map((x) => x.find((q) => q.no === st.no)).filter(Boolean); if (!r.length) break; const t = r.map((q) => q.tries).sort((a, b) => a - b), sum = (k) => r.reduce((a, q) => a + q[k], 0); console.log(st.no, st.name, `· 넘은 사람 ${r.filter((q) => q.win).length}/${r.length} · 도전 ${t[t.length >> 1]}번(최대 ${t[t.length - 1]}) · 첫판에 ${r.filter((q) => q.win && q.tries === 1).length} · 지원 ${sum('aided')}판 · 연구 ${Math.round(sum('lab') / r.length)}`); } });

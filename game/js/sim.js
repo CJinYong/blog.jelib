@@ -1,12 +1,12 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, KINDS, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
   const CARD_T = [45, 165, 300, 450]; // 전술 카드를 고르는 때(초)
-  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2, WARM = 150; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
+  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2, WARM = 150, SHOP_R = 190; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -28,7 +28,7 @@
       const diff = DIFFICULTY[team === 1 ? g.difficulty : (opt.allyDifficulty || 'normal')];
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
-        cards: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
+        cards: [], gear: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
         stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
@@ -96,7 +96,7 @@
     if (m.spd) e.spd *= 1 + m.spd;
     if (m.shield) { e.maxSh *= 1 + m.shield; e.sh *= 1 + m.shield; }
     if (unit && e.range > 60) { times(e, 'range', m.range || 0); times(e, 'dmg', m.shot || 0); }
-    if (unit) times(e, 'dmg', m.unitDmg || 0); if (e.kind === 'hero') { times(e, 'dmg', m.heroDmg || 0); e.maxHp *= 1 + (m.heroHp || 0); e.hp *= 1 + (m.heroHp || 0); }
+    if (unit) times(e, 'dmg', m.unitDmg || 0); if (e.kind === 'hero') { times(e, 'dmg', m.heroDmg || 0); e.maxHp *= 1 + (m.heroHp || 0); e.hp *= 1 + (m.heroHp || 0); e.atk /= 1 + (m.heroAtk || 0); e.spd *= 1 + (m.heroSpd || 0); if (m.heroSh) { e.maxSh += m.heroSh; if (!e.dead) e.sh += m.heroSh; } }
     if (m.type && e.type === m.type) { times(e, 'dmg', m.typeDmg); times(e, 'splash', m.typeSplash); }
   }
   function outfitTower(e, m) {
@@ -138,6 +138,19 @@
     s.gold += m.gold || 0;
     for (const e of g.ents) if (e.team === s.team) { if (e.kind === 'unit' || e.kind === 'hero') outfit(e, m); else if (e.kind === 'turret') { outfitTower(e, m); if (m.towerLv && e.lv < 3) towerUp(e); } }
     for (let n = 0; n < (m.titan || 0); n++) { const c = spawnColossus(g, s.team); c.y += n ? 45 : -45; }
+  }
+  /* ---- 지휘관 장비 ---- */
+  const canShop = (s) => !!s.hero.dead || Math.abs(s.hero.x - BASE_X[s.team]) < SHOP_R;
+  function gearCost(s, i) { const q = GEAR[i], own = q && s.gear.find((o) => o.id === q.id); return !q || (own ? own.lv >= 2 : s.gear.length >= 3) ? 0 : q.cost[own ? 1 : 0]; } // 0: 더 살 수 없다
+  function buyGear(g, s, i) {
+    const cost = gearCost(s, i); if (!cost || s.gold < cost || !canShop(s)) return false;
+    const q = GEAR[i], own = s.gear.find((o) => o.id === q.id); s.gold -= cost; if (own) own.lv++; else s.gear.push({ id: q.id, lv: 1 }); endow(g, s, q.mods);
+    g.fx.push({ type: 'gear', x: s.hero.x, y: s.hero.y, t: 0.8, team: s.team, id: q.id }); return true;
+  }
+  // 인공지능이 다음에 맞출 장비: 성향이 고른 하나, 지휘관에게 어울리는 둘, 다 갖추면 두 번째 단계. 신병과 무한 방어의 적은 사지 않고, 배우는 단계의 적은 두 번까지만 산다
+  function nextGear(g, s) {
+    const got = s.gear.reduce((a, q) => a + q.lv, 0), ease = g.rules.lesson; if (s.team && (g.rules.horde || s.diff.lift || ease && ease.rest > 0 && got >= 2)) return -1;
+    const st = STYLES[s.style], list = st.kit || [st.gear, ...s.f.hero.gear.filter((k) => k !== st.gear)].slice(0, 3), id = list.find((k) => !s.gear.some((q) => q.id === k)) || (s.gear.find((q) => q.lv < 2) || {}).id; return id ? GEAR.findIndex((q) => q.id === id) : -1;
   }
   function pickCard(g, s) { // 인공지능의 선택: 상황에 맞는 카드에 점수를 더 준다
     const foe = g.sides[1 - s.team], behind = foe.stats.towers - s.stats.towers, turrets = g.slots.filter((q) => q.team === s.team && q.ent).length;
@@ -215,6 +228,7 @@
     if (g.rules.frail && !isBuilding(tgt) && tgt.kind !== 'boss') amount *= g.rules.frail;
     const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
     if (m.siege && isBuilding(tgt) && (hero || src.kind === 'unit')) amount *= 1 + m.siege;
+    if (m.heroSiege && hero && isBuilding(tgt)) amount *= 1 + m.heroSiege;
     if (m.boss && tgt.kind === 'boss') amount *= 1 + m.boss;
     if (!isBuilding(tgt) && powerOf(g, tgt.team) === 'warden') amount *= 0.8;
     if (isBuilding(tgt) && src && (hero || src.kind === 'unit') && powerOf(g, src.team) === 'magma') amount *= 1.25;
@@ -469,9 +483,10 @@
       if (c.v) for (const e of g.ents) if (e.team === team && e.kind === 'unit' && (e.x - L.x) * d < -L.rx) e.path = c.v;
       return true;
     }
-    if (c.type === 'recall') { if (h.dead || h.recallT > 0) return false; h.order = null; h.recallT = 4; return true; }
+    if (c.type === 'recall') { if (h.dead || h.recallT > 0) return false; h.order = null; h.recallT = 4 - (s.mods.recall || 0); return true; }
     if (c.type === 'skill') return castSkill(g, team, c.i, c.x, c.y);
     if (c.type === 'card') return takeCard(g, s, c.i);
+    if (c.type === 'gear') return buyGear(g, s, c.i);
     if (c.type === 'reroll') {
       if (!s.offer || s.rerolls <= 0) return false;
       s.rerolls--; s.offer.cards = drawCards(g, s, s.offer.tier, s.offer.cards); return true;
@@ -690,6 +705,7 @@
     const st = STYLES[s.style], slots = g.slots.filter((sl) => sl.team === team);
     const turrets = slots.filter((sl) => sl.ent).length;
     const wantTurrets = Math.min(slots.length, st.towers[0] + Math.floor(g.t / st.towers[1]) + (invaders.length > 5 ? 1 : 0));
+    const kit = nextGear(g, s), price = kit < 0 ? 0 : gearCost(s, kit), calm = invaders.length < 4; const dig = s.eco < st.eco[0] && g.t > s.eco * st.eco[1]; if (price && calm && g.t > 60 && !dig) command(g, team, { type: 'gear', i: kit }); // 채굴을 올릴 때가 가까우면 장비보다 먼저
     if (g.rules.horde && team) s.push = false; // 무한 방어의 적은 물결로만 오고 지휘관만 생각한다
     else if (s.eco < st.eco[0] && g.t > 20 + s.eco * st.eco[1] && invaders.length < 4) command(g, team, { type: 'eco' });
     else if (turrets < wantTurrets && !(team && s.diff.lift && turrets && invaders.length > 5)) { // 신병은 몰리면 포탑보다 병력을 먼저 부른다
@@ -707,6 +723,7 @@
       const fin = s.f.finisher; // 결전 병기는 밀리지 않을 때 광석을 모아 뽑는다
       if (finisherReady(g, s) && !(s.unitCd[fin.id] > 0) && invaders.length <= 5) { if (command(g, team, { type: 'unit', i: 3 })) s.want = null; else if (s.gold > unitCost(s, fin) * 0.35) s.push = false; }
       const ease = team && (g.rules.lesson || s.diff); if (ease && (g.t < (ease.rest || 0) && invaders.length < 4 || (ease.most && mine.filter((e) => e.kind === 'unit' && e.type !== 'drone' && e.type !== 'drone2').length >= ease.most + (invaders.length > 3 ? 4 : 0)))) s.push = false; // 쉬운 난이도: 배울 틈을 준다
+      if (price && calm && (h.dead || h.retreat) && s.gold > price * 0.4) s.push = false; // 돌아온 김에 장비 값을 모은다
       if (s.push) {
         if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
         if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
@@ -755,7 +772,7 @@
     const zone = g.pending.concat(g.zones.map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && Math.hypot(h.x - p.x, h.y - p.y) < p.radius + 30);
     if (zone && rand(g) < skill) { const away = Math.abs(h.x - zone.x) < 6 ? -d : Math.sign(h.x - zone.x); command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
     const home = { x: BASE_X[team] + d * 80, y: LANE_Y };
-    if (hpf < st.brave || (h.retreat && hpf < 0.85)) {
+    if (hpf < (price && calm && s.gold >= price ? 0.55 : st.brave) || (h.retreat && hpf < 0.85)) {
       h.retreat = true;
       if (dist(h, home) < 120) return;
       if (!danger.length && Math.abs(h.x - home.x) > 700) command(g, team, { type: 'recall' });
@@ -923,6 +940,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
