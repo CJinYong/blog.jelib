@@ -23,15 +23,20 @@
     room = ac.createConvolver(); room.buffer = ir;
     const wet = ac.createGain(); wet.gain.value = 0.22; room.connect(wet); wet.connect(master); sfx.connect(room);
     const wetBgm = ac.createGain(); wetBgm.gain.value = 0.5; bgm.connect(wetBgm); wetBgm.connect(room);
-    dest = sfx; apply();
+    dest = sfx; apply(); if (makeScore) setScore(makeScore);
     setInterval(() => pump(), 100);
     if (!root.document) return;
     root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden) wake(); else { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } });
     for (const t of ['pointerup', 'keydown']) root.addEventListener(t, wake);
   }
+  /* 동시에 나는 효과음의 한도. 넘으면 always 에 든 이름만 낸다. 정하지 않은 게임에는 한도가 없다 */
+  let cap = 0, always = null, ends = [];
+  function setVoices(n, names) { cap = n; always = new Set(names); ends = []; }
+  const quiet = (g, delay) => { if (cap && delay) g.gain.value = 0; }; // 늦게 시작하는 소리의 첫 표본이 톡 튀지 않게
+  const busy = (end) => { if (cap) ends.push(end); }, full = () => { if (!cap) return false; const t = ac.currentTime; ends = ends.filter((e) => e > t); return ends.length >= cap; };
   function tone(freq, dur, type, vol, slide, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     o.type = type; o.frequency.setValueAtTime(freq * pitch, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide * pitch), t + dur);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -45,14 +50,14 @@
   }
   function noise(dur, vol, cutoff, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur);
   }
   // 지나가며 색이 변하는 잡음: 흡입음, 총성의 꼬리, 막힌 탄환
   function sweep(dur, vol, from, to, kind, delay, attack) {
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); s.loop = dur > 0.9; f.type = kind || 'bandpass'; f.frequency.setValueAtTime(from * pitch, t); f.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
     const v = Math.max(0.0002, vol * gainMul);
     if (attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); } else g.gain.setValueAtTime(v, t);
@@ -68,7 +73,7 @@
     const now = Date.now();
     if (ac.state !== 'running' && now - woke > 600) return; // 멈춘 동안 쌓였다가 한꺼번에 터지지 않게
     if (Math.abs(now - (last[name] || 0)) < 70) return; // 시계가 뒤로 맞춰져도 소리가 끊기지 않게 차이의 크기만 본다
-    last[name] = now;
+    last[name] = now; if (full() && !always.has(name)) return;
     pitch = STEADY[name] ? 1 : 0.94 + Math.random() * 0.12;
     gainMul = (LEVEL[name] || 1) * (opt && opt.gain != null ? opt.gain : 1);
     if (opt && opt.pan && ac.createStereoPanner) { dest = ac.createStereoPanner(); dest.pan.value = Math.max(-1, Math.min(1, opt.pan)); dest.connect(sfx); }
@@ -162,8 +167,12 @@
     tick++;
   }
   // 조금 앞서 예약해 화면이 버벅여도 박자가 흔들리지 않는다
+  /* 곡을 바꿔 끼우는 입구. make({ ac, music, sfx, hiss }) 는 소리 장치가 켜질 때 한 번 부르고 { pump(until) } 을 돌려받는다. 넣지 않은 게임에는 위의 곡이 흐른다 */
+  let makeScore = null, score = null;
+  function setScore(make) { makeScore = make; if (ac) score = make ? make({ ac, music: bgm, sfx, hiss: hissBuffer }) : null; }
   function pump(until) {
     if (!ac || (ac.state !== 'running' && until == null)) return;
+    if (score) { if (!muted) score.pump(until); return; }
     const end = until == null ? ac.currentTime + 0.35 : until;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < end) { if (!muted) musicStep(nextT); nextT += STEP; }
@@ -174,5 +183,5 @@
   function setSfxVolume(v) { sfxVolume = v; apply(); }
   function setMusicVolume(v) { musicVolume = v; apply(); }
   function setIntensity(v) { intensity = v; }
-  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
+  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, setScore, setVoices, pump };
 })(window);

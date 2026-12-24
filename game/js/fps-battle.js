@@ -73,13 +73,14 @@
 
     /* ---------------- 적 ---------------- */
     function toward(x, z) { const dx = g.p.x - x, dz = g.p.z - z, l = Math.hypot(dx, dz) || 1; return [dx / l, 0, dz / l]; }
-    function hit(e) {
+    // how: 쏜 무기의 느낌(fps-feel.js 의 spark) [불꽃 색, 알갱이 배수, 번쩍임 크기]
+    function hit(e, how) {
       const v = enemies.get(e.id), d = toward(e.x, e.z), r = v ? v.r * 0.75 : 0.6, x = e.x + d[0] * r, z = e.z + d[2] * r, out = [d[0], 0.35, d[2]];
       if (e.veiled) { fx.one('flash', x, e.y, z, '#8a6aff', { size: 0.4, life: 0.14 }); fx.spray('spark', x, e.y, z, '#b8a0ff', 5, { speed: 6, life: 0.3, size: 0.014, grav: 6, drag: 3, dir: out, cone: 0.8 }); for (const w of enemies.values()) if (w.dome) w.dome.hit = 1; return; }
       if (!v) { fx.spray('spark', x + d[0] * 2, e.y, z + d[2] * 2, '#ffb07a', 7, { speed: 8, life: 0.35, size: 0.02, grav: 10, drag: 2, dir: out, cone: 0.8 }); fx.one('flash', x + d[0] * 2, e.y, z + d[2] * 2, '#ff6a7a', { size: 0.7, life: 0.12 }); return; }
       v.hit = Math.min(1, v.hit + (e.head ? 0.9 : 0.5)); const def = v.def, crystal = def.crystal, q = Math.min(1.8, 0.7 + e.dmg / 60);
       fx.spray(crystal ? 'dirt' : 'goo', x, e.y, z, def.goo, Math.round((e.head ? 6 : 3) * q), { speed: 3.4, life: 0.7, size: crystal ? 0.05 : 0.045, grav: 12, dir: out, cone: 0.9 });
-      fx.spray('spark', x, e.y, z, e.head ? '#fff0a0' : '#ffb868', Math.round((e.head ? 9 : 4) * q), { speed: e.head ? 9 : 6.5, life: 0.32, size: 0.016, grav: 9, drag: 2.4, dir: out, cone: 0.9 }); fx.one('flash', x, e.y, z, e.head ? '#ffd84a' : def.goo, { size: (e.head ? 0.62 : 0.34) * (calm() ? 0.6 : 1), life: 0.1 });
+      fx.spray('spark', x, e.y, z, e.head ? '#fff0a0' : how ? how[0] : '#ffb868', Math.round((e.head ? 9 : 4) * q * (how ? how[1] : 1)), { speed: e.head ? 9 : 6.5, life: 0.32, size: 0.016, grav: 9, drag: 2.4, dir: out, cone: 0.9 }); fx.one('flash', x, e.y, z, e.head ? '#ffd84a' : def.goo, { size: (e.head ? 0.62 : 0.34) * (how ? how[2] : 1) * (calm() ? 0.6 : 1), life: 0.1 });
     }
     // 처치 순간의 공통 물보라. 나머지는 종류마다 다른 장면이 맡는다
     function splash(v, n, k) { const p = v.root.position, y = p.y + v.h * 0.5; fx.spray('goo', p.x, y, p.z, v.def.goo, n, { speed: 5 * k, life: 1, size: 0.09 * k, grav: 13, up: 2.4, jitter: v.r * 0.6 }); fx.spray('smoke', p.x, y, p.z, v.def.goo, 3, { speed: 1, life: 0.8, size: 0.5 * k, drag: 2, jitter: v.r * 0.5 }); fx.one('flash', p.x, y, p.z, v.def.goo, { size: 1.1 * k * (calm() ? 0.5 : 1), life: 0.16 }); fx.stain(p.x, p.z, v.r * 1.1, v.def.goo, 7); }
@@ -167,7 +168,7 @@
     }
     const dim = new Map(), elite = (c) => { if (!dim.has(c)) dim.set(c, col(c).multiplyScalar(0.28)); return dim.get(c); };
     function fell(v) {
-      const p = v.root.position, d = toward(p.x, p.z), c = { v, t: 0, x: p.x, z: p.z, d: [-d[0], 0, -d[2]], side: Math.random() < 0.5 ? -1 : 1, rush: v.s.e && v.s.e.rush > 0 }; v.root.rotation.x = 0; v.u.uGone.value = 0; v.u.uFlash.value.set(1, 1, 1, calm() ? 0.12 : 0.35); v.detail(v.s.near); if (v.type !== 'bomber') ctx.flashAt(p.x, 1.6, p.z, v.def.goo, v.def.big ? 5 : 1.1);
+      const p = v.root.position, d = toward(p.x, p.z), blow = ctx.blow ? ctx.blow() : 1, c = { v, t: 0, x: p.x, z: p.z, d: [-d[0] * blow, 0, -d[2] * blow], side: Math.random() < 0.5 ? -1 : 1, rush: v.s.e && v.s.e.rush > 0 }; v.root.rotation.x = 0; v.u.uGone.value = 0; v.u.uFlash.value.set(1, 1, 1, calm() ? 0.12 : 0.35); v.detail(v.s.near); if (v.type !== 'bomber') ctx.flashAt(p.x, 1.6, p.z, v.def.goo, v.def.big ? 5 : 1.1);
       if (corpses.length > 14) { MOB.release(corpses[0].v); corpses.shift(); } corpses.push(c); DEATH[v.type].start(c, v);
     }
 
@@ -229,9 +230,10 @@
 
     /* ---------------- 탄환·보급품·드론 ---------------- */
     const SHOT = { enemy: ['#ff2a90', 0.42, 0.17], anchor: ['#9a4aff', 0.5, 0.2], rocket: ['#ff8a2a', 0.36, 0.13] };
+    const out = (s) => (s.kind === 'enemy' ? 1 : Math.max(0.1, Math.min(1, Math.hypot(s.x - g.p.x, s.z - g.p.z) / 9))); // 내 탄은 코앞에서 눈을 가리지 않게 멀어지며 커진다
     function syncShots(dt) {
-      for (const s of g.shots) { const q = SHOT[s.kind] || ['#7ae04a', 0.34, 0.13], near_ = 1 + Math.sin(now * 30 + s.x) * 0.1; fx.put('glow', s.x, s.y, s.z, q[1] * 1.5 * near_, q[0]); fx.put('glow', s.x, s.y, s.z, q[2] * 1.7, '#ffffff'); if (s.kind === 'enemy') fx.put('flash', s.x, s.y, s.z, 0.75, q[0]);
-        s.trail_ = (s.trail_ || 0) - dt; if (s.trail_ < 0) { s.trail_ = 0.022; fx.one('glow', s.x, s.y, s.z, q[0], { size: q[1] * 0.62, life: s.kind === 'rocket' ? 0.24 : 0.32 }); if (s.kind === 'rocket') fx.one('smoke', s.x, s.y, s.z, '#8a8690', { size: 0.26, life: 0.9, v: [rnd(-0.3, 0.3), rnd(0, 0.5), rnd(-0.3, 0.3)] }); } }
+      for (const s of g.shots) { const q = SHOT[s.kind] || ['#7ae04a', 0.34, 0.13], near_ = (1 + Math.sin(now * 30 + s.x) * 0.1) * out(s); fx.put('glow', s.x, s.y, s.z, q[1] * 1.5 * near_, q[0]); fx.put('glow', s.x, s.y, s.z, q[2] * 1.7 * out(s), '#ffffff'); if (s.kind === 'enemy') fx.put('flash', s.x, s.y, s.z, 0.75, q[0]);
+        s.trail_ = (s.trail_ || 0) - dt; if (s.trail_ < 0) { s.trail_ = 0.022; fx.one('glow', s.x, s.y, s.z, q[0], { size: q[1] * 0.62 * out(s), life: s.kind === 'rocket' ? 0.24 : 0.32 }); if (s.kind === 'rocket') fx.one('smoke', s.x, s.y, s.z, '#8a8690', { size: 0.26, life: 0.9, v: [rnd(-0.3, 0.3), rnd(0, 0.5), rnd(-0.3, 0.3)] }); } }
       const used = { heal: 0, other: 0 };
       g.pickups.forEach((u, i) => { const kind = u.kind === 'heal' ? 'heal' : 'other', list = pickups[kind], n = used[kind]++; if (!list[n]) { list[n] = PROP.pickup(kind); scene.add(list[n].root); } const v = list[n]; v.detail(Math.hypot(u.x - g.p.x, u.z - g.p.z)); const show = u.t > 3 || Math.sin(now * 18) > 0; v.root.visible = show; v.root.position.set(u.x, 0.85 + Math.sin(now * 3 + i) * 0.12, u.z); v.root.rotation.y = now * 1.8 + i; if (show) { const c = kind === 'heal' ? '#1a8a4a' : '#9a6410'; fx.put('glow', u.x, 0.85, u.z, 1.1, c); fx.put('wave', u.x, 0.07, u.z, 3.4 + Math.sin(now * 4 + i) * 0.4, c); } });
       for (const kind of ['heal', 'other']) for (let i = used[kind]; i < pickups[kind].length; i++) pickups[kind][i].root.visible = false;
@@ -247,9 +249,9 @@
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
 
-    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js)
+    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js, fps-ops-view.js)
     const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
-    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
+    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
     // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
     const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), light(SITE, uni('#fff', 1)), light(GEM, uni('#fff', 1)), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });

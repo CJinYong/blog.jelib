@@ -4,7 +4,8 @@
   const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   /* ---------------- 업적 ---------------- */
   // ok(g 이번 판, t 누적, rating) 이면 달성. pay 는 한 번만 주는 성운 파편, at 은 누적 업적의 진행도
-  const won = (g) => !!(g.over && g.over.win), kinds = (g) => Object.keys(g.p.evo).length, sum = (key, n) => ({ at: (t) => [Math.min(n, t[key]), n], ok: (g, t) => t[key] >= n });
+  const won = (g) => !!(g.over && g.over.win && !g.op), // 전장 전체를 이긴 것만 센다. 작전 지도의 작전은 별로 따로 센다
+     kinds = (g) => Object.keys(g.p.evo).length, sum = (key, n) => ({ at: (t) => [Math.min(n, t[key]), n], ok: (g, t) => t[key] >= n });
   const COMBOS = ['shatter', 'link', 'mine', 'nova', 'frenzy'];
   const ACHIEVEMENTS = [
     { id: 'win', name: ko('첫 승리'), desc: ko('적 둥지를 파괴'), pay: 20, ok: (g) => g.endless || won(g) },
@@ -17,7 +18,7 @@
     { id: 'clean', name: ko('불사신'), desc: ko('한 번도 쓰러지지 않고 승리'), pay: 40, ok: (g) => won(g) && g.stats.deaths === 0 },
     { id: 'fast', name: ko('속전속결'), desc: ko('정예 이상 난이도에서 10분 안에 승리'), pay: 40, ok: (g) => won(g) && g.diffKey !== 'easy' && g.over.time <= 600 },
     { id: 'nofort', name: ko('맨몸의 전선'), desc: ko('포탑 없이 승리'), pay: 30, ok: (g) => won(g) && !g.stats.built && g.pads.every((p) => !p.lv) },
-    { id: 'sss', name: 'SSS', desc: ko('SSS 등급 달성'), pay: 40, ok: (g, t, rating) => !!g.over && rating(g).grade === 'SSS' },
+    { id: 'sss', name: 'SSS', desc: ko('SSS 등급 달성'), pay: 40, ok: (g, t, rating) => !!g.over && !g.op && rating(g).grade === 'SSS' },
     { id: 'evo', name: ko('첫 진화'), desc: ko('무기를 처음 진화'), pay: 10, ok: (g) => kinds(g) >= 1 || g.stats.evos >= 1 },
     { id: 'evo3', name: ko('무기 장인'), desc: ko('한 판에 무기 3종을 진화'), pay: 25, ok: (g) => g.stats.evos >= 3 },
     { id: 'mix', name: ko('조합의 달인'), desc: ko('한 판에 결합 카드 3종 습득'), pay: 25, ok: (g) => COMBOS.filter((id) => g.p.perks[id]).length >= 3 },
