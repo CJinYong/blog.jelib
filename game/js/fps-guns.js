@@ -292,7 +292,7 @@
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
       sample() { const m = new T.SkinnedMesh(K.stub(), mat); m.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); return m; }, // 셰이더를 미리 준비할 때 쓰는 본보기
       // 아직 없는 총 모양을 조금씩 만든다. 할 일이 없으면 false
-      prepare(tier) { if (job) { if (job.it.next().done) job = null; return true; } const id = Object.keys(POSE).find((k) => !cache.has(nameOf(k, tier))); if (!id) return false; const key = nameOf(id, tier); job = { key, it: making(id, tier, key) }; return true; },
+      prepare(tier, only) { if (job) { if (job.it.next().done) job = null; return true; } const id = (only ? [only] : Object.keys(POSE)).find((k) => !cache.has(nameOf(k, tier))); if (!id) return false; const key = nameOf(id, tier); job = { key, it: making(id, tier, key) }; return true; },
       // 화질이 바뀌었으면 들고 있는 총도 그 화질의 모양을 조금씩 만들어 슬그머니 바꾼다. 할 일이 없으면 false
       refit() { if (!cur || cur.high === !!K.high) return false; const key = nameOf(cur.id, cur.tier); if (cache.has(key)) { cur.mesh.geometry = cache.get(key); cur.high = !!K.high; return false; } if (!job) job = { key, it: making(cur.id, cur.tier, key) }; if (job.it.next().done) job = null; return true; },
       // 겉모습: 고른 외장 색으로 다시 칠한다. color 가 없으면 단계마다의 본래 색
