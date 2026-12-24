@@ -13,7 +13,7 @@
     if (!C) return;
     ac = new C(); woke = Date.now();
     // 효과음·음악 → 전체 음량 → 압축기: 폭발이 겹쳐도 찢어지지 않는다
-    const limit = ac.createDynamicsCompressor();
+    limit = ac.createDynamicsCompressor();
     limit.threshold.value = -14; limit.knee.value = 10; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.18;
     master = ac.createGain(); sfx = ac.createGain(); bgm = ac.createGain();
     sfx.connect(master); bgm.connect(master); master.connect(limit); limit.connect(ac.destination);
@@ -23,19 +23,27 @@
     room = ac.createConvolver(); room.buffer = ir;
     const wet = ac.createGain(); wet.gain.value = 0.22; room.connect(wet); wet.connect(master); sfx.connect(room);
     const wetBgm = ac.createGain(); wetBgm.gain.value = 0.5; bgm.connect(wetBgm); wetBgm.connect(room);
-    dest = sfx; apply(); if (makeScore) setScore(makeScore);
+    dest = sfx; apply(); if (top) setCeiling(top); if (makeScore) setScore(makeScore);
     setInterval(() => pump(), 100);
     if (!root.document) return;
     root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden) wake(); else { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } });
     for (const t of ['pointerup', 'keydown']) root.addEventListener(t, wake);
   }
+  /* 마지막 천장. 압축기는 갑자기 겹친 첫 순간을 놓칠 수 있어, 정한 게임에서는 top 을 넘지 않게 부드럽게 누른다. 0.75 아래는 그대로 지나간다 */
+  let limit = null, top = 0, press = null;
+  function ceiling(max) { const n = 8193, c = new Float32Array(n), k = 0.75 * max / 0.94, w = max - k; for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); c[i] = a <= k ? x : Math.sign(x) * (k + w * Math.tanh((a - k) / w)); } return c; }
+  function setCeiling(max) {
+    top = max; if (!ac || !ac.createWaveShaper) return; limit.disconnect(); if (press) press.disconnect(); press = null; if (!max) { limit.connect(ac.destination); return; }
+    const half = ac.createGain(); half.gain.value = 0.5; press = ac.createWaveShaper(); press.curve = ceiling(max); limit.connect(half); half.connect(press); press.connect(ac.destination);
+  }
   /* 동시에 나는 효과음의 한도. 넘으면 always 에 든 이름만 낸다. 정하지 않은 게임에는 한도가 없다 */
   let cap = 0, always = null, ends = [];
   function setVoices(n, names) { cap = n; always = new Set(names); ends = []; }
+  const quiet = (g, delay) => { if (cap && delay) g.gain.value = 0; }; // 늦게 시작하는 소리의 첫 표본이 톡 튀지 않게
   const busy = (end) => { if (cap) ends.push(end); }, full = () => { if (!cap) return false; const t = ac.currentTime; ends = ends.filter((e) => e > t); return ends.length >= cap; };
   function tone(freq, dur, type, vol, slide, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     o.type = type; o.frequency.setValueAtTime(freq * pitch, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide * pitch), t + dur);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -49,14 +57,14 @@
   }
   function noise(dur, vol, cutoff, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur);
   }
   // 지나가며 색이 변하는 잡음: 흡입음, 총성의 꼬리, 막힌 탄환
   function sweep(dur, vol, from, to, kind, delay, attack) {
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); s.loop = dur > 0.9; f.type = kind || 'bandpass'; f.frequency.setValueAtTime(from * pitch, t); f.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
     const v = Math.max(0.0002, vol * gainMul);
     if (attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); } else g.gain.setValueAtTime(v, t);
@@ -182,5 +190,5 @@
   function setSfxVolume(v) { sfxVolume = v; apply(); }
   function setMusicVolume(v) { musicVolume = v; apply(); }
   function setIntensity(v) { intensity = v; }
-  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, setScore, setVoices, pump };
+  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, setScore, setVoices, setCeiling, ceiling, pump };
 })(window);

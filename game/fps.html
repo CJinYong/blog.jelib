@@ -43,7 +43,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 .pair{display:flex;gap:6px}.pair>div{flex:1}
 .gauge{position:relative;display:flex;align-items:center;justify-content:center;height:calc(1.15*var(--u));padding:0 calc(.5*var(--u));background:#0009;border:1px solid #ffffff38;border-radius:5px;overflow:hidden;font-size:calc(.74*var(--u));font-weight:700;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 3px #000}
 .gauge>div{position:absolute;inset:0 auto 0 0;width:100%;opacity:.55}.gauge>span,.gauge>em{position:relative;font-style:normal}
-#coreBar{background:var(--ally)}#towerBar{background:var(--enemy)}.shut #towerBar{opacity:.2}.shut span{opacity:.75}
+#coreBar{background:var(--ally)}#towerBar{background:var(--enemy)}.ours #towerBar{background:var(--ally)}.shut #towerBar{opacity:.2}.shut span{opacity:.75}
 #boss{justify-content:space-between;width:min(calc(28*var(--u)),54vw);height:calc(1.4*var(--u));border-color:var(--warn);font-size:calc(.82*var(--u))}
 #bossBar{background:var(--warn)}#boss.shield{border-color:var(--ally)}#boss.shield #bossBar{background:var(--ally)}#boss.open{border-color:#ffd24a}#boss.open #bossBar{background:#c98a10}#bossState{font-variant-numeric:tabular-nums}
 #notice{display:flex;align-items:center;justify-content:center;gap:calc(.6*var(--u));max-width:min(calc(100vw - 20px),calc(38*var(--u)));padding:calc(.3*var(--u)) calc(.9*var(--u));border:1px solid #4a55a0;border-radius:8px;background:#0b0f2ae0;font-size:calc(.95*var(--u));line-height:1.3;font-weight:800;text-align:center;word-break:keep-all;text-wrap:balance}
@@ -52,7 +52,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #skip,#noticeBar{display:none}#notice.guide{position:relative;overflow:hidden;padding-right:calc(.3*var(--u));font-weight:700;border-color:var(--ally)}.guide small{color:var(--ally)!important}#noticeCount{color:var(--gold);font-variant-numeric:tabular-nums}#noticeCount:empty{display:none}
 .guide #skip{display:block;flex:none;padding:calc(.2*var(--u)) calc(.6*var(--u));font-size:.82em;color:var(--mute);border-color:#39427f}#skip i{font-style:normal;color:#fff}.guide #noticeBar{display:block;position:absolute;left:0;bottom:0;height:3px;background:var(--ally)}
 #task{position:relative;overflow:hidden;display:flex;align-items:center;gap:calc(.5*var(--u));padding:calc(.16*var(--u)) calc(.7*var(--u)) calc(.22*var(--u));border-radius:6px;background:#0b0f2ab8;font-size:calc(.8*var(--u));line-height:1.3;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#task small{font-size:.9em;color:var(--ally)}#task b{color:#fff}#task em{font-style:normal;color:var(--gold)}#taskBar{position:absolute;left:0;bottom:0;height:2px;background:var(--ally)}
+#task small{font-size:.9em;color:var(--ally)}#task b{color:#fff}#task em{font-style:normal;color:var(--gold)}#taskBar{position:absolute;left:0;bottom:0;height:2px;background:var(--ally)}#wave.hurry{color:var(--warn)}#task.hurry{background:#3a0a22eb}#task.hurry small,#task.hurry b{color:var(--warn)}#task.hurry #taskBar{background:var(--warn)}#task:has(#taskText:empty) b{font-size:1.25em}
 #mine{display:contents}
 #perks{position:fixed;left:10px;top:calc(2.7*var(--u) + 14px + var(--sat));width:min(18vw,calc(16*var(--u)));display:flex;flex-wrap:wrap;gap:3px;font-size:calc(.74*var(--u));line-height:1.35;font-weight:700}
 #perks span{padding:0 calc(.35*var(--u));background:#0b0f2ab8;border:1px solid #4a55a0;border-radius:4px;color:#d5dbff;white-space:nowrap}#perks b{margin-left:.3em;color:var(--gold)}#perks .combo{border-color:#b88aff}#perks .evo{border-color:var(--gold);color:var(--gold)}
@@ -137,12 +137,36 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .title{font-weight:900;font-size:clamp(2.5rem,9vmin,4.2rem);line-height:1.05;letter-spacing:-.02em;color:#fff}.title,.lead{text-shadow:0 2px 14px #060818,0 0 4px #060818}
 .title small{display:block;font-size:1rem;font-weight:800;letter-spacing:.32em;color:var(--ally);margin-bottom:.35rem}
 .lead{color:#c9d1f5;font-size:.98rem;margin-bottom:.3rem}
-#start{padding:.6rem 1.2rem;font-size:1.3rem;text-align:left}
+#goRow{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:.5rem}
+#goOn{padding:.6rem 1.2rem;font-size:1.3rem;text-align:left;line-height:1.25}#goOn small{margin-top:.15rem;font-size:.8rem}#mapBtn{text-align:left;background:#2b2a4ce6;border-color:var(--gold);padding:.35rem .8rem}#mapBtn small{color:var(--gold)}#lead{color:#dfe5ff}#menu .col{container-type:inline-size}@container (max-width:18rem){#goRow{grid-template-columns:minmax(0,1fr)}}
 #nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 #nav button{text-align:left;background:#141a42e6;padding:.35rem .8rem}
 .screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
 #loadBar{background:var(--ally);width:0;transition:width .2s}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
+/* 작전 지도: 전장 셋을 길 하나로 잇는다 */
+#ops .sheet{width:min(66rem,100%)}#front{position:relative}#road{position:absolute;inset:0;pointer-events:none;z-index:1}#road path{fill:none;stroke:#8b96cf;stroke-opacity:.45;stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}#road .open{stroke:var(--gold);stroke-opacity:.95;stroke-dasharray:none}
+#lands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding-top:.5rem}
+.land{position:relative;overflow:hidden;border:1px solid #3d4687;border-radius:12px;min-height:14.5rem;display:flex;flex-direction:column;container-type:inline-size}.land .view{position:absolute;inset:0;width:100%;height:100%}.land.shut .view{filter:grayscale(.45) brightness(.75)}
+.sheet .land h3{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin:0;padding:.5rem .7rem;font-size:1rem;background:linear-gradient(#060818d9,#06081800);text-shadow:0 1px 4px #000}.land h3 small{color:var(--gold);font-size:.82rem;white-space:nowrap}
+.path{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;padding:.2rem .2rem .5rem}.path .node{position:relative;top:calc(var(--zig,1.1rem)*-1)}.path .node:nth-child(even){top:var(--zig,1.1rem)}
+@media (min-width:1000px) and (min-height:640px){.land{min-height:19rem;--zig:1.9rem}.screen .node{font-size:.94rem}.spot{width:3.6rem;height:3.6rem}.spot svg{width:2rem;height:2rem}}
+@container (max-width:15rem){.path{grid-template-columns:1fr 1fr}.path .node.node{top:0;gap:0;padding:.05rem}.path{padding:0 .2rem .2rem}}
+.screen .node{display:flex;flex-direction:column;align-items:center;gap:.12rem;min-width:0;padding:.25rem .1rem;background:none;border-color:transparent;font-size:.86rem;line-height:1.2;text-shadow:0 1px 3px #000,0 0 6px #000}
+.spot{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:#1a2050;border:2px solid #8b96cf;color:#e8edff}.spot svg{width:1.6rem;height:1.6rem}svg:not(.view) path{fill:currentColor}
+.node.done .spot{border-color:var(--gold);background:#3a3010;color:var(--gold)}.node.next .spot{background:var(--ally);border-color:#fff;color:#04121c;box-shadow:0 0 0 5px color-mix(in srgb,var(--ally) 35%,transparent)}.node.lock{color:#aab3dc}.node.lock .spot{background:#0d1130;border-color:#4a5490;color:#7c87bd}.node.lock .stars{visibility:hidden}
+.stars{display:inline-flex;gap:1px}.stars i{color:#0b0f2ad9}.stars svg{width:.95rem;height:.95rem;display:block}.stars svg path{stroke:var(--gold);stroke-width:1.6}.stars .on{color:var(--gold)}
+.sheet .why{text-wrap:wrap}.why{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.4rem .7rem;background:#060818d9;font-size:.86rem;text-align:center}.why svg{flex:none;width:1.1rem;height:1.1rem;color:var(--gold)}
+#opsSay{margin-top:.6rem;min-height:1.5em;color:#c9d1f5;font-size:.9rem}#opsSay b{color:#fff;margin-right:.4rem}
+/* 작전 설명, 별 줄, 겉모습, 이야기 */
+#brief .sheet{width:min(52rem,100%)}#brief header{justify-content:flex-start}#briefIcon{flex:none;display:grid;place-items:center;width:2.8rem;height:2.8rem;border-radius:50%;background:#2b2a4c;border:2px solid var(--gold);color:var(--gold)}#briefIcon svg{width:1.6rem;height:1.6rem}#briefWhere{color:var(--mute);font-size:.86rem}
+#briefStory{margin-top:.7rem;padding:.6rem .8rem;border-left:3px solid var(--ally);background:#161c47;border-radius:0 8px 8px 0;color:#dfe5ff;line-height:1.6}#briefGoal{font-size:1.1rem;font-weight:800;color:#fff;line-height:1.4}#briefTeachBox{margin-top:.6rem;color:#c9d1f5}#briefTeachBox b{color:var(--ally);margin-right:.3rem}#briefLock{margin-top:.6rem;color:var(--gold);font-weight:700}
+.rows{list-style:none;display:grid;gap:.35rem}.rows li{display:grid;grid-template-columns:1.3rem minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.4rem .7rem;background:#161c47;border-radius:8px;line-height:1.35}.rows svg{width:1.3rem;height:1.3rem;color:#0b0f2a}.rows svg path{stroke:var(--gold);stroke-width:1.5}.rows em{font-style:normal;font-size:.82rem;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}.rows em small{display:block;font-size:.92em;color:var(--mute)}
+.rows .got svg{color:var(--gold)}.rows .got em{color:var(--gold);font-weight:700}.rows .now em{color:#fff}.rows .miss{opacity:.78}.rows .miss svg path{stroke:#6a739f}.rows .miss span{color:#b9c1e4}
+#pauseGoal{margin:.2rem 0 .4rem;font-weight:800;color:#fff}#pauseOp{margin-bottom:.5rem}
+.look{grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr))}.look button{display:flex;align-items:center;gap:.7rem}.look i.paint{flex:none;width:2.2rem;height:2.2rem;border-radius:8px;border:1px solid #ffffff55}.look canvas{flex:none;width:2.5rem;height:2.5rem;background:#0a0e26;border-radius:8px}
+#tale{background:radial-gradient(circle at 50% 40%,#3a2a10e6,#060818f5 60%)}#tale .col{width:min(38rem,100%);align-items:center;text-align:center;gap:1.4rem}#taleText{min-height:8.5rem;display:grid;place-items:center;font-size:1.35rem;line-height:1.75;color:#fff;text-wrap:balance}#taleText.in{animation:rise .9s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}#taleDots{display:flex;gap:.5rem}#taleDots i{width:.55rem;height:.55rem;border-radius:50%;background:#39427f}#taleDots .on{background:var(--gold)}.row{display:flex;gap:.6rem}#tale .row button{min-width:9rem}
+@media (prefers-reduced-motion:reduce){#taleText.in,#resultStars .new{animation:none!important}}.calm #taleText.in,.calm #resultStars .new{animation:none}
 /* 고르는 칸 */
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
 #maps{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
@@ -188,7 +212,9 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .card kbd{min-width:1.6rem;margin-right:.5rem;color:var(--mute)}.screen .card>small{display:flex;align-items:center;font-size:.82rem;font-weight:800;color:var(--tier)}.card b{font-size:1.12rem;color:#fff}.card span{font-size:.9rem}.card .pips{margin:0}
 .card .mix{display:grid;gap:.15rem;margin-top:.1rem;font-size:.78rem;line-height:1.35;color:var(--mute)}.mix:empty{display:none}.mix em{font-style:normal}.mix .open{color:var(--gold);font-weight:700}
 #grade{font-size:3.4rem;line-height:1;font-weight:900;color:var(--gold);min-width:4.2rem;text-align:center}
-#result header{justify-content:flex-start}#resultSub{color:var(--mute);font-size:.86rem}
+#resultStars{display:flex;gap:.2rem;flex:none}#resultStars i{color:#0b0f2a}#resultStars svg{display:block;width:3rem;height:3rem}#resultStars svg path{stroke:var(--gold);stroke-width:1.2}#resultStars .on{color:var(--gold)}#resultStars .new{animation:pop .5s calc(.35s + var(--n)*.3s) backwards cubic-bezier(.3,1.8,.5,1)}@keyframes pop{from{transform:scale(.2);opacity:0}}
+#resultTalkBox{margin:.7rem 0;padding:.5rem .8rem;border-left:3px solid var(--ally);background:#161c47;border-radius:0 8px 8px 0;line-height:1.55}#resultTalkBox b{color:var(--ally);margin-right:.35rem}#resultRows{margin:.7rem 0}#resultRows:not([hidden])+.facts{grid-template-columns:repeat(3,minmax(0,1fr))}#unlocked span{display:block}
+#result header{justify-content:flex-start}#result header>div{min-width:0}#resultSub{color:var(--mute);font-size:.86rem}
 .split{display:grid;grid-template-columns:1.2fr 1fr;gap:0 2rem}
 #payLines{list-style:none}#payLines li{display:flex;justify-content:space-between;border-bottom:1px solid #262d5e;padding:.2rem 0;font-size:.9rem}
 #payLines b{color:var(--gold);font-variant-numeric:tabular-nums}
@@ -198,13 +224,15 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 #menu{align-items:flex-end;padding-left:16px;padding-right:16px;background:linear-gradient(0deg,#060818fa,#060818eb 48%,#06081800 78%)}
 .col{width:min(30rem,100%);margin:0 auto}
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
-.sheet>header{flex-wrap:wrap;gap:0 1rem}#result header{flex-wrap:nowrap;gap:1rem}#depot .purse{flex:1 1 auto}
+.sheet>header{flex-wrap:wrap;gap:0 1rem}#result header,#brief header{flex-wrap:nowrap;gap:1rem}
+#lands{grid-template-columns:minmax(0,1fr)}.land{min-height:11.5rem}.land.canyon .path{direction:rtl}.sheet .land.canyon h3{justify-content:flex-start}.sheet .land.city h3{justify-content:flex-end}.node{direction:ltr}#resultStars svg{width:2.2rem;height:2.2rem}#depot .purse{flex:1 1 auto}
 .split{grid-template-columns:1fr}
 }
 @media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
-#menu button{min-height:max(44px,min(2.75rem,12vh))}#start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
+#menu button{min-height:max(44px,min(2.75rem,12vh))}#goOn{font-size:1.05rem;padding:.35rem .9rem}#goOn small{font-size:.72rem;margin:0}#mapBtn{padding:.3rem .6rem;font-size:.92rem}
+.land{min-height:min(12.5rem,54vh)}.why{padding:.25rem .4rem;font-size:.76rem;line-height:1.3}.spot{width:max(44px,2.6rem);height:max(44px,2.6rem)}.screen .node{font-size:.78rem}[lang=en] .node b{font-size:.7rem;letter-spacing:-.02em}.sheet .land h3{font-size:.9rem;padding:.3rem .5rem}#opsSay{margin-top:.25rem;font-size:.82rem}#ops .body{padding-bottom:.2rem}#lands{padding-top:.3rem}#briefStory{margin-top:.4rem;padding:.4rem .7rem;line-height:1.5}#briefGoal{font-size:1rem}.rows li{padding:.28rem .6rem}#resultStars svg{width:2.2rem;height:2.2rem}#taleText{font-size:1.15rem;min-height:6rem}#tale .col{gap:.8rem;width:min(38rem,92vw)}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
@@ -219,11 +247,11 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   <div id="stack">
     <div class="panel" id="top">
       <div id="wave"></div>
-      <div class="pair"><div class="gauge"><div id="coreBar"></div><span>내 코어</span></div><div class="gauge" id="towerBox"><div id="towerBar"></div><span id="towerName"></span></div></div>
+      <div class="pair"><div class="gauge"><div id="coreBar"></div><span id="coreName"></span></div><div class="gauge" id="towerBox"><div id="towerBar"></div><span id="towerName"></span></div></div>
     </div>
     <div class="gauge" id="boss" hidden><div id="bossBar"></div><span id="bossName"></span><em id="bossState"></em></div>
     <div id="mine"><div class="panel" id="vital"><div id="hpText"></div><div class="bar"><div id="shBar"></div></div><div class="bar" style="height:.8rem;margin-top:2px"><div id="hpBar"></div></div></div><div id="perks"></div></div>
-    <div id="task" hidden><small>임무</small><span id="taskText"></span><b id="taskTime"></b><em id="taskPay"></em><div id="taskBar"></div></div>
+    <div id="task" hidden><small id="taskTag"></small><span id="taskText"></span><b id="taskTime"></b><em id="taskPay"></em><div id="taskBar"></div></div>
     <div id="shop" hidden></div>
     <div id="notice" role="status" hidden><small id="noticeTag"></small><span id="noticeText"></span><b id="noticeCount"></b><button id="skip"></button><div id="noticeBar"></div></div>
   </div>
@@ -285,23 +313,42 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 <main class="screen" id="menu" aria-label="첫 화면" hidden>
   <div class="col">
     <h1 class="title"><small>성운 전선</small>최전선</h1>
-    <p class="lead">몰려오는 적을 쏘아 막고, 적 둥지까지 밀어붙이세요.</p>
-    <button class="go" id="start" data-focus>출격<small id="pickText"></small></button>
+    <p class="lead" id="lead"></p>
+    <div id="goRow"><button class="go" id="goOn" data-focus><span id="goText"></span><small id="goNote"></small></button><button id="mapBtn" data-open="ops">작전 지도<small id="opsNote"></small></button></div>
     <nav id="nav">
-      <button data-open="daily">오늘의 작전<small id="dailyNote"></small></button>
-      <button data-open="lab">연구소<small id="labNote"></small></button>
-      <button data-open="sortie">전장 · 난이도<small>바꾸기</small></button>
-      <button data-open="records">기록 · 업적<small id="best"></small></button>
+      <button class="later" data-open="sortie">자유 출격<small id="pickText"></small></button>
+      <button class="later" data-open="daily">오늘의 작전<small id="dailyNote"></small></button>
+      <button class="later" data-open="lab">연구소<small id="labNote"></small></button>
+      <button class="later" data-open="records">기록 · 업적<small id="best"></small></button>
       <button data-open="settings">설정</button>
       <button data-open="help">조작 방법</button>
     </nav>
     <button class="plain" data-open="about">만든 사람 · 라이선스</button>
   </div>
 </main>
+<section class="screen" id="ops" role="dialog" aria-modal="true" aria-labelledby="opsT" hidden><div class="sheet">
+  <header><h2 id="opsT">작전 지도</h2><span class="purse"><span id="opsTitle"></span> <b id="opsAll"></b></span></header>
+  <div class="body"><div id="front"><svg id="road" aria-hidden="true"></svg><div id="lands"></div></div><p id="opsSay"></p></div>
+  <footer><button data-back>뒤로</button><button data-open="looks">겉모습</button><span class="gap"></span><button class="later" data-open="sortie">자유 출격</button><button class="go" id="mapGo">다음 작전</button></footer>
+</div></section>
+<section class="screen" id="brief" role="dialog" aria-modal="true" aria-labelledby="briefT" hidden><div class="sheet">
+  <header><i id="briefIcon"></i><div><h2 id="briefT"></h2><p id="briefWhere"></p></div></header>
+  <div class="body split"><div><p id="briefStory"></p><h3>목표</h3><p id="briefGoal"></p><p id="briefTeachBox"><b>알아 둘 것</b> <span id="briefTeach"></span></p></div><div><h3>별 조건</h3><ul class="rows" id="briefStars"></ul><p class="note" id="briefPay"></p><p id="briefLock" hidden></p></div></div>
+  <footer><button data-back id="briefBack">뒤로</button><span class="gap"></span><button class="go" id="briefGo" data-focus>출격</button></footer>
+</div></section>
+<section class="screen" id="looks" role="dialog" aria-modal="true" aria-labelledby="looksT" hidden><div class="sheet">
+  <header><h2 id="looksT">겉모습</h2><span class="purse"><b id="looksAll"></b></span></header>
+  <div class="body"><p class="note">작전에서 받은 별을 모으면 고를 수 있습니다. 능력에는 영향이 없습니다.</p><h3>총 외장</h3><div class="picks look" id="look-paint"></div><h3>조준점</h3><div class="picks look" id="look-sight"></div><h3>칭호</h3><div class="picks look" id="look-title"></div></div>
+  <footer><button data-back data-focus>뒤로</button></footer>
+</div></section>
+<section class="screen" id="tale" role="dialog" aria-modal="true" aria-label="이야기" hidden><div class="col">
+  <p id="taleText" role="status"></p><span id="taleDots" aria-hidden="true"></span>
+  <div class="row"><button class="go" id="taleNext" data-focus>다음</button><button id="taleSkip">건너뛰기</button></div>
+</div></section>
 <section class="screen" id="sortie" role="dialog" aria-modal="true" aria-labelledby="sortieT" hidden><div class="sheet">
-  <header><h2 id="sortieT">전장 · 난이도</h2></header>
-  <div class="body"><h3>전장</h3><div class="picks" id="maps"></div><h3>난이도</h3><div class="picks" id="diffs"></div></div>
-  <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="sortieGo" data-focus>출격</button></footer>
+  <header><h2 id="sortieT">자유 출격</h2></header>
+  <div class="body"><p class="note">전장 하나를 처음부터 끝까지 밀어붙입니다. 이기면 무한 모드로 이어 갈 수 있습니다.</p><h3>전장</h3><div class="picks" id="maps"></div><h3>난이도</h3><div class="picks" id="diffs"></div></div>
+  <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="start" data-focus>출격</button></footer>
 </div></section>
 <section class="screen" id="daily" role="dialog" aria-modal="true" aria-labelledby="dailyT" hidden><div class="sheet">
   <header><h2 id="dailyT">오늘의 작전</h2><span class="purse" id="dailyDay"></span></header>
@@ -322,7 +369,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   <header><h2 id="helpT">조작 방법</h2></header>
   <div class="body">
     <h3>목표</h3>
-    <ol class="tips"><li>4웨이브마다 거대 개체가 옵니다. 막아 내면 적 방어탑의 보호막이 풀립니다.</li><li>전진해서 방어탑 3개를 차례로 부수세요.</li><li>마지막 적 둥지를 파괴하면 승리, 내 코어가 부서지면 패배입니다.</li></ol>
+    <ol class="tips"><li>작전 지도의 작전마다 목표가 다릅니다. 목표와 별 조건은 일시정지 화면에서 다시 볼 수 있습니다.</li><li>자유 출격에서는 4웨이브마다 거대 개체가 옵니다. 막아 내면 적 방어탑의 보호막이 풀립니다.</li><li>전진해서 방어탑 3개를 차례로 부수세요.</li><li>마지막 적 둥지를 파괴하면 승리, 내 코어가 부서지면 패배입니다.</li></ol>
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
@@ -372,14 +419,14 @@ THE SOFTWARE.</pre>
 <section class="screen" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseT" hidden><div class="sheet">
   <header><h2 id="pauseT">일시정지</h2></header>
   <div class="body">
-    <div id="pauseMain"><p id="pauseInfo"></p><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="guideOff" hidden>첫 판 안내 끄기</button><button id="quit">작전 중단</button></div></div>
+    <div id="pauseMain"><p id="pauseInfo"></p><div id="pauseOp" hidden><p id="pauseGoal"></p><ul class="rows" id="pauseStars"></ul></div><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="guideOff" hidden>첫 판 안내 끄기</button><button id="quit">작전 중단</button></div></div>
     <div id="pauseAsk" hidden><p>작전을 중단하고 첫 화면으로 나갈까요?</p><p class="note" id="quitPay"></p><div class="stack"><button class="go" id="quitNo">계속 싸우기</button><button id="quitYes">중단하기</button></div></div>
   </div>
 </div></section>
 <section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
-  <header><b id="grade"></b><div><h2 id="verdict"></h2><p id="resultSub"></p></div></header>
-  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
-  <footer><button id="toMenu">메뉴로</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again" data-focus>재출격</button></footer>
+  <header><b id="grade"></b><span id="resultStars" aria-hidden="true"></span><div><h2 id="verdict"></h2><p id="resultSub"></p></div></header>
+  <div class="body split"><div><p id="resultTalkBox" hidden><b>나래</b> <span id="resultTalk"></span></p><ul class="rows" id="resultRows"></ul><dl class="facts" id="detail"></dl></div><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
+  <footer><button id="toMenu">첫 화면</button><button id="toMap" hidden>작전 지도</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again">재출격</button><button class="go" id="nextOp" hidden></button></footer>
 </div></section>
 <div id="toast" role="status" hidden></div>
 <script src="js/vendor/three.min.js"></script>
@@ -408,13 +455,17 @@ THE SOFTWARE.</pre>
 <script src="js/fps-cards.js"></script>
 <script src="js/fps-goals.js"></script>
 <script src="js/fps-ops.js"></script>
+<script src="js/fps-ops-view.js"></script>
 <script src="js/fps-sim.js"></script>
 <script src="js/fps-battle.js"></script>
 <script src="js/fps-meta.js"></script>
+<script src="js/fps-map.js"></script>
 <script src="js/fps-ui.js"></script>
 <script src="js/fps-guide.js"></script>
 <script src="js/fps-music.js"></script>
 <script src="js/fps-sound.js"></script>
+<script src="js/fps-shots.js"></script>
+<script src="js/fps-feel.js"></script>
 <script src="js/fps-hud.js"></script>
 <script src="js/fps.js"></script>
 </body>

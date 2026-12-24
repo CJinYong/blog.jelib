@@ -26,3 +26,8 @@ test('설명에 적힌 수가 한국어와 영어에서 같다', () => {
   const bad = [], seen = new Set(); (function walk(v) { if (typeof v === 'string') { if (HAN.test(v) && /\d/.test(v) && !seen.has(v)) { seen.add(v); const e = T[v]; if (e !== undefined && digits(e) !== digits(v) && num(e) !== num(v)) bad.push(`${v} → ${e}`); } } else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(require('../js/data.js'));
   assert.ok(seen.size > 50); assert.deepEqual(bad, []);
 });
+test('끼워 넣은 말의 받침에 맞춰 조사를 고른다', () => {
+  const { ko } = LANG, f = (n) => ko`${n}(으)로 승리`; assert.deepEqual(['철갑 연합', '수정 성좌', '전투 돌격대', '물'].map(f), ['철갑 연합으로 승리', '수정 성좌로 승리', '전투 돌격대로 승리', '물로 승리']);
+  assert.equal(ko`${'포자 군락'}이(가) 왔다`, '포자 군락이 왔다'); assert.equal(ko`${'수정 성좌'}이(가) 왔다`, '수정 성좌가 왔다'); assert.equal(ko`<b>${'서리 갑옷'}</b>을(를) 얻었다`, '<b>서리 갑옷</b>을 얻었다'); assert.equal(ko`광석 ${520}(으)로`, '광석 520으로'); assert.equal(ko`광석 ${507}(으)로`, '광석 507로'); assert.equal(ko`표시된 곳(원)으로 ${1}`, '표시된 곳(원)으로 1');
+  for (const s of require('../js/data.js').STAGES.map((q) => q.story)) assert.ok(!/\((으|가|를|는)\)/.test(s)); LANG.lang = 'en'; try { assert.ok(!/[가-힣]/.test(ko`${'Iron Accord'}(으)로 승리`)); } finally { LANG.lang = 'ko'; }
+});

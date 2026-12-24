@@ -10,7 +10,7 @@
       { id: 'tower', need: 4, text: (n) => ko`적 방어탑 ${n}개 부수기`, add: (r) => r.towers }, { id: 'play', need: 3, text: (n) => ko`전투 ${n}번 끝까지 치르기`, add: (r) => one(r.time >= 90) }],
     [{ id: 'win', need: 2, text: (n) => ko`전투 ${n}번 승리`, add: (r) => one(won(r)) }, { id: 'alive', need: 1, text: () => ko('지휘관이 한 번도 쓰러지지 않고 승리'), add: (r) => one(won(r) && !r.deaths) },
       { id: 'grade', need: 1, text: () => ko('A등급 이상으로 승리'), add: (r) => one(won(r) && GRADES.includes(r.grade)) },
-      ...Object.keys(FACTIONS).map((k) => ({ id: 'as-' + k, need: 1, text: () => ko`종족을 ${FACTIONS[k].name}으로 골라 승리`, add: (r) => one(won(r) && r.faction === k) }))],
+      ...Object.keys(FACTIONS).map((k) => ({ id: 'as-' + k, need: 1, text: () => ko`${FACTIONS[k].name}(으)로 승리`, add: (r) => one(won(r) && r.faction === k) }))],
     [{ id: 'kin', need: 1, text: () => ko('한 전투에서 같은 계열 카드 3장 모으기'), add: (r) => one(most(r) >= 3) }, { id: 'boss', need: 2, text: (n) => ko`고대 수호자 ${n}번 처치`, add: (r) => r.bosses },
       { id: 'wave', need: 12, text: (n) => ko`무한 방어에서 물결 ${n}개 막기`, add: (r) => (r.mode === 'horde' ? r.wave : 0) }, { id: 'eco', need: 5, text: (n) => ko`채굴 강화 ${n}번`, add: (r) => r.eco }],
   ];

@@ -46,12 +46,14 @@
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
   const DOT = '\u00a0· ', line = (...parts) => parts.filter(Boolean).join(DOT); // 줄이 바뀌어도 가운뎃점이 줄 앞에 서지 않는다
+  const glue = (text) => text.replace(/ /g, '\u00a0'); // 이름 하나가 두 줄로 갈라지지 않게
   const facts = (list) => list.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const pips = (n, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
+    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt) });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
     let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
@@ -68,7 +70,7 @@
 
     function show(id) {
       if (open) $(open).hidden = true;
-      open = id; d.body.classList.toggle('cover', !!id);
+      open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
       if (draw[id]) { reread(); draw[id](); }
       $(id).hidden = false;
@@ -85,13 +87,15 @@
 
     const draw = {
       menu() {
-        const rule = META.daily(today(), F), best = bestRun(), won = prof.daily[rule.day];
+        const rule = META.daily(today(), F), best = bestRun(), won = prof.daily[rule.day], t = F.totals(ctx.totals());
+        MAP.menu(!t.games && !prof.earned); // 아직 한 판도 해 보지 않은 사람
         $('pickText').textContent = place(picked.map, picked.difficulty);
-        $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => m.name.replace(/ /g, '\u00a0')).join(DOT);
+        $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => glue(m.name)).join(DOT);
         $('labNote').textContent = ko`파편 ${num(prof.shards)}`;
         $('best').textContent = best ? ko`최고 ${best.grade} · ${num(best.score)}점` : ko('아직 없음');
       },
       sortie() {
+        on.map(picked.map, true);
         const fill = (box, entries, cur, pick) => {
           box.innerHTML = entries.map(([k, name, note]) => `<button data-k="${k}" aria-pressed="${k === cur}">${name}<small>${note}</small></button>`).join('');
           for (const b of box.children) b.onclick = () => { pick(b.dataset.k); for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); store.set('nf_fps_pick', JSON.stringify(picked)); };
@@ -129,6 +133,7 @@
         }).join('');
       },
       help() { labels(); },
+      ...MAP.draw,
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },
     };
 
@@ -180,21 +185,23 @@
     const worst = (why) => { const l = Object.entries(why).sort((a, b) => b[1] - a[1])[0]; return l ? ko`${F.byName(l[0])} ${l[1]}번` : ''; };
     /* 결과: { g, rating, pay, fresh, newBest } */
     function result(o) {
-      const g = o.g, r = o.rating, s = g.stats;
+      const g = o.g, r = o.rating, s = g.stats, op = !!g.op;
+      for (const id of ['resultStars', 'resultRows', 'toMap']) $(id).hidden = !op; for (const id of ['grade', 'toMenu']) $(id).hidden = op; $('resultTalkBox').hidden = $('nextOp').hidden = true;
       $('grade').textContent = r.grade;
       $('verdict').textContent = r.endless ? ko`무한 모드 웨이브 ${g.wave}에서 종료` : r.win ? ko('적 둥지를 파괴했습니다') : ko('코어가 파괴되었습니다');
       $('resultSub').textContent = line(g.daily && ko('오늘의 작전'), place(g.mapKey, g.diffKey), o.newBest && ko('최고 점수 갱신'));
-      $('detail').innerHTML = facts([[ko('점수'), num(r.score)], [ko('시간'), clock(g.t)], [ko('웨이브'), g.wave], [ko('레벨'), g.p.level], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo], [ko('장치 처치'), num(s.gear)], [ko('쓴 광석'), num(s.spent)], [ko('쓰러진 횟수'), s.deaths]].concat(worst(s.why) ? [[ko('가장 많이 쓰러진 까닭'), worst(s.why), true]] : [], s.moths ? [[ko('나방을 떨어뜨린 횟수'), s.falls, true]] : []));
+      $('detail').innerHTML = facts((op ? [] : [[ko('점수'), num(r.score)], [ko('시간'), clock(g.t)], [ko('웨이브'), g.wave]]).concat([[ko('레벨'), g.p.level], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo], [ko('장치 처치'), num(s.gear)]], op ? [] : [[ko('쓴 광석'), num(s.spent)]], [[ko('쓰러진 횟수'), s.deaths]], worst(s.why) ? [[ko('가장 많이 쓰러진 까닭'), worst(s.why), true]] : [], s.moths ? [[ko('나방을 떨어뜨린 횟수'), s.falls, true]] : []));
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = o.fresh.length ? ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}` : '';
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
-      $('endless').hidden = !r.win;
-      show('result');
+      $('endless').hidden = !r.win || op; if (op) MAP.result(o);
+      const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
+      if (op && r.win && g.op.def.last && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
-      $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), place(g.mapKey, g.diffKey), g.endless ? ko`무한 웨이브 ${g.wave}` : ko`웨이브 ${g.wave}`, clock(g.t));
+      MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
       $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');
@@ -207,7 +214,7 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), toMap: () => { on.menu(); go('ops'); }, dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
     for (const id in press) $(id).onclick = press[id];
     $('quit').onclick = () => { $('quitPay').textContent = ko`지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
     $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };
@@ -222,6 +229,7 @@
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
       else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
       else if (open === 'depot' && /^Digit[1-8]$/.test(e.code)) { const b = $('depot').querySelectorAll('.fit')[Number(e.code[5]) - 1]; if (!b.disabled) b.click(); }
+      else if (open === 'tale' && e.code === 'Escape') { e.preventDefault(); MAP.endTale(); }
       else if (e.code === 'Escape' && open !== 'pause') { if (back()) e.preventDefault(); }
       else if (e.code === 'Tab') { // 초점이 가려진 화면으로 빠져나가지 않게 한다
         const f = [...$(open).querySelectorAll('button,a[href]')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
@@ -235,10 +243,10 @@
       if (settings.isOpen()) { PAD.menu(settings.box, state, prev, settings.close); return true; }
       if (!open) return false;
       if ((open === 'pause' && hit('start')) || (open === 'depot' && hit('back'))) { on.resume(); return true; }
-      PAD.menu($(open), state, prev, () => { if (open === 'depot') on.resume(); else if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
+      PAD.menu($(open), state, prev, () => { if (open === 'tale') MAP.endTale(); else if (open === 'depot') on.resume(); else if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;
     }
-    return { show, go, back, toast, choice, result, pause, depot, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
+    return { MAP, show, go, back, toast, choice, result, pause, depot, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
 
   /* 화면 갱신 간격(초)을 규칙의 걸음(1/60초)에 맞춘다. 시각이 반올림되어 오므로 그대로 더하면 60Hz 화면에서 0·1·2걸음이 섞여 움직임이 떨린다 */

@@ -148,6 +148,7 @@ THE SOFTWARE.`;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
           <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">${ko`상대 ${FACTIONS[cur.enemy].name}`}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
           <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? ko('방어 성공') : ko('승리')}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go(ko('출격'), { mode: 'stage', stage: cur.id }));
+        const aid = M.aidLevel(p, cur.id); if (aid) info.append(btn(ko('지원받아 출격'), () => opt.start({ mode: 'stage', stage: cur.id, aid }), 'aided'), el(`<p class="note">${M.aidText(aid)}</p>`)); // 연달아 진 단계에서만
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
@@ -162,7 +163,7 @@ THE SOFTWARE.`;
           label(ko('지휘관')), heroes,
           label(ko('전장')), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map', 'maps'),
           label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
-          label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), go(ko('출격'), { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
+          label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), el(`<p class="note">${DIFFICULTY[opt.pick.difficulty].desc}</p>`), go(ko('출격'), { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
       },
       horde(body, p) {
         const box = el('<div class="brief"></div>'), info = el('<div></div>'), fill = () => {
@@ -173,7 +174,7 @@ THE SOFTWARE.`;
         };
         fill(); body.classList.add('two', 'hordes');
         const maps = el('<div class="chapters"></div>'); maps.append(label(ko('전장')), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${p.horde[m.id] ? ko`최고 ${p.horde[m.id]}번째 물결` : ko('기록 없음')}</span>`]), 'map', 'maps', fill),
-          label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'), label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'));
+          label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'), label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), el(`<p class="note">${DIFFICULTY[opt.pick.difficulty].desc}</p>`));
         box.append(info, ...team(p), go(ko('방어 시작'), { mode: 'horde' })); body.append(maps, box);
       },
       lab(body, p) {
@@ -222,9 +223,10 @@ THE SOFTWARE.`;
       const p = opt.prof(), menu = $('menu'), body = $('pbody'), top = body.scrollTop; profile(p);
       menu.classList.toggle('open', !!page); $('mpage').hidden = !page;
       for (const b of $('nav').children) { const on = b.dataset.page === page; b.classList.toggle('on', on); if (b.dataset.page) b.setAttribute('aria-current', String(on)); }
-      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? ko('원정 이어서') : ko('첫 전투')}</small><b>${n.no} ${n.name}</b>` : ko('<small>원정 완료</small><b>빠른 전투</b>');
+      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? ko('원정 이어서') : ko('첫 전투 시작 · 길잡이와 함께')}</small><b>${n.no} ${n.name}</b>` : ko('<small>원정 완료</small><b>빠른 전투</b>');
       c.onclick = () => { if (!n) return show('free'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
       const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = ko`<small>싸우던 판 이어하기</small><b>${old.extra.run.title || ko('빠른 전투')} · ${old.g.rules.horde ? ko`물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
+      for (const b of $('nav').children) b.hidden = !!b.dataset.page && !M.navOpen(p, b.dataset.page); $('allBtn').hidden = M.navAll(p);
       $('nav').querySelector('[data-page=daily]').classList.toggle('dot', p.stats.games > 0 && p.day !== today());
       $('nav').querySelector('[data-page=lab]').classList.toggle('dot', M.RESEARCH.some((r) => M.level(p, r.id) < r.max && p.shards >= M.cost(r.id, M.level(p, r.id))));
       if (!page) return;
@@ -234,6 +236,7 @@ THE SOFTWARE.`;
     function show(to, brief) { page = to; if (to !== 'heroes') look = null; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
     for (const [id, name, icon] of NAV) { const b = btn(svg(icon) + `<span>${name}</span>`, () => show(id)); b.dataset.page = id; $('nav').appendChild(b); }
     $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + ko('<span>설정</span>'), () => { opt.sound('click'); opt.settings(); }));
+    $('allBtn').onclick = () => { opt.edit((q) => { q.flags.menu = 1; }); opt.sound('unlock'); draw(true); const b = $('nav').querySelector('[data-page=stages]'); if (b) b.focus({ preventScroll: true }); };
     $('aboutBtn').onclick = () => show('about'); $('moveBtn').onclick = () => show('move'); $('dareBtn').onclick = () => show('dare');
     $('pback').onclick = () => { const from = page; show(null); const b = from === 'about' ? $('aboutBtn') : from === 'move' ? $('moveBtn') : from === 'dare' ? $('dareBtn') : from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
     return { draw, show, back() { if (page) $('pback').onclick(); }, select(id) { sel = id; }, get page() { return page; } };

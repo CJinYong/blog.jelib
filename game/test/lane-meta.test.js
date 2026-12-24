@@ -107,3 +107,8 @@ test('겉모습의 색은 적의 색과 헷갈리지 않는다', () => {
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
   for (const id in M.SKINS) for (const s of M.SKINS[id].slice(1)) { assert.match(s.color, /^#[0-9a-f]{6}$/); for (const foe of ['#b5403a', '#c0602a', '#d8407c']) assert.ok(far(s.color, foe) > 95, `${id} ${s.name} ${Math.round(far(s.color, foe))}`); }
 });
+
+test('처음에는 필요한 메뉴만 보이고, 해 볼수록 늘어나며, 모두 펼칠 수도 있다', () => {
+  const ids = ['stages', 'daily', 'free', 'horde', 'heroes', 'lab', 'log', 'feats', 'help'], seen = (p) => ids.filter((id) => M.navOpen(p, id)), p = M.load({}); assert.deepEqual(seen(p), ['free', 'help']); assert.ok(!M.navAll(p));
+  p.stats.games = 1; assert.equal(seen(p).length, 6); p.stats.games = 3; assert.ok(M.navAll(p) && seen(p).length === 9); const q = M.load({ flags: { menu: 1 } }); assert.ok(M.navAll(q));
+});
