@@ -25,7 +25,7 @@ A.init();
 global.setInterval = realInterval;
 
 test('게임에서 쓰는 모든 효과음이 실제로 소리를 낸다', () => {
-  for (const name of ['shot', 'blast', 'beam', 'gold', 'level', 'build', 'banner', 'deny', 'rifle', 'shotgun', 'rail', 'rocket', 'arc', 'hit', 'head', 'hurt', 'reload', 'warn', 'pickup', 'dash', 'step', 'land', 'kill', 'roar']) {
+  for (const name of ['shot', 'blast', 'beam', 'gold', 'level', 'build', 'banner', 'deny', 'rifle', 'shotgun', 'rail', 'rocket', 'arc', 'hit', 'head', 'hurt', 'reload', 'warn', 'pickup', 'dash', 'step', 'land', 'kill', 'roar', 'anchor', 'well', 'implode', 'deflect', 'click', 'win', 'lose', 'lowhp', 'shieldbreak', 'shieldup', 'unlock', 'empty', 'swap']) {
     const before = made; A.play(name); assert.ok(made > before, name);
   }
 });
