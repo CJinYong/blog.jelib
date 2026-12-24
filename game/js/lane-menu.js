@@ -141,6 +141,7 @@
       for (const b of $('nav').children) { const on = b.dataset.page === page; b.classList.toggle('on', on); if (b.dataset.page) b.setAttribute('aria-current', String(on)); }
       const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? '원정 이어서' : '첫 전투'}</small><b>${n.no} ${n.name}</b>` : '<small>원정 완료</small><b>빠른 전투</b>';
       c.onclick = () => { if (!n) return show('free'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
+      const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = `<small>싸우던 판 이어하기</small><b>${old.extra.run.title || '빠른 전투'} · ${old.g.rules.horde ? `물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
       $('nav').querySelector('[data-page=daily]').classList.toggle('dot', p.stats.games > 0 && p.day !== today());
       $('nav').querySelector('[data-page=lab]').classList.toggle('dot', M.RESEARCH.some((r) => M.level(p, r.id) < r.max && p.shards >= M.cost(r.id, M.level(p, r.id))));
       if (!page) return;
