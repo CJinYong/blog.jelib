@@ -166,7 +166,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #pauseGoal{margin:.2rem 0 .4rem;font-weight:800;color:#fff}#pauseOp{margin-bottom:.5rem}
 .look{grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr))}.look button{display:flex;align-items:center;gap:.7rem}.look i.paint{flex:none;width:2.2rem;height:2.2rem;border-radius:8px;border:1px solid #ffffff55}.look canvas{flex:none;width:2.5rem;height:2.5rem;background:#0a0e26;border-radius:8px}
 #tale{background:radial-gradient(circle at 50% 40%,#3a2a10e6,#060818f5 60%)}#tale .col{width:min(38rem,100%);align-items:center;text-align:center;gap:1.4rem}#taleText{min-height:8.5rem;display:grid;place-items:center;font-size:1.35rem;line-height:1.75;color:#fff;text-wrap:balance}#taleText.in{animation:rise .9s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}#taleDots{display:flex;gap:.5rem}#taleDots i{width:.55rem;height:.55rem;border-radius:50%;background:#39427f}#taleDots .on{background:var(--gold)}.row{display:flex;gap:.6rem}#tale .row button{min-width:9rem}
-@media (prefers-reduced-motion:reduce){#taleText.in,#resultStars .new{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#taleText.in,#resultStars .new{animation:none!important}}.calm #taleText.in,.calm #resultStars .new{animation:none}
 /* 고르는 칸 */
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
 #maps{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
@@ -329,7 +329,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 <section class="screen" id="ops" role="dialog" aria-modal="true" aria-labelledby="opsT" hidden><div class="sheet">
   <header><h2 id="opsT">작전 지도</h2><span class="purse"><span id="opsTitle"></span> <b id="opsAll"></b></span></header>
   <div class="body"><div id="front"><svg id="road" aria-hidden="true"></svg><div id="lands"></div></div><p id="opsSay"></p></div>
-  <footer><button data-back>뒤로</button><button data-open="looks">겉모습</button><span class="gap"></span><button data-open="sortie">자유 출격</button><button class="go" id="mapGo">다음 작전</button></footer>
+  <footer><button data-back>뒤로</button><button data-open="looks">겉모습</button><span class="gap"></span><button class="later" data-open="sortie">자유 출격</button><button class="go" id="mapGo">다음 작전</button></footer>
 </div></section>
 <section class="screen" id="brief" role="dialog" aria-modal="true" aria-labelledby="briefT" hidden><div class="sheet">
   <header><i id="briefIcon"></i><div><h2 id="briefT"></h2><p id="briefWhere"></p></div></header>

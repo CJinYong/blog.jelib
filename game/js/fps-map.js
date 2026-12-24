@@ -75,7 +75,7 @@
       const p = now(), o = p.next, name = o && (o.name.length < 10 ? glue(o.name) : o.name); $('lead').textContent = p.all ? line(badge().name, count(p.all)) : p.open(OPS.OPS[OPS.EACH]) ? ko('전에 이긴 전장까지 작전이 열려 있습니다. 별을 모아 보세요.') : ko('등대의 불을 되찾으러 가는 첫불대의 새 대원이 되어 보세요.');
       $('goText').textContent = !o ? ko('작전을 모두 마쳤습니다') : newcomer ? ko`첫 작전 시작: ${name}` : p.has(o) ? ko`남은 별 모으기: ${name}` : ko`이어서 하기: ${name}`;
       $('goNote').textContent = o ? line(place(o), o.goal) : ko('작전 지도에서 다시 해 볼 수 있습니다'); $('opsNote').textContent = count(p.all);
-      for (const b of d.querySelectorAll('#nav .later')) b.hidden = newcomer;
+      for (const b of d.querySelectorAll('#nav .later, #ops .later')) b.hidden = newcomer;
     }
 
     /* 지도 */
