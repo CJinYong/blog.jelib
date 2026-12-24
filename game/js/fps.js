@@ -13,6 +13,7 @@
   const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
     .map((t) => t.map((c) => new T.Color(c)));
   const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
+  let bloom = null, muzzleLight, boomLight, dust;
   let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], gun = null, gunKey = '', muzzle, particles;
   const geo = {};
 
@@ -113,6 +114,22 @@
     const planet = new T.Mesh(new T.IcosahedronGeometry(60, 3), new T.MeshStandardMaterial({ color: '#8a5fc0', emissive: '#2a1250', flatShading: true, fog: false }));
     planet.position.set(-150, 130, -460); scene.add(planet);
     const belt = new T.Mesh(new T.RingGeometry(78, 100, 64), additive('#a88ae8', 0.3)); belt.material.fog = false; belt.position.copy(planet.position); belt.rotation.x = -1.25; scene.add(belt);
+    // 전선을 가로지르는 거대 아치: 전진하는 거리감을 준다
+    for (const [z, col] of [[-18, '#4ee1ff'], [-48, '#9a7bff'], [-82, '#ff7ad0'], [-114, '#ff5d6c']]) {
+      const parts = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = Math.PI * i / 16, px = Math.cos(a) * 19, py = Math.sin(a) * 15;
+        parts.push([M.G.box(4.2, 1.5, 1.8), '#252a48', [px, py, 0], [0, 0, a + Math.PI / 2]], [M.G.box(3.4, 0.18, 0.3), col, [px * 0.955, py * 0.945, 0.9], [0, 0, a + Math.PI / 2], null, true]);
+      }
+      const m = M.merge(parts);
+      for (const [gm, mat] of [[m.solid, M.solidMat], [m.glow, M.glowMat]]) { const o = new T.Mesh(gm, mat); o.position.z = z - 3; scene.add(o); }
+    }
+    // 공중에 떠다니는 빛 입자
+    const dp = new Float32Array(450 * 3);
+    for (let i = 0; i < 450; i++) dp.set([r() * 40 - 20, r() * 10, r() * 40 - 20], i * 3);
+    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dp, 3));
+    dust = new T.Points(dg, new T.PointsMaterial({ color: '#8fa8ff', size: 0.09, map: geo.tex, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
+    dust.frustumCulled = false; scene.add(dust);
     // 아군 코어
     coreObj = scaled(M.building('iron', 'core', 'gun', '#4ea1ff', 0).group, 0.075); coreObj.position.set(0, 0, F.CORE_Z); scene.add(coreObj);
   }
@@ -130,6 +147,9 @@
     const coreLight = new T.PointLight('#4ee1ff', 1.3, 26); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
     geo.tex = glowTex(); geo.ball = new T.IcosahedronGeometry(1, 1); geo.beam = new T.CylinderGeometry(1, 1, 1, 8, 1, true); geo.ring = new T.RingGeometry(0.82, 1, 48);
     buildWorld();
+    // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
+    muzzleLight = new T.PointLight('#ffc070', 0, 14); boomLight = new T.PointLight('#ff9a4a', 0, 22); scene.add(muzzleLight, boomLight);
+    try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
     particles = makeParticles(); scene.add(particles.pts);
     vScene = new T.Scene(); vCamera = new T.PerspectiveCamera(55, 1, 0.01, 10);
     vScene.add(new T.HemisphereLight('#9aa6d8', '#1c1028', 0.7));
@@ -148,6 +168,7 @@
     camera.aspect = vCamera.aspect = w / h;
     camera.fov = w < h ? 92 : 75;
     camera.updateProjectionMatrix(); vCamera.updateProjectionMatrix();
+    if (bloom) bloom.resize(Math.round(w * dpr), Math.round(h * dpr));
   }
 
   /* ---------------- 무기 모델 (레벨에 따라 진화) ---------------- */
@@ -237,6 +258,7 @@
     effect(m, life, (k) => { const s = r * (0.2 + 0.85 * k); m.scale.set(s, s, 1); m.material.opacity = 1 - k; });
   }
   function boom(x, y, z, r, color) {
+    boomLight.position.set(x, y + 1, z); boomLight.color.set(color || '#ff9a3a'); boomLight.intensity = Math.min(3.5, 1 + r * 0.3);
     particles.burst(x, y, z, color || '#ff9a3a', Math.round(20 + r * 9), r * 2.6, 0.7, 8);
     particles.burst(x, y, z, '#ffe29a', Math.round(10 + r * 4), r * 1.4, 0.4, 2);
     ring(x, 0.1, z, r * 1.2, color || '#ffb05a', 0.45);
@@ -262,7 +284,8 @@
           const c = new T.Vector3(0.3, -0.16, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
           particles.burst(c.x, c.y, c.z, '#ffcc55', e.weapon === 'shotgun' ? 3 : 1, 1.6, 0.45, 9);
         }
-        muzzle.visible = true; muzzle.userData.t = 0.05; muzzle.material.rotation = Math.random() * TAU;
+        muzzle.visible = true; muzzle.userData.t = 0.05;
+        muzzleLight.position.copy(from); muzzleLight.color.set(e.weapon === 'rail' ? '#8fe8ff' : '#ffc070'); muzzleLight.intensity = 2.2; muzzle.material.rotation = Math.random() * TAU;
         const col = e.weapon === 'rail' ? '#8fe8ff' : '#ffd27a';
         for (const end of e.ends) {
           const b = V(end.x, end.y, end.z);
@@ -422,7 +445,10 @@
       if (e.life <= 0) { scene.remove(e.mesh); e.mesh.material.dispose(); effects.splice(i, 1); } else e.update(1 - e.life / e.max);
     }
     particles.update(dt);
-    renderer.info.reset(); renderer.clear(); renderer.render(scene, camera);
+    muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 28); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 9);
+    dust.position.set(p.x, Math.sin(time * 0.4) * 0.4, p.z - 12); dust.rotation.y = time * 0.02;
+    renderer.info.reset();
+    if (high && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); }
     renderer.clearDepth(); renderer.render(vScene, vCamera);
     overlay(dt);
   }

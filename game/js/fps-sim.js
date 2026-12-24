@@ -137,7 +137,7 @@
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     if (n % WAVES_PER_STAGE === 0) q.splice(Math.floor(q.length / 2), 0, 'boss');
     g.queue = q; g.spawnT = 0;
-    for (let i = 0; i < 3; i++) g.allies.push({ id: g.nextId++, x: -4 + i * 4, z: CORE_Z - 4, hp: 110 + n * 8, max: 110 + n * 8, cool: rand(g), dir: 0 });
+    for (let i = 0; i < 3; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 110 + n * 8, max: 110 + n * 8, cool: rand(g), dir: 0 });
     if (g.allies.length > 9) g.allies.splice(0, g.allies.length - 9);
     ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? `웨이브 ${n} — 거대 개체 접근!` : `웨이브 ${n}` });
   }
@@ -312,7 +312,7 @@
     { id: 'heal', name: '응급 치료', cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
     { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100, use: (g) => { g.p.ult = 100; } },
     { id: 'core', name: '코어 수리', cost: 180, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
-    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => { for (let i = 0; i < 3 && g.allies.length < 9; i++) g.allies.push({ id: g.nextId++, x: -4 + i * 4, z: CORE_Z - 4, hp: 130 + g.wave * 10, max: 130 + g.wave * 10, cool: rand(g), dir: 0 }); } },
+    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => { for (let i = 0; i < 3 && g.allies.length < 9; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 130 + g.wave * 10, max: 130 + g.wave * 10, cool: rand(g), dir: 0 }); } },
   ];
   const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2;
   function buy(g, i) {
