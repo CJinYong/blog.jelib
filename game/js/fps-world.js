@@ -346,7 +346,7 @@
         const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null), jobs = [...A, ...B, mask]; mask.rt.texture.wrapT = T.ClampToEdgeWrapping; m.targets.push(...jobs.map((q) => q.rt)); m.mask = mask.rt.texture;
         if (root.NF_LOOK && K.high) m.env = yield* K.heavy(renderer, run, 0.03, () => reflection(renderer, L.env));
         const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : key === 'harbor' ? 'ice' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
-        const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
+        const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0).rotateY(0.3).rotateX(0.2), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다. 조금 돌려 두어, 정면을 볼 때 꼭짓점이 카메라와 같은 면에 놓여 면이 빠지지 않게 한다
         kit.lane(road); yield 0.05;
         root.NF_SCENERY[key](kit, side); if (POOL[key] && g.map.pools.length) m.group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key)); yield 0.12;
         // 셰이더는 먼저 한꺼번에 맡겨 두고, 기기가 준비하는 동안 모양을 만든다

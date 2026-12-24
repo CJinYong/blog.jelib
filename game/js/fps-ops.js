@@ -298,6 +298,6 @@
   const opened = (before, after) => Object.keys(LOOKS).flatMap((kind) => LOOKS[kind].filter((k) => k.need > before && k.need <= after).map((k) => ({ kind, id: k.id, name: k.name })));
   const REWARD = { win: 10, star: 12, per: 8 }; // 작전 성공, 새 별 하나, 처치 몇 마리마다 파편 하나
 
-  const api = { OPS, STARS, LOST, HELP, LOOKS, REWARD, XP, SIGHT, GLOW, EACH, MAPS, byId, state, make, parse, star, earned, count, progress, look, opened, sight, seen, lit, bend, waves };
+  const api = { OPS, STARS, LOST, HELP, LOOKS, REWARD, XP, SIGHT, GLOW, EACH, MAPS, DAWN: ICE.LAMPUP.end, byId, state, make, parse, star, earned, count, progress, look, opened, sight, seen, lit, bend, waves };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_OPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
