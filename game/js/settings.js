@@ -83,10 +83,11 @@
 .nf-set header{padding:14px 18px 0}
 .nf-set h2{margin:0;font-size:1.25rem;letter-spacing:.02em}
 .nf-set .tabs{display:flex;gap:4px;padding:6px 14px 0;border-bottom:1px solid #2a3164}
-.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#a9b2de;padding:10px 4px;font-size:.94rem;font-weight:700;cursor:pointer;border-radius:0;white-space:nowrap}
+.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#a9b2de;padding:10px 4px;font-size:min(.94rem,4vw);font-weight:700;cursor:pointer;border-radius:0;white-space:nowrap}
 .nf-set .tabs button[aria-selected=true]{color:#fff;border-color:#4ee1ff}
 .nf-set .list{overflow-y:auto;padding:6px 18px 12px;min-height:min(300px,40vh)}
 .nf-set .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid #1f2550;font-size:.94rem}
+.nf-set .item:has(.seg){grid-template-columns:minmax(min-content,1fr) auto}
 .nf-set .item small{grid-column:1/-1;color:#a9b2de;font-size:.8rem}
 .nf-set h3{margin:18px 0 2px;font-size:.94rem;color:#fff}.nf-set .note{margin:0 0 6px;color:#a9b2de;font-size:.8rem;line-height:1.5}
 .nf-set .ctl{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0}

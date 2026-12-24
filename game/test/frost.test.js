@@ -12,8 +12,8 @@ const calm = (g) => { for (const f of g.forts) f.range = 0; };
 test('서리 협곡: 양쪽 자리가 공평하고, 건물과 거점은 빙벽 밖이다', () => {
   const g = make(); assert.equal(g.map.id, 'frost'); assert.equal(g.slots.length, 10);
   for (const e of [...g.forts, ...g.slots, ...g.wells, F.pit]) assert.ok(!inRock(e));
-  for (const list of [F.rocks, F.wells, F.bushes]) { // 상하·좌우로 뒤집었거나 반 바퀴 돌린 자리에 짝이 있다
-    for (const a of list) assert.ok(list.some((b) => Math.abs(3200 - a.x - b.x) < 1), JSON.stringify(a));
+  for (const m of Object.values(MAPS)) for (const list of [m.rocks || [], m.wells, m.bushes]) { // 수호자 자리가 위쪽 하나뿐이라, 반 바퀴 돌린 모양이면 한쪽 화로가 수호자에 더 가깝다. 좌우로 똑같아야 한다
+    for (const a of list) assert.ok(list.some((b) => Math.abs(3200 - a.x - b.x) < 1 && a.y === b.y), m.id + JSON.stringify(a));
   }
 });
 

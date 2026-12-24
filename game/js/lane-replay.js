@@ -43,7 +43,7 @@
 
   /* 전투 기록 목록: 최근 판부터 */
   function entry(tape, r, now) {
-    const pickOf = ['mode', 'stage', 'day', 'win', 'grade', 'score', 'faction', 'enemy', 'map', 'difficulty', 'time', 'kills', 'deaths', 'lastHits', 'wave', 'hold', 'heroes'], e = { at: now || Date.now(), rules: mark(), tape: tape && tape.rules === mark() ? { o: tape.o, n: tape.n, at: tape.at, s: tape.s } : null };
+    const pickOf = ['mode', 'stage', 'day', 'win', 'grade', 'score', 'faction', 'enemy', 'map', 'difficulty', 'time', 'kills', 'deaths', 'lastHits', 'wave', 'hold', 'heroes', 'dared'], e = { at: now || Date.now(), rules: mark(), tape: tape && tape.rules === mark() ? { o: tape.o, n: tape.n, at: tape.at, s: tape.s } : null };
     for (const k of pickOf) if (r[k] !== undefined && r[k] !== null) e[k] = r[k]; e.log = (r.log || []).filter((q) => ['tower', 'hero', 'boss', 'core'].includes(q.type)).map((q) => ({ t: Math.round(q.t), type: q.type, by: q.by })); return e;
   }
   const valid = (e) => !!e && typeof e === 'object' && D.FACTIONS[e.faction] && D.FACTIONS[e.enemy] && D.MAPS[e.map] && Number.isFinite(e.time) && Array.isArray(e.log);
