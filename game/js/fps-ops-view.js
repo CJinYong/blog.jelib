@@ -80,7 +80,7 @@
   function tags(x, g, project, font, col, ui) {
     if (!g.op) return; const high = { cart: 4.2, pump: 4.2, lamp: 7.8 };
     for (const w of g.op.wards) {
-      if (w.hp <= 0) continue; const s = project(w.x, high[w.kind], w.z); if (!s) continue; const d = Math.hypot(w.x - g.p.x, w.z - g.p.z), bw = Math.max(46, Math.min(96, 900 / Math.max(1, d))) * ui, k = w.hp / w.max, hurt = w.hitT < 0.5;
+      if (w.hp <= 0) continue; const s = project(w.x, high[w.kind], w.z); if (!s || s.y < 60 * ui) continue; /* 화면 위쪽의 같은 체력 칸과 겹치면 적지 않는다 */ const d = Math.hypot(w.x - g.p.x, w.z - g.p.z), bw = Math.max(46, Math.min(96, 900 / Math.max(1, d))) * ui, k = w.hp / w.max, hurt = w.hitT < 0.5;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(s.x - bw / 2 - 2, s.y - 2, bw + 4, 9 * ui + 2); x.fillStyle = k < 0.35 ? col.warn : col.ally; x.fillRect(s.x - bw / 2, s.y, bw * k, 9 * ui - 2); if (hurt) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(s.x - bw / 2 - 2, s.y - 2, bw + 4, 9 * ui + 2); }
       x.font = font(12, 800); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.75)'; const name = w.mend ? ko`${w.name} · 고치는 중` : w.name; x.strokeText(name, s.x, s.y - 6 * ui); x.fillStyle = w.mend ? '#8ff0b8' : '#fff'; x.fillText(name, s.x, s.y - 6 * ui);
     }
