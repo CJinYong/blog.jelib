@@ -171,12 +171,13 @@
       else if (e.type === 'enrage') { A.play('roar'); battle.enrage(e); }
       else if (e.type === 'wind') { battle.beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.32, '#ffb020', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) battle.coreHit(); }
-      else if (e.type === 'banner') { HUD.notice.push(e.kind || 'wave', e.text); A.play('banner'); }
+      else if (e.type === 'banner') { HUD.notice.push(e.kind || 'wave', e.text, { ok: e.hazard && (() => g.hazards.some((h) => h.kind === e.hazard)) }); A.play('banner'); }
       else if (e.type === 'task') { HUD.notice.push('news', `임무 완료: ${e.name}. 광석 +${e.pay}`); A.play('unlock'); }
       else if (e.type === 'level') { A.play('level'); fx.burst(g.p.x, 0.5, g.p.z - 2, '#ffb82a', 60, 5, 1, -3); }
       else if (e.type === 'build') { A.play('build'); fx.wave(e.x, 0.12, e.z, 4, '#2ab8ff', 0.7); fx.burst(e.x, 0.6, e.z, '#6ad0ff', 24, 5, 0.6, 6); }
       else if (e.type === 'reload') A.play('reload');
       else if (e.type === 'dash') A.play('dash');
+      else battle.event(e); // 새 적과 전장 장치
     }
     src = null; g.ev.length = 0;
   }
@@ -506,7 +507,7 @@
       if (flat > 45) continue;
       let dy = Math.atan2(-dx, -dz) - p.yaw; dy = ((dy + Math.PI) % TAU + TAU) % TAU - Math.PI;
       // 몸통과 머리 가운데 조준점에 가까운 쪽으로 당긴다: 머리를 노리면 머리에 붙는다
-      for (const k of [0.55, 0.92]) { const dp = Math.atan2(e.y + e.h * k - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp); if (a < score) { score = a; best = { dy, dp }; } }
+      for (const y of [e.y + e.h * 0.55, F.weak(e).y]) { const dp = Math.atan2(y - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp); if (a < score) { score = a; best = { dy, dp }; } }
     }
     if (best) { const k = Math.min(1, dt * 4); p.yaw += best.dy * k; p.pitch += best.dp * k; }
   }

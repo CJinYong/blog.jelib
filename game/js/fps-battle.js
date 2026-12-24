@@ -116,7 +116,7 @@
 
     // 보스 등장: 하늘이 찢기고 땅이 갈라진다
     function arrive(e) {
-      const crystal = e.variant === 'colossus', c = crystal ? '#4ab8ff' : '#d03af0'; beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 2.0, c, 1.5); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 0.35, '#ffffff', 1.0);
+      if (extra.some((x) => x.arrive && x.arrive(e))) return; const crystal = e.variant === 'colossus', c = crystal ? '#4ab8ff' : '#d03af0'; beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 2.0, c, 1.5); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 0.35, '#ffffff', 1.0);
       for (const [r, d] of [[8, 0], [13, 0.18], [19, 0.4]]) fx.one('wave', e.x, 0.12, e.z, c, { size: r, life: 1.2, delay: d }); fx.stain(e.x, e.z, 5.5, '#120a14', 18); fx.spray('spark', e.x, 1, e.z, c, 60, { speed: 15, life: 1.3, size: 0.045, grav: 11, drag: 1, up: 6 });
       if (crystal) for (let i = 0; i < 60; i++) { const a = rnd(0, TAU), q = rnd(5, 10), y = rnd(0, 9), d = rnd(0, 0.7); fx.one('glow', e.x + Math.cos(a) * q, y, e.z + Math.sin(a) * q, '#9ae8ff', { v: [-Math.cos(a) * q * 1.3, (3.4 - y) * 1.3, -Math.sin(a) * q * 1.3], life: 0.8, size: 0.24, delay: d }); }
       else { fx.shards(e.x, 0.6, e.z, '#4a4048', 16, 8, 0.7); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; dust(e.x + Math.cos(a) * 2.6, e.z + Math.sin(a) * 2.6, 2.4); } }
@@ -144,9 +144,9 @@
         if (e.cool > v.cool + 0.25) v.bite = 1; v.cool = e.cool; v.bite = Math.max(0, v.bite - dt * 3.4);
         s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(Math.hypot(e.x - g.p.x, e.z - g.p.z)); v.pose();
         // 맞은 쪽 반대로 밀리며 몸이 흔들린다
-        const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
+        const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y && !v.def.perch ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
-        if (big && v.born < 1) { const k = 1 - ease(v.born); if (v.def.crystal) for (const n of ['head', 'hip', 'sl', 'sr', 'fl', 'fr', 'wl', 'wr']) { const b = v.bones[n]; b.position.multiplyScalar(1 + k * 3); b.rotation.y += k * 4; } else R.position.y -= k * 3.4; }
+        if (big && v.born < 1) { const k = 1 - ease(v.born); if (v.def.crystal) for (const n of ['head', 'hip', 'sl', 'sr', 'fl', 'fr', 'wl', 'wr']) { const b = v.bones[n]; b.position.multiplyScalar(1 + k * 3); b.rotation.y += k * 4; } else if (!v.def.perch) R.position.y -= k * 3.4; }
         if (v.roar > 0 && v.bones.jaw) { const k = Math.sin(Math.min(1, v.roar) * Math.PI); v.bones.n2.rotation.z += k * 0.35; v.bones.head.rotation.z += k * 0.45; v.bones.jaw.rotation.z -= k * 0.6; }
         const f = v.u.uFlash.value; f.set(1, 1, 1, v.hit * v.hit * (calm() ? 0.14 : 0.28));
         // 언 적은 푸르게 서리가 앉고, 불타는 적은 달아오르며 불티를 흘린다
@@ -154,7 +154,7 @@
         if (v.ice > 0.01 && f.w < 0.05) f.set(0.12, 0.42, 1, 0.2 * v.ice); else if (v.heat > 0.01 && f.w < 0.05) f.set(1, 0.3, 0.04, (0.1 + Math.sin(now * 17 + e.id) * 0.03) * v.heat);
         if (e.chillT > 0 && Math.random() < dt * 9) fx.one('glow', e.x + rnd(-1, 1) * e.r, e.y + rnd(0.2, 1) * e.h, e.z + rnd(-1, 1) * e.r, '#9adcff', { v: [0, -0.5, 0], life: 0.7, size: 0.07 });
         if (e.burnT > 0 && Math.random() < dt * 16) { const w = rnd(-0.8, 0.8) * e.r, q = toward(e.x, e.z); fx.one('fire', e.x + q[0] * e.r * 0.6 + q[2] * w, e.y + rnd(0.3, 0.9) * e.h, e.z + q[2] * e.r * 0.6 - q[0] * w, '#ff6a1a', { v: [0, 1.7, 0], life: 0.45, size: 0.2 + e.r * 0.22 }); } if (e.type === 'bomber') { const n = clamp(1 - (s.near - 2) / 8); fx.put('glow', e.x, 0.95, e.z, 0.95 + n * 0.5 + Math.sin(now * (8 + n * 14)) * 0.12, '#7a3a08'); if (n > 0.55 && Math.sin(now * 28) > 0.3) f.w = Math.max(f.w, 0.22); }
-        if (big) { fx.put('glow', e.x, v.def.chest[1], e.z, 4.4, e.enraged ? '#4a0a14' : v.def.crystal ? '#0c2a48' : '#38083c'); v.tick -= dt; if (e.enraged && v.tick < 0) { v.tick = 0.05; const a = rnd(0, TAU); fx.one('glow', e.x + Math.cos(a) * 1.8, rnd(0.6, 4), e.z + Math.sin(a) * 1.8, '#ff4a3a', { v: [Math.cos(a), rnd(1.5, 3.5), Math.sin(a)], life: 0.9, size: 0.13 }); } }
+        if (big) { fx.put('glow', e.x, e.y + v.def.chest[1], e.z, 4.4, e.enraged ? '#4a0a14' : v.def.halo ? v.def.halo : v.def.crystal ? '#0c2a48' : '#38083c'); v.tick -= dt; if (e.enraged && v.tick < 0) { v.tick = 0.05; const a = rnd(0, TAU); fx.one('glow', e.x + Math.cos(a) * 1.8, e.y + rnd(0.6, 4), e.z + Math.sin(a) * 1.8, '#ff4a3a', { v: [Math.cos(a), rnd(1.5, 3.5), Math.sin(a)], life: 0.9, size: 0.13 }); } }
         if (e.rush > 0) { v.tick -= dt; if (v.tick < 0) { v.tick = 0.05; dust(e.x - Math.cos(e.dir) * 0.8, e.z + Math.sin(e.dir) * 0.8, 0.9); } }
         const veil = F.ENEMIES[e.type].veil; if (veil) { if (!v.dome) v.dome = dome(veil, '#7a5aff', 0.72); showDome(v.dome, e.x, 0.02, e.z, e.veilOff <= 0 && v.born > 0.5, dt); if (e.veilOff > 0 && Math.random() < dt * 12) fx.spray('spark', e.x, 2.2, e.z, '#8a7aff', 2, { speed: 3, life: 0.3, size: 0.016, grav: 8 }); }
         if (v.def.crystal) { if (!v.dome) v.dome = dome(3.7, '#3ab8ff', 0.8, true); showDome(v.dome, e.x, 3.1, e.z, e.shield > 0, dt); }
@@ -171,9 +171,10 @@
     }
 
     /* ---------------- 위험 예고·중력장 ---------------- */
+    // 모양이 다른 예고(h.kind)는 fps-sites.js 가 그린다
     function syncHazards() {
-      while (hazards.length < g.hazards.length) { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, line: { value: 0 } }))); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); hazards.push(m); }
-      hazards.forEach((m, i) => { const h = g.hazards[i]; m.visible = !!h; if (!h) return; const u = m.material.uniforms; if (m.userData.tone !== warnTone && warnTone) { m.userData.tone = warnTone; u.tone.value.set(warnTone); } u.fill.value = 1 - h.t / h.max; if (h.line) { const L = F.CORE_Z - h.z; u.line.value = L; m.position.set(h.x, 0.1, h.z + L / 2); m.scale.set(h.r, 1, L / 2); } else { u.line.value = 0; m.position.set(h.x, 0.1, h.z); m.scale.set(h.r, 1, h.r); } });
+      const list = g.hazards.some((h) => h.kind) ? g.hazards.filter((h) => !h.kind) : g.hazards; while (hazards.length < list.length) { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, line: { value: 0 } }))); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); hazards.push(m); }
+      hazards.forEach((m, i) => { const h = list[i]; m.visible = !!h; if (!h) return; const u = m.material.uniforms; if (m.userData.tone !== warnTone && warnTone) { m.userData.tone = warnTone; u.tone.value.set(warnTone); } u.fill.value = 1 - h.t / h.max; if (h.line) { const L = F.CORE_Z - h.z; u.line.value = L; m.position.set(h.x, 0.1, h.z + L / 2); m.scale.set(h.r, 1, L / 2); } else { u.line.value = 0; m.position.set(h.x, 0.1, h.z); m.scale.set(h.r, 1, h.r); } });
     }
     const HOLE = 'void main(){ float f = abs(dot(normalize(n), normalize(e))); float r = pow(1.0 - f, 1.6); float m = texture2D(tM, vec2(atan(p.z, p.x) * 0.5 + time * 0.9, p.y * 0.5)).r; vec3 c = tone * r * (0.5 + 1.2 * m) * k; gl_FragColor = vec4(c, smoothstep(0.1, 0.45, f)); }', DISK = 'void main(){ vec2 q = u * 2.0 - 1.0; float d = length(q); if (d > 1.0 || d < 0.16) discard; float a = atan(q.y, q.x); float m = texture2D(tM, vec2(a * 0.4774 + time * 0.7 + 1.2 / (d + 0.1), d * 0.7 + time * 0.25)).r; float w = smoothstep(0.35, 0.8, m) * smoothstep(1.0, 0.5, d) * smoothstep(0.14, 0.30, d); vec3 c = mix(tone, vec3(1.0, 0.9, 1.0), smoothstep(0.45, 0.2, d) * 0.35); gl_FragColor = vec4(c * w * 0.62 * k, 0.5 * smoothstep(1.0, 0.45, d)); }', HOLD = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }; // 바닥을 어둡게 누르며 빛나서 밝은 땅에서도 하얗게 타지 않는다
     function syncWells(dt) {
@@ -245,7 +246,12 @@
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
 
+    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js)
+    const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
+    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
+
     return {
+      event(e) { return extra.some((x) => x.event && x.event(e)); },
       beam, boom, zap, shot, hit, arrive, enrage, bolt, towerFell, ring: (x, y, z, r, c, life) => fx.wave(x, y, z, r * 1.05, c, life * 1.2),
       coreHit() { coreHurt = 1; fx.spray('spark', rnd(-2, 2), 3, F.CORE_Z - 2.6, '#ffa04a', 9, { speed: 8, life: 0.6, size: 0.025, grav: 11, up: 2 }); fx.spray('fire', rnd(-2, 2), 2.4, F.CORE_Z - 2.8, '#ff7a2a', 2, { speed: 1, life: 0.4, size: 0.7 }); },
       // 궤도 폭격: 예고 → 빛기둥 → 큰 폭발
@@ -253,13 +259,13 @@
       laser(e) { const a = V(e.x, 3.2, e.z + 0.8), b = V(e.x, 0.4, F.CORE_Z); beam(a, b, 1.2, '#ff3a7a', 0.5); beam(a, b, 0.4, '#ffffff', 0.4); for (let z = e.z + 3; z < F.CORE_Z; z += 3) { fx.spray('fire', e.x, 0.3, z, '#ff5a3a', 1, { speed: 1, life: 0.6, size: 1, up: 1.4 }); fx.stain(e.x, z, 1.3, '#140a0e', 7); } fx.one('flash', a.x, a.y, a.z, '#ff6a9a', { size: 3, life: 0.3 }); ctx.shake(0.5, 0.3); },
       well(e) { fx.wave(e.x, 0.1, e.z, e.r, '#8a4aff', 0.6); fx.one('flash', e.x, 1.2, e.z, '#a05aff', { size: 2.4, life: 0.25 }); fx.spray('spark', e.x, 1.2, e.z, '#b88aff', 26, { speed: 9, life: 0.5, size: 0.022, drag: 3 }); },
       implode(w) { fx.one('flash', w.x, 1.2, w.z, '#b87aff', { size: calm() ? 1.4 : 3.4, life: 0.22 }); fx.wave(w.x, 0.1, w.z, w.r * 1.1, '#a06aff', 0.5); fx.spray('spark', w.x, 1.2, w.z, '#d0b0ff', 34, { speed: 13, life: 0.6, size: 0.026, grav: 5, drag: 1.6 }); },
-      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); syncWells(dt); syncAllies(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
+      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); for (const x of extra) x.sync(dt); syncWells(dt); syncAllies(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
       update(dt) { for (let i = effects.length - 1; i >= 0; i--) { const e = effects[i]; e.t += dt; if (e.t >= e.life) { effects.splice(i, 1); e.end(); } else e.step(e.t / e.life); } fx.update(dt); },
       shadow(on) { for (const v of enemies.values()) v.shadow(on); for (const v of allies.values()) v.shadow(on); for (const c of corpses) c.v.shadow(on); for (const o of pads) if (o.turret) o.turret.shadow(on); if (tower) tower.shadow(on); if (core) core.shadow(on); },
       // 새 판: 앞 판의 물체를 모두 거두어 다시 쓸 수 있게 둔다
       reset(next) {
         g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; for (const v of allies.values()) { scene.remove(v.root); freeAllies.push(v); } allies.clear();
-        for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const o of pads) { putBack(o); scene.remove(o.mark); } pads.length = 0; for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; coreHurt = 0; fx.clear();
+        for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const o of pads) { putBack(o); scene.remove(o.mark); } pads.length = 0; for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; coreHurt = 0; for (const x of extra) if (x.reset) x.reset(); fx.clear();
       },
       // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다 (null 이면 기본 색)
       palette(c) { const warn = c ? c.warn : '#ff3a52'; if (warn === warnTone) return; warnTone = warn; SHOT.enemy[0] = c ? c.enemy : '#ff2a90'; },

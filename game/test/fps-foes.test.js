@@ -21,7 +21,7 @@ test('등불 나방은 도심에만, 첫 거대 개체와 마지막 거대 개�
 
 test('등불에 옮겨 앉으며 싸운다: 앉은 자리는 늘 등불이고 한곳에 머물지 않는다', () => {
   const { g, e } = arena(), at = new Set(), list = FOES.perches(g.map);
-  run(g, 60, () => { g.p.hp = g.p.maxHp; if (e.mode === 'sit' && e.modeD === 0.55) { assert.ok(list.some((q) => Math.hypot(q.x - e.x, q.z - e.z) < 0.1 && Math.abs(q.y - e.y) < 0.1)); at.add(e.x + ',' + e.z); } });
+  run(g, 60, () => { g.p.hp = g.p.max; if (e.mode === 'sit' && e.modeD === 0.55) { assert.ok(list.some((q) => Math.hypot(q.x - e.x, q.z - e.z) < 0.1 && Math.abs(q.y - e.y) < 0.1)); at.add(e.x + ',' + e.z); } });
   assert.ok(at.size >= 3, '앉은 자리 ' + at.size);
 });
 
@@ -43,7 +43,7 @@ test('심장을 충분히 맞히면 땅에 떨어져 더 크게 다치고, 다�
 test('모든 공격은 1초 넘게 예고하고, 체력이 줄면 덮치기와 정전이 더해진다', () => {
   const { g, e } = arena(), seen = [new Set(), new Set(), new Set()], had = new Set(); let hurt = 0;
   for (const [ph, hp] of [[0, 1], [1, 0.6], [2, 0.25]]) run(g, 45, () => {
-    e.hp = e.max * hp; g.p.hp = g.p.maxHp; g.p.dead = 0;
+    e.hp = e.max * hp; g.p.hp = g.p.max; g.p.dead = 0;
     for (const h of g.hazards) if (h.kind && h.kind !== 'fire' && !h.live && !had.has(h)) { had.add(h); assert.ok(h.max >= 1.2, h.kind + ' 예고 ' + h.max); if (e.phase === ph) seen[ph].add(h.kind); }
     for (const v of g.ev) if (v.type === 'hurt') hurt++;
   });
@@ -55,7 +55,7 @@ test('예고를 보고 0.5초 뒤에 움직여도 모두 피할 수 있다', () 
     const { g, e } = arena(); let hit = [];
     for (let i = 0; i < 45 / DT; i++) {
       g.wave = 4; g.waveT = 1e9; e.hp = e.max * hp; g.p.yaw = 0; let v = null; for (const h of g.hazards) if (h.kind && !v && (h.kind === 'fire' || h.live || h.max - h.t > 0.5)) v = F.escape(g, h);
-      const l = v ? Math.hypot(v.x, v.z) || 1 : 1; F.step(g, DT, v ? { mx: v.x / l, mz: -v.z / l } : { mx: -g.p.x * 0.1, mz: (g.p.z + 14) * 0.1 }); for (const q of g.ev) if (q.type === 'hurt') hit.push(q.why); g.ev.length = 0; g.p.hp = g.p.maxHp;
+      const l = v ? Math.hypot(v.x, v.z) || 1 : 1; F.step(g, DT, v ? { mx: v.x / l, mz: -v.z / l } : { mx: -g.p.x * 0.1, mz: (g.p.z + 14) * 0.1 }); for (const q of g.ev) if (q.type === 'hurt') hit.push(q.why); g.ev.length = 0; g.p.hp = g.p.max;
     }
     assert.ok(hit.filter((w) => w === 'dark' || w === 'swoop' || w === 'net').length === 0, '맞은 까닭 ' + hit.join());
   }
@@ -63,14 +63,19 @@ test('예고를 보고 0.5초 뒤에 움직여도 모두 피할 수 있다', () 
 
 test('정전에는 켜진 등불 곁이 안전하고, 멀리 있으면 다친다', () => {
   for (const near of [true, false]) {
-    const { g, e } = arena(); let h = null; until(g, 200, () => { e.hp = e.max * 0.2; g.p.hp = g.p.maxHp; return (h = g.hazards.find((x) => x.kind === 'dark')); });
+    const { g, e } = arena(); let h = null; until(g, 200, () => { e.hp = e.max * 0.2; g.p.hp = g.p.max; return (h = g.hazards.find((x) => x.kind === 'dark')); });
     assert.ok(Math.hypot(h.x - g.p.x, h.z - g.p.z) < 24, '뛰어서 닿을 거리'); g.hazards = [h]; g.p.x = Math.max(-15, Math.min(15, h.x + 2)); g.p.z = h.z + (near ? 2 : 12); const before = g.stats.darkHits; let why = null; run(g, h.t + 0.05, () => { for (const v of g.ev) if (v.type === 'hurt') why = v.why; });
     assert.equal(g.stats.darkHits - before, near ? 0 : 1); assert.equal(why, near ? null : 'dark');
   }
 });
 
+test('쓰러지면 예고하던 공격은 사라지고 남은 불길만 꺼질 때까지 탄다', () => {
+  const { g, e } = arena(); until(g, 60, () => { g.p.hp = g.p.max; return g.hazards.some((h) => h.kind === 'net') || g.hazards.some((h) => h.kind === 'ember'); }); g.hazards.push({ kind: 'fire', id: e.id, x: 9, z: 9, r: 2, t: 3, max: 3, dmg: 5, tick: 1 });
+  F.hitEnemy(g, e, 1e9, false, false, null, 'gun'); assert.ok(e.hp <= 0); assert.deepEqual([...new Set(g.hazards.map((h) => h.kind))], ['fire']);
+});
+
 test('쓰러뜨리지 않고 버틸 수 없다: 코어를 계속 공격한다', () => {
-  const { g } = arena(); const hp = g.core.hp; run(g, 90, () => { g.p.hp = g.p.maxHp; }); assert.ok(g.core.hp < hp);
+  const { g } = arena(); const hp = g.core.hp; run(g, 90, () => { g.p.hp = g.p.max; }); assert.ok(g.core.hp < hp);
 });
 
 test('쓰러진 까닭을 온전한 한 문장으로 남긴다', () => {
@@ -79,6 +84,6 @@ test('쓰러진 까닭을 온전한 한 문장으로 남긴다', () => {
 });
 
 test('같은 seed 의 나방은 걸음마다 똑같다', () => {
-  const play = () => { const { g, e } = arena(); const log = []; run(g, 50, () => { g.p.hp = g.p.maxHp; log.push(e.x.toFixed(4), e.z.toFixed(4), g.hazards.length); }); return log.join(); };
+  const play = () => { const { g, e } = arena(); const log = []; run(g, 50, () => { g.p.hp = g.p.max; log.push(e.x.toFixed(4), e.z.toFixed(4), g.hazards.length); }); return log.join(); };
   assert.equal(play(), play());
 });

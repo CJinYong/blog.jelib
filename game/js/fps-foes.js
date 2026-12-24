@@ -23,7 +23,7 @@
      등불에서 등불로 옮겨 앉는다. 날개를 접고 있을 때는 탄이 거의 튕기고, 등불을 마시느라 날개를 펼 때만 가슴의 심장이 드러난다.
      그동안 심장을 충분히 맞히면 땅에 떨어져 더 크게 다친다
      mode: fly 옮겨 앉기, sit 숨 고르기, cast 공격 예고, dive 덮치기, drink 날개를 펴고 마시기, down 떨어짐 */
-  const MOTH = { h: 4.4, r: 2.1, hp: 0.62, shut: 0.2, air: 0.5, down: 1.5, drink: [4.6, 4.2, 3.8], fall: 3.6, brk: 0.07, stun: 2.6 };
+  const MOTH = { h: 4.4, r: 2.1, hp: 0.85, shut: 0.2, air: 0.5, down: 1.5, drink: [4.6, 4.2, 3.8], fall: 3.6, brk: 0.07, stun: 2.6 };
   const EMBER = { r: 3, t: 1.5, dmg: 24, burn: 3.4 }, NET = { r: 0.8, t: 1.5, dmg: 26 }, SWOOP = { r: 2.3, t: 1.25, dmg: 36, v: 34 }, DARK = { r: 5.5, t: 3.8, dmg: 42 };
   // 앉는 곳: 길 위의 석등과, 길 양쪽 가로등의 팔
   const spots = new Map();
@@ -36,7 +36,7 @@
   function make(R) {
     const { ev, rand, hurtPlayer, HALF, CORE_Z } = R;
     const face = (e, x, z) => { e.dir = Math.atan2(-(z - e.z), x - e.x); };
-    const say = (g, text) => ev(g, 'banner', { kind: 'boss', text });
+    const say = (g, text, hazard) => ev(g, 'banner', { kind: 'boss', text, hazard }); // hazard: 그 예고가 남아 있을 때만 보여 준다
 
     // 새로 나온 적의 처음 상태
     function born(g, e) {
@@ -56,7 +56,9 @@
     function struck(g, e, dmg, head) {
       if (e.variant === 'moth' && e.mode === 'drink' && head && (e.brk += dmg) >= e.max * MOTH.brk) { knock(g, e, MOTH.fall); g.stats.falls++; }
     }
-    function knock(g, e, sec) { e.mode = 'down'; e.modeT = e.modeD = sec; e.brk = 0; g.hazards = g.hazards.filter((h) => h.id !== e.id); ev(g, 'moth', { what: 'fall', x: e.x, y: e.y, z: e.z }); }
+    // 쓰러지면 그 적이 예고한 공격도 사라진다
+    function died(g, e) { g.hazards = g.hazards.filter((h) => h.id !== e.id || h.kind === 'fire'); }
+    function knock(g, e, sec) { e.mode = 'down'; e.modeT = e.modeD = sec; e.brk = 0; died(g, e); ev(g, 'moth', { what: 'fall', x: e.x, y: e.y, z: e.z }); }
 
     /* 다음에 앉을 곳: 내 앞 17m 쯤에서, 되도록 지금과 반대쪽 */
     function nextPerch(g, e) {
@@ -93,11 +95,12 @@
         for (const [x1, z1, x2, z2] of lines) put('net', NET, { x: x1, z: z1, x2, z2 });
         e.modeT = e.modeD = NET.t;
       } else if (what === 'swoop') {
-        const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz) || 1, x2 = clamp(x + dx / d * 9, -HALF + 2, HALF - 2), z2 = clamp(z + dz / d * 9, g.tower.z + 8, CORE_Z - 4);
+        const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz) || 1; let x2 = clamp(x + dx / d * 9, -HALF + 2, HALF - 2), z2 = clamp(z + dz / d * 9, g.tower.z + 8, CORE_Z - 4);
+        for (const r of g.map.rocks) { const q = Math.hypot(x2 - r.x, z2 - r.z), m = r.r + 2.6; if (q < m) { x2 = r.x + (q > 0.01 ? (x2 - r.x) / q : 1) * m; z2 = r.z + (q > 0.01 ? (z2 - r.z) / q : 0) * m; } } // 석등에 박히지 않게
         e.to = { x: x2, y: 0.3, z: z2 }; put('swoop', SWOOP, { x: e.x, z: e.z, x2, z2 }); e.modeT = e.modeD = SWOOP.t;
       } else {
         const s = safeLamp(g); put('dark', DARK, { x: s.x, z: s.z }); e.modeT = e.modeD = DARK.t;
-        say(g, '등불이 하나만 남습니다. 켜진 등불 곁으로 가세요');
+        say(g, '등불이 하나만 남습니다. 켜진 등불 곁으로 가세요', 'dark');
       }
       ev(g, 'moth', { what: 'cast', kind: what, x: e.x, y: e.y, z: e.z });
     }
@@ -176,7 +179,7 @@
     // 이번 걸음에 새로 생긴 위험(남은 불길)을 더한다
     function settle(g) { if (more.length) g.hazards.push(...more.splice(0)); }
 
-    return { born, guard, weak, struck, knock, step: (g, e, dt) => { if (e.variant !== 'moth') return false; moth(g, e, dt); return true; }, fires, strike, settle, escape };
+    return { born, guard, weak, struck, died, knock, step: (g, e, dt) => { if (e.variant !== 'moth') return false; moth(g, e, dt); return true; }, fires, strike, settle, escape };
   }
 
   const api = { NAMES, nameOf, WHY, BOSSES, bossOf, MOTH, perches, make };

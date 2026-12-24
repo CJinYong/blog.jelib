@@ -233,7 +233,7 @@
   }
   function release(v) { if (v.root.parent) v.root.parent.remove(v.root); if (!pools.has(v.type)) pools.set(v.type, []); pools.get(v.type).push(v); }
   // 첫 등장 때 끊기지 않도록 모양과 셰이더를 미리 준비한다
-  function warm(renderer, scene, camera) { const list = ['crawler', 'spitter', 'bomber', 'wisp', 'charger', 'ram', 'veil', 'boss', 'colossus'].map((t) => { for (let n = 0; n < 4; n++) shape(t, n); const v = enemy(t); scene.add(v.root); return v; }); renderer.compile(scene, camera); list.forEach(release); }
+  function warm(renderer, scene, camera) { const list = Object.keys(DEF).map((t) => { for (let n = 0; n < 4; n++) shape(t, n); const v = enemy(t); scene.add(v.root); return v; }); renderer.compile(scene, camera); list.forEach(release); }
 
-  root.NF_FPS_MODELS = { enemy, release, warm, types: Object.keys(DEF), DEF, shape };
+  root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);
