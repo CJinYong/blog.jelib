@@ -3,7 +3,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = node ? require('./data.js') : root.NF_DATA;
-  const STORY = node ? require('./lane-story.js') : root.NF_LANE_STORY;
+  const STORY = node ? require('./lane-story.js') : root.NF_LANE_STORY, QUEST = node ? require('./lane-quest.js') : root.NF_LANE_QUEST;
   const S = node ? require('./sim.js') : root.NF_SIM, { ko } = node ? require('./lane-lang.js') : root.NF_LANG;
   const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -39,7 +39,7 @@
     p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
-    p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
+    p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : ''; p.quest = QUEST.clean(o.quest);
     return p;
   }
 
@@ -173,8 +173,8 @@
   function settleHorde(p, r, lines, pay, before, had) {
     const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = !r.dare && r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
     pay(ko`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay(ko('새 기록'), (r.wave - old) * 6); }
-    const fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
-    return { joined: null, mastery: train(p, r, r.wave * 8), lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
+    const quests = QUEST.advance(p, r, r.today, pay), fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
+    return { quests, joined: null, mastery: train(p, r, r.wave * 8), lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
   }
   function grant(p, pay) { const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; }); for (const a of fresh) { p.done[a.id] = 1; pay(ko`도전 과제 「${a.name}」`, a.pay); } return fresh; }
   function settle(p, r) {
@@ -198,10 +198,10 @@
       }
       if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay(ko('오늘의 작전 첫 승리'), 120); }
     } else st.streak = 0;
-    const fresh = grant(p, pay);
+    const quests = QUEST.advance(p, r, r.today, pay), fresh = grant(p, pay);
     const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류
     const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
-    return { joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
+    return { quests, joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
   /* 기록 옮기기: 저장값을 짧은 글로 바꾸고 되살린다. 끝의 검사 값이 맞지 않으면(잘리거나 바뀌면) 받지 않는다 */

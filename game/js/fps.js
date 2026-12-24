@@ -1,7 +1,7 @@
 /* 최전선(1인칭) — 3D 화면, 조작, HUD */
 (function () {
   'use strict';
-  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, META = window.NF_META, LANG = window.NF_FPS_LANG, { ko } = LANG;
+  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, META = window.NF_META, SND = window.NF_FPS_SOUND, LANG = window.NF_FPS_LANG, { ko } = LANG;
   // 첫 화면의 배경 전투는 소리를 내지 않는다. 전투음은 일어난 곳(src)의 방향과 거리에 맞춰 들려준다
   let src = null;
   const A = Object.assign({}, window.NF_AUDIO, { play(name) { if (!demo || name === 'click' || name === 'unlock') window.NF_AUDIO.play(name, src && U.FAR[name] ? U.hear(g.p, src.x, src.z, U.FAR[name]) : undefined); } });
@@ -163,7 +163,7 @@
         texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? ko`막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') A.play('kill'); // 쓰러지는 장면은 종류마다 다르게 fps-battle.js 가 맡는다
-      else if (e.type === 'boom') { if (e.big) battle.towerFell(e); else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
+      else if (e.type === 'boom') { if (e.big) { battle.towerFell(e); SND.cue('push'); } else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
       else if (e.type === 'bolt') { battle.bolt(e); if (e.turret) A.play('shot'); }
       else if (e.type === 'enemyShot') { fx.one('flash', e.x, e.y, e.z, '#ff4ab0', { size: 0.8, life: 0.14 }); fx.burst(e.x, e.y, e.z, '#ff4ab0', 8, 3, 0.3, 4); }
       else if (e.type === 'mark') { fx.wave(e.x, 0.15, e.z, e.r, '#ffb02a', 1.1); fx.wave(e.x, 0.2, e.z, e.r * 0.6, '#ffffff', 1.1); A.play('banner'); }
@@ -203,6 +203,15 @@
     was.wells = g.wells.slice();
   }
 
+  /* 음악에 지금 상황을 알린다. 곡과 세기는 fps-sound.js 가 고르고, 웨이브의 시작과 끝에는 짧은 가락을 얹는다 */
+  const heard = { game: null, wave: 0, fight: false };
+  function score() {
+    SND.follow(SND.direct(g, { demo, open: ui.open, paused })); if (demo || g.over) return;
+    if (heard.game !== g) { SND.silence(); Object.assign(heard, { game: g, wave: g.wave, fight: false }); }
+    if (g.wave > heard.wave) SND.cue('wave'); heard.wave = g.wave;
+    const fight = g.queue.length + g.enemies.length > 0; if (heard.fight && !fight) SND.cue('clear'); heard.fight = fight;
+  }
+
   /* ---------------- 동기화 & 렌더 ---------------- */
   function sync(dt) {
     battle.sync(dt);
@@ -215,8 +224,6 @@
       if (stride > 2.1) { stride = 0; A.play('step'); }
     }
     inAir = gp.y > 0.3 || (inAir && gp.y > 0.01);
-    A.setIntensity(g.enemies.some((e) => e.type === 'boss') ? 1 : Math.min(0.9, g.enemies.length / 18));
-
   }
 
   const from = { x: 0, y: 0, z: 0 }; // 한 걸음 전의 내 자리
@@ -630,7 +637,7 @@
     const newBest = !g.daily && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
     ui.result({ g, rating: r, pay, fresh, newBest });
-    A.play(r.win || r.endless ? 'win' : 'lose');
+    if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
   let shown = null; // 결과를 이미 보여 준 판
@@ -664,7 +671,7 @@
     sync(running || demo ? dt : 0); paint();
     draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     measure(t0); tune(raw, running); rumble(); prepare(running);
-    if (demo) { A.setIntensity(0); return; }
+    score(); if (demo) return;
     showChoice();
     HUD.update(g, running ? dt : 0);
     if (g.over && shown !== g) finish();

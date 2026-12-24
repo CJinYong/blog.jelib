@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, DIFFICULTY, KINDS, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -80,7 +80,7 @@
       range: def.range, atk: def.atk, spd: def.spd, armor: def.armor, r: def.r, splash: def.splash,
       vsBuilding: def.vsBuilding, vsHeavy: def.vsHeavy, bounty: Math.round(def.cost * 0.22 / (def.count || 1)) + 4, ward: def.ward, wardR: def.wardR, brood: def.brood, broodT: def.brood, chain: def.chain,
     }, extra));
-    outfit(e, s.boost); for (const id of s.cards) outfit(e, cardOf(id).mods);
+    outfit(e, s.boost); for (const id of s.cards) outfit(e, cardOf(id).mods); for (const q of stepsOf(s)) outfit(e, q.mods);
     if (g.map.lake) e.path = s.path || (s.pathN++ % 2 ? 1 : -1); // 갈림길에서 갈 쪽 (-1 북쪽, 1 남쪽)
     return e;
   }
@@ -96,6 +96,7 @@
     if (m.spd) e.spd *= 1 + m.spd;
     if (m.shield) { e.maxSh *= 1 + m.shield; e.sh *= 1 + m.shield; }
     if (unit && e.range > 60) { times(e, 'range', m.range || 0); times(e, 'dmg', m.shot || 0); }
+    if (unit) times(e, 'dmg', m.unitDmg || 0); if (e.kind === 'hero') { times(e, 'dmg', m.heroDmg || 0); e.maxHp *= 1 + (m.heroHp || 0); e.hp *= 1 + (m.heroHp || 0); }
     if (m.type && e.type === m.type) { times(e, 'dmg', m.typeDmg); times(e, 'splash', m.typeSplash); }
   }
   function outfitTower(e, m) {
@@ -125,19 +126,24 @@
   }
   function takeCard(g, s, i) {
     const id = s.offer && s.offer.cards[i]; if (!id) return false;
-    const c = cardOf(id), m = c.mods; s.offer = null; s.cards.push(id);
+    const c = cardOf(id), kind = KINDS[c.kind]; s.offer = null; s.cards.push(id); endow(g, s, c.mods);
+    const step = kind.steps.find((q) => q.n === kinOf(s)[c.kind]); if (step) endow(g, s, step.mods); // 같은 계열을 모은 보람
+    g.fx.push({ type: 'card', x: s.hero.x, y: s.hero.y, t: 1.2, team: s.team, id, kin: step ? c.kind : '' });
+    return true;
+  }
+  const kinOf = (s) => { const n = {}; for (const id of s.cards) { const k = cardOf(id).kind; n[k] = (n[k] || 0) + 1; } return n; };
+  const stepsOf = (s) => { const n = kinOf(s), out = []; for (const k in n) for (const q of KINDS[k].steps) if (n[k] >= q.n) out.push(q); return out; };
+  function endow(g, s, m) { // 효과를 나라 살림과 지금 서 있는 모두에게 더한다
     for (const k in m) if (typeof m[k] === 'number') s.mods[k] = (s.mods[k] || 0) + m[k]; else if (k === 'extra') s.mods.extra = m[k];
     s.gold += m.gold || 0;
     for (const e of g.ents) if (e.team === s.team) { if (e.kind === 'unit' || e.kind === 'hero') outfit(e, m); else if (e.kind === 'turret') { outfitTower(e, m); if (m.towerLv && e.lv < 3) towerUp(e); } }
     for (let n = 0; n < (m.titan || 0); n++) { const c = spawnColossus(g, s.team); c.y += n ? 45 : -45; }
-    g.fx.push({ type: 'card', x: s.hero.x, y: s.hero.y, t: 1.2, team: s.team, id });
-    return true;
   }
   function pickCard(g, s) { // 인공지능의 선택: 상황에 맞는 카드에 점수를 더 준다
     const foe = g.sides[1 - s.team], behind = foe.stats.towers - s.stats.towers, turrets = g.slots.filter((q) => q.team === s.team && q.ent).length;
     const like = { comeback: behind * 0.6 - 0.2, phoenix: s.stats.deaths * 0.15 - 0.1, siege: s.stats.towers * 0.2 + 0.2, kit: turrets * 0.08, longgun: turrets * 0.1, fortress: turrets * 0.12 + behind * 0.2, golden: 0.2, titan: 0.3, legion: 0.3, vein: g.t < 60 ? 0.3 : 0, interest: -0.3, hunter: s.diff.skill - 0.7, warden: s.hero.level >= 6 ? 0.1 : -0.2 };
-    let best = 0, top = -9;
-    s.offer.cards.forEach((id, i) => { const v = (like[id] || 0) * s.diff.skill + (cardOf(id).faction ? 0.2 : 0) + rand(g) * 0.8; if (v > top) { top = v; best = i; } });
+    let best = 0, top = -9; const kin = kinOf(s);
+    s.offer.cards.forEach((id, i) => { const v = (like[id] || 0) * s.diff.skill + (cardOf(id).faction ? 0.2 : 0) + Math.min(2, kin[cardOf(id).kind] || 0) * 0.35 * s.diff.skill + rand(g) * 0.8; if (v > top) { top = v; best = i; } });
     takeCard(g, s, best);
   }
   function burst(g, src, x, y, r, dmg, slow) {
@@ -213,6 +219,7 @@
     if (isBuilding(tgt) && src && (hero || src.kind === 'unit') && powerOf(g, src.team) === 'magma') amount *= 1.25;
     if (m.comeback && g.sides[1 - src.team].stats.towers > g.sides[src.team].stats.towers) amount *= 1 + m.comeback;
     if (m.overcharge && src.sh > 0) amount *= 1 + m.overcharge;
+    if (tgt.team < 2 && !isBuilding(tgt)) { const k = g.sides[tgt.team].mods.guard; if (k) amount *= 1 - k; }
     if (tgt.tough) amount *= 1 - tgt.tough;
     if (tgt.kind === 'unit' && !tgt.ward && g.wards.length) { const w = g.wards.find((o) => o.team === tgt.team && living(o) && dist(o, tgt) < o.wardR); if (w) amount *= 1 - w.ward; }
     if (tgt.guardT > 0 && src && src.kind !== 'reflect') {
@@ -471,8 +478,8 @@
     if (c.type === 'unit') {
       const def = c.i === 3 ? s.f.finisher : s.f.units[c.i];
       if (c.i === 3 && !finisherReady(g, s)) return false;
-      if (!def || s.gold < def.cost || (s.unitCd[def.id] || 0) > 0) return false;
-      s.gold -= def.cost; s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1;
+      if (!def || s.gold < unitCost(s, def) || (s.unitCd[def.id] || 0) > 0) return false;
+      s.gold -= unitCost(s, def); s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1;
       for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
       if (c.i === 3) { const e = finisherOf(g, s); g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team, id: e.id, name: def.name }); }
       return true;
@@ -513,6 +520,7 @@
   const ecoCost = (s) => 200 + s.eco * 150;
   const weaponCost = (s) => 250 + s.atkUp * 200;
   const upgradeCost = (e) => Math.round(e.cost * (e.lv === 1 ? 0.8 : 1.2));
+  const unitCost = (s, def) => Math.round(def.cost * (1 - (s.mods.cheap || 0)));
   const towerCost = (s, def) => Math.round(def.cost * (1 - (s.mods.towerCost || 0)));
   const unitCd = (s, def) => def.cd * (1 - (s.mods.prod || 0));
   const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
@@ -694,7 +702,7 @@
       else if (!st.save || invaders.length > 3 || s.gold >= st.save + g.t * 0.25) s.push = true; else if (s.gold < 110) s.push = false;
       if (st.save && s.gold > 150 && (g.stormT > 4 || g.stormWait < 3)) s.push = true; // 눈보라가 치면 탑이 짧아지니 모아 둔 병력을 푼다
       const fin = s.f.finisher; // 결전 병기는 밀리지 않을 때 광석을 모아 뽑는다
-      if (finisherReady(g, s) && !(s.unitCd[fin.id] > 0) && invaders.length <= 5) { if (command(g, team, { type: 'unit', i: 3 })) s.want = null; else if (s.gold > fin.cost * 0.35) s.push = false; }
+      if (finisherReady(g, s) && !(s.unitCd[fin.id] > 0) && invaders.length <= 5) { if (command(g, team, { type: 'unit', i: 3 })) s.want = null; else if (s.gold > unitCost(s, fin) * 0.35) s.push = false; }
       if (s.push) {
         if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
         if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
@@ -911,6 +919,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
