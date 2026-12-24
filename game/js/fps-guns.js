@@ -265,7 +265,7 @@
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     const api = {
       hole, // 본 장면에 넣어 두고, 그리기 직전에 cover(총 카메라) 를 부른다
-      cover(cam) { hole.visible = !!cur; if (!cur) return; cam.updateMatrixWorld(); cur.root.updateMatrixWorld(true); hole.geometry = cur.mesh.geometry; hole.skeleton = cur.mesh.skeleton; hole.matrix.copy(cur.mesh.matrixWorld); gp.value.copy(cam.projectionMatrix); gv.value.copy(cam.matrixWorldInverse); },
+      cover(cam) { hole.visible = !!cur && cur.root.visible; if (!hole.visible) return; /* 총을 그리지 않는 첫 화면이나 쓰러진 동안에는 자리도 비우지 않는다 */ cam.updateMatrixWorld(); cur.root.updateMatrixWorld(true); hole.geometry = cur.mesh.geometry; hole.skeleton = cur.mesh.skeleton; hole.matrix.copy(cur.mesh.matrixWorld); gp.value.copy(cam.projectionMatrix); gv.value.copy(cam.matrixWorldInverse); },
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
       sample() { const m = new T.SkinnedMesh(K.stub(), mat); m.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); return m; }, // 셰이더를 미리 준비할 때 쓰는 본보기
       // 아직 없는 총 모양을 조금씩 만든다. 할 일이 없으면 false
