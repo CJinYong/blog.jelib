@@ -256,7 +256,7 @@
 
     /* ---- 글 ---- */
     const word = (id, v) => { const e = $(id); e.textContent = v || ''; e.hidden = !v; };
-    const hint = () => { $('cineSkip').textContent = K.usePad ? ko('아무 단추나 누르면 건너뜁니다') : ctx.touch ? ko('화면을 누르면 건너뜁니다') : ko('아무 키나 누르면 건너뜁니다'); };
+    const hint = () => { $('cineSkip').textContent = K.usePad ? ko('아무 버튼이나 누르면 건너뜁니다') : ctx.touch ? ko('화면을 누르면 건너뜁니다') : ko('아무 키나 누르면 건너뜁니다'); };
     function card(where, name, goal) { word('cineWhere', where); word('cineName', name); word('cineGoal', goal); hint(); }
 
     /* 작전 시작. text: { where, name, goal }, had: 전에 받은 별. 얼마나 길게 보여 줬는지(full·short·calm·none)를 돌려준다 */
