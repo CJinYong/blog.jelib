@@ -163,7 +163,7 @@
         texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? ko`막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') A.play('kill'); // 쓰러지는 장면은 종류마다 다르게 fps-battle.js 가 맡는다
-      else if (e.type === 'boom') { if (e.big) { battle.towerFell(e); if (e.r > 8) SND.cue('push'); } else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
+      else if (e.type === 'boom') { if (e.big && e.r > 8) { battle.towerFell(e); SND.cue('push'); } else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
       else if (e.type === 'bolt') { battle.bolt(e); if (e.turret) A.play('shot'); }
       else if (e.type === 'enemyShot') { fx.one('flash', e.x, e.y, e.z, '#ff4ab0', { size: 0.8, life: 0.14 }); fx.burst(e.x, e.y, e.z, '#ff4ab0', 8, 3, 0.3, 4); }
       else if (e.type === 'mark') { fx.wave(e.x, 0.15, e.z, e.r, '#ffb02a', 1.1); fx.wave(e.x, 0.2, e.z, e.r * 0.6, '#ffffff', 1.1); A.play('banner'); }
