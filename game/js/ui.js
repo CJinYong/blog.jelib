@@ -259,6 +259,13 @@
 
   /* ---- 게임패드 ---- */
   const screens = () => [settingsPanel.isOpen() && settingsPanel.box, !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  // 창이 열려 있으면 Tab 이 그 창 안에서만 돈다
+  const MODAL = ['shot', 'versus', 'result', 'pause', 'draft'];
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Tab') return; const box = screens(); if (!box || !MODAL.includes(box.id)) return; // 설정 창은 스스로 한다
+    const l = [...box.querySelectorAll('button,a[href],input,select,summary,[tabindex]')].filter((q) => !q.disabled && q.tabIndex >= 0 && q.getClientRects().length); if (!l.length) return;
+    const i = l.indexOf(document.activeElement), n = i + (e.shiftKey ? -1 : 1); if (i < 0 || n < 0 || n >= l.length) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); }
+  }, true);
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
     extra: (box) => { if (box === $('draft') && !$('rerollBtn').disabled) reroll(); },
@@ -268,7 +275,7 @@
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
   pad.menu = window.NF_PAD.menu;
-  const tag = (id) => (pad.on && pad.label(id)) || keyOf(id);
+  const tag = (id) => (pad.on && pad.label(id)) || (touchUi ? '' : keyOf(id)); // 손으로 누르는 화면에는 키 이름이 필요 없다
 
   /* ---- 전술 카드 ---- */
   const cardOf = (id) => CARDS.find((c) => c.id === id), art = (c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${c.icon}"/></svg>`;

@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, TAU = Math.PI * 2, H = Math.PI / 2;
-  const { box, slab, turn, tube, gem, blob, build } = K;
+  const { box, rib, slab, turn, tube, gem, blob, build } = K;
   const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const GATES = [-21, -51, -85, -117];
   const UP = [-H, 0, 0]; // turn 으로 만든 통을 세운다 (단면은 위에서 아래로 적는다)
@@ -14,11 +14,12 @@
   /* ---------------- 공용 조각 ---------------- */
   /* 길이 방향으로 토막 내어 합친다: 토막마다 그리기 한 번이고, 지나온 토막은 그리지 않는다. 먼 토막은 화면에서 한 점 안쪽으로만 달라지는 간단한 모양으로 바뀐다(NF_WORLD 가 고른다).
      길 위를 돌아다니는 눈에는 절대 보이지 않는 뒷면과 밑면은 뺀다 */
-  const EYE = K.facing([-16, 0.3, -142, 16, 3.9, 10.5]);
+  const EYE = K.EYE;
   function layer(kit, mat, size, shadow) {
-    const list = []; return {
+    // 그림자는 해를 등진 면만 그리므로 해를 보는 면은 뺀다
+    const [X, Y, Z] = kit.sun, dark = (ax, ay, az, bx, by, bz, cx, cy, cz) => { const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az; return (uy * vz - uz * vy) * X + (uz * vx - ux * vz) * Y + (ux * vy - uy * vx) * Z <= 1e-7; }, list = []; return {
       add(z, item) { const k = Math.floor((18 - z) / size); (list[k] = list[k] || []).push(item); },
-      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, make: (e, shade) => { const g = build(items, e); return shade ? g : K.trim(g, EYE); } })); },
+      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, make: (e, shade) => { const g = build(items, e); return K.trim(g, shade ? dark : EYE); } })); },
     };
   }
   function bag(kit, shadow, opt, size) {
@@ -44,7 +45,7 @@
   }
   // 많이 흩뿌린 것을 자리마다 놓아 합친다. shapes 는 세밀한 것부터이고, 다음 모양으로 바꿨을 때 크기의 loss 배만큼 벌어진다
   function strew(kit, shapes, mat, n, shadow, place, size) {
-    const L = layer(kit, mat, size || 36, shadow), d = new T.Object3D(), c = new T.Color(), loss = 0.18;
+    const L = layer(kit, mat, size || 36, shadow), d = new T.Object3D(), c = new T.Color(), loss = 0.13;
     for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); L.add(d.position.z, [d.matrix.clone(), [c.r, c.g, c.b], Math.max(d.scale.x, d.scale.y, d.scale.z)]); }
     L.done((items, e) => {
       const pick = items.map((q) => { let k = 0; while (k + 1 < shapes.length && q[2] * loss * (k + 1) < e) k++; return shapes[k]; }), count = pick.reduce((s, g) => s + g.attributes.position.count, 0), out = [0, 1, 2].map(() => new Float32Array(count * 3)), v = new T.Vector3(), nm = new T.Matrix3(); let o = 0;
@@ -111,7 +112,9 @@
     });
     // 떠다니는 소행성: 무리째 아주 천천히 돈다
     const sizes = Array.from({ length: 34 }, () => 2 + r() * r() * 11), belts = [[1, sizes.filter((k) => k > 4.5)], [0, sizes.filter((k) => k <= 4.5)]].filter((q) => q[1].length).map(([detail, list]) => scatter(kit, rockGeo(11, detail, 0.62), rock, list.length, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = list[i]; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); }));
-    kit.moving.push((t) => { for (const m of belts) { m.position.y = Math.sin(t * 0.12) * 1.6; m.rotation.y = Math.sin(t * 0.02) * 0.06; } });
+    // 저화질은 큰 것도 간단한 모양으로 그린다
+    const big = belts[0], plain = new T.InstancedMesh(rockGeo(11, 0, 0.62), rock, big.count); plain.instanceMatrix = big.instanceMatrix; plain.instanceColor = big.instanceColor; plain.frustumCulled = false; kit.group.add(plain); belts.push(plain);
+    kit.moving.push((t) => { big.visible = K.high; plain.visible = !K.high; for (const m of belts) { m.position.y = Math.sin(t * 0.12) * 1.6; m.rotation.y = Math.sin(t * 0.02) * 0.06; } });
     // 결정 무리
     const c1 = bag(kit, false, { rim: '#5a78ff', scale: 0.8, bump: 0.02 }, 36);
     for (let i = 0; i < 26; i++) {
@@ -240,12 +243,12 @@
       S(box(4.6, h, 8.2, 0.1), { c: M.wall[Math.floor(r() * 4)], m: 0, r: 0.8, w: 0.1, shade: 0.4 }, [x, h / 2, z]);
       // 앞면: 나무 기둥, 창살이 있는 창, 미닫이문, 차양
       for (const q of [-4, -1.3, 1.3, 4]) S(box(0.22, h, 0.24, 0), M.wood, [f - s * 0.06, h / 2, z + q]);
-      for (const q of [-2.65, 2.65]) { S(box(0.06, 1.7, 2.3, 0), M.win, [f - s * 0.03, 1.65, z + q]); for (const u of [-0.75, 0, 0.75]) S(box(0.09, 1.7, 0.06, 0), M.wood, [f - s * 0.06, 1.65, z + q + u]); S(box(0.09, 0.07, 2.3, 0), M.wood, [f - s * 0.06, 1.95, z + q]); S(box(0.2, 0.14, 2.5, 0), M.wood, [f - s * 0.09, 0.74, z + q]); }
+      for (const q of [-2.65, 2.65]) { S(box(0.06, 1.7, 2.3, 0), M.win, [f - s * 0.03, 1.65, z + q]); for (const u of [-0.75, 0, 0.75]) S(box(0.09, 1.7, 0.06, 0), M.wood, [f - s * 0.06, 1.65, z + q + u], 0, 0, 0.16); S(box(0.09, 0.07, 2.3, 0), M.wood, [f - s * 0.06, 1.95, z + q], 0, 0, 0.16); S(box(0.2, 0.14, 2.5, 0), M.wood, [f - s * 0.09, 0.74, z + q]); }
       S(box(0.05, 2.2, 2.2, 0), { c: '#ff9a48', g: 0.5, w: 0 }, [f - s * 0.02, 1.12, z]); S(box(0.09, 2.2, 0.1, 0), M.wood, [f - s * 0.06, 1.12, z]);
       if (r() < 0.55) S(slab([[0, 0], [0, 0.1], [1.35, -0.42], [1.35, -0.5]], 2.8, 0.02), { c: ['#7a2430', '#24506a', '#5a4a24'][Math.floor(r() * 3)], m: 0, r: 0.85, w: 0 }, [f, h - 0.85, z + (r() < 0.5 ? 2.65 : -2.65)], [0, -s * H, 0]);
       S(box(0.1, 0.1, 7.6, 0), neon, [f - s * 0.16, h - 0.34, z]); S(box(0.1, 0.05, 7.6, 0), neon, [f - s * 0.16, h - 0.56, z]);
       // 끝이 들린 기와지붕
-      S(slab(roofLine, 8.9, 0.05, 0.6), M.roof, [x, h, z], [0, H, 0]); for (let q = -4.1; q <= 4.2; q += 1.02) S(tube([[-s * 3.6, 0.2, 0], [-s * 2.5, 0.55, 0], [-s * 1.2, 1.05, 0], [0, 1.66, 0]], [0.1, 0.09, 0.09, 0], 3, 3), M.tile, [x, h + 0.02, z + q]);
+      S(slab(roofLine, 8.9, 0.05, 0.6), M.roof, [x, h, z], [0, H, 0]); for (let q = -4.1; q <= 4.2; q += 1.02) S(rib([[-s * 3.61, 0.17, 0], [-s * 2.5, 0.5, 0], [-s * 1.2, 1.0, 0], [0, 1.6, 0]], 0.1, 0.12), M.tile, [x, h + 0.02, z + q], 0, 0, 0.16);
       S(tube([[0, 0.55, -4.7], [0, 0.12, -3.4], [0, 0, 0], [0, 0.12, 3.4], [0, 0.55, 4.7]], [0.1, 0.2, 0.2, 0.2, 0.1], 4, 6), M.ridge, [x, h + 1.7, z]);
       for (let q = -3; q <= 3; q += 2) { const c = q % 4 ? '#ff2c30' : '#2a6cff'; S(turn([[0.1, 0.29], [0.235, 0.05], [0.1, -0.29]], 6), { c, g: 1.25, w: 0 }, [f - s * 1.05, h - 0.4 - (Math.abs(q) < 2 ? 0.1 : 0), z + q], UP); }
       sign(k, i + (s > 0 ? 3 : 0), [f - s * 1.25, h + 1.25, z + 3.9], 1.35, -s * 0.5);
@@ -261,7 +264,7 @@
       const glow = { c: NEON[[1, 4, 0, 2][q]], g: 2, w: 0 };
       for (const s of [-1, 1]) { A(turn([[0, 13.2], [0.34, 13.1, 1], [0.46, 12.7], [0.52, 0]], 12), M.red, [s * 16.3, 0, z], UP); A(turn([[0.72, 0.95, 1], [0.9, 0.7], [1.0, 0]], 8), M.stone, [s * 16.3, 0, z], UP); A(turn([[0.56, 2.2], [0.56, 2.05]], 12), glow, [s * 16.3, 0, z], UP); A(turn([[0.54, 9.0], [0.54, 8.85]], 12), glow, [s * 16.3, 0, z], UP); }
       for (const [y, t] of [[11.9, 0.52], [10.3, 0.44]]) { A(box(35.4, t, t * 0.9, 0.08), M.red, [0, y, z]); A(box(32, 0.07, 0.07, 0), glow, [0, y - t * 0.62, z + 0.2]); }
-      for (let i = -15; i <= 15; i++) { A(box(0.13, 3.1, 0.13, 0), M.red, [i * 1.04, 11.75, z]); A(gem(0.15, 0.5, 0.1, 4), M.steel, [i * 1.04, 13.35, z]); }
+      for (let i = -15; i <= 15; i++) { A(box(0.13, 3.1, 0.13, 0), M.red, [i * 1.04, 11.75, z]); A(gem(0.15, 0.5, 0.1, 4), M.steel, [i * 1.04, 13.35, z], 0, 0, 0.16); }
       A(K.ring(1.3, 0.14, 26, 6), glow, [0, 11.2, z + 0.42]); A(turn([[0, 0.12], [1.16, 0.1, 1], [1.18, -0.1]], 22), M.dark, [0, 11.2, z + 0.36]); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + H, c = Math.cos(a), n = Math.sin(a); A(blob(0.42, 0.42, 0.1, 9, 5), { c: ['#ff2c3c', '#2a7cff', '#ffc02a'][i], g: 1.5, w: 0 }, [c * 0.5, 11.2 + n * 0.5, z + 0.5]); }
     });
     for (const { x, z, r: k } of g.map.rocks) {
