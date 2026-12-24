@@ -15,7 +15,7 @@
   function createGame(opt) {
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], over: null,
-      waveT: 5, waveN: 0, bossT: 110, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
+      waveT: 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
       map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0,
     };
     const map = g.map; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
@@ -27,6 +27,8 @@
         cards: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
         stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0 },
       });
+      const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
+      s.gold += b.gold || 0; s.rerolls += b.rerolls || 0; for (const k of ['income', 'cdr']) if (b[k]) s.mods[k] = b[k];
       const x = BASE_X[team], d = dirOf(team);
       addBuilding(g, team, 'core', { x, y: LANE_Y, hp: 4200, dmg: 60, range: 230, atk: 0.8, r: 56, tier: 3 });
       addBuilding(g, team, 'tower', { x: x + d * map.towers[0], y: LANE_Y, hp: 2500, dmg: 85, range: 235, atk: 1.0, r: 30, tier: 2 });
@@ -59,7 +61,7 @@
   function addBuilding(g, team, kind, o) {
     const fort = g.sides[team].key === 'iron' ? 1.08 : 1;
     const crystal = g.sides[team].key === 'crystal';
-    const hp = Math.round((crystal && kind !== 'turret' ? o.hp * 0.8 : o.hp) * fort);
+    const hp = Math.round((crystal && kind !== 'turret' ? o.hp * 0.8 : o.hp) * fort * (1 + (g.sides[team].boost.towerHp || 0)) * (kind !== 'turret' && g.rules.fort || 1));
     const sh = o.sh != null ? o.sh : (crystal ? Math.round(o.hp * 0.28) : 0);
     const e = add(g, Object.assign({}, o, { team, kind, hp, sh, armor: 'building', spd: 0 }));
     if (kind !== 'turret') g.forts.push(e);
@@ -73,7 +75,7 @@
       range: def.range, atk: def.atk, spd: def.spd, armor: def.armor, r: def.r, splash: def.splash,
       vsBuilding: def.vsBuilding, vsHeavy: def.vsHeavy, bounty: Math.round(def.cost * 0.22 / (def.count || 1)) + 4,
     }, extra));
-    for (const id of s.cards) outfit(e, cardOf(id).mods);
+    outfit(e, s.boost); for (const id of s.cards) outfit(e, cardOf(id).mods);
     if (g.map.lake) e.path = s.path || (s.pathN++ % 2 ? 1 : -1); // 갈림길에서 갈 쪽 (-1 북쪽, 1 남쪽)
     return e;
   }
@@ -136,9 +138,9 @@
   const spawnColossus = (g, team) => spawnUnit(g, team, { id: 'colossus', hp: 1000 + g.t * 3.4, dmg: 50 + g.t * 0.09, range: 40, atk: 1.3, spd: 55, armor: 'heavy', r: 26, vsBuilding: 1.9, splash: 60, cost: 500 }, BASE_X[team] + dirOf(team) * 90, LANE_Y);
 
   function spawnHero(g, team) {
-    const h = g.sides[team].f.hero;
+    const h = g.sides[team].f.hero, b = g.sides[team].boost, k = g.rules.hero || 1;
     const e = add(g, {
-      team, kind: 'hero', x: BASE_X[team] + dirOf(team) * 90, y: LANE_Y, hp: h.hp, sh: h.sh || 0, dmg: h.dmg,
+      team, kind: 'hero', x: BASE_X[team] + dirOf(team) * 90, y: LANE_Y, hp: h.hp * k * (1 + (b.heroHp || 0)), sh: h.sh || 0, dmg: h.dmg * k * (1 + (b.heroDmg || 0)),
       range: h.range, atk: h.atk, spd: h.spd, armor: 'heavy', r: 17, level: 1, xp: 0, skillCd: [0, 0, 0, 0],
       order: null, recallT: 0, hasteT: 0, aggroT: 0, dead: 0,
     });
@@ -193,6 +195,7 @@
     if (isBuilding(tgt) && g.t > 480) amount *= 1 + (g.t - 480) / 240;
     if (tgt.kind === 'tower' || tgt.kind === 'core') amount *= Math.min(1, 0.55 + 0.45 * g.t / ARMOR_T);
     if (tgt.recallT > 0) tgt.recallT = 0;
+    if (g.rules.frail && !isBuilding(tgt) && tgt.kind !== 'boss') amount *= g.rules.frail;
     const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
     if (m.siege && isBuilding(tgt) && (hero || src.kind === 'unit')) amount *= 1 + m.siege;
     if (m.boss && tgt.kind === 'boss') amount *= 1 + m.boss;
@@ -245,7 +248,7 @@
       e.order = null; e.recallT = 0;
       if (side) { side.gold += 150 + e.level * 20; side.stats.kills++; gainXp(g, team, e.x, e.y, 90 + e.level * 20); }
     } else if (e.kind === 'boss') {
-      g.bossT = 120;
+      g.bossT = g.rules.bossEvery || 120;
       if (side) {
         side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0));
         spawnColossus(g, team);
@@ -285,7 +288,7 @@
   function step1(g, e, x, y, dt) {
     const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
     if (d < 2) return true;
-    const sp = e.spd * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.12 : 1);
+    const sp = e.spd * (g.rules.speed || 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.12 : 1);
     const step = Math.min(d, sp * dt);
     e.x += (dx / d) * step; e.y += (dy / d) * step;
     if (Math.abs(dx) > 1) e.face = dx > 0 ? 1 : -1;
@@ -433,7 +436,7 @@
   const towerCost = (s, def) => Math.round(def.cost * (1 - (s.mods.towerCost || 0)));
   const unitCd = (s, def) => def.cd * (1 - (s.mods.prod || 0));
   const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
-  const incomeRate = (g, s) => (8 + s.eco * 3 + Math.min(8, g.t / 90) + (s.mods.income || 0) + g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
+  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
 
   function castSkill(g, team, i, x, y) {
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
@@ -491,10 +494,10 @@
   }
   // 용암 분출: 한쪽 길에 세 군데, 2.4초 전에 예고한다
   function erupt(g) {
-    g.ventT += 34; g.ventN++;
-    const L = g.map.lake, side = rand(g) < 0.5 ? -1 : 1, mid = L.x + (rand(g) - 0.5) * L.rx * 0.9;
-    for (let i = -1; i <= 1; i++) g.pending.push({ t: 2.4 + Math.abs(i) * 0.25, t0: 2.4 + Math.abs(i) * 0.25, team: 2, x: mid + i * 118, y: L.y + side * (g.map.pathY + (rand(g) - 0.5) * 30), radius: 54, dmg: 130 + g.t * 0.35, stun: 0 });
-    g.fx.push({ type: 'vent', x: mid, y: L.y + side * g.map.pathY, t: 2.4, team: 2, first: g.ventN === 1, side });
+    g.ventT += g.rules.ventEvery || 34; g.ventN++;
+    const L = g.map.lake || { x: W / 2, y: LANE_Y, rx: 900 }, pathY = g.map.pathY || 60, side = rand(g) < 0.5 ? -1 : 1, mid = L.x + (rand(g) - 0.5) * L.rx * 0.9;
+    for (let i = -1; i <= 1; i++) g.pending.push({ t: 2.4 + Math.abs(i) * 0.25, t0: 2.4 + Math.abs(i) * 0.25, team: 2, x: mid + i * 118, y: L.y + side * (pathY + (rand(g) - 0.5) * 30), radius: 54, dmg: 130 + g.t * 0.35, stun: 0 });
+    g.fx.push({ type: 'vent', x: mid, y: L.y + side * pathY, t: 2.4, team: 2, first: g.ventN === 1, side });
   }
 
   function spawnWave(g) {
@@ -504,7 +507,7 @@
       const s = g.sides[team], d = dirOf(team);
       const melee = { id: 'drone', hp: 190 * grow, dmg: 13 * grow, range: 24, atk: 1.0, spd: 58, armor: 'light', r: 9, cost: 60 };
       const ranged = { id: 'drone2', hp: 120 * grow, dmg: 17 * grow, range: 140, atk: 1.3, spd: 58, armor: 'light', r: 8, cost: 60 };
-      for (let i = 0; i < 3 + (s.mods.wave || 0); i++) spawnUnit(g, team, melee, BASE_X[team] + d * (100 - i * 6), LANE_Y - 45 + (i % 3) * 45 + (i > 2 ? 22 : 0));
+      for (let i = 0; i < 3 + (s.mods.wave || 0) + (g.rules.wave || 0); i++) spawnUnit(g, team, melee, BASE_X[team] + d * (100 - i * 6), LANE_Y - 45 + (i % 3) * 45 + (i > 2 ? 22 : 0));
       for (let i = 0; i < 2 + (s.buffT > 0 ? 2 : 0) + (s.mods.waveR || 0); i++) spawnUnit(g, team, ranged, BASE_X[team] + d * 55, LANE_Y - 30 + i * 30);
     }
   }
@@ -629,7 +632,7 @@
       }
     }
 
-    if (g.cardN < CARD_T.length && g.t >= CARD_T[g.cardN]) offerCards(g, g.cardN++);
+    const cardT = g.rules.cardT || CARD_T; if (g.cardN < cardT.length && g.t >= cardT[g.cardN]) offerCards(g, g.cardN++);
     for (const s of g.sides) {
       if (s.isAI && s.offer && g.t - s.offer.t > 1) pickCard(g, s);
       s.gold += incomeRate(g, s) * dt;
@@ -646,7 +649,7 @@
     }
 
     if (g.wells.length) thinkWells(g, dt);
-    if (g.map.lake && (g.ventT -= dt) <= 0) erupt(g);
+    if ((g.map.lake || g.rules.ventEvery) && (g.ventT -= dt) <= 0) erupt(g);
 
     for (const p of g.pending) {
       p.t -= dt;

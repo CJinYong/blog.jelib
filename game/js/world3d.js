@@ -225,7 +225,7 @@
     const curbGeo = new T.BoxGeometry(SEG - 3, 8, 11);
     instanced(curbGeo, curb, segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 2.5, (i < segs ? -1 : 1) * (HALF + 6)); });
     const strips = instanced(new T.BoxGeometry(SEG - 16, 1.6, 2.4), new T.MeshBasicMaterial({ toneMapped: false }), segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 7, (i < segs ? -1 : 1) * (HALF + 5)); }, { tint: true, cast: false });
-    const allyCol = C('#39d6ff'), foeCol = C('#ff4a56'); let border = null;
+    const teams = mapInfo.teams || ['#39d6ff', '#ff4a56'], allyCol = C(teams[0]), foeCol = C(teams[1]); let border = null;
     function setBorder(x) { // x: 전장 좌표
       if (x === border) return; border = x;
       for (let i = 0; i < segs * 2; i++) strips.setColorAt(i, -1590 + SEG / 2 + (i % segs) * SEG < x ? allyCol : foeCol);
@@ -292,7 +292,7 @@
     instanced(pillar, stone, 9, (d, i) => { const a = Math.PI + (i + 0.5) / 9 * Math.PI, broken = i % 3 === 1; d.position.set(pit.x + Math.cos(a) * 146, 0, pit.z + Math.sin(a) * 92); d.scale.set(1, broken ? 24 : 62 + (i % 2) * 14, 1); d.rotation.set((r() - 0.5) * 0.16, r() * 3, (r() - 0.5) * 0.16); });
 
     /* 본진 바닥 문양 */
-    for (const [x, col] of [[X(S.BASE_X[0]), '#39d6ff'], [X(S.BASE_X[1]), '#ff4a56']]) {
+    for (const [x, col] of [[X(S.BASE_X[0]), teams[0]], [X(S.BASE_X[1]), teams[1]]]) {
       const plate = add(new T.CylinderGeometry(128, 134, 3, 8), curb); plate.position.set(x, 0, 0); plate.rotation.y = Math.PI / 8;
       for (const [rad, w, op] of [[118, 2.2, 0.9], [84, 1.2, 0.6]]) { const m = new T.Mesh(new T.RingGeometry(rad - w, rad, 8), glow(col, op)); m.rotation.set(-Math.PI / 2, 0, Math.PI / 8); m.position.set(x, 2.2, 0); group.add(m); }
       const rays = new T.InstancedMesh(poolGeo, glow(col, 0.5), 8), d = new T.Object3D();
