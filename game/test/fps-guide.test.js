@@ -4,6 +4,12 @@ const assert = require('node:assert');
 const G = require('../js/fps-guide.js');
 const tick = (n, sec) => { for (let i = 0; i < Math.round(sec * 20); i++) n.tick(0.05); };
 
+test('긴 알림은 읽을 만큼 더 보이고, 짧은 알림은 그대로다', () => {
+  const span = (text) => { const n = G.notices(); n.push('news', text); let t = 0; n.tick(0.05); while (n.now) { n.tick(0.05); t += 0.05; } return t; };
+  assert.ok(Math.abs(span('웨이브 4') - G.KINDS.news.hold) < 0.1);
+  const long = 'Stand by a broken field gun for a moment to repair it. It will fire at enemies'; assert.ok(span(long) >= long.length / 22, String(span(long)));
+});
+
 test('알림은 한 번에 하나만 보이고, 보스 > 웨이브 > 도움말 순서로 나온다', () => {
   const n = G.notices();
   n.push('tip', '도움말'); n.push('wave', '웨이브 4'); n.push('boss', '거대 개체');
