@@ -669,7 +669,7 @@
     }
     if (S.get('quality') === 'low' && high) toggleQuality();
     L.step(0.88, '병력을 배치하는 중'); await rest();
-    title(); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
+    title(); window.NF_FPS_MODELS.warm(renderer, scene, camera); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
     L.step(1, '준비 끝'); L.done();
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');
