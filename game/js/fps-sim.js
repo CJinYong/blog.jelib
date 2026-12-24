@@ -18,15 +18,16 @@
   const PADS = [[-13, -4], [13, -4], [-13, -24], [13, -24], [-13, -58], [13, -58], [-13, -92], [13, -92]];
 
   // 전장: 장애물은 이동과 탄환을 막고, 용암은 플레이어를 태우고 적을 늦춘다
+  // giant: 거대 개체의 체력. 협곡은 피할 자리가 좁아 줄이고, 막는 것이 없거나 약점이 자주 드러나는 곳은 늘렸다
   const MAPS = {
-    field: { name: '소행성 평원', rocks: [], pools: [] },
+    field: { name: '소행성 평원', giant: 1.05, rocks: [], pools: [] },
     canyon: {
-      name: '용암 협곡',
+      name: '용암 협곡', giant: 0.88,
       rocks: [[-6, -12, 1.8], [6.5, -30, 2], [-7, -52, 2], [5, -68, 1.8], [-5, -88, 2], [7, -104, 1.8]].map(([x, z, r]) => ({ x, z, r })),
       pools: [[7, -10, 3], [-7, -34, 3.2], [3, -46, 2.6], [-8, -72, 3], [6, -90, 3], [-4, -108, 2.8]].map(([x, z, r]) => ({ x, z, r })),
     },
     city: {
-      name: '네온 도심',
+      name: '네온 도심', giant: 1.15,
       // 바위 자리에는 석등, 웅덩이는 전기가 흐르는 빗물
       rocks: [[-4.5, -9, 1.1], [4.5, -9, 1.1], [-7, -38, 1.3], [7, -38, 1.3], [0, -58, 1.4], [-6, -78, 1.2], [6, -96, 1.2], [-5, -106, 1.2]].map(([x, z, r]) => ({ x, z, r })),
       pools: [[0, -24, 2.6], [8, -54, 3], [-8, -62, 3], [2, -86, 2.8]].map(([x, z, r]) => ({ x, z, r })),
@@ -35,7 +36,7 @@
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
-    hard: { name: '영웅', hp: 2.0, dmg: 1.9, score: 1.4 },
+    hard: { name: '영웅', hp: 2.06, dmg: 1.93, score: 1.4 },
     nightmare: { name: 'SSS 악몽', hp: 2.45, dmg: 2.35, score: 2 },
   };
   const ENEMIES = {
@@ -158,7 +159,7 @@
     const d = ENEMIES[type]; lot = lot || g;
     const grow = growth(g.wave);
     const variant = type === 'boss' ? FOES.bossOf(g.mapKey, g.wave, WAVES_PER_STAGE) : null;
-    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1) * (variant === 'moth' ? FOES.MOTH.hp : 1);
+    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? (1 + g.stage * 0.8) * g.map.giant : 1) * (variant === 'moth' ? FOES.MOTH.hp : 1);
     const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(lot) * d.rate, h: d.h, r: d.r, lane: (rand(lot) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
     if (type !== 'boss' && type !== 'veil' && g.wave >= 3 && rand(lot) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
     FOE.born(g, e);

@@ -40,3 +40,7 @@ test('설명과 이름은 한 문장씩 있고, 자동 조종도 정비소를 �
   for (const d of F.DEPOT) { assert.ok(d.name.length <= 8); for (let n = 1; n <= d.cost.length; n++) assert.ok(d.say(n).length > 5 && d.say(n).length <= 34, d.say(n)); }
   const g = F.createGame({ seed: 2 }); while (!g.over && g.wave < 13 && g.t < 1500) { F.step(g, 1 / 30, F.bot(g, 0.6)); g.ev.length = 0; } assert.ok(g.stats.spent > 1500, String(g.stats.spent));
 });
+
+test('거대 개체의 체력은 전장마다 조금 다르고, 차이는 크지 않다', () => {
+  const hp = Object.keys(F.MAPS).map((map) => { const g = F.createGame({ map, seed: 1 }); const e = F.spawnEnemy(g, 'boss', 0, -40); assert.ok(F.MAPS[map].giant >= 0.8 && F.MAPS[map].giant <= 1.2, map); return e.max; }); assert.ok(hp.every((v) => v > 0)); assert.ok(F.MAPS.canyon.giant < F.MAPS.field.giant && F.MAPS.field.giant < F.MAPS.city.giant);
+});
