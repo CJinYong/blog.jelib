@@ -100,7 +100,7 @@ body.touch #shop button{display:flex;flex-direction:column;align-items:center;ju
 body.touch #combo{top:auto;right:auto;left:10px;text-align:left;bottom:calc(6.4*var(--u) + 12px + var(--sab))}body.touch #comboOver{display:block}
 body.touch #buildBtn{bottom:calc(5.7*var(--u) + 12px + var(--sab));font-size:calc(.86*var(--u));min-height:max(44px,calc(2.75*var(--u)))}
 body.touch #notice{font-size:calc(.9*var(--u));padding:calc(.22*var(--u)) calc(.8*var(--u))}body.touch #notice.boss{font-size:calc(1.05*var(--u))}body.touch #skip{min-height:44px;min-width:44px}body.touch #notice.guide{padding-block:1px}
-@media (orientation:landscape){body.touch #notice{max-width:calc(100vw - 13*var(--u))}body.touch #wname{display:none}}
+@media (orientation:landscape){body.touch #dead{top:36%}body.touch #deadWhy{padding:0 calc(11.2*var(--u));text-wrap:balance}:lang(en) body.touch #deadWhy{font-size:.5em}body.touch #notice{max-width:calc(100vw - 13*var(--u))}body.touch #wname{display:none}}
 @media (max-width:1080px){body:not(.touch) #vital,body:not(.touch) #gunInfo{bottom:calc(3.7*var(--u) + 40px)}body:not(.touch) #vital{width:30vw}}
 @media (orientation:portrait){
 #stack{align-items:stretch;left:10px;right:10px}#top{width:calc(100% - max(44px,calc(2.75*var(--u))) - 8px)}#boss{width:auto}#notice,#shop,#task{align-self:center}
@@ -148,6 +148,11 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #maps{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
 .picks button{text-align:left;padding:.5rem .8rem;height:100%}
 .picks button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}
+/* 영어는 같은 말이 길다 */
+:lang(en) .wp,:lang(en) .skill{font-size:min(calc(.72*var(--u)),calc(var(--slot)*.205));letter-spacing:-.02em}
+:lang(en) #depotList{grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr))}
+:lang(en) #comboOver{display:block}
+:lang(en) .rule{grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr))}
 @media (min-width:900px){#sortie{justify-content:flex-start;padding-left:4vw;background:linear-gradient(90deg,#060818d9,#06081800 70%)}#sortie .sheet{width:30rem}}
 .rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.6rem}
 .rule>div,.lab{background:#161c47;border-radius:10px;padding:.7rem .9rem}
@@ -194,14 +199,15 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 #menu{align-items:flex-end;padding-left:16px;padding-right:16px;background:linear-gradient(0deg,#060818fa,#060818eb 48%,#06081800 78%)}
 .col{width:min(30rem,100%);margin:0 auto}
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
+.sheet>header{flex-wrap:wrap;gap:0 1rem}#result header{flex-wrap:nowrap;gap:1rem}#depot .purse{flex:1 1 auto}
 .split{grid-template-columns:1fr}
 }
 @media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
-#start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
+#menu button{min-height:max(44px,min(2.75rem,12vh))}#start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
-.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
+.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
 #pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
 }

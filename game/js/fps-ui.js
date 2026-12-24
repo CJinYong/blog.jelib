@@ -45,7 +45,7 @@
   const num = (n) => Math.round(n).toLocaleString('en-US');
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
-  const line = (...parts) => parts.filter(Boolean).join(' · ');
+  const DOT = '\u00a0· ', line = (...parts) => parts.filter(Boolean).join(DOT); // 줄이 바뀌어도 가운뎃점이 줄 앞에 서지 않는다
   const facts = (list) => list.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const pips = (n, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
@@ -87,7 +87,7 @@
       menu() {
         const rule = META.daily(today(), F), best = bestRun(), won = prof.daily[rule.day];
         $('pickText').textContent = place(picked.map, picked.difficulty);
-        $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => m.name).join(' · ');
+        $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => m.name.replace(/ /g, '\u00a0')).join(DOT);
         $('labNote').textContent = ko`파편 ${num(prof.shards)}`;
         $('best').textContent = best ? ko`최고 ${best.grade} · ${num(best.score)}점` : ko('아직 없음');
       },
@@ -109,7 +109,7 @@
         $('shards').textContent = num(prof.shards);
         $('labList').innerHTML = META.UPGRADES.map((u) => {
           const lv = META.level(prof, u.id), c = META.cost(prof, u.id), next = c == null ? '' : u.at(lv + 1);
-          return `<div class="lab"><div><b>${u.name}</b>${pips(lv, u.max)}<p>${lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D*?(?=\+?\d)/, '') : '') : next}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${c == null ? ko`${u.name} ${lv}/${u.max}단계` : ko`${u.name} ${lv}/${u.max}단계, 파편 ${c}개로 올리기`}">${c == null ? ko('최고 단계') : ko`파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? ko`${c - prof.shards} 부족` : ko('올리기')}</small></button></div>`;
+          return `<div class="lab"><div><b>${u.name}</b>${pips(lv, u.max)}<p>${(lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D*?(?=\+?\d)/, '') : '') : next).replace(/(\d) /g, '$1\u00a0')}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${c == null ? ko`${u.name} ${lv}/${u.max}단계` : ko`${u.name} ${lv}/${u.max}단계, 파편 ${c}개로 올리기`}">${c == null ? ko('최고 단계') : ko`파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? ko`${c - prof.shards} 부족` : ko('올리기')}</small></button></div>`;
         }).join('');
         for (const b of $('labList').querySelectorAll('button')) b.onclick = () => {
           const id = b.dataset.id; if (!edit((s) => META.buy(s, id))) { draw.lab(); return; }
@@ -195,7 +195,7 @@
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
       $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), place(g.mapKey, g.diffKey), g.endless ? ko`무한 웨이브 ${g.wave}` : ko`웨이브 ${g.wave}`, clock(g.t));
-      $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(' · ')}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(' · ')}` : ko('아직 고른 강화가 없습니다.'));
+      $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');
     }

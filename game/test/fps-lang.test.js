@@ -41,7 +41,7 @@ test('수에 따라 하나와 여럿을 가려 쓰고, 날짜는 달을 글자�
   assert.equal(shards(3), '파편 3'); assert.equal(LANG.date(2026, 12, 25), '2026년 12월 25일');
   english(() => {
     assert.equal(shards(1), '1 shard'); assert.equal(shards(0), '0 shards'); assert.equal(shards('1,000'), '1,000 shards'); assert.equal(shards(21), '21 shards'); assert.equal(ko`남은 적 ${1}`, '1 enemy left'); assert.equal(ko`남은 적 ${12}`, '12 enemies left');
-    assert.equal(ko`이미 달성한 업적 ${1}개의 보상으로 파편 ${40}개를 받았습니다`, 'You received 40 shards for 1 achievement you had already earned'); assert.equal(LANG.date(2026, 12, 25), 'Dec 25, 2026'); assert.equal(LANG.word('숫자패드 4'), 'Num 4'); assert.equal(LANG.other(() => ko('출격')), '출격'); assert.equal(LANG.lang, 'en');
+    assert.equal(ko`이미 달성한 업적 ${1}개의 보상으로 파편 ${40}개를 받았습니다`, 'Received 40 shards for 1 past achievement'); assert.equal(LANG.date(2026, 12, 25), 'Dec 25, 2026'); assert.equal(LANG.word('숫자패드 4'), 'Num 4'); assert.equal(LANG.other(() => ko('출격')), '출격'); assert.equal(LANG.lang, 'en');
   });
 });
 test('도구가 주석과 정규식의 한글은 빼고, 겹친 글까지 찾는다', () => {
