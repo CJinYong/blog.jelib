@@ -57,7 +57,7 @@
       if (done) { state = hit ? 'got' : 'miss'; say = hit ? (got ? ko('다시 달성') : ko('새 별')) : g.over.win || !i ? ko('놓침') : ''; }
       if (q && s.clear && !done) say = ko('진행 중');
       if (q && !s.clear) {
-        const v = q.type === 'up' ? `${Math.min(q.have, q.goal)}/${q.goal}` : q.type === 'floor' ? (q.clock ? ko`지금 ${time(q.have)}` : ko`지금 ${q.have}%`) : q.type === 'both' ? '' : q.clock ? `${time(q.have)}/${time(q.goal)}` : q.goal ? ko`${q.have}번` : '';
+        const v = q.type === 'up' ? `${Math.min(q.have, q.goal)}/${q.goal}` : q.type === 'floor' ? (q.clock ? (g.op.clock == null ? '' : ko`지금 ${time(q.have)}`) : ko`지금 ${q.have}%`) : q.type === 'both' ? '' : q.clock ? `${time(q.have)}/${time(q.goal)}` : q.goal ? ko`${q.have}번` : '';
         if (!done) { state = q.lost ? 'miss' : q.type === 'up' && q.ok ? 'got' : 'now'; say = q.lost ? ko('놓침') : q.type === 'up' && q.ok ? ko('달성') : v || ko('지키는 중'); } else if (g.over.win && !hit && q.type !== 'floor' && q.type !== 'both') say += `<small>${v}</small>`;
       }
       return `<li class="${state}">${icon('star')}<span>${s.clear ? ko('작전 깨기') : s.text}</span><em>${say}</em></li>`;

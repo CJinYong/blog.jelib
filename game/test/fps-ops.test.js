@@ -122,3 +122,29 @@ test('작전의 승리는 전장 승리 업적으로 세지 않고, 연구소의
 test('자동 조종으로 작전마다 이길 수 있고, 별 셋을 모두 딸 수 있다 (자세한 비율은 tools/fps-ops.js)', () => {
   const seeds = { f1: [1, 2, 3] }; for (const o of O.OPS) { let bits = 0, n = 0; for (let seed = 1; seed <= 14 && bits !== 7; seed++, n++) { const g = F.createGame({ op: o.id, seed }); while (!g.over && g.t < 1200) { F.step(g, 1 / 30, F.bot(g, 0.6)); g.ev.length = 0; } assert.ok(g.over, `${o.id} 가 끝나지 않는다`); bits |= O.earned(g); } assert.equal(bits, 7, `${o.id} 의 별을 ${n}판 안에 다 따지 못했다: ${bits}`); }
 });
+
+test('다른 탭에서 그사이 받은 별은, 이 탭이 다시 정산해도 지워지지 않는다', () => {
+  const s = M.load(null), g = still(begin('f1')); g.core.hp = 1; g.over = { win: true, time: 60 }; M.reward(F, s, g); assert.equal(s.ops.f1, 1); s.ops.f1 = 7; assert.equal(M.reward(F, s, g).shards, 0); assert.equal(s.ops.f1, 7);
+});
+
+test('코어와 방어탑이 같은 순간에 무너지면 진 판이다. 작전에서도 자유 출격에서도 뒤집히지 않는다', () => {
+  for (const op of ['f1', null]) {
+    const g = F.createGame({ op, seed: 3 }); if (op) still(g); g.waveT = 1e9; g.choice = null; g.tower.open = true; g.tower.hp = 1; g.core.hp = 1; if (op) { g.wave = 6; g.op.n = O.byId(op).phases.length - 1; } else g.stage = 3;
+    g.shots.push({ kind: 'enemy', x: 0, y: 2, z: F.CORE_Z - 2.6, vx: 0, vy: 0, vz: 20, core: true, life: 3, dmg: 50, grav: 0 }, { kind: 'rocket', x: 0, y: 2, z: g.tower.z + 3, vx: 0, vy: 0, vz: -30, life: 3, dmg: 100, radius: 5, grav: 0 });
+    F.step(g, 1 / 60, {}); assert.ok(g.over && !g.over.win, String(op)); assert.equal(g.core.hp, 0);
+  }
+});
+
+test('용암에 잇달아 데는 것은 한 번으로 치고, 나왔다가 다시 밟으면 또 센다', () => {
+  const g = still(begin('c2')), q = g.map.pools[0], stand = (n, on) => { for (let i = 0; i < n; i++) { g.p.x = on ? q.x : 0; g.p.z = on ? q.z : 12; g.p.hp = g.p.max; F.step(g, 1 / 60, {}); } };
+  stand(120, true); assert.equal(g.op.hits.pool, 1); stand(90, false); stand(60, true); assert.equal(g.op.hits.pool, 2); assert.equal(O.star(g, 1).ok, true); stand(90, false); stand(60, true); assert.equal(O.star(g, 1).lost, true);
+});
+
+test('별의 지금 값은 판정과 어긋나지 않는다: 80%로 보이면 80% 이상이고, 0:30으로 보이면 30초 이상이다', () => {
+  const g = still(begin('f1')); g.core.hp = g.core.max * 0.797; assert.deepEqual([O.star(g, 2).have, O.star(g, 2).ok], [79, false]); g.core.hp = g.core.max * 0.8; assert.deepEqual([O.star(g, 2).have, O.star(g, 2).ok], [80, true]);
+  const c = still(begin('c2')); c.op.clock = 29.4; c.over = { win: true, time: 60 }; const q = O.star(c, 2); assert.equal(q.have, 30); assert.equal(q.ok, true); c.op.clock = 29; assert.equal(O.star(c, 2).ok, false);
+});
+
+test('30초 경고는 보호막이 켜져 있을 때 쏘라고 하지 않는다', () => {
+  const g = still(begin('c2')); g.op.calling = true; g.tower.open = false; F.spawnEnemy(g, 'ram', 0, -40).held = 99; g.op.clock = 30.01; g.ev.length = 0; run(g, 0.1); const said = texts(g).find((t) => t.includes('30')); assert.ok(said && !said.includes('쏘세요'), said);
+});
