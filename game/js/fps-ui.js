@@ -24,6 +24,16 @@
     };
   }
 
+  /* ---- 방향 소리 ---- */
+  // 소리별로 아무리 멀어도 남는 크기. 여기 없는 소리(내 총성·안내음)는 방향 없이 그대로 난다
+  const FAR = { kill: 0.3, blast: 0.25, shot: 0.2, roar: 0.6, warn: 0.85, well: 0.4, implode: 0.35, hurt: 1 };
+  // p 가 바라보는 방향 기준으로 (x, z) 에서 나는 소리의 좌우(-1~1)와 크기(0~1)
+  function hear(p, x, z, floor) {
+    const dx = x - p.x, dz = z - p.z, dist = Math.hypot(dx, dz), side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
+    // 바로 곁의 소리가 한쪽 귀로만 쏠리지 않게 가까울수록 가운데로 모은다
+    return { pan: dist < 0.01 ? 0 : 0.85 * (side / dist) * Math.min(1, dist / 7), gain: Math.max(floor, 1 / (1 + Math.max(0, dist - 8) / 20)) };
+  }
+
   /* ---- 화면 ---- */
   const MAP_NOTE = { field: '장애물 없는 넓은 평원', canyon: '바위는 탄환을 막고, 용암은 나를 태우고 적을 늦춥니다', city: '석등이 탄환을 막고, 전기가 흐르는 웅덩이가 있습니다' };
   const num = (n) => Math.round(n).toLocaleString('ko-KR');
@@ -187,6 +197,6 @@
   }
   const PAD_LIST = [['fire', '사격'], ['aim', '정조준'], ['jump', '점프'], ['dash', '대시'], ['sprint', '달리기'], ['reload', '장전'], ['weaponPrev', '이전 무기'], ['weaponNext', '다음 무기'], ['nade', '수류탄'], ['ult', '궤도 폭격'], ['build', '포탑 짓기·강화'], ['shop1', '보급 1'], ['shop2', '보급 2'], ['shop3', '보급 3'], ['shop4', '보급 4'], ['pause', '일시정지']];
 
-  const api = { actions, controls, create };
+  const api = { actions, controls, create, hear, FAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_UI = api;
 })(typeof window !== 'undefined' ? window : globalThis);
