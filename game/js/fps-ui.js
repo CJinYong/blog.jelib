@@ -96,7 +96,7 @@
         $('pickText').textContent = place(picked.map, picked.difficulty);
         $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => glue(m.name)).join(DOT);
         $('labNote').textContent = ko`파편 ${num(prof.shards)}`;
-        $('best').textContent = best ? ko`최고 ${best.grade}` : ko('아직 없음'); $('codexNote').textContent = on.codex.note();
+        $('best').textContent = best ? ko`최고 ${best.grade}` : t.got.length ? `${t.got.length}/${F.ACHIEVEMENTS.length}` : ko('아직 없음'); $('codexNote').textContent = on.codex.note();
       },
       sortie() {
         on.map(picked.map, true);
