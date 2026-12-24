@@ -14,3 +14,33 @@ test('바꾼 키로 동작을 찾고, 화살표 같은 보조 키는 다른 동�
   s.bind('fps.reload', 'ArrowUp'); assert.equal(K.idOf('ArrowUp'), 'reload'); assert.equal(K.idOf('KeyR'), null); assert.equal(K.name('reload'), '↑');
   K.down.add('KeyW'); assert.equal(K.held('forward'), true); K.down.delete('KeyW'); assert.equal(K.held('forward'), false);
 });
+
+test('fps.html 이 읽는 파일은 모두 저장소 안에 있어 인터넷 없이 열린다', () => {
+  const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.join(__dirname, '../fps.html'), 'utf8');
+  const files = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(files.length > 10);
+  for (const f of files) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
+});
+
+test('화면 코드가 찾는 요소가 fps.html 에 모두 있다', () => {
+  const fs = require('fs'), path = require('path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('fps.html');
+  for (const f of ['js/fps.js', 'js/fps-ui.js']) for (const m of read(f).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${m[1]}"`), `${f}: ${m[1]}`);
+});
+
+test('방향 소리: 바라보는 방향에 따라 좌우가 바뀌고 멀수록 작아지되 최소 크기는 남는다', () => {
+  const at = (yaw, x, z, floor = 0.2) => U.hear({ x: 0, z: 0, yaw }, x, z, floor);
+  assert.ok(at(0, 20, 0).pan > 0.8 && at(0, -20, 0).pan < -0.8); // 정면(-z)을 볼 때 +x 는 오른쪽
+  assert.ok(Math.abs(at(0, 0, -20).pan) < 1e-9 && Math.abs(at(0, 0, 20).pan) < 1e-9);
+  assert.ok(at(Math.PI, 20, 0).pan < -0.8); // 뒤돌면 반대
+  assert.ok(Math.abs(at(-Math.PI / 2, 20, 0).pan) < 1e-9); // 오른쪽으로 돌면 정면
+  assert.ok(at(0, 1, 0).pan < at(0, 5, 0).pan); // 바로 곁은 가운데로
+  assert.equal(at(0, 3, 0).gain, 1); assert.ok(at(0, 0, -30).gain < at(0, 0, -15).gain); assert.equal(at(0, 0, -500).gain, 0.2);
+  assert.equal(at(0, 0, 0).pan, 0);
+});
+
+test('게임이 쓰는 소리 이름은 audio.js 에 모두 있다', () => {
+  const fs = require('fs'), path = require('path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), audio = read('js/audio.js');
+  const used = new Set([...Object.keys(U.FAR), ...F.WEAPONS.map((w) => w.id)]);
+  for (const f of ['js/fps.js', 'js/fps-ui.js']) for (const m of read(f).matchAll(/A\.play\(([^)]*)\)/g)) for (const n of m[1].matchAll(/'([a-z]+)'/g)) used.add(n[1]);
+  for (const n of used) assert.ok(audio.includes(`name === '${n}'`), n);
+});

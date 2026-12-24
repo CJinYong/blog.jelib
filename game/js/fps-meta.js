@@ -1,25 +1,25 @@
 /* 최전선 — 판 사이 성장과 오늘의 작전. 규칙 파일(fps-sim)의 시작 상태만 바꾸므로 전투 규칙은 그대로다 */
 (function (root) {
   'use strict';
-  // cost(lv): lv 단계에서 다음 단계로 가는 값
+  // base × (지금 단계 + 1) 이 다음 단계의 값, at(n) 은 n 단계의 효과
   const UPGRADES = [
-    { id: 'vital', name: '강화 신체', desc: '시작 체력 +8', max: 5, base: 20, apply: (g, n) => { g.p.max += 8 * n; g.p.hp = g.p.max; } },
-    { id: 'barrier', name: '예비 역장', desc: '시작 보호막 +8', max: 5, base: 20, apply: (g, n) => { g.p.maxSh += 8 * n; g.p.sh = g.p.maxSh; } },
-    { id: 'fund', name: '선발대 보급', desc: '시작 광석 +40', max: 5, base: 15, apply: (g, n) => { g.p.credits += 40 * n; } },
-    { id: 'core', name: '코어 외벽', desc: '코어 체력 +100', max: 5, base: 15, apply: (g, n) => { g.core.max += 100 * n; g.core.hp = g.core.max; } },
-    { id: 'pad', name: '사전 배치', desc: '포탑 1기가 지어진 채로 시작', max: 2, base: 60, apply: (g, n) => { for (let i = 0; i < n; i++) g.pads[i].lv = 1; } },
-    { id: 'reroll', name: '전술 재검토', desc: '강화 카드 다시 뽑기 1회', max: 3, base: 45, apply: (g, n) => { g.rerolls = n; } },
-    { id: 'veteran', name: '노련한 출발', desc: '강화 카드 1장을 고르고 시작', max: 2, base: 90, apply: (g, n, F) => { for (let i = 0; i < n; i++) F.gainXp(g, F.xpNeed(g.p.level) - g.p.xp); } },
+    { id: 'vital', name: '강화 신체', at: (n) => `시작 체력 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.max += 8 * n; g.p.hp = g.p.max; } },
+    { id: 'barrier', name: '예비 역장', at: (n) => `시작 보호막 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.maxSh += 8 * n; g.p.sh = g.p.maxSh; } },
+    { id: 'fund', name: '선발대 보급', at: (n) => `시작 광석 +${40 * n}`, max: 5, base: 15, apply: (g, n) => { g.p.credits += 40 * n; } },
+    { id: 'core', name: '코어 외벽', at: (n) => `코어 체력 +${100 * n}`, max: 5, base: 15, apply: (g, n) => { g.core.max += 100 * n; g.core.hp = g.core.max; } },
+    { id: 'pad', name: '사전 배치', at: (n) => `포탑 ${n}기로 시작`, max: 2, base: 60, apply: (g, n) => { for (let i = 0; i < n; i++) g.pads[i].lv = 1; } },
+    { id: 'reroll', name: '전술 재검토', at: (n) => `판마다 카드 다시 뽑기 ${n}회`, max: 3, base: 45, apply: (g, n) => { g.rerolls = n; } },
+    { id: 'veteran', name: '노련한 출발', at: (n) => `강화 카드 ${n}장을 고르고 시작`, max: 2, base: 90, apply: (g, n, F) => { for (let i = 0; i < n; i++) F.gainXp(g, F.xpNeed(g.p.level) - g.p.xp); } },
   ];
   const harder = (g, hp, dmg) => { g.diff = Object.assign({}, g.diff, { hp: g.diff.hp * hp, dmg: g.diff.dmg * dmg }); g.tower.hp = g.tower.max = g.tower.max * hp; };
-  // 오늘의 작전에 붙는 조건: 얻는 것과 잃는 것이 함께 있다
+  // 오늘의 작전에 붙는 조건: 얻는 것(good)과 잃는 것(bad)이 함께 있다
   const MUTATORS = [
-    { id: 'glass', name: '유리 대포', desc: '내 피해 +54%, 최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
-    { id: 'thin', name: '얇은 껍질', desc: '적 체력 -30%, 적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
-    { id: 'rush', name: '황금 전선', desc: '시작 광석 +400, 코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
-    { id: 'vet', name: '숙련병 투입', desc: '6레벨로 시작, 적 체력 +25%', apply: (g) => { g.p.level = 6; harder(g, 1.25, 1); } },
-    { id: 'drone', name: '드론 편대', desc: '드론 2기로 시작, 보호막 없음', apply: (g) => { g.p.drone = 2; g.p.perks.drone = 2; g.p.sh = g.p.maxSh = 0; } },
-    { id: 'fort', name: '요새화', desc: '포탑 4기로 시작, 시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
+    { id: 'glass', name: '유리 대포', good: '내 피해 +54%', bad: '최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
+    { id: 'thin', name: '얇은 껍질', good: '적 체력 -30%', bad: '적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
+    { id: 'rush', name: '황금 전선', good: '시작 광석 +400', bad: '코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
+    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +25%', apply: (g) => { g.p.level = 6; harder(g, 1.25, 1); } },
+    { id: 'drone', name: '드론 편대', good: '드론 2기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 2; g.p.perks.drone = 2; g.p.sh = g.p.maxSh = 0; } },
+    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
   ];
 
   const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {} });
@@ -63,18 +63,23 @@
     if (!out.length) return false;
     g.rerolls--; g.choice = out; return true;
   }
-  // 판이 끝나면 성운 파편을 받는다. 같은 판을 두 번 정산하지 않고, 무한 모드는 늘어난 만큼만 더 준다
+  // 판이 끝나거나 중간에 나갈 때 성운 파편을 받는다. 몇 번을 불러도 앞서 받은 것을 뺀 만큼만 준다
   function reward(F, s, g) {
-    const r = F.rating(g); if (!r) return { shards: 0, lines: [] };
-    const lines = [['전투 성과', Math.round(r.score / 400)]];
-    if (r.win || r.endless) lines.push(['승리', 15]);
+    const r = F.rating(g.over ? g : Object.assign({}, g, { over: { win: false, time: g.t } })), won = !!(r.win || r.endless);
+    // 무한 모드에서 코어가 부서지면 점수가 내려가므로 가장 높았던 점수로 센다
+    g.peak = Math.max(g.peak || 0, r.score);
+    const lines = [['전투 성과', Math.round(g.peak / 400)]];
+    if (won) { lines.push(['승리', 15]); if (g.winWave == null) g.winWave = g.wave; }
+    if (r.endless && g.wave > g.winWave) lines.push([`무한 모드 ${g.wave - g.winWave}웨이브`, (g.wave - g.winWave) * 2]);
     if (g.daily) {
       const old = s.daily[g.daily.day];
-      if ((r.win || r.endless) && !(old && old.win)) lines.push(['오늘의 작전 첫 승리', 40]);
-      s.daily[g.daily.day] = { score: Math.max(r.score, old ? old.score : 0), win: !!(r.win || r.endless || (old && old.win)) };
+      if (won && !(old && old.win)) g.firstWin = true;
+      if (g.firstWin) lines.push(['오늘의 작전 첫 승리', 40]);
+      s.daily[g.daily.day] = { score: Math.max(r.score, old ? old.score : 0), win: won || !!(old && old.win) };
     }
-    const total = lines.reduce((a, l) => a + l[1], 0), add = Math.max(0, total - (g.paid || 0));
-    g.paid = Math.max(total, g.paid || 0); s.shards += add; s.earned += add;
+    const total = lines.reduce((a, l) => a + l[1], 0), before = g.paid || 0, add = Math.max(0, total - before);
+    if (before) lines.push(['앞서 받은 파편', add - total]);
+    g.paid = Math.max(total, before); s.shards += add; s.earned += add;
     return { shards: add, lines };
   }
   const api = { UPGRADES, MUTATORS, load, level, cost, buy, refund, daily, dayKey, start, reroll, reward };

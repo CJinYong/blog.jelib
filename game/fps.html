@@ -86,21 +86,95 @@ body.touch #shop{top:calc(8.4*var(--u) + var(--sat));display:grid;grid-template-
 body.touch #shop button{text-align:left}
 body.touch #banner{top:calc(15.4*var(--u) + var(--sat))}body.touch #buildBtn{bottom:calc(16.4*var(--u) + var(--up))}body.touch #hint{top:calc(18.6*var(--u) + var(--sat))}
 }
-.screen{position:fixed;inset:0;overflow:auto;background:radial-gradient(circle at 50% 0,#2a1d55ee,#05070fee 75%);display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 14px;justify-content:safe center}
-h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(90deg,#4ea1ff,#c58bff,#ff6a9a);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center}
-.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
-.opt.on{border-color:#ffd24a;background:#2a2f5e;box-shadow:0 0 12px #ffd24a55}
-.big{font-size:20px;font-weight:900;padding:12px 48px;background:#3947b8;border-color:#8f9aff}
-.help{max-width:660px;font-size:12.5px;color:#c3caf5;line-height:1.75;background:#0d112699;border-radius:10px;padding:10px 14px}
-#achList{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;width:min(720px,100%)}
-.ach{border:1px solid #3d4580;border-radius:10px;padding:8px 12px;opacity:.5;display:flex;flex-direction:column;font-size:12px}.ach b{font-size:15px}.ach.got{opacity:1;border-color:#ffd24a;background:#2a2550}
-#cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.card{width:190px;min-height:150px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:12px;border:2px solid #8f7aff;background:#1a1745ee}
-.card:hover:enabled{border-color:#ffd24a;transform:translateY(-4px)}
-.card i{font-style:normal;color:#8f9ad8;font-size:12px}.card b{font-size:18px;color:#ffd24a}.card span{font-size:13px;text-align:center}.card small{color:#8f9ad8}
-@media (max-height:500px){.card{width:170px;min-height:110px;gap:4px}.screen{gap:6px;padding:8px}.help{font-size:11px;line-height:1.5}}
-#grade{font-size:clamp(70px,18vh,120px);font-weight:900;line-height:1;color:#ffd24a;text-shadow:0 0 30px #ffd24a88}
-#detail{text-align:center;line-height:1.8;font-size:14px}
+/* ---- 전투 밖의 화면 ---- */
+body.cover #hud,body.cover #overlay{visibility:hidden}
+:focus{outline:none}
+.keys :focus{outline:3px solid var(--gold);outline-offset:2px}
+.screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:#060818c9;line-height:1.5;word-break:keep-all}
+.screen button{min-height:2.75rem;min-width:2.75rem;touch-action:manipulation;background:#1a2050;border-color:#3d4687;border-radius:8px;padding:.35rem 1rem;font-weight:700;line-height:1.3}
+.screen button.go{background:var(--ally);border-color:transparent;color:#04121c;font-weight:800}
+.screen button:disabled{opacity:.45;cursor:default}
+.screen button small{display:block;font-size:.76rem;font-weight:500;color:var(--mute)}
+.screen button.go small{color:#04121cc9}
+.sheet{width:min(44rem,100%);max-height:100%;display:flex;flex-direction:column;background:#0f1330f7;border:1px solid #3d4687;border-radius:14px;overflow:hidden}
+.sheet>header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 1.2rem;border-bottom:1px solid #262d5e}
+.sheet h2{font-size:1.25rem;line-height:1.3}
+.sheet h3{font-size:.94rem;margin:.9rem 0 .4rem;color:#fff}
+.sheet>.body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:.2rem 1.2rem 1rem;font-size:.94rem}
+.sheet>footer{display:flex;flex-wrap:wrap;gap:.5rem;padding:.7rem 1.2rem;border-top:1px solid #262d5e}
+.sheet>footer .gap{flex:1}
+.sheet p.note{color:var(--mute);font-size:.82rem;margin:.5rem 0}
+.purse{white-space:nowrap;color:var(--mute);font-size:.88rem}.purse b{color:var(--gold);font-size:1.1rem;font-variant-numeric:tabular-nums}
+/* 첫 화면과 불러오기 화면: 왼쪽(세로 화면은 아래)에 메뉴, 나머지는 움직이는 전장 */
+#menu,#load{align-items:center;justify-content:flex-start;padding-left:max(12px,6vw);background:linear-gradient(90deg,#060818f5,#060818d9 30%,#06081800 64%)}
+#load{background:#060818}
+.col{width:min(25rem,100%);display:flex;flex-direction:column;gap:.7rem}
+.title{font-weight:900;font-size:clamp(2.5rem,9vmin,4.2rem);line-height:1.05;letter-spacing:-.02em;color:#fff}
+.title small{display:block;font-size:1rem;font-weight:800;letter-spacing:.32em;color:var(--ally);margin-bottom:.35rem}
+.lead{color:#c9d1f5;font-size:.98rem;margin-bottom:.3rem}
+#start{padding:.6rem 1.2rem;font-size:1.3rem;text-align:left}
+#nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+#nav button{text-align:left;background:#141a42e6;padding:.35rem .8rem}
+#nav small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
+#loadBar{background:var(--ally);width:0;transition:width .2s}
+#loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
+/* 고르는 칸 */
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
+#maps{grid-template-columns:repeat(auto-fit,minmax(13.4rem,1fr))}
+.picks button{text-align:left;padding:.5rem .8rem;height:100%}
+.picks button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}
+@media (min-width:900px){#sortie{justify-content:flex-start;padding-left:4vw;background:linear-gradient(90deg,#060818d9,#06081800 70%)}#sortie .sheet{width:30rem}}
+.rule{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.rule>div,.lab{background:#161c47;border-radius:10px;padding:.7rem .9rem}
+.rule b{display:block;font-size:1.05rem;margin-bottom:.2rem}.rule span{display:block;font-size:.88rem}
+.good::before,.bad::before{display:inline-block;width:2.3em;font-weight:800;font-size:.86em}.good::before{content:'이득';color:var(--ally)}.bad::before{content:'대가';color:var(--enemy)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.2rem,1fr));gap:.3rem 1rem;margin:.6rem 0}
+.facts dt{color:var(--mute);font-size:.8rem}.facts dd{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.labs{display:grid;gap:.5rem;margin-top:.6rem}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.2rem 1rem;padding:.55rem .6rem .55rem .9rem}
+.lab b{font-size:1rem}.lab p{font-size:.84rem;color:#c9d1f5}
+.lab button{min-width:6.2rem;font-size:.86rem}
+.pips{display:inline-flex;gap:3px;margin-left:.5rem;vertical-align:.1em}.pips i{width:.7rem;height:.32rem;border-radius:2px;background:#39427f}.pips i.on{background:var(--gold)}
+#achList{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.5rem}
+.ach{border:1px solid #333b78;border-radius:10px;padding:.5rem .8rem;font-size:.82rem;color:var(--mute)}.ach b{display:block;font-size:.98rem;color:#c9d1f5}
+.ach.got{border-color:var(--gold);background:#24224a;color:#dfe5ff}.ach.got b{color:var(--gold)}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.3rem 1rem}
+#keys div{display:flex;align-items:center;gap:.6rem;font-size:.88rem}
+kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:center;border:1px solid #4a55a0;border-radius:5px;background:#1a2050;padding:.1rem .4rem;white-space:nowrap}
+.tips{padding-left:1.1rem;font-size:.9rem}.tips li{margin:.25rem 0}
+#aboutText pre{white-space:pre-wrap;font:.72rem/1.5 ui-monospace,Consolas,monospace;color:var(--mute);word-break:normal;user-select:text;-webkit-user-select:text}
+/* 일시정지·레벨업·결과 */
+#pause .sheet{width:min(26rem,100%)}#pause .body{padding-top:.8rem}
+.stack{display:grid;gap:.5rem;padding:.4rem 0}
+#choice .sheet,#result .sheet{width:min(48rem,100%)}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;padding-top:.8rem}
+.screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
+@media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
+body.touch .card kbd{display:none}.card span,.sheet p,#hint,#banner{text-wrap:balance}
+.card kbd{min-width:1.8rem;color:var(--mute)}.card b{font-size:1.12rem;color:var(--gold)}.card span{font-size:.9rem}.card .pips{margin:0}
+#grade{font-size:3.4rem;line-height:1;font-weight:900;color:var(--gold);min-width:4.2rem;text-align:center}
+#result header{justify-content:flex-start}#resultSub{color:var(--mute);font-size:.86rem}
+.split{display:grid;grid-template-columns:1.2fr 1fr;gap:0 2rem}
+#payLines{list-style:none}#payLines li{display:flex;justify-content:space-between;border-bottom:1px solid #262d5e;padding:.2rem 0;font-size:.9rem}
+#payLines b{color:var(--gold);font-variant-numeric:tabular-nums}
+#unlocked{color:var(--gold);font-weight:700;font-size:.9rem;margin-top:.6rem}
+#toast{position:fixed;z-index:70;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1a2050;border:1px solid var(--gold);border-radius:8px;padding:.6rem 1.1rem;font-weight:700;font-size:.92rem;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 6px 24px #0008}
+@media (orientation:portrait){
+#menu{align-items:flex-end;padding-left:16px;padding-right:16px;background:linear-gradient(0deg,#060818fa,#060818eb 48%,#06081800 78%)}
+.col{width:min(30rem,100%);margin:0 auto}
+.sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
+.split{grid-template-columns:1fr}
+}
+@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem}.card kbd{display:none}}
+@media (max-height:500px) and (orientation:landscape){
+.col{width:min(33rem,66vw);gap:.45rem}.title{font-size:2.3rem}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
+#start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
+.sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
+.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.25rem;padding:.4rem}
+#maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
+#pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -129,35 +203,145 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
   <div id="combo" hidden></div>
   <div id="shop" hidden></div>
 </div>
-<div class="screen" id="choice" hidden><h1>레벨 업!</h1><p>강화 하나를 선택하세요</p><div id="cards"></div></div>
-<div class="screen" id="menu">
-  <h1>성운 전선: 최전선</h1>
-  <p>정면에서 밀려오는 적을 쓰러뜨리며 성장하고, 적 둥지까지 밀어붙여라</p>
-  <div class="row" id="maps"></div>
-  <div class="row" id="diffs"></div>
-  <button class="big" id="start">출격</button>
-  <p id="best"></p>
-  <div class="row"><button id="recordsBtn">업적 · 기록</button><button id="settingsBtn">설정</button></div>
-  <div class="help">
-    <b>PC</b> 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 <div id="keys"></div>
-    <b>휴대폰</b> 왼쪽 끌기 이동 · 오른쪽 끌기 조준 · 사격 버튼(누른 채 끌면 조준) · 가로 화면 권장<br>
-    <b>목표</b> 4웨이브마다 거대 개체를 막으면 적 방어탑 보호막이 풀립니다. 전진해 부수고, 마지막에 적 둥지를 파괴하세요. 머리를 맞히면 2배 피해.
+<section class="screen" id="load" aria-label="불러오는 중">
+  <div class="col">
+    <p class="title"><small>성운 전선</small>최전선</p>
+    <div id="loadBox"><p id="loadText" role="status">불러오는 중</p><div class="bar"><div id="loadBar"></div></div></div>
+    <div id="loadFail" role="alert" hidden><h2>게임을 시작하지 못했습니다</h2><p id="loadWhy"></p><button class="go" id="loadRetry">다시 시도</button></div>
   </div>
-</div>
-<div class="screen" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="pauseSettings">설정</button><button id="quit">메뉴로</button></div>
-<div class="screen" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><p id="unlocked" style="color:#ffd24a;font-weight:800"></p><button class="big" id="endless">무한 모드 계속</button><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
-<div class="screen" id="records" hidden><h1>업적 · 기록</h1><p id="totals"></p><div id="achList"></div><button class="big" id="back">돌아가기</button></div>
+</section>
+<main class="screen" id="menu" aria-label="첫 화면" hidden>
+  <div class="col">
+    <h1 class="title"><small>성운 전선</small>최전선</h1>
+    <p class="lead">몰려오는 적을 쏘아 막고, 적 둥지까지 밀어붙이세요.</p>
+    <button class="go" id="start" data-focus>출격<small id="pickText"></small></button>
+    <nav id="nav">
+      <button data-open="daily">오늘의 작전<small id="dailyNote"></small></button>
+      <button data-open="lab">연구소<small id="labNote"></small></button>
+      <button data-open="sortie">전장 · 난이도<small>바꾸기</small></button>
+      <button data-open="records">기록 · 업적<small id="best"></small></button>
+      <button data-open="settings">설정</button>
+      <button data-open="help">조작 방법</button>
+    </nav>
+    <button class="plain" data-open="about">만든 사람 · 라이선스</button>
+  </div>
+</main>
+<section class="screen" id="sortie" role="dialog" aria-modal="true" aria-labelledby="sortieT" hidden><div class="sheet">
+  <header><h2 id="sortieT">전장 · 난이도</h2></header>
+  <div class="body"><h3>전장</h3><div class="picks" id="maps"></div><h3>난이도</h3><div class="picks" id="diffs"></div></div>
+  <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="sortieGo" data-focus>출격</button></footer>
+</div></section>
+<section class="screen" id="daily" role="dialog" aria-modal="true" aria-labelledby="dailyT" hidden><div class="sheet">
+  <header><h2 id="dailyT">오늘의 작전</h2><span class="purse" id="dailyDay"></span></header>
+  <div class="body"><dl class="facts" id="dailyFacts"></dl><div class="rule" id="dailyRules"></div><p class="note">오늘은 누구나 같은 전장, 같은 조건, 같은 적과 싸웁니다. 연구소 효과는 적용되지 않습니다.</p></div>
+  <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="dailyGo" data-focus>작전 시작</button></footer>
+</div></section>
+<section class="screen" id="lab" role="dialog" aria-modal="true" aria-labelledby="labT" hidden><div class="sheet">
+  <header><h2 id="labT">연구소</h2><span class="purse">성운 파편 <b id="shards">0</b></span></header>
+  <div class="body"><p class="note">판이 끝날 때 받는 파편으로 다음 판의 시작을 강하게 만듭니다.</p><div class="labs" id="labList"></div></div>
+  <footer><button data-back data-focus>뒤로</button><span class="gap"></span><button id="refund">전부 돌려받기</button></footer>
+</div></section>
+<section class="screen" id="records" role="dialog" aria-modal="true" aria-labelledby="recordsT" hidden><div class="sheet">
+  <header><h2 id="recordsT">기록 · 업적</h2></header>
+  <div class="body"><dl class="facts" id="totals"></dl><h3 id="achT">업적</h3><div id="achList"></div></div>
+  <footer><button data-back data-focus>뒤로</button></footer>
+</div></section>
+<section class="screen" id="help" role="dialog" aria-modal="true" aria-labelledby="helpT" hidden><div class="sheet">
+  <header><h2 id="helpT">조작 방법</h2></header>
+  <div class="body">
+    <h3>목표</h3>
+    <ol class="tips"><li>4웨이브마다 거대 개체가 옵니다. 막아 내면 적 방어탑의 보호막이 풀립니다.</li><li>전진해서 방어탑 3개를 차례로 부수세요.</li><li>마지막 적 둥지를 파괴하면 승리, 내 코어가 부서지면 패배입니다.</li></ol>
+    <h3 id="howT">조작</h3>
+    <p class="note" id="how"></p><div id="keys"></div>
+    <h3>싸우는 요령</h3>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+  </div>
+  <footer><button data-back data-focus>뒤로</button></footer>
+</div></section>
+<section class="screen" id="about" role="dialog" aria-modal="true" aria-labelledby="aboutT" hidden><div class="sheet">
+  <header><h2 id="aboutT">만든 사람 · 라이선스</h2></header>
+  <div class="body" id="aboutText">
+    <h3>성운 전선: 최전선</h3><p>모델, 효과, 소리, 음악은 모두 이 게임을 위해 새로 만들었습니다.</p>
+    <h3>사용한 공개 소프트웨어</h3><p>Three.js r128 (3D 그리기)</p>
+    <pre lang="en">The MIT License
+
+Copyright © 2010-2021 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.</pre>
+  </div>
+  <footer><button data-back data-focus>뒤로</button></footer>
+</div></section>
+<section class="screen" id="choice" role="dialog" aria-modal="true" aria-labelledby="choiceT" hidden tabindex="-1"><div class="sheet">
+  <header><h2 id="choiceT">레벨 업</h2><span class="purse">강화 하나를 고르세요</span></header>
+  <div class="body"><div id="cards"></div></div>
+  <footer id="rerollRow"><span class="gap"></span><button id="reroll"></button></footer>
+</div></section>
+<section class="screen" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseT" hidden><div class="sheet">
+  <header><h2 id="pauseT">일시정지</h2></header>
+  <div class="body">
+    <div id="pauseMain"><p id="pauseInfo"></p><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="quit">작전 중단</button></div></div>
+    <div id="pauseAsk" hidden><p>작전을 중단하고 첫 화면으로 나갈까요?</p><p class="note" id="quitPay"></p><div class="stack"><button class="go" id="quitNo">계속 싸우기</button><button id="quitYes">중단하기</button></div></div>
+  </div>
+</div></section>
+<section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
+  <header><b id="grade"></b><div><h2 id="verdict"></h2><p id="resultSub"></p></div></header>
+  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p></div></div>
+  <footer><button id="toMenu">메뉴로</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again" data-focus>재출격</button></footer>
+</div></section>
+<div id="toast" role="status" hidden></div>
+<script>
+/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다 */
+(function () {
+  var done = 0, bad = [], errors = [], over = false, started = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var L = window.NF_LOAD = {
+    step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
+    ok: function () { if (bad.length || errors.length) L.fail(); return !over; },
+    done: function () { over = true; $('load').hidden = true; },
+    fail: function (why) {
+      if (over) return; over = true;
+      $('loadWhy').textContent = why || (bad.length ? '받지 못한 파일: ' + bad.join(', ') + '. 인터넷 연결을 확인하고 다시 시도해 주세요.' : '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + (errors[0] || '알 수 없음') + ')');
+      $('loadBox').hidden = true; $('loadFail').hidden = false; $('loadRetry').focus();
+    }
+  };
+  $('loadRetry').onclick = function () { location.reload(); };
+  document.addEventListener('load', function (e) { if (!started && e.target.tagName === 'SCRIPT') $('loadBar').style.width = 70 * (1 - Math.pow(0.86, ++done)) + '%'; }, true);
+  window.addEventListener('error', function (e) { if (over) return; if (e.target && e.target.tagName === 'SCRIPT') bad.push(e.target.getAttribute('src')); else errors.push(e.message || ''); }, true);
+  // 모든 파일을 받았는데 게임이 시작을 알리지 않았으면 실패다
+  window.addEventListener('load', function () { setTimeout(function () { if (!started) L.fail(); }, 50); });
+})();
+</script>
 <script src="js/vendor/three.min.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/gamepad.js"></script>
 <script>window.NF_LINEAR = true; // 모델 색을 선형으로 변환 (물 빠진 색 방지)</script>
 <script src="js/models.js"></script>
 <script src="js/look.js"></script>
 <script src="js/bloom.js"></script>
+<script src="js/fps-kit.js"></script>
+<script src="js/fps-guns.js"></script>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-city.js"></script>
 <script src="js/fps-sim.js"></script>
+<script src="js/fps-meta.js"></script>
 <script src="js/fps-ui.js"></script>
 <script src="js/fps.js"></script>
 </body>

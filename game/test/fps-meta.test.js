@@ -42,3 +42,27 @@ test('다시 뽑기는 남은 횟수만큼만 되고 다른 카드를 준다', (
   const s = M.load(null); s.shards = 1000; M.buy(s, 'reroll'); const g = M.start(F, s, { seed: 3 }); F.gainXp(g, 1000);
   const before = g.choice.slice(); assert.ok(M.reroll(F, g)); assert.ok(g.choice.every((c) => !before.includes(c))); assert.equal(M.reroll(F, g), false);
 });
+
+const sum = (r) => r.lines.reduce((a, l) => a + l[1], 0);
+
+test('무한 모드로 이어 가도 첫 승리 보상이 깎이지 않고, 버틴 웨이브만큼 더 받는다', () => {
+  const s = M.load(null), g = M.start(F, s, { daily: '2026-12-25' }); g.over = { win: true, time: 900 }; g.wave = 16; g.stats.kills = 300;
+  const first = M.reward(F, s, g); assert.equal(sum(first), first.shards); assert.ok(first.lines.some((l) => l[1] === 40));
+  F.goEndless(g); assert.equal(M.reward(F, s, g).shards, 0); // 넘어가자마자 나가면 더 받을 것이 없다
+  g.wave = 20; g.core.hp = 0; g.over = { win: false, time: 1200 };
+  const more = M.reward(F, s, g); assert.ok(more.shards >= 8, String(more.shards)); assert.equal(sum(more), more.shards); assert.equal(s.shards, first.shards + more.shards);
+  assert.equal(s.daily['2026-12-25'].win, true);
+});
+
+test('중간에 나간 판도 싸운 만큼 받고, 이어서 끝내면 나머지만 받는다', () => {
+  const s = M.load(null), g = M.start(F, s, { seed: 5 }); assert.equal(M.reward(F, s, g).shards, 0);
+  g.stats.kills = 200; g.wave = 8; g.stats.towers = 1; const left = M.reward(F, s, g); assert.ok(left.shards > 5); assert.equal(g.over, null);
+  g.stats.kills = 400; g.wave = 16; g.over = { win: true, time: 900 }; const end = M.reward(F, s, g);
+  const t = M.load(null), h = M.start(F, t, { seed: 5 }); Object.assign(h, { wave: 16, over: { win: true, time: 900 } }); Object.assign(h.stats, { kills: 400, towers: 1 });
+  assert.equal(left.shards + end.shards, M.reward(F, t, h).shards);
+});
+
+test('연구소의 모든 단계와 오늘의 작전 조건에 설명이 있다', () => {
+  for (const u of M.UPGRADES) for (let n = 1; n <= u.max; n++) assert.match(u.at(n), /\d/);
+  for (const m of M.MUTATORS) assert.ok(m.good && m.bad, m.id);
+});
