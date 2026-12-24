@@ -96,6 +96,7 @@ function setup([map, scene, quality]) {
   // 후반의 큰 무리
   if (scene === 'crowd') { const T = ['crawler', 'spitter', 'crawler', 'bomber', 'crawler', 'charger', 'wisp', 'crawler', 'ram']; for (let i = 0; i < 26; i++) put(T[i % 9], (i * 37 % 19) - 9, -13 - i * 1.3); while (g.allies.length < 10) { const a = Object.assign({}, g.allies[0], { id: 9000 + g.allies.length, x: (g.allies.length * 5 % 17) - 8, z: -5 - g.allies.length }); g.allies.push(a); } }
   if (scene === 'boss') { put('boss', 0, -14, { variant: null }); g.p.pitch = 0.05; } if (scene === 'colossus') { put('boss', 0, -14, { variant: 'colossus' }); g.p.pitch = 0.05; }
+  if (D.world && D.world.prepare) while (D.world.prepare()); // 거리별 모양을 모두 만들어 둔 상태에서 잰다
 }
 async function open(o) {
   const { chromium } = require('playwright'), server = await chromium.launchServer({ args: ARGS }), pid = server.process().pid, browser = await chromium.connect(server.wsEndpoint()), phone = o.screen === 'phone';

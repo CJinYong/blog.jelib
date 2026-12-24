@@ -3,18 +3,15 @@
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, PI = Math.PI, TAU = PI * 2, H = PI / 2, UP = [-H, 0, 0];
-  const { slab, gem, ring } = K;
-  // 멀리 있는 병사와 그림자용 간단한 모양: 칸 수를 줄이고 모서리를 깎지 않는다
-  let low = false; const less = (n, min) => (low ? Math.max(min, Math.round(n * 0.55)) : n);
-  const box = (w, h, d, b) => K.box(w, h, d, low ? 0 : b), tube = (p, r, a, b) => K.tube(p, r, less(a, 3), less(b, 1)), blob = (x, y, z, a, b, f) => K.blob(x, y, z, less(a, 5), less(b, 3), f), plate = (x, y, z, a, b, w, t, n, m) => K.plate(x, y, z, a, b, w, t, less(n, 4), less(m, 2)), turn = (p, n, f) => K.turn(p, less(n, 5), f);
+  const { slab, gem, ring, box, tube, blob, plate, turn } = K;
   const S = (c, m, r, w, o) => Object.assign({ c, m, r, w }, o), glow = (c, g) => ({ c, g: g || 1.4, w: 0 });
   const M = { plate: S('#a9b6cc', 0.35, 0.42, 0.8), blue: S('#24468c', 0.35, 0.42, 0.7), dark: S('#1d2433', 0.5, 0.5, 0.5), suit: S('#262d3e', 0, 0.85, 0), steel: S('#8f98aa', 0.9, 0.3, 0.4), black: S('#101319', 0.4, 0.55, 0.3), cyan: glow('#18b4ff', 1.5), warn: S('#c8901c', 0.3, 0.5, 0.6) };
+  // 단계 0(코앞)~4(아주 멀리). 단계마다 화면에서 한 점 안쪽으로만 달라진다. fix 는 거리와 상관없이 늘 쓰는 단계
   const shapes = new Map();
   function make(key, bones, fill, opt) {
-    const names = bones.map((b) => b[0]), bake = (key) => { const parts = [], add = (g, s, at, rot, scl, bone) => { const k = names.indexOf(bone || names[0]); if (k < 0) throw new Error(`뼈 없음 ${key}:${bone}`); parts.push([g, s, at, rot, scl, k]); }; fill(add); const g = K.build(parts, opt.radius || 4); g.boundingSphere.center.y = opt.mid == null ? 1.5 : opt.mid; shapes.set(key, g); };
-    if (!shapes.has(key)) bake(key); if (opt.lod && !shapes.has(key + '-')) { low = true; bake(key + '-'); low = false; }
-    const mat = opt.mat || K.material(Object.assign({ skin: true, scale: 0.8, bump: 0.008 }, opt.look)), rig = K.rig(shapes.get(key), bones, mat, opt.shadow !== false), group = new T.Group(); group.add(rig.mesh);
-    return { root: group, mesh: rig.mesh, bones: rig.bones, u: mat.userData.u, mat, far: false, detail(far) { if (far !== this.far) { this.far = far; rig.mesh.geometry = shapes.get(far ? key + '-' : key); } }, shadow(on) { if (!this.far && rig.mesh.castShadow) rig.mesh.geometry = shapes.get(on ? key + '-' : key); } };
+    const names = bones.map((b) => b[0]), max = opt.max || 3, shape = (n) => { const id = key + '-' + n; let g = shapes.get(id); if (g) return g; const parts = []; fill((g, s, at, rot, scl, bone) => { const k = names.indexOf(bone || names[0]); if (k < 0) throw new Error(`뼈 없음 ${key}:${bone}`); parts.push([g, s, at, rot, scl, k]); }); g = K.build(parts, opt.radius || 4, K.STEPS[n]); g.boundingSphere.center.y = opt.mid == null ? 1.5 : opt.mid; shapes.set(id, g); return g; };
+    const mat = opt.mat || K.material(Object.assign({ skin: true, scale: 0.8, bump: 0.008 }, opt.look)), rig = K.rig(shape(2), bones, mat, opt.shadow !== false), group = new T.Group(); group.add(rig.mesh);
+    return { root: group, mesh: rig.mesh, bones: rig.bones, u: mat.userData.u, mat, level: 2, ready() { for (let n = 0; n <= max; n++) shape(n); }, detail(dist) { const n = K.level(dist, this.level, max); if (n !== this.level) { this.level = n; rig.mesh.geometry = shape(n); } }, shadow(on) { if (this.level < 3 && rig.mesh.castShadow) rig.mesh.geometry = shape(on ? 3 : this.level); } };
   }
 
   /* ---------------- 아군 병사 ---------------- */
@@ -31,7 +28,7 @@
         add(blob(0.1, 0.1, 0.1, 8, 6), M.blue, null, null, null, 'a' + k); add(plate(0.15, 0.14, 0.13, 0.3, 2.8, 1.3, 0.14, 7, 5), M.plate, [0, 0.01, s * 0.02], [s * 0.35, 0, 0], null, 'a' + k); add(tube([[0, 0, 0], [0.01, -0.27, 0]], [0.06, 0.05], 7, 2), M.suit, null, null, null, 'a' + k); add(tube([[0, 0, 0], [0, -0.26, 0]], [0.052, 0.042], 7, 2), M.suit, null, null, null, 'f' + k); add(box(0.11, 0.19, 0.11, 0.025), M.plate, [0, -0.12, 0], null, null, 'f' + k); add(blob(0.05, 0.05, 0.045, 7, 5), M.black, [0, -0.29, 0], null, null, 'f' + k);
       }
       add(slab([[0.3, -0.03], [0.34, 0.03], [0.1, 0.06], [-0.26, 0.05], [-0.28, -0.04], [-0.05, -0.05]], 0.06, 0.01), M.dark, null, [0, -H, 0], null, 'gun'); add(turn([[0.018, -0.3], [0.024, -0.32], [0.024, -0.52, 1], [0.014, -0.53]], 7), M.steel, [0, 0.01, 0], [0, -H, 0], null, 'gun'); add(box(0.08, 0.14, 0.04, 0.01), M.steel, [0.08, -0.1, 0], [0, 0, 0.2], null, 'gun'); add(box(0.16, 0.02, 0.02, 0), M.cyan, [0.1, 0.03, 0.034], null, null, 'gun');
-    }, { mat: allyMat, radius: 1.6, mid: 1, lod: true });
+    }, { mat: allyMat, radius: 1.6, mid: 1 });
     // w 걸음, on 걷는 정도, kick 사격 반동
     v.pose = (t, w, on, kick) => { const b = v.bones, c = Math.sin(w), d = Math.sin(w + PI); b.hips.position.y = 0.94 - 0.03 + Math.abs(Math.cos(w)) * 0.05 * on; b.hips.rotation.set(0, 0.18 * c * on, -0.06 * on); b.chest.rotation.set(0, 0.42 - 0.26 * c * on, -0.06 - 0.05 * on + kick * 0.06 + Math.sin(t * 1.8) * 0.012); b.head.rotation.set(0, -0.42 + Math.sin(t * 0.7) * 0.12 * (1 - on), 0.05); b.gun.position.set(0.24 - kick * 0.06, 0.24, 0.06); b.gun.rotation.set(0, -0.42 + 0.1 * c * on, kick * 0.08); for (const [k, q] of [['l', c], ['r', d]]) { b['t' + k].rotation.z = q * 0.62 * on + (k === 'l' ? 0.16 : -0.14) * (1 - on); b['s' + k].rotation.z = -Math.max(0, -Math.cos(w + (k === 'l' ? 0 : PI))) * 0.95 * on - 0.1; } b.ar.rotation.set(0.15, 0, 0.55); b.fr.rotation.set(-0.5, 0, 1.25); b.al.rotation.set(-0.35, 0.3, 1.05); b.fl.rotation.set(0.75, 0, 0.5); };
     return v;
@@ -60,7 +57,7 @@
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, c = Math.cos(a), s = Math.sin(a); add(tube([[2.6, 0.4, 0], [2.95, 2.2, 0], [2.5, 4.3, 0], [1.5, 5.6, 0]], [0.34, 0.27, 0.2, 0.06], 6, 9), i % 2 ? M.plate : M.blue, null, [0, a, 0]); add(tube([[2.3, 0.9, 0], [2.66, 2.3, 0], [2.26, 4.1, 0]], [0.05, 0.05, 0.03], 4, 7), M.cyan, null, [0, a, 0]); add(box(0.9, 0.5, 0.9, 0.12), M.dark, [c * 2.7, 0.62, s * 2.7], [0, -a, 0]); }
       add(blob(0.95, 0.95, 0.95, 16, 12), glow('#2ac0ff', 1.35), null, null, null, 'orb'); add(gem(0.5, 1.7, 1.7, 6, 0.3), glow('#c0f0ff', 1.6), null, null, null, 'orb');
       for (const [b, r, n] of [['r1', 1.55, 5], ['r2', 1.95, 4]]) { add(ring(r, 0.09, 36, 6), M.steel, null, null, null, b); for (let i = 0; i < n; i++) { const a = i / n * TAU; add(box(0.3, 0.26, 0.34, 0.06), M.blue, [Math.cos(a) * r, Math.sin(a) * r, 0], [0, 0, a], null, b); add(box(0.05, 0.3, 0.12, 0), M.cyan, [Math.cos(a) * (r - 0.16), Math.sin(a) * (r - 0.16), 0], [0, 0, a], null, b); } }
-    }, { radius: 7, mid: 3, look: { rim: '#2a90ff', scale: 0.5, bump: 0.01 } });
+    }, { radius: 7, mid: 3, max: 4, look: { rim: '#2a90ff', scale: 0.5, bump: 0.01 } });
     v.pose = (t, hurt) => { const b = v.bones; b.r1.rotation.set(t * 0.7, t * 0.4, 0); b.r2.rotation.set(0.6 + t * -0.45, 0, t * 0.5); b.orb.rotation.y = t * 0.6; b.orb.scale.setScalar(1 + Math.sin(t * 2.4) * 0.04 + hurt * 0.12); b.orb.position.y = 3.6 + Math.sin(t * 1.3) * 0.1; };
     return v;
   }
@@ -74,7 +71,7 @@
       add(gem(0.95, 2.3, 2.0, 6, 0.4), glow('#ff3a6a', 1.25), null, null, null, 'core'); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; add(gem(0.3, 0.95, 0.6, 5, 0.15), glow('#ff86a8', 1.3), [Math.cos(a) * 0.95, -0.7 + (i % 2) * 0.7, Math.sin(a) * 0.95], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], null, 'core'); }
       for (const [b, r, n] of [['r1', 2.1, 6], ['r2', 2.6, 8]]) { add(ring(r, 0.09, 28, 4), E.gold, null, [H, 0, 0], null, b); for (let i = 0; i < n; i++) { const a = i / n * TAU; add(gem(0.13, 0.4, 0.4, 5, 0.05), i % 2 ? E.hot : E.gold, [Math.cos(a) * r, 0, Math.sin(a) * r], null, null, b); } }
       for (let i = 0; i < N; i++) { const p = 'p' + i; add(tube([[0, 0, 0], [0.95, 2.1, 0], [0.75, 4.9, 0], [-0.35, 7.3, 0], [-1.2, 8.4, 0]], [0.62, 0.7, 0.55, 0.3, 0.02], 7, 10), E.shell, null, null, [1, 1, 1.45], p); add(tube([[-0.4, 0.6, 0], [0.38, 2.2, 0], [0.24, 4.7, 0], [-0.62, 6.9, 0]], [0.07, 0.12, 0.1, 0.03], 4, 7), E.hot, null, null, null, p); for (let j = 0; j < 4; j++) add(tube([[0, 0, 0], [0.4, 0.3, 0], [0.75, 0.95 - j * 0.1, 0]], [0.17, 0.11, 0.006], 5, 3), E.bone, [1.28 - j * j * 0.1, 1.9 + j * 1.35, 0], null, null, p); }
-    }, { radius: 10, mid: 4, look: { rim: '#ff3a6a', dissolve: true, edge: '#ff5a2a', scale: 0.35, bump: 0.06 } });
+    }, { radius: 10, mid: 4, max: 4, look: { rim: '#ff3a6a', dissolve: true, edge: '#ff5a2a', scale: 0.35, bump: 0.06 } });
     v.height = 9; v.pose = (t, open, hurt) => { const b = v.bones; b.core.position.y = 5.2 + Math.sin(t * 1.2) * 0.15; b.core.rotation.y = t * 0.5; b.r1.rotation.set(0.3 + Math.sin(t * 0.7) * 0.2, 0, t * 0.1); b.r2.rotation.set(-0.35, t * -0.8, Math.sin(t * 0.5) * 0.2); for (let i = 0; i < N; i++) { b['p' + i].rotation.order = 'YZX'; b['p' + i].rotation.z = -open * 0.42 + Math.sin(t * 1.1 + i) * 0.015; } b.core.scale.setScalar(1 + open * 0.12 + Math.sin(t * (3 + hurt * 9)) * (0.02 + hurt * 0.05)); v.u.uPower.value = 0.85 + open * 0.35 + Math.sin(t * (2 + hurt * 14)) * (0.1 + hurt * 0.3); };
     return v;
   }
@@ -87,7 +84,7 @@
       add(blob(1.5, 1.7, 0.9, 14, 8), glow('#c81a2a', 0.9), [0, 0, -0.4], null, null, 'maw'); add(ring(1.65, 0.36, 22, 7), E.shell, [0, 0, 0.2], null, [1, 1.12, 1], 'maw'); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; add(tube([[1.6, 0, 0.3], [1.2, 0, 0.75], [0.75, 0, 0.6]], [0.17, 0.12, 0.008], 6, 4), E.bone, null, [0, 0, a], [1, 1.1, 1], 'maw'); }
       add(gem(1.1, 2.6, 1.2, 7, 0.4), glow('#ff3a4a', 1.35), [0, 0.9, 0], null, null, 'crown'); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; add(tube([[1.1, -0.3, 0], [2.0, 1.4, 0], [1.3, 3.4 - (i % 2) * 0.8, 0]], [0.36, 0.26, 0.012], 7, 7), i % 2 ? E.shell : E.bone, null, [0, a, 0], null, 'crown'); }
       for (let i = 0; i < N; i++) { add(tube([[0, 0, 0], [1.2, 1.2, 0], [1.7, 3.0, 0]], [0.75, 0.62, 0.5], 8, 5), skin, null, null, null, 'a' + i); add(tube([[0, 0, 0], [0.2, 1.5, 0], [-0.3, 3.0, 0]], [0.5, 0.42, 0.3], 7, 5), E.shell, null, null, null, 'b' + i); add(tube([[0, 0, 0], [-0.7, 1.2, 0], [-1.9, 1.5, 0], [-2.7, 0.6, 0]], [0.3, 0.26, 0.18, 0.01], 7, 8), E.bone, null, null, null, 'c' + i); add(blob(0.3, 0.3, 0.3, 8, 6), sac, [0.3, 1.4, 0], null, null, 'b' + i); }
-    }, { radius: 14, mid: 4, look: { rim: '#ff4a3a', dissolve: true, edge: '#ff8a2a', scale: 0.28, bump: 0.09 } });
+    }, { radius: 14, mid: 4, max: 4, look: { rim: '#ff4a3a', dissolve: true, edge: '#ff8a2a', scale: 0.28, bump: 0.09 } });
     v.height = 11; v.pose = (t, open, hurt) => { const b = v.bones; for (let i = 0; i < N; i++) { const a = t * 1.1 + i * 1.7; b['a' + i].rotation.order = b['b' + i].rotation.order = 'YZX'; b['a' + i].rotation.z = Math.sin(a) * 0.1 - open * 0.12; b['b' + i].rotation.set(Math.sin(a * 0.7) * 0.18, 0, Math.sin(a - 0.7) * 0.16 + open * 0.1); b['c' + i].rotation.z = Math.sin(a - 1.4) * 0.24; } const q = 1 + Math.sin(t * 1.6) * 0.04; b.maw.scale.set(q + open * 0.1, q * (1 + open * 0.15), 1); b.crown.rotation.y = t * 0.2; b.crown.scale.setScalar(1 + open * 0.1 + Math.sin(t * (2.4 + hurt * 8)) * (0.02 + hurt * 0.05)); v.u.uPower.value = 0.8 + open * 0.4 + Math.sin(t * (1.6 + hurt * 10)) * (0.15 + hurt * 0.3); };
     return v;
   }
