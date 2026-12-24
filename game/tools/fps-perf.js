@@ -104,7 +104,7 @@ async function open(o) {
   page.on('pageerror', (e) => errors.push('오류 ' + e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader|software WebGL/i.test(m.text())) errors.push(m.text().slice(0, 900)); });
   await page.addInitScript(inject, { fixed: o.fixed !== false, probe: !!o.probe });
   if (o.throttle) { const c = await page.context().newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: o.throttle }); }
-  await page.goto('file://' + path.resolve(o.root, 'fps.html')); await page.waitForFunction(() => window.NF_DEBUG && NF_DEBUG.ui && NF_DEBUG.ui.open === 'menu', null, { timeout: 110000, polling: 100 });
+  await page.goto('file://' + path.resolve(o.root, 'fps.html') + (o.query || '')); await page.waitForFunction(() => window.NF_DEBUG && NF_DEBUG.ui && NF_DEBUG.ui.open === 'menu', null, { timeout: 110000, polling: 100 });
   if (o.fixed !== false) await page.evaluate(() => { __perf.auto = false; });
   // quiet: 그리기 명령을 보내지 않고 규칙과 장면만 돌린다(자리 잡기, 자바스크립트 시간 재기)
   const step = (n, quiet) => page.evaluate(([n, quiet]) => { const W = __perf, gl = document.getElementById('game').getContext('webgl2'), px = new Uint8Array(4), js = []; if (quiet) W.skip = '*'; for (let i = 0; i < n; i++) { W.calls = W.tris = 0; W.by.clear(); const t = W.now(); W.tick(); js.push(W.now() - t); if (!quiet) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } if (quiet) W.skip = null; return js; }, [n, !!quiet]);
