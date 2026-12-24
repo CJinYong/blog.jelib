@@ -490,6 +490,7 @@
     '{0}연속 처치. 과부하로 발사 속도가 오릅니다': '{0}-kill streak. Overdrive raises your fire rate',
     '임무 완료: {0}. 광석 +{1}': 'Mission complete: {0}. +{1} ore',
     '재장전 중': 'Reloading',
+    '마지막 한 발': 'Last round',
     '게임패드 연결이 끊겼습니다': 'Gamepad disconnected',
     '정비소': 'Workshop',
     '오늘의 작전: {0}': 'Daily Operation: {0}',

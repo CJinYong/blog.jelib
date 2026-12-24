@@ -206,8 +206,8 @@
     const E = ENDS[kind], out = []; let prev = null; const v = E.v.split('|').map((t) => t.trim().split(/\s+/)), win = kind === 'win';
     E.c.split('|').forEach((t, i) => {
       const list = t.trim().split(/\s+/), d = E.steps / list.length, o = i * E.steps, chords = list.map((s, k) => { const c = chord(s); prev = voicing(c, prev, 53, 71); return Object.assign(c, { s: k * d, d, pad: prev }); });
-      for (const c of chords) { for (const n of c.pad) out.push({ p: 'pad', w: E.w[1], s: o + c.s, d: i === 2 ? 20 : c.d, n, v: 1.1 }); out.push({ p: 'bass', w: E.w[3], s: o + c.s, d: i === 2 ? 20 : c.d, n: near(c.bass, 33), v: 1 }); }
-      let s = 0; for (const q of v[i]) { const [n, k] = q.split(':'); const e = { p: 'lead', w: E.w[0], s: o + s, d: Number(k), n: midi(n), v: 1 }; out.push(e); if (win) out.push(Object.assign({}, e, { p: 'harm', n: ladder(at(chords, s), e.n - 9, 3).filter((q2) => q2 < e.n - 2).pop() || e.n - 12, v: 0.7 })); s += Number(k); }
+      for (const c of chords) { for (const n of c.pad) out.push({ p: 'pad', w: E.w[1], s: o + c.s, d: i === 2 ? 14 : c.d, n, v: 1.1, r: i === 2 ? 3.2 : 0 }); out.push({ p: 'bass', w: E.w[3], s: o + c.s, d: i === 2 ? 12 : c.d, n: near(c.bass, 33), v: 1, r: i === 2 ? 2.4 : 0 }); }
+      let s = 0; for (const q of v[i]) { const [n, k] = q.split(':'); const e = { p: 'lead', w: E.w[0], s: o + s, d: Number(k), n: midi(n), v: 1, r: i === 2 ? 1.6 : 0 }; out.push(e); if (win) out.push(Object.assign({}, e, { p: 'harm', n: ladder(at(chords, s), e.n - 9, 3).filter((q2) => q2 < e.n - 2).pop() || e.n - 12, v: 0.7 })); s += Number(k); }
       if (win || i === 2) ladder(chords[chords.length - 1], win ? 62 : 50, 7).forEach((n, k) => { if (win ? i === 2 : k < 4) out.push({ p: 'arp', w: E.w[2], s: o + (win ? k * 1 : k * 3), d: 3, n, v: 0.8 }); });
       [...E.drums[i]].forEach((x, k) => { if (x !== '.') out.push({ p: 'drum', k: win && i === 1 && k > 7 ? 't2' : 'd', s: o + k, v: x === 'X' ? 1 : win && i === 1 && k > 7 ? 0.35 + (k - 8) * 0.06 : 0.6 }); }); if (i === 2) out.push({ p: 'drum', k: 'boom', s: o, v: win ? 0.9 : 0.8 }, { p: 'drum', k: 'c', s: o, v: win ? 1 : 0.3 });
     });
