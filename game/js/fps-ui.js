@@ -103,7 +103,7 @@
         $('shards').textContent = num(prof.shards);
         $('labList').innerHTML = META.UPGRADES.map((u) => {
           const lv = META.level(prof, u.id), c = META.cost(prof, u.id), next = c == null ? '' : u.at(lv + 1);
-          return `<div class="lab"><div><b>${u.name}</b>${pips(lv, u.max)}<p>${lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D+(?=\+)/, '') : '') : next}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${u.name} ${lv}/${u.max}단계${c == null ? '' : `, 파편 ${c}로 올리기`}">${c == null ? '최고 단계' : `파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? `${c - prof.shards} 부족` : '올리기'}</small></button></div>`;
+          return `<div class="lab"><div><b>${u.name}</b>${pips(lv, u.max)}<p>${lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D*?(?=\+?\d)/, '') : '') : next}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${u.name} ${lv}/${u.max}단계${c == null ? '' : `, 파편 ${c}로 올리기`}">${c == null ? '최고 단계' : `파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? `${c - prof.shards} 부족` : '올리기'}</small></button></div>`;
         }).join('');
         for (const b of $('labList').querySelectorAll('button')) b.onclick = () => {
           const id = b.dataset.id; if (!edit((s) => META.buy(s, id))) { draw.lab(); return; }
