@@ -34,7 +34,7 @@
         { id: 'spitter', name: '산성벌레', cost: 100, cd: 5, hp: 320, dmg: 38, range: 180, atk: 1.1, spd: 58, armor: 'light', r: 11, vsHeavy: 1.8, desc: '중장갑 상대에 강함' },
         { id: 'ram', name: '파성갑충', cost: 210, cd: 11, hp: 1380, dmg: 56, range: 30, atk: 1.4, spd: 46, armor: 'heavy', r: 18, vsBuilding: 2.6, desc: '건물 파괴 전문' },
       ],
-      finisher: { id: 'broodmother', name: '둥지 어미', from: 300, cost: 460, cd: 50, hp: 2500, dmg: 62, range: 150, atk: 1.3, spd: 44, armor: 'heavy', r: 24, vsBuilding: 1.5, brood: 8, desc: '결전 병기. 8초마다 송곳니 둘을 낳음' },
+      finisher: { id: 'broodmother', name: '둥지 어미', from: 300, cost: 460, cd: 50, hp: 2700, dmg: 64, range: 150, atk: 1.3, spd: 44, armor: 'heavy', r: 24, vsBuilding: 1.5, brood: 8, desc: '결전 병기. 8초마다 송곳니 둘을 낳음' },
       towers: [
         { id: 'thorn', name: '가시 촉수', cost: 140, hp: 750, dmg: 34, range: 180, atk: 0.8, desc: '값싼 근거리 방어' },
         { id: 'pod', name: '포자 분출구', cost: 210, hp: 600, dmg: 34, range: 230, atk: 1.3, splash: 70, desc: '범위 공격' },
@@ -58,7 +58,7 @@
         { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 120, dmg: 25, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함' },
         { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성' },
       ],
-      finisher: { id: 'archon', name: '성광 집정체', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1150, dmg: 82, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
+      finisher: { id: 'archon', name: '성광 집정체', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1050, dmg: 78, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
       towers: [
         { id: 'prism', name: '분광탑', cost: 180, hp: 500, sh: 300, dmg: 40, range: 220, atk: 0.85, desc: '강한 단일 광선' },
         { id: 'nova', name: '파동탑', cost: 250, hp: 450, sh: 300, dmg: 40, range: 200, atk: 1.4, splash: 90, desc: '넓은 범위' },
@@ -99,7 +99,7 @@
     },
     neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
     irion: {
-      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 960, sh: 170, dmg: 66, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.25, trait: '흡혈: 입힌 피해의 25%만큼 체력을 되찾습니다',
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1000, sh: 175, dmg: 68, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.25, trait: '흡혈: 입힌 피해의 25%만큼 체력을 되찾습니다',
       skills: [
         { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 90, up: 16, radius: 70, reset: true },
         { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
@@ -110,6 +110,12 @@
   };
   for (const k in FACTIONS) FACTIONS[k].heroes = Object.values(HEROES).filter((h) => h.faction === k);
 
+  /* 무한 방어: 네 가지 물결이 돌아가며 오고, 다섯 번째마다 결전 병기가 이끈다. mix: 병력 셋의 비중, grades: 몇 번째 물결까지 버텼나 */
+  const HORDE = {
+    every: 25, first: 14, cards: 3, boss: 5, power: { easy: 0.72, normal: 1, hard: 1.3, nightmare: 1.65 },
+    kinds: [{ name: '선봉대', mix: [1, 0, 0] }, { name: '화력 부대', mix: [0.35, 0.65, 0] }, { name: '공성 부대', mix: [0.45, 0.1, 0.45] }, { name: '혼성 부대', mix: [0.45, 0.35, 0.2] }],
+    grades: [['SSS', 30], ['SS', 25], ['S', 20], ['A', 16], ['B', 12], ['C', 8], ['D', 4], ['F', 0]],
+  };
   const DIFFICULTY = {
     easy: { name: '신병', income: 0.7, think: 1.6, skill: 0.3, score: 0.6 },
     normal: { name: '정예', income: 0.95, think: 0.9, skill: 0.65, score: 1.0 },
@@ -184,10 +190,10 @@
      units: 병력 셋의 비중, save: 모았다가 한꺼번에 내보낼 광석, brave: 물러나는 체력, boss: 수호자를 노리는 레벨, sync: 병력 물결에 맞춰 함께 내보낸다 */
   const STYLES = {
     balanced: { name: '균형형', tip: '고르게 막고 밀어붙입니다. 빈틈을 먼저 만드는 쪽이 이깁니다.', towers: [1, 100], eco: [2, 70], arms: 200, units: [4.5, 3, 2.5], save: 0, brave: 0.28, boss: 5 },
-    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 120], eco: [2, 95], arms: 100, units: [4, 3, 3], save: 0, sync: true, brave: 0.24, boss: 7 },
+    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 120], eco: [3, 84], arms: 130, units: [4, 3, 3], save: 0, sync: true, brave: 0.28, boss: 7 },
     fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 60], eco: [2, 80], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
-    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 120], eco: [4, 58], arms: 200, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
-    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [2, 78], arms: 160, units: [4.5, 3.5, 2.5], save: 0, brave: 0.28, boss: 4 },
+    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 150], eco: [4, 59], arms: 270, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
+    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 70], arms: 170, units: [4, 3.5, 3], save: 0, brave: 0.33, boss: 5 },
   };
 
   /* 특수 규칙: 원정과 오늘의 작전에서 양쪽 모두에게 적용된다 */
@@ -238,6 +244,6 @@
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
   for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan' })) STAGES.find((s) => s.no === no).hero = hero;
 
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS };
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

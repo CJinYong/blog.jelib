@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function (root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -12,10 +12,13 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const dirOf = (team) => (team === 0 ? 1 : -1);
 
+  const doomed = (g) => g.t > COLLAPSE_T && !g.rules.horde; // 무한 방어에는 붕괴도 판정도 없다
+
   function createGame(opt) {
+    const horde = !!(opt.rules && opt.rules.horde);
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], zones: [], wards: [], over: null,
-      waveT: 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
+      waveT: horde ? HORDE.first : 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
       map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5,
     };
     const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
@@ -32,11 +35,10 @@
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
       s.gold += b.gold || 0; s.rerolls += b.rerolls || 0; for (const k of ['income', 'cdr']) if (b[k]) s.mods[k] = b[k];
       const x = BASE_X[team], d = dirOf(team);
-      addBuilding(g, team, 'core', { x, y: LANE_Y, hp: 4200, dmg: 60, range: 230, atk: 0.8, r: 56, tier: 3 });
-      addBuilding(g, team, 'tower', { x: x + d * map.towers[0], y: LANE_Y, hp: 2500, dmg: 85, range: 235, atk: 1.0, r: 30, tier: 2 });
-      addBuilding(g, team, 'tower', { x: x + d * map.towers[1], y: LANE_Y, hp: 2000, dmg: 72, range: 235, atk: 1.0, r: 28, tier: 1 });
-      map.slotX.forEach((off, i) => g.slots.push({
-        team, x: x + d * off, y: LANE_Y + (i % 2 ? 1 : -1) * map.slotY, id: g.slots.length, ent: null,
+      addBuilding(g, team, 'core', { x, y: LANE_Y, hp: 4200, dmg: 60, range: 230, atk: 0.8, r: 56, tier: 3 }).gate = horde && team === 1; // 무한 방어의 적 본진은 부술 수 없는 관문이다
+      if (!horde || !team) for (const [i, hp, dmg, r] of [[0, 2500, 85, 30], [1, 2000, 72, 28]]) addBuilding(g, team, 'tower', { x: x + d * map.towers[i], y: LANE_Y, hp, dmg, range: 235, atk: 1.0, r, tier: 2 - i });
+      map.slotX.forEach((off, i) => horde && team && off < 420 ? 0 : g.slots.push({
+        team: horde ? 0 : team, x: x + d * off, y: LANE_Y + (i % 2 ? 1 : -1) * map.slotY, id: g.slots.length, ent: null,
       }));
       spawnHero(g, team);
     });
@@ -115,7 +117,11 @@
   // 양쪽이 같은 등급의 카드를 받는다. 고르지 않은 채 다음 차례가 오면 첫 장을 받은 것으로 친다
   function offerCards(g, n) {
     const r = rand(g), odds = TIER_ODDS[Math.min(n, 3)], tier = r < odds[0] ? 1 : r < odds[1] ? 2 : 3;
-    for (const s of g.sides) { if (s.offer) takeCard(g, s, 0); s.offer = { cards: drawCards(g, s, tier, []), tier, t: g.t }; }
+    for (const s of g.rules.horde ? [g.sides[0]] : g.sides) {
+      if (s.offer) takeCard(g, s, 0); let level = tier, cards = drawCards(g, s, tier, []);
+      for (const q of [3, 2, 1]) if (!cards.length) cards = drawCards(g, s, level = q, []); // 오래 버텨 그 등급을 다 모았으면 다른 등급에서
+      if (cards.length) s.offer = { cards, tier: level, t: g.t };
+    }
   }
   function takeCard(g, s, i) {
     const id = s.offer && s.offer.cards[i]; if (!id) return false;
@@ -156,6 +162,7 @@
 
   function vulnerable(g, e) {
     if (e.kind !== 'tower' && e.kind !== 'core') return true;
+    if (e.gate) return false;
     return !g.forts.some((o) => o.team === e.team && o.hp > 0 && o.tier < e.tier);
   }
 
@@ -360,7 +367,7 @@
   }
 
   function thinkBuilding(g, e) {
-    if (g.t > COLLAPSE_T) return; // 무너지는 건물은 쏘지 못한다
+    if (doomed(g)) return; // 무너지는 건물은 쏘지 못한다
     let tgt = null;
     if (e.kind === 'tower' || e.kind === 'core') {
       // 적 지휘관이 우리 지휘관을 때리면 타워가 지휘관을 노린다
@@ -469,9 +476,10 @@
       if (c.i === 3) { const e = finisherOf(g, s); g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team, id: e.id, name: def.name }); }
       return true;
     }
+    if (c.type === 'call') { if (team || !callable(g)) return false; s.gold += callGold(g.waveT); g.waveT = 0; return true; }
     if (c.type === 'build') {
       const slot = g.slots[c.slot], def = s.f.towers[c.i];
-      if (g.t > COLLAPSE_T || !slot || !def || slot.team !== team || slot.ent || s.gold < towerCost(s, def)) return false;
+      if (doomed(g) || !slot || !def || slot.team !== team || slot.ent || s.gold < towerCost(s, def)) return false;
       s.gold -= towerCost(s, def);
       slot.ent = addBuilding(g, team, 'turret', { x: slot.x, y: slot.y, type: def.id, hp: def.hp, sh: def.sh, dmg: def.dmg, range: def.range, atk: def.atk, splash: def.splash, slow_: def.slow, r: 20, lv: 1, cost: def.cost, slot: slot.id });
       for (const id of s.cards) outfitTower(slot.ent, cardOf(id).mods);
@@ -480,7 +488,7 @@
     }
     if (c.type === 'upgradeTower') {
       const slot = g.slots[c.slot], e = slot && slot.ent;
-      if (g.t > COLLAPSE_T || !e || slot.team !== team || e.lv >= 3) return false;
+      if (doomed(g) || !e || slot.team !== team || e.lv >= 3) return false;
       const cost = upgradeCost(e);
       if (s.gold < cost) return false;
       s.gold -= cost; towerUp(e);
@@ -597,10 +605,35 @@
     g.fx.push({ type: 'vent', x: mid, y: L.y + side * pathY, t: 2.4, team: 2, first: g.ventN === 1, side });
   }
 
+  /* ---- 무한 방어 ---- */
+  // n번째 물결에 오는 것: 네 가지가 돌아가고, 다섯 번째마다 결전 병기가 이끈다
+  function hordePlan(g, n) {
+    const f = g.sides[1].f, boss = n % HORDE.boss === 0, kind = HORDE.kinds[(n - 1 - Math.floor((n - 1) / HORDE.boss)) % HORDE.kinds.length], big = boss ? 1 + Math.floor(n / 15) : 0;
+    return { n, boss, big, mix: boss ? HORDE.kinds[3].mix : kind.mix, name: boss ? `${f.finisher.name}${big > 1 ? ` ${big}기` : ''}` : kind.name };
+  }
+  function hordeWave(g) {
+    const n = g.waveN, s = g.sides[1], plan = hordePlan(g, n), k = HORDE.power[g.difficulty] || 1, hp = (1 + 0.04 * (n - 1)) * Math.pow(1.03, n - 1) * Math.pow(k, 0.8), dmg = (1 + 0.035 * (n - 1)) * Math.pow(k, 0.4); // 난이도는 수보다 단단함으로: 수가 늘면 광석도 늘어 오히려 쉬워진다
+    const budget = (115 + 65 * n) * Math.sqrt(k); let left = budget * (plan.boss ? 0.55 : 1), i = 0; const crowd = g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length, cap = Math.max(8, Math.min(30, 60 - crowd)), list = [];
+    while (left > 0 && list.length < cap) { const u = s.f.units[weighted(g, plan.mix)]; for (let c = 0; c < (u.count || 1); c++) list.push(u); left -= u.cost; }
+    const extra = left > 0 ? 1 + left / budget : 1; // 자리가 모자라 못 나온 몫만큼 튼튼해진다
+    for (let c = 0; c < plan.big; c++) list.unshift(s.f.finisher);
+    for (const u of list) {
+      const big = u === s.f.finisher, e = spawnUnit(g, 1, u, BASE_X[1] - 80 - (i % 6) * 22, LANE_Y + ((i * 47) % 150) - 75), m = hp * extra * (big ? 0.3 + 0.04 * n : 1); i++;
+      e.maxHp *= m; e.hp *= m; e.maxSh *= m; e.sh *= m; e.dmg *= dmg; e.bounty = Math.round(e.bounty * 0.8);
+      if (big) g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team: 1, id: e.id, name: u.name, quiet: true });
+    }
+    g.fx.push({ type: 'horde', x: BASE_X[1], y: LANE_Y, t: 0.5, team: 1, n, name: plan.name, boss: plan.boss });
+    if (n % HORDE.cards === 2) offerCards(g, g.cardN++);
+  }
+
+  // 적이 셋 이하로 남으면 다음 물결을 일찍 부를 수 있다. 남은 시간만큼 광석을 더 받는다
+  const callGold = (t) => Math.round(t * 3), callable = (g) => !!g.rules.horde && g.waveN > 0 && g.waveT > 2 && g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length <= 3;
+
   function spawnWave(g) {
     g.waveN++;
-    const grow = 1 + g.waveN * 0.04 + Math.max(0, g.t - 480) / 160; // 8분 이후 총력전
-    for (let team = 0; team < 2; team++) {
+    const horde = g.rules.horde, grow = 1 + g.waveN * 0.04 + (horde ? 0 : Math.max(0, g.t - 480) / 160); // 8분 이후 총력전
+    if (horde) hordeWave(g);
+    for (let team = 0; team < (horde ? 1 : 2); team++) {
       const s = g.sides[team], d = dirOf(team);
       const melee = { id: 'drone', hp: 190 * grow, dmg: 13 * grow, range: 24, atk: 1.0, spd: 58, armor: 'light', r: 9, cost: 60 };
       const ranged = { id: 'drone2', hp: 120 * grow, dmg: 17 * grow, range: 140, atk: 1.3, spd: 58, armor: 'light', r: 8, cost: 60 };
@@ -640,8 +673,9 @@
 
     const st = STYLES[s.style], slots = g.slots.filter((sl) => sl.team === team);
     const turrets = slots.filter((sl) => sl.ent).length;
-    const wantTurrets = Math.min(5, st.towers[0] + Math.floor(g.t / st.towers[1]) + (invaders.length > 5 ? 1 : 0));
-    if (s.eco < st.eco[0] && g.t > 20 + s.eco * st.eco[1] && invaders.length < 4) command(g, team, { type: 'eco' });
+    const wantTurrets = Math.min(slots.length, st.towers[0] + Math.floor(g.t / st.towers[1]) + (invaders.length > 5 ? 1 : 0));
+    if (g.rules.horde && team) s.push = false; // 무한 방어의 적은 물결로만 오고 지휘관만 생각한다
+    else if (s.eco < st.eco[0] && g.t > 20 + s.eco * st.eco[1] && invaders.length < 4) command(g, team, { type: 'eco' });
     else if (turrets < wantTurrets) {
       const front = slots.filter((sl) => !sl.ent && g.ents.some((t) => t.team === team && t.kind === 'tower' && living(t) && Math.abs(t.x - sl.x) < 320));
       const sl = front[front.length - 1] || slots.find((x) => !x.ent);
@@ -712,7 +746,7 @@
       return;
     }
     h.retreat = false;
-    const threat = g.t < COLLAPSE_T && foes.find((e) => (e.kind === 'tower' || e.kind === 'core' || e.kind === 'turret') && dist(e, h) < e.range + 40 && vulnerable(g, e));
+    const threat = !doomed(g) && foes.find((e) => (e.kind === 'tower' || e.kind === 'core' || e.kind === 'turret') && dist(e, h) < e.range + 40 && vulnerable(g, e));
     const tanks = threat ? mine.filter((e) => e.kind === 'unit' && dist(e, threat) < threat.range).length : 0;
     if (threat && (tanks < 2 || h.aggroT > 0 && hpf < 0.6)) { command(g, team, { type: 'move', x: threat.x - d * (threat.range + 110), y: LANE_Y }); return; }
 
@@ -726,7 +760,7 @@
     const low = near(h.range + 80, (e) => e.kind === 'unit' && e.hp < h.dmg * 1.1)[0];
     if (low && rand(g) < skill) { command(g, team, { type: 'attack', id: low.id }); return; }
     if (threat) { command(g, team, { type: 'attack', id: threat.id }); return; }
-    const prey = g.t > COLLAPSE_T && near(h.range + 200, (e) => isBuilding(e) && vulnerable(g, e))[0];
+    const prey = doomed(g) && near(h.range + 200, (e) => isBuilding(e) && vulnerable(g, e))[0];
     if (prey) { command(g, team, { type: 'attack', id: prey.id }); return; }
 
     // 빼앗을 만한 광맥 거점이 가까우면 들른다
@@ -756,12 +790,12 @@
   function step(g, dt) {
     if (g.over) return;
     g.t += dt; if ((g.trackT -= dt) <= 0) { g.trackT += 5; trackLine(g); }
-    if (g.t >= END_T) { // 최종 판정: 부순 탑 → 본진에 남은 체력 → 처치 수
+    if (g.t >= END_T && !g.rules.horde) { // 최종 판정: 부순 탑 → 본진에 남은 체력 → 처치 수
       const v = g.sides.map((s) => s.stats.towers * 1e6 + g.forts.find((f) => f.team === s.team && f.kind === 'core').hp / 50 * 1e3 + s.stats.kills);
       g.over = { winner: v[0] >= v[1] ? 0 : 1, time: g.t, judged: true }; return;
     }
     g.waveT -= dt;
-    if (g.waveT <= 0) { g.waveT += 24; spawnWave(g); }
+    if (g.waveT <= 0) { g.waveT += g.rules.horde ? HORDE.every : 24; spawnWave(g); }
 
     if (!g.ents.some((e) => e.kind === 'boss' && living(e))) {
       g.bossT -= dt;
@@ -771,7 +805,7 @@
       }
     }
 
-    const cardT = g.rules.cardT || CARD_T; if (g.cardN < cardT.length && g.t >= cardT[g.cardN]) offerCards(g, g.cardN++);
+    const cardT = g.rules.cardT || CARD_T; if (!g.rules.horde && g.cardN < cardT.length && g.t >= cardT[g.cardN]) offerCards(g, g.cardN++);
     for (const s of g.sides) {
       if (s.isAI && s.offer && g.t - s.offer.t > 1) pickCard(g, s);
       s.gold += incomeRate(g, s) * dt;
@@ -781,7 +815,7 @@
     }
 
     // 전장 붕괴: 건물이 점점 빨리 무너진다. 본진은 1 아래로는 저절로 내려가지 않는다
-    const crumble = g.t > COLLAPSE_T ? 0.002 + (g.t - COLLAPSE_T) * 0.00005 : 0;
+    const crumble = doomed(g) ? 0.002 + (g.t - COLLAPSE_T) * 0.00005 : 0;
     if (crumble) {
       if (!g.collapse) { g.collapse = true; g.fx.push({ type: 'banner', t: 4, team: 2, text: '전장 붕괴! 모든 건물이 무너져 내립니다' }); }
       for (const e of g.ents) if (isBuilding(e) && e.hp > 0) { e.hitT = 0; e.sh = 0; e.hp -= e.maxHp * crumble * (e.kind === 'turret' ? 2 : 1) * dt; if (e.kind === 'core') e.hp = Math.max(1, e.hp); else if (e.hp <= 0) kill(g, null, e); }
@@ -825,8 +859,8 @@
       const key = e.team < 2 ? g.sides[e.team].key : null, m = e.team < 2 ? g.sides[e.team].mods : NONE;
       if (e.sh < e.maxSh && e.hitT > 5 - (m.shDelay && !isBuilding(e) ? m.shDelay : 0)) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
       if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.032 * (1 + (m.regen || 0)) * dt);
-      if (key === 'iron' && e.kind === 'turret' && e.hitT > 4 && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
-      if (m.repair && isBuilding(e) && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
+      if (key === 'iron' && e.kind === 'turret' && e.hitT > 4 && !doomed(g)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
+      if (m.repair && isBuilding(e) && !doomed(g)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
       if (e.kind === 'hero') {
         e.hasteT -= dt; e.aggroT -= dt; e.hideT -= dt; e.guardT -= dt; if (e.mode && (e.modeT -= dt) <= 0) endMode(e);
         for (let k = 0; k < 4; k++) e.skillCd[k] = Math.max(0, e.skillCd[k] - dt);
@@ -858,6 +892,7 @@
   function rating(g) {
     if (!g.over) return null;
     const win = g.over.winner === 0, st = g.sides[0].stats, diff = DIFFICULTY[g.difficulty];
+    if (g.rules.horde) { const wave = g.waveN; return { win: false, wave, grade: HORDE.grades.find((q) => wave >= q[1])[0], score: Math.round((wave * 400 + st.kills * 6 + st.lastHits * 10 + st.bosses * 300) * diff.score) }; }
     let score = win ? 5000 + Math.max(0, 900 - g.over.time) * 6 : Math.min(2000, g.over.time * 2);
     score += st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250;
     score = Math.max(0, Math.round(score * diff.score));
@@ -867,6 +902,6 @@
     return { win, score, grade };
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, reach, WARM };
+  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
