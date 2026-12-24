@@ -208,3 +208,82 @@ test('수정 거상의 보호막은 몸통 피해를 크게 줄이지만 약점�
   hp = e.hp; F.hitEnemy(g, e, 100, true); assert.equal(hp - e.hp, 100);
   g.wave = 4; assert.equal(F.spawnEnemy(g, 'boss', 0, -30).variant, null);
 });
+
+test('장막충: 장막 밖에서 쏜 탄은 대부분 막히고, 안으로 들어가 쏘면 그대로 들어간다', () => {
+  const g = quiet(), v = F.spawnEnemy(g, 'veil', 0, -20), e = F.spawnEnemy(g, 'ram', 0, -17);
+  const shoot = (t, z) => { g.p.z = z; g.p.cool = 0; const hp = t.hp; face(g, t); F.fire(g); return hp - t.hp; };
+  const outside = shoot(e, -5), inside = shoot(e, -15);
+  assert.ok(outside > 0 && outside < inside * 0.25, `${outside} ${inside}`);
+  assert.equal(F.veiled(g, e, { x: 0, z: -5 }), true);
+  assert.equal(F.veiled(g, v, { x: 0, z: -5 }), true);
+  F.hitEnemy(g, v, 1e6);
+  assert.equal(F.veiled(g, e, { x: 0, z: -5 }), false);
+});
+
+test('장막충: 장막 안에서 터지는 폭발은 막히지 않고, 병사와 포탑의 사격은 막힌다', () => {
+  const g = quiet(); g.core.cool = 99; g.p.z = 4;
+  F.spawnEnemy(g, 'veil', 0, -20); const e = F.spawnEnemy(g, 'ram', 0, -19);
+  let hp = e.hp; g.strikes.push({ x: 0, z: -19, t: 0.01, radius: 3, dmg: 100 }); run(g, 0.05, {});
+  assert.ok(hp - e.hp > 80);
+  e.x = 0; e.z = -19; g.pads[0].lv = 1; g.pads[0].x = 0; g.pads[0].z = -4; g.pads[0].cool = 0;
+  hp = e.hp; run(g, 0.05, {});
+  assert.ok(hp - e.hp > 0 && hp - e.hp < 3, `${hp - e.hp}`);
+});
+
+test('장막충은 6번째 웨이브부터 섞여 나오고 정예가 되지 않으며 플레이어를 쫓지 않는다', () => {
+  for (const [wave, count] of [[5, 0], [6, 1], [10, 2]]) {
+    const g = quiet(); g.waveT = 0; g.wave = wave - 1; g.stage = 2; F.step(g, 1 / 60, {});
+    assert.equal(g.wave, wave);
+    assert.equal(g.queue.concat(g.enemies.map((e) => e.type)).filter((t) => t === 'veil').length, count, `wave ${wave}`);
+  }
+  const g = quiet(); g.wave = 30;
+  for (let i = 0; i < 60; i++) assert.equal(F.spawnEnemy(g, 'veil', 0, -40).elite, null);
+  g.enemies = []; g.core.cool = 99;
+  const v = F.spawnEnemy(g, 'veil', 0, -10); v.lane = 0; g.p.x = 6; g.p.z = -10;
+  run(g, 1, {}); assert.ok(v.z > -10 && Math.abs(v.x) < 0.5);
+});
+
+const anchorAt = (g, x, z) => { g.p.level = 8; F.switchWeapon(g, 5); g.p.cool = 0; g.p.yaw = Math.atan2(-(x - g.p.x), -(z - g.p.z)); g.p.pitch = Math.atan2(-1.7, Math.hypot(x - g.p.x, z - g.p.z)); return F.fire(g); };
+
+test('특이점 중력닻은 6번 무기이며 8레벨에 열린다', () => {
+  const g = quiet();
+  assert.equal(F.WEAPONS[5].id, 'anchor');
+  g.p.level = 7; assert.equal(F.switchWeapon(g, 5), false);
+  g.p.level = 8; assert.equal(F.switchWeapon(g, 5), true);
+});
+
+test('중력닻은 적을 한 점으로 끌어모아 붙잡고, 끝날 때 터진다', () => {
+  const g = quiet(); g.core.cool = 99; g.allies = [];
+  const list = [-4, 4].map((x) => F.spawnEnemy(g, 'crawler', x, -14));
+  list.forEach((e) => { e.hp = e.max = 1000; });
+  assert.equal(anchorAt(g, 0, -14), true);
+  run(g, 1.2, {});
+  assert.equal(g.wells.length, 1);
+  assert.ok(list.every((e) => Math.hypot(e.x - g.wells[0].x, e.z - g.wells[0].z) < 1.8), list.map((e) => `${e.x.toFixed(1)},${e.z.toFixed(1)}`).join(' '));
+  const hp = list.map((e) => e.hp);
+  run(g, 2.5, {});
+  assert.equal(g.wells.length, 0);
+  assert.ok(list.every((e, i) => e.hp < hp[i] - 30));
+});
+
+test('중력닻은 돌진을 끊고 비행체를 끌어내리지만, 거대 개체는 꿈쩍하지 않는다', () => {
+  const g = quiet(); g.core.cool = 99; g.allies = []; g.p.z = 4;
+  const c = F.spawnEnemy(g, 'charger', 0, -10), w = F.spawnEnemy(g, 'wisp', 2, -10), b = F.spawnEnemy(g, 'boss', 6, -10);
+  c.rush = 0.9; c.vx = 0; c.vz = 19; w.cool = 99; b.cool = 99; b.stomp = 99; b.sum = 99;
+  const bz = b.z, bx = b.x;
+  g.wells.push({ x: 0, z: -10, r: 7, t: 2, max: 2, dmg: 0 });
+  run(g, 1, {});
+  assert.equal(c.rush, 0); assert.ok(Math.abs(c.z + 10) < 2);
+  assert.ok(w.y < 1.5, `y ${w.y}`);
+  assert.ok(Math.hypot(b.x - bx, b.z - bz) < 3 && b.x > 4);
+  run(g, 3, {}); assert.ok(w.y > 2.3);
+});
+
+test('중력닻에 붙잡힌 장막충은 장막이 꺼진다', () => {
+  const g = quiet(); g.core.cool = 99; g.allies = [];
+  const v = F.spawnEnemy(g, 'veil', 0, -20);
+  assert.equal(F.veiled(g, v, g.p), true);
+  g.wells.push({ x: 1, z: -20, r: 7, t: 2, max: 2, dmg: 0 });
+  run(g, 0.2, {}); assert.equal(F.veiled(g, v, g.p), false);
+  run(g, 3, {}); assert.equal(F.veiled(g, v, g.p), true);
+});

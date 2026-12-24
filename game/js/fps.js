@@ -9,7 +9,7 @@
   let g = null, paused = false, difficulty = 'normal', mapKey = 'field', sens = Number(store.get('nf_sens')) || 1, autoFire = touch, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   const keys = {}, input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
-  const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], effects = [], texts = [], hurtDirs = [];
+  const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], wellMeshes = [], effects = [], texts = [], hurtDirs = [];
   const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
     .map((t) => t.map((c) => new T.Color(c)));
   const CANYON = [['#5a2410', '#2c130c', '#d0601a'], ['#601a10', '#300e0a', '#e04a10'], ['#48102a', '#240a18', '#d02a50'], ['#601408', '#300804', '#ff5a00']]
@@ -234,6 +234,10 @@
       for (const s of [-1, 1]) p.push([B(0.025, 0.05, 0.6), '#aab8d6', [s * 0.045, 0.02, -0.52]]);
       p.push([B(0.035, 0.02, 0.55), accent, [0, 0.02, -0.5], null, null, true]);
       for (let i = 0; i < 2 + tier; i++) p.push([M.G.ring(0.075, 0.01), accent, [0, 0.02, -0.3 - i * 0.11], null, null, true]);
+    } else if (id === 'anchor') { // 갈고리 세 개가 검은 구슬을 붙들고 있다
+      p.push([C(0.085, 0.07, 0.24, 8), '#2b2350', [0, 0.02, -0.34], [H, 0, 0]], [M.G.ball(0.055, 0), '#b070ff', [0, 0.02, -0.62], null, null, true]);
+      for (let i = 0; i < 3; i++) { const a = H + i * TAU / 3, x = Math.cos(a) * 0.095, y = Math.sin(a) * 0.095; p.push([B(0.026, 0.026, 0.26), '#aab8d6', [x, 0.02 + y, -0.55]], [B(0.04, 0.04, 0.05), accent, [x * 0.75, 0.02 + y * 0.75, -0.69], null, null, true]); }
+      for (let i = 0; i < tier; i++) p.push([M.G.ring(0.082, 0.007), accent, [0, 0.02, -0.26 - i * 0.09], null, null, true]);
     } else if (id === 'arc') {
       for (const s of [-1, 1]) p.push([C(0.018, 0.018, 0.5, 8), '#aab8d6', [s * 0.06, 0.05, -0.45], [H, 0, 0]], [M.G.ball(0.03, 0), '#8fe8ff', [s * 0.06, 0.05, -0.72], null, null, true]);
       p.push([C(0.035, 0.035, 0.36, 8), '#9fdcff', [0, 0.02, -0.4], [H, 0, 0], null, true]);
@@ -245,7 +249,7 @@
     const m = M.merge(p), grp = new T.Group();
     grp.add(new T.Mesh(m.solid, M.solidMat)); if (m.glow) grp.add(new T.Mesh(m.glow, M.glowMat));
     grp.scale.setScalar(0.72);
-    grp.userData.tip = id === 'rail' ? -0.85 : id === 'arc' ? -0.72 : id === 'rocket' ? -0.62 : -0.6;
+    grp.userData.tip = id === 'rail' ? -0.85 : id === 'anchor' ? -0.68 : id === 'arc' ? -0.72 : id === 'rocket' ? -0.62 : -0.6;
     return grp;
   }
 
@@ -262,6 +266,40 @@
     root.add(m.root);
     if (type === 'bomber' || type === 'boss') { const sp = sprite(type === 'boss' ? '#ff3ad0' : '#ff8a1a', type === 'boss' ? 5 : 1.7); sp.position.y = type === 'boss' ? 2 : 0.9; sp.material.opacity = 0.6; root.add(sp); }
     return { root, halo: null, animate: m.animate, walk: Math.random() * 6, born: 0, px: 0, pz: 0 };
+  }
+
+  // 장막: 옅은 반구와 바닥 테두리 (반지름이 곧 판정 거리)
+  function makeVeil(r) {
+    const o = new T.Group(), half = [0, TAU, 0, Math.PI / 2];
+    const dome = new T.Mesh(new T.SphereGeometry(r, 24, 8, ...half), additive('#7a5cff', 0.07));
+    const net = new T.Mesh(new T.SphereGeometry(r, 14, 5, ...half), additive('#b89aff', 0.08)); net.material.wireframe = true; dome.add(net);
+    const edge = new T.Mesh(geo.ring, additive('#b89aff', 0.4)); edge.rotation.x = -Math.PI / 2; edge.position.y = 0.09; edge.scale.set(r, r, 1);
+    o.add(dome, edge); o.userData = { dome, net, edge }; scene.add(o); return o;
+  }
+  function dropVeil(v) {
+    if (!v.veil) return;
+    const u = v.veil.userData;
+    u.dome.geometry.dispose(); u.net.geometry.dispose(); for (const m of [u.dome, u.net, u.edge]) m.material.dispose();
+    scene.remove(v.veil); v.veil = null;
+  }
+  // 중력장: 검은 핵과 엇갈려 도는 고리, 안으로 빨려 드는 입자
+  function syncWells(dt) {
+    while (wellMeshes.length < g.wells.length) {
+      const o = new T.Group(), core = new T.Mesh(geo.ball, new T.MeshBasicMaterial({ color: '#12061f' })), halo = sprite('#8a3aff', 3.4), edge = new T.Mesh(geo.ring, additive('#b070ff', 0.25)), spin = [];
+      core.position.y = halo.position.y = 1.2; edge.rotation.x = -Math.PI / 2; edge.position.y = 0.1; o.add(halo, core, edge);
+      for (let i = 0; i < 3; i++) { const s = new T.Mesh(geo.ring, additive('#c89aff', 0.55)); s.position.y = 1.2; s.scale.setScalar(0.85 + i * 0.35); o.add(s); spin.push(s); }
+      o.userData = { core, halo, edge, spin }; scene.add(o); wellMeshes.push(o);
+    }
+    wellMeshes.forEach((o, i) => {
+      const w = g.wells[i]; o.visible = !!w;
+      if (!w) return;
+      const u = o.userData;
+      o.position.set(w.x, 0, w.z);
+      u.core.scale.setScalar(0.35 + 0.35 * (1 - w.t / w.max)); u.halo.material.opacity = 0.55 + Math.sin(time * 20) * 0.2;
+      u.edge.scale.setScalar(w.r * (1 - 0.75 * ((time * 1.6) % 1))); // 바깥에서 안으로 조여든다
+      u.spin.forEach((s, n) => { s.rotation.x = time * (3 + n) + n; s.rotation.y = time * (2 + n * 1.7); });
+      if (Math.random() < dt * 40) { const a = Math.random() * TAU, q = w.r * 0.7; particles.burst(w.x + Math.cos(a) * q, 0.3 + Math.random() * 1.8, w.z + Math.sin(a) * q, '#b070ff', 2, 0.8, 0.5); }
+    });
   }
 
   function buildTower() {
@@ -319,8 +357,8 @@
     const V = (x, y, z) => new T.Vector3(x, y, z);
     for (const e of g.ev) {
       if (e.type === 'fire') {
-        A.play(e.weapon);
-        kick = { rifle: 0.35, shotgun: 1, rail: 1.2, rocket: 1, arc: 0.3 }[e.weapon];
+        A.play(e.weapon === 'anchor' ? 'beam' : e.weapon);
+        kick = { rifle: 0.35, shotgun: 1, rail: 1.2, rocket: 1, arc: 0.3, anchor: 0.9 }[e.weapon];
         const from = muzzleWorld();
         if (e.weapon === 'rifle' || e.weapon === 'shotgun') {
           const c = new T.Vector3(0.3, -0.16, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
@@ -338,6 +376,8 @@
         }
       } else if (e.type === 'chain') {
         for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
+      } else if (e.type === 'well') {
+        ring(e.x, 0.2, e.z, e.r, '#b070ff', 0.5); particles.burst(e.x, 1, e.z, '#b070ff', 70, 7, 0.6); A.play('dash');
       } else if (e.type === 'laser') {
         beam(new T.Vector3(e.x, 3.6, e.z), new T.Vector3(e.x, 0.6, F.CORE_Z), 1.6, '#ff5a8a', 0.45);
         beam(new T.Vector3(e.x, 3.6, e.z), new T.Vector3(e.x, 0.6, F.CORE_Z), 0.5, '#ffffff', 0.4);
@@ -346,7 +386,7 @@
         const hv = enemies.get(e.id); if (hv) hv.flinch = e.head ? 0.16 : 0.09;
         hitA = 1; hitHead = e.head; A.play(e.head ? 'head' : 'hit');
         particles.burst(e.x, e.y, e.z, e.head ? '#ffe45c' : '#ff5d8a', e.head ? 12 : 5, 4, 0.35, 8);
-        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: String(e.dmg), color: e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.head ? 22 : 15 });
+        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.veiled ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') { boom(e.x, e.y, e.z, e.r * 1.4, '#ff5d8a'); A.play('kill'); }
       else if (e.type === 'boom') { boom(e.x, e.y, e.z, e.r, e.big ? '#ffd27a' : '#ff9a3a'); if (e.big) { for (let i = 0; i < 5; i++) boom(e.x + Math.random() * 8 - 4, 2 + Math.random() * 8, e.z, 6); shake = 1.2; } A.play('blast'); }
@@ -391,6 +431,13 @@
       v.root.rotation.y = e.dir; v.root.rotation.z = squash * 1.4; v.root.scale.set(size * (1 + squash * 0.9), size * (1 - squash), size * (1 + squash * 0.9));
       if (moved > 0.002) v.walk += dt * (e.type === 'ram' || e.type === 'boss' ? 6 : 13);
       v.animate(time, v.walk, moved > 0.002, e);
+      // 장막은 몸의 움찔거림을 따라 찌그러지지 않도록 따로 둔다
+      const veil = F.ENEMIES[e.type].veil;
+      if (veil) {
+        if (!v.veil) v.veil = makeVeil(veil);
+        v.veil.position.set(e.x, 0, e.z); v.veil.visible = e.veilOff <= 0; v.veil.scale.setScalar(v.born);
+        v.veil.userData.dome.rotation.y += dt * 0.25;
+      }
       if (e.elite && !v.halo) {
         const col = F.ELITES[e.elite].color;
         v.halo = new T.Mesh(geo.ring, additive(col, 0.85)); v.halo.rotation.x = -Math.PI / 2; v.halo.position.y = 0.1; v.halo.scale.setScalar(e.r * 1.6);
@@ -399,7 +446,7 @@
       if (e.wind > 0) v.root.position.x += Math.sin(time * 60) * 0.08;
       if (e.type === 'bomber') v.root.children[1].material.opacity = 0.35 + Math.sin(time * 14) * 0.3;
     }
-    for (const [id, v] of enemies) if (!seen.has(id)) { enemies.delete(id); corpses.push({ v, t: 0.45, side: Math.random() < 0.5 ? -1 : 1 }); }
+    for (const [id, v] of enemies) if (!seen.has(id)) { dropVeil(v); enemies.delete(id); corpses.push({ v, t: 0.45, side: Math.random() < 0.5 ? -1 : 1 }); }
     // 쓰러지는 연출: 옆으로 넘어가며 가라앉는다
     for (let i = corpses.length - 1; i >= 0; i--) {
       const c = corpses[i]; c.t -= dt;
@@ -425,6 +472,7 @@
         m.userData.strip.scale.set(h.r * 2 * (0.4 + 0.6 * (1 - h.t / h.max)), len, 1);
       } else { m.position.set(h.x, 0.12, h.z); m.scale.set(h.r, h.r, 1); m.userData.fill.scale.setScalar(Math.max(0.02, 1 - h.t / h.max)); }
     });
+    syncWells(dt);
     seen.clear();
     for (const a of g.allies) {
       seen.add(a.id);
@@ -479,7 +527,7 @@
     shotMeshes.forEach((m, i) => {
       const s = g.shots[i]; m.visible = !!s;
       if (!s) return;
-      const col = s.kind === 'enemy' ? '#ff3aa8' : s.kind === 'rocket' ? '#ffa03a' : '#8be04e';
+      const col = s.kind === 'enemy' ? '#ff3aa8' : s.kind === 'anchor' ? '#b070ff' : s.kind === 'rocket' ? '#ffa03a' : '#8be04e';
       m.position.set(s.x, s.y, s.z); m.material.color.set(col); m.scale.setScalar(s.kind === 'enemy' ? 0.95 : 0.7);
       if (Math.random() < 0.8) particles.burst(s.x, s.y, s.z, col, 1, 0.4, 0.3);
     });
@@ -541,6 +589,8 @@
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
     x.clearRect(0, 0, W, H); x.textAlign = 'center';
     for (const e of g.enemies) {
+      // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
+      if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = '900 12px sans-serif'; x.fillText('◈ 장막충', n.x, n.y); } }
       if (e.hp >= e.max && e.type !== 'boss' && !e.elite) continue;
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(e.type === 'boss' ? 180 : 70, (e.type === 'boss' ? 1400 : 500) / d));
@@ -678,7 +728,7 @@
     else if (c === 'KeyQ') { if (!F.ultimate(g)) A.play('deny'); }
     else if (c === 'KeyE') { if (!F.build(g)) A.play('deny'); }
     else if (['KeyZ', 'KeyX', 'KeyC', 'KeyV'].includes(c)) { if (!F.buy(g, ['KeyZ', 'KeyX', 'KeyC', 'KeyV'].indexOf(c))) A.play('deny'); }
-    else if (/^Digit[1-5]$/.test(c)) F.switchWeapon(g, Number(c[5]) - 1);
+    else if (/^Digit[1-6]$/.test(c)) F.switchWeapon(g, Number(c[5]) - 1);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', release);
@@ -753,7 +803,9 @@
     input.jump = !!keys.Space || jumpQ;
     input.dash = !!(keys.KeyF || keys.ControlLeft) || dashQ;
     jumpQ = dashQ = false;
-    input.fire = mouseHeld || touchFire || !!keys.KeyJ || (autoFire && onTarget());
+    // 중력닻은 장이 살아 있는 동안 자동 사격으로 낭비하지 않는다
+    const spent = F.WEAPONS[g.p.weapon].anchor && (g.wells.length || g.shots.some((s) => s.kind === 'anchor'));
+    input.fire = mouseHeld || touchFire || !!keys.KeyJ || (autoFire && !spent && onTarget());
   }
 
   /* ---------------- 흐름 ---------------- */
@@ -762,7 +814,8 @@
     const seed = (Date.now() % 100000) + 1;
     g = F.createGame({ difficulty, seed, map: mapKey }); g.seed0 = seed; applyMap();
     paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; texts.length = 0; hurtDirs.length = 0;
-    for (const v of enemies.values()) drop(v.root); enemies.clear();
+    for (const v of enemies.values()) { dropVeil(v); drop(v.root); } enemies.clear();
+    for (const m of wellMeshes) m.visible = false;
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) drop(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;
@@ -819,6 +872,8 @@
     ['ult', () => g.p.ult >= 100, touch ? '궤도 폭격 준비! 노란 버튼을 누르세요' : '궤도 폭격 준비! 바닥을 겨누고 Q'],
     ['boss', () => g.hazards.some((h) => !h.line), '붉은 원에서 벗어나거나 점프하세요'],
     ['laser', () => g.hazards.some((h) => h.line), '붉은 띠는 광선 예고입니다. 옆으로 피하세요'],
+    ['veil', () => g.enemies.some((e) => e.type === 'veil'), '보랏빛 장막 밖에서 쏘면 막힙니다. 안으로 파고들거나 안에서 폭발을 일으키세요'],
+    ['anchor', () => F.unlocked(g, 5), touch ? '중력닻: 적을 끌어모으고 장막도 끕니다' : '6번 중력닻: 적을 끌어모으고 장막도 끕니다'],
     ['charge', () => g.enemies.some((e) => e.wind > 0), touch ? '노란 선은 돌진 경고 — 옆으로 피하세요' : '노란 선은 돌진 경고 — 옆으로 피하거나 F 대시'],
   ];
   let hintT = 0;
