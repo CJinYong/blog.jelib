@@ -1,0 +1,308 @@
+/* 성운 전선 — 전장 지형과 배경. 질감은 모두 코드로 만든다 */
+(function (root) {
+  'use strict';
+  const T = root.THREE, S = root.NF_SIM;
+  const TAU = Math.PI * 2;
+  const C = (hex) => new T.Color(hex).convertSRGBToLinear(); // 화면용 색 → 조명 계산용 색
+  const X = (x) => x - S.W / 2, Z = (y) => y - S.LANE_Y;
+  const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  /* 전장 분위기: 하늘·조명·지면 색 */
+  const THEMES = {
+    plain: {
+      fog: '#0b0d1e', sky: '#1a2450', horizon: '#7a5fc0', under: '#1a1626', key: '#ffe9c8', rim: '#5fd8ff',
+      sun: '#ffdcb0', sunPower: 2.5, hemiTop: '#8fb0ff', hemiLow: '#2c2140', hemiPower: 0.4, exposure: 1.08,
+      rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954',
+      crystal: '#3f5cf0', crystalGlow: '#2a48ff', grass: ['#06302c', '#2fc9a0'], nebula: ['#0a0c20', '#3a2470', '#0f4a6a'], planet: ['#2b1c52', '#8a63b8', '#e0a878'],
+    },
+  };
+
+  /* ---- 질감 만들기 ---- */
+  // 가장자리가 이어지는 잡음 (0~1)
+  function tileNoise(w, h, cx, cy, octaves, seed) {
+    const out = new Float32Array(w * h), r = rng(seed);
+    let amp = 1, total = 0;
+    for (let o = 0; o < octaves; o++) {
+      const gx = cx << o, gy = cy << o, grid = new Float32Array(gx * gy).map(() => r());
+      for (let y = 0; y < h; y++) {
+        const fy = y / h * gy, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), a = (y0 % gy) * gx, b = ((y0 + 1) % gy) * gx;
+        for (let x = 0; x < w; x++) {
+          const fx = x / w * gx, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % gx;
+          const top = grid[a + x0] + (grid[a + x1] - grid[a + x0]) * sx, low = grid[b + x0] + (grid[b + x1] - grid[b + x0]) * sx;
+          out[y * w + x] += (top + (low - top) * sy) * amp;
+        }
+      }
+      total += amp; amp *= 0.5;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= total;
+    return out;
+  }
+  function dataTexture(bytes, w, h, srgb, rx, ry) {
+    const t = new T.DataTexture(bytes, w, h, T.RGBAFormat);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+    if (srgb) t.encoding = T.sRGBEncoding;
+    t.repeat.set(rx, ry); t.needsUpdate = true;
+    return t;
+  }
+  function normalBytes(hgt, w, h, power) {
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const l = hgt[y * w + (x + w - 1) % w], r = hgt[y * w + (x + 1) % w], u = hgt[((y + h - 1) % h) * w + x], d = hgt[((y + 1) % h) * w + x];
+      const nx = (l - r) * power, ny = (u - d) * power, k = 1 / Math.hypot(nx, ny, 1), i = (y * w + x) * 4;
+      out[i] = (nx * k * 0.5 + 0.5) * 255; out[i + 1] = (ny * k * 0.5 + 0.5) * 255; out[i + 2] = (k * 0.5 + 0.5) * 255; out[i + 3] = 255;
+    }
+    return out;
+  }
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+
+  function rockTextures(theme, rx, ry) {
+    const N = 512, a = tileNoise(N, N, 6, 6, 6, 91), b = tileNoise(N, N, 9, 9, 4, 17), fine = tileNoise(N, N, 64, 64, 2, 5);
+    const hgt = new Float32Array(N * N), col = new Uint8Array(N * N * 4), pal = theme.rock.map(rgb);
+    for (let i = 0; i < hgt.length; i++) {
+      const crack = Math.min(1, Math.abs(b[i] - 0.5) * 16); // 갈라진 틈
+      hgt[i] = a[i] * 1.5 + fine[i] * 0.22 + crack * 0.12;
+      const k = Math.max(0, Math.min(0.999, (a[i] - 0.28) * 2.1)) * 2, p = pal[Math.floor(k)], q = pal[Math.floor(k) + 1], f = k % 1;
+      const shade = (0.62 + crack * 0.38) * (0.78 + fine[i] * 0.44);
+      for (let c = 0; c < 3; c++) col[i * 4 + c] = Math.min(255, (p[c] + (q[c] - p[c]) * f) * shade);
+      col[i * 4 + 3] = 255;
+    }
+    return { map: dataTexture(col, N, N, true, rx, ry), normalMap: dataTexture(normalBytes(hgt, N, N, 9), N, N, false, rx, ry) };
+  }
+
+  // 금속 바닥판: 480×240 크기 한 장이 반복된다
+  function laneTextures(theme, rx) {
+    const W = 1024, H = 512, k = W / 480, r = rng(23);
+    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.scale(k, k); return x; };
+    const hc = mk(), cc = mk(), rc = mk(); // 높이, 색, 거칠기
+    const base = rgb(theme.lane), dark = rgb(theme.laneDark);
+    const tone = (p, m) => `rgb(${p.map((v) => Math.min(255, v * m) | 0).join(',')})`;
+    const gray = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
+    hc.fillStyle = gray(60); hc.fillRect(0, 0, 480, 240); cc.fillStyle = tone(dark, 0.45); cc.fillRect(0, 0, 480, 240); rc.fillStyle = gray(225); rc.fillRect(0, 0, 480, 240);
+    const all = (fn) => [hc, cc, rc].forEach(fn);
+    const rows = [[120, 80, 160, 120], [80, 160, 80, 160], [160, 120, 80, 120], [120, 160, 120, 80]];
+    rows.forEach((row, j) => {
+      let px = j % 2 ? 40 : 0;
+      for (const w of row) {
+        const y = j * 60, m = 0.8 + r() * 0.36, kind = r(), rough = 95 + r() * 75;
+        for (const ox of [0, -480]) { // 오른쪽 끝을 넘는 판은 왼쪽에도 그려 이어지게
+          const x = px + ox;
+          hc.fillStyle = gray(190); hc.fillRect(x + 2.4, y + 2.4, w - 4.8, 55.2); hc.fillStyle = gray(205 + m * 12); hc.fillRect(x + 4, y + 4, w - 8, 52);
+          cc.fillStyle = tone(base, m * 1.22); cc.fillRect(x + 2, y + 2, w - 4, 56); cc.fillStyle = tone(base, m); cc.fillRect(x + 4, y + 4, w - 8, 52);
+          rc.fillStyle = gray(rough); rc.fillRect(x + 2, y + 2, w - 4, 56);
+          if (kind < 0.3) { // 안쪽으로 파인 판
+            hc.fillStyle = gray(168); hc.fillRect(x + 14, y + 13, w - 28, 34); hc.fillStyle = gray(182); hc.fillRect(x + 17, y + 16, w - 34, 28);
+            cc.fillStyle = tone(dark, 1.15); cc.fillRect(x + 14, y + 13, w - 28, 34); cc.fillStyle = tone(base, m * 0.8); cc.fillRect(x + 17, y + 16, w - 34, 28);
+          } else if (kind < 0.48) { // 환기 틈
+            for (let n = 0; n < 6; n++) all((q, i) => { q.fillStyle = i === 0 ? gray(80) : i === 1 ? tone(dark, 0.4) : gray(230); q.fillRect(x + w / 2 - 24 + n * 9, y + 14, 4, 32); });
+          } else if (kind < 0.62) { // 마름모 미끄럼 방지 무늬
+            for (let a = x + 12; a < x + w - 12; a += 8) for (let b = y + 11; b < y + 50; b += 8) { hc.fillStyle = gray(238); hc.save(); hc.translate(a + ((b - y - 11) / 8 % 2) * 4, b); hc.rotate(0.785); hc.fillRect(-1.6, -1.6, 3.2, 3.2); hc.restore(); }
+          }
+          for (const [bx, by] of [[9, 9], [w - 9, 9], [9, 51], [w - 9, 51]]) all((q, i) => { q.fillStyle = i === 0 ? gray(248) : i === 1 ? tone(base, m * 1.35) : gray(80); q.beginPath(); q.arc(x + bx, y + by, 1.7, 0, TAU); q.fill(); });
+        }
+        px += w;
+      }
+    });
+    // 가운데를 지나는 에너지 홈
+    all((q, i) => { q.fillStyle = i === 0 ? gray(90) : i === 1 ? tone(dark, 0.5) : gray(210); q.fillRect(0, 117, 480, 6); });
+    const hd = hc.getImageData(0, 0, W, H).data, cd = cc.getImageData(0, 0, W, H).data, rd = rc.getImageData(0, 0, W, H).data;
+    const wear = tileNoise(W, H, 12, 6, 5, 71), fine = tileNoise(W, H, 128, 64, 2, 33), stain = tileNoise(W, H, 5, 3, 3, 8);
+    const hgt = new Float32Array(W * H), col = new Uint8Array(W * H * 4), orm = new Uint8Array(W * H * 4);
+    for (let i = 0; i < hgt.length; i++) {
+      hgt[i] = hd[i * 4] / 255 + fine[i] * 0.05 + wear[i] * 0.12;
+      const worn = smooth(0.55, 0.72, wear[i]), dirt = smooth(0.42, 0.7, stain[i]), m = (0.82 + fine[i] * 0.3) * (1 - dirt * 0.38) * (1 + worn * 0.22);
+      for (let c = 0; c < 3; c++) col[i * 4 + c] = Math.min(255, cd[i * 4 + c] * m);
+      orm[i * 4 + 1] = Math.min(255, rd[i * 4] * (1 - worn * 0.35) + dirt * 80 + fine[i] * 30); orm[i * 4 + 2] = 255 * (1 - dirt * 0.65);
+      col[i * 4 + 3] = orm[i * 4 + 3] = 255;
+    }
+    const ormTex = dataTexture(orm, W, H, false, rx, 1);
+    return { map: dataTexture(col, W, H, true, rx, 1), normalMap: dataTexture(normalBytes(hgt, W, H, 3.2), W, H, false, rx, 1), roughnessMap: ormTex, metalnessMap: ormTex };
+  }
+
+  function softDot() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.45)'); g.addColorStop(0.7, 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(c);
+  }
+
+  /* ---- 전장 조립 ---- */
+  function build(scene, renderer, mapInfo) {
+    const theme = THEMES[mapInfo.theme] || THEMES.plain, group = new T.Group(), r = rng(11);
+    const uniforms = { time: { value: 0 } };
+    scene.add(group);
+    const std = (o) => new T.MeshStandardMaterial(o);
+    const add = (geo, mat, cast, receive) => { const m = new T.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = receive !== false; group.add(m); return m; };
+    const glow = (color, opacity) => new T.MeshBasicMaterial({ color: C(color), transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const instanced = (geo, mat, n, place, o) => {
+      const m = new T.InstancedMesh(geo, mat, n), d = new T.Object3D(), c = new T.Color();
+      for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (o && o.tint) m.setColorAt(i, c); }
+      m.castShadow = !(o && o.cast === false); m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m;
+    };
+    const HALF = S.LANE_HALF, pit = { x: X(mapInfo.pit.x), z: Z(mapInfo.pit.y) };
+
+    /* 지형: 전투 구역은 평평하고, 뒤는 절벽, 앞과 옆은 우주로 떨어진다 */
+    const NN = 256, noise = tileNoise(NN, NN, 8, 8, 5, 41);
+    const N = (x, z, s) => { const u = ((x * s) % NN + NN) % NN, w = ((z * s) % NN + NN) % NN, a = Math.floor(u), b = Math.floor(w), p = u - a, q = w - b, at = (i, j) => noise[(j % NN) * NN + i % NN]; return (at(a, b) * (1 - p) + at(a + 1, b) * p) * (1 - q) + (at(a, b + 1) * (1 - p) + at(a + 1, b + 1) * p) * q; };
+    const height = (x, z) => {
+      const alcove = 95 * (1 - smooth(170, 330, Math.abs(x - pit.x))); // 수호자 자리는 절벽이 물러난다
+      const back = smooth(-345 - alcove * 0.75, -440 - alcove, z), side = smooth(1575, 1680, Math.abs(x)), n = N(x, z, 0.16), big = N(x + 900, z, 0.05);
+      const cliff = Math.max(back, side) * (46 + big * 150) * (0.55 + n * 0.9);
+      const drop = Math.max(smooth(262, 330, z) * (30 + n * 90), smooth(330, 430, z) * 330, smooth(-600, -720, z) * 500, smooth(1760, 1880, Math.abs(x)) * 500);
+      return -1.2 - n * 3.5 + cliff - drop;
+    };
+    const tg = new T.PlaneGeometry(3900, 1180, 325, 98); tg.rotateX(-Math.PI / 2); tg.translate(0, 0, -150);
+    const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), one = new T.Color(1, 1, 1), tmp = new T.Color();
+    for (let i = 0; i < tp.count; i++) {
+      const x = tp.getX(i), z = tp.getZ(i), y = height(x, z); tp.setY(i, y);
+      const shade = 0.55 + N(x, z, 0.03) * 0.85, near = 1 - 0.35 * (1 - smooth(HALF, HALF + 45, Math.abs(z)));
+      tmp.copy(one).multiplyScalar(shade * near * (y > 12 ? 1 + Math.min(0.5, y / 260) : 1) * (y < -30 ? 0.6 : 1));
+      tc[i * 3] = tmp.r; tc[i * 3 + 1] = tmp.g; tc[i * 3 + 2] = tmp.b;
+    }
+    tg.setAttribute('color', new T.BufferAttribute(tc, 3)); tg.computeVertexNormals();
+    add(tg, std(Object.assign(rockTextures(theme, 13, 4), { vertexColors: true, roughness: 0.94, metalness: 0.02, normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 0.5 })), true);
+
+    /* 전선 바닥 */
+    const lg = new T.PlaneGeometry(3180, HALF * 2, 159, 12); lg.rotateX(-Math.PI / 2);
+    const lp = lg.attributes.position, lc = new Float32Array(lp.count * 3);
+    for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = lp.getZ(i), m = (0.66 + N(x, z, 0.09) * 0.7) * (1 - smooth(HALF - 34, HALF, Math.abs(z)) * 0.35); lc[i * 3] = lc[i * 3 + 1] = lc[i * 3 + 2] = m; }
+    lg.setAttribute('color', new T.BufferAttribute(lc, 3));
+    const lane = add(lg, std(Object.assign(laneTextures(theme, 3180 / 480), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 }))); lane.position.y = 0.5;
+
+    /* 전선 가장자리: 턱과 영토 색 불빛 (탑이 무너지면 경계가 밀린다) */
+    const SEG = 60, segs = Math.floor(3180 / SEG), curb = std({ color: C(theme.laneDark), roughness: 0.5, metalness: 0.7 });
+    const curbGeo = new T.BoxGeometry(SEG - 3, 8, 11);
+    instanced(curbGeo, curb, segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 2.5, (i < segs ? -1 : 1) * (HALF + 6)); });
+    const strips = instanced(new T.BoxGeometry(SEG - 16, 1.6, 2.4), new T.MeshBasicMaterial({ toneMapped: false }), segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 7, (i < segs ? -1 : 1) * (HALF + 5)); }, { tint: true, cast: false });
+    const allyCol = C('#39d6ff'), foeCol = C('#ff4a56'); let border = null;
+    function setBorder(x) { // x: 전장 좌표
+      if (x === border) return; border = x;
+      for (let i = 0; i < segs * 2; i++) strips.setColorAt(i, -1590 + SEG / 2 + (i % segs) * SEG < x ? allyCol : foeCol);
+      strips.instanceColor.needsUpdate = true;
+    }
+    setBorder(0);
+
+    /* 가로등과 바닥에 번지는 빛 */
+    const dot = softDot(), lamps = [];
+    for (let x = -1410; x <= 1410; x += 235) for (const s of [-1, 1]) if (!mapInfo.slots.some((q) => Math.hypot(X(q.x) - x, Z(q.y) - s * (HALF + 20)) < 46)) lamps.push([x, s * (HALF + 20), x < 0]);
+    const postGeo = new T.CylinderGeometry(1.8, 4, 34, 6), lampMat = std({ color: C('#3b4260'), roughness: 0.4, metalness: 0.8 });
+    instanced(postGeo, lampMat, lamps.length, (d, i) => { d.position.set(lamps[i][0], 16, lamps[i][1]); });
+    instanced(new T.OctahedronGeometry(4.2), new T.MeshBasicMaterial({ toneMapped: false }), lamps.length, (d, i, c) => { d.position.set(lamps[i][0], 37, lamps[i][1]); d.scale.y = 1.5; c.copy(lamps[i][2] ? C('#a8f0ff') : C('#ffb0a8')); }, { tint: true, cast: false });
+    const pool = glow('#ffffff', 0.16); pool.map = dot;
+    const poolGeo = new T.PlaneGeometry(1, 1); poolGeo.rotateX(-Math.PI / 2);
+    const pools = lamps.map((l) => [l[0], l[1], 130, l[2] ? '#5fe0ff' : '#ff6a5f']);
+    pools.push([-1430, 0, 620, '#2fb8ff'], [1430, 0, 620, '#ff4350'], [pit.x, pit.z, 420, '#ffb347']);
+
+    /* 바위, 수정, 잔해: 건설 자리와 길은 비워 둔다 */
+    const free = (x, z, pad) => Math.abs(z) > HALF + 26 + pad && Math.hypot((x - pit.x) / 1.25, z - pit.z) > 118 + pad && !mapInfo.slots.some((q) => Math.hypot(X(q.x) - x, Z(q.y) - z) < 46 + pad) && !mapInfo.bushes.some((b) => Math.hypot(X(b.x) - x, Z(b.y) - z) < b.r + pad);
+    const spot = (pad, zMin, zMax) => { for (let n = 0; n < 40; n++) { const x = -1560 + r() * 3120, z = zMin + r() * (zMax - zMin); if (free(x, z, pad)) return [x, z]; } return [-1560 + r() * 3120, -470]; };
+    const rockGeo = new T.IcosahedronGeometry(1, 2), rp = rockGeo.attributes.position;
+    for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 0.72 + 0.4 * Math.abs(Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.9 - y * 2.3)) + 0.12 * Math.sin(x * 9 + z * 7); rp.setXYZ(i, x * k, y * k, z * k); }
+    rockGeo.computeVertexNormals();
+    const rockMat = std({ color: C(theme.prop), roughness: 0.9, metalness: 0.05, flatShading: true, envMapIntensity: 0.5 });
+    const rock = (n, lo, hi, zMin, zMax) => instanced(rockGeo, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = spot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
+    rock(70, 12, 46, -350, -175); rock(150, 3, 10, -340, 250); rock(40, 10, 34, 195, 290); rock(50, 30, 90, -470, -375);
+    const cg = new T.CylinderGeometry(0.55, 1, 2.4, 6); cg.translate(0, 1.2, 0);
+    const tipGeo = new T.ConeGeometry(0.55, 0.9, 6); tipGeo.translate(0, 2.85, 0);
+    const crystalGeo = (() => { const g = new T.BufferGeometry(), a = cg.toNonIndexed(), b = tipGeo.toNonIndexed(); for (const k of ['position', 'normal']) { const u = a.attributes[k].array, w = b.attributes[k].array, o = new Float32Array(u.length + w.length); o.set(u); o.set(w, u.length); g.setAttribute(k, new T.BufferAttribute(o, 3)); } return g; })();
+    const crystalMat = std({ color: C(theme.crystal), emissive: C(theme.crystalGlow), emissiveIntensity: 0.5, roughness: 0.18, metalness: 0.15, flatShading: true, envMapIntensity: 0.9 });
+    const clusters = Array.from({ length: 26 }, () => spot(26, -345, 262));
+    for (const [x, z] of clusters) pools.push([x, z, 150, theme.crystalGlow]);
+    instanced(crystalGeo, crystalMat, clusters.length * 6, (d, i) => {
+      const [x, z] = clusters[Math.floor(i / 6)], n = i % 6, a = n * 1.25 + r(), k = n === 0 ? 0 : 7 + r() * 9, s = n === 0 ? 6 + r() * 5 : 2.5 + r() * 3.5;
+      d.position.set(x + Math.cos(a) * k, height(x, z) - 2, z + Math.sin(a) * k); d.scale.set(s, s * (1.5 + r()), s); d.rotation.set(Math.sin(a) * 0.5 * (n ? 1 : 0.15), r() * 6, -Math.cos(a) * 0.5 * (n ? 1 : 0.15));
+    });
+
+    const poolMesh = instanced(poolGeo, pool, pools.length, (d, i, c) => { const p = pools[i]; d.position.set(p[0], 1.6 + i * 0.004, p[1]); d.scale.set(p[2], 1, p[2]); c.copy(C(p[3])); }, { tint: true, cast: false });
+    poolMesh.receiveShadow = false; poolMesh.renderOrder = 1;
+
+    /* 수풀: 바람에 흔들리는 외계 풀 */
+    const blade = new T.PlaneGeometry(1, 1, 1, 5); blade.translate(0, 0.5, 0);
+    const bp = blade.attributes.position, bc = new Float32Array(bp.count * 3), g0 = C(theme.grass[0]), g1 = C(theme.grass[1]);
+    for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setX(i, bp.getX(i) * (1 - y * y * 0.94)); bp.setZ(i, y * y * 0.42); tmp.copy(g0).lerp(g1, Math.pow(y, 1.4)); bc.set([tmp.r, tmp.g, tmp.b], i * 3); }
+    blade.setAttribute('color', new T.BufferAttribute(bc, 3)); blade.computeVertexNormals();
+    const grassMat = std({ vertexColors: true, roughness: 0.55, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.7 });
+    grassMat.onBeforeCompile = (sh) => {
+      sh.uniforms.time = uniforms.time;
+      sh.vertexShader = 'uniform float time;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 root0 = instanceMatrix[3].xyz; transformed.z += position.y * position.y * 0.28 * sin(time * 1.7 + root0.x * 0.045 + root0.z * 0.06);');
+    };
+    const PER = 230, bushes = mapInfo.bushes;
+    instanced(blade, grassMat, PER * bushes.length, (d, i, c) => {
+      const b = bushes[Math.floor(i / PER)], n = i % PER, a = n * 2.39996, k = b.r * Math.sqrt((n + 0.5) / PER), h = (24 + r() * 26) * (1 - 0.35 * k / b.r);
+      d.position.set(X(b.x) + Math.cos(a) * k, -1, Z(b.y) + Math.sin(a) * k); d.scale.set(5 + r() * 4, h, h); d.rotation.set(0, r() * TAU, 0); c.setScalar(0.7 + r() * 0.6);
+    }, { tint: true });
+    const pod = new T.MeshBasicMaterial({ color: C(theme.grass[1]).multiplyScalar(1.5), toneMapped: false });
+    instanced(new T.IcosahedronGeometry(1.7, 0), pod, 14 * bushes.length, (d, i) => { const b = bushes[Math.floor(i / 14)], a = r() * TAU, k = b.r * Math.sqrt(r()) * 0.9; d.position.set(X(b.x) + Math.cos(a) * k, 22 + r() * 16, Z(b.y) + Math.sin(a) * k); }, { cast: false });
+
+    /* 고대 수호자의 제단 */
+    const stone = std({ color: C('#6b5a48'), roughness: 0.85, metalness: 0.1, flatShading: true }), gold = new T.MeshBasicMaterial({ color: C('#ffb84a'), toneMapped: false });
+    [[128, 1.4], [96, 2.6], [62, 3.8]].forEach(([rad, y], i) => { const m = add(new T.CylinderGeometry(rad - 3, rad, 3, 40), stone); m.position.set(pit.x, y - 1.4, pit.z); m.scale.z = 0.62; const e = add(new T.TorusGeometry(rad - 5, 0.9, 4, 64), gold, false, false); e.rotation.x = Math.PI / 2; e.position.set(pit.x, y + 0.4, pit.z); e.scale.y = 0.62; });
+    const pillar = new T.CylinderGeometry(6, 9, 1, 5); pillar.translate(0, 0.5, 0);
+    instanced(pillar, stone, 9, (d, i) => { const a = Math.PI + (i + 0.5) / 9 * Math.PI, broken = i % 3 === 1; d.position.set(pit.x + Math.cos(a) * 146, 0, pit.z + Math.sin(a) * 92); d.scale.set(1, broken ? 24 : 62 + (i % 2) * 14, 1); d.rotation.set((r() - 0.5) * 0.16, r() * 3, (r() - 0.5) * 0.16); });
+
+    /* 본진 바닥 문양 */
+    for (const [x, col] of [[X(S.BASE_X[0]), '#39d6ff'], [X(S.BASE_X[1]), '#ff4a56']]) {
+      const plate = add(new T.CylinderGeometry(128, 134, 3, 8), curb); plate.position.set(x, 0, 0); plate.rotation.y = Math.PI / 8;
+      for (const [rad, w, op] of [[118, 2.2, 0.9], [84, 1.2, 0.6]]) { const m = new T.Mesh(new T.RingGeometry(rad - w, rad, 8), glow(col, op)); m.rotation.set(-Math.PI / 2, 0, Math.PI / 8); m.position.set(x, 2.2, 0); group.add(m); }
+      const rays = new T.InstancedMesh(poolGeo, glow(col, 0.5), 8), d = new T.Object3D();
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; d.position.set(x + Math.cos(a) * 101, 2.3, Math.sin(a) * 101); d.rotation.y = -a; d.scale.set(24, 1, 3); d.updateMatrix(); rays.setMatrixAt(i, d.matrix); }
+      rays.frustumCulled = false; group.add(rays);
+    }
+
+    /* 하늘: 성운, 별, 행성 */
+    const sky = new T.Mesh(new T.SphereGeometry(4800, 24, 16), new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C(theme.nebula[0]) }, b: { value: C(theme.nebula[1]) }, c: { value: C(theme.nebula[2]) } },
+      vertexShader: 'varying vec3 d; void main(){ d = position / 4800.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 a; uniform vec3 b; uniform vec3 c; varying vec3 d;
+        float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+        float fbm(vec3 p){ return n(p) * 0.5 + n(p * 2.1) * 0.27 + n(p * 4.3) * 0.15 + n(p * 8.9) * 0.08; }
+        void main(){ vec3 p = normalize(d); float q = fbm(p * 5.0), w = fbm(p * 7.0 + q * 2.0); vec3 k = a + b * smoothstep(0.45, 0.8, w) * 1.4 + c * smoothstep(0.5, 0.85, q) * 1.2; gl_FragColor = vec4(k, 1.0);
+        #include <encodings_fragment>
+        }`,
+    }));
+    group.add(sky);
+    const star = new Float32Array(2600 * 3), starCol = new Float32Array(2600 * 3);
+    for (let i = 0; i < 2600; i++) { star[i * 3] = -3800 + r() * 7600; star[i * 3 + 1] = -600 - r() * 1100; star[i * 3 + 2] = -3000 + r() * 4600; const k = 0.35 + r() * 0.65; tmp.set(r() < 0.25 ? '#ffd9b0' : '#c4d2ff').convertSRGBToLinear().multiplyScalar(k); starCol.set([tmp.r, tmp.g, tmp.b], i * 3); }
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(star, 3)); sg.setAttribute('color', new T.BufferAttribute(starCol, 3));
+    group.add(new T.Points(sg, new T.PointsMaterial({ size: 5, vertexColors: true, fog: false, toneMapped: false })));
+    const bands = tileNoise(256, 128, 3, 10, 5, 77), pb = new Uint8Array(256 * 128 * 4), pc = theme.planet.map(rgb);
+    for (let i = 0; i < bands.length; i++) { const k = Math.max(0, Math.min(0.999, (bands[i] - 0.25) * 2)) * 2, p = pc[Math.floor(k)], q = pc[Math.floor(k) + 1]; for (let c = 0; c < 3; c++) pb[i * 4 + c] = p[c] + (q[c] - p[c]) * (k % 1); pb[i * 4 + 3] = 255; }
+    const planet = new T.Mesh(new T.SphereGeometry(460, 48, 32), std({ map: dataTexture(pb, 256, 128, true, 1, 1), roughness: 1, fog: false, envMapIntensity: 0.2 }));
+    planet.position.set(700, -1150, -1200); planet.rotation.z = 0.35; group.add(planet);
+    const belt = new T.Mesh(new T.RingGeometry(560, 760, 80), new T.MeshBasicMaterial({ color: C(theme.planet[1]), transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false, fog: false }));
+    belt.position.copy(planet.position); belt.rotation.set(-1.15, 0.3, 0); group.add(belt);
+
+    /* 공중에 떠다니는 먼지 */
+    const DN = 420, dust = new Float32Array(DN * 3);
+    for (let i = 0; i < DN; i++) { dust[i * 3] = -1650 + r() * 3300; dust[i * 3 + 1] = 12 + r() * 190; dust[i * 3 + 2] = -360 + r() * 640; }
+    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dust, 3));
+    const dm = new T.PointsMaterial({ size: 5, map: dot, color: C(theme.key), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const motes = new T.Points(dg, dm); motes.frustumCulled = false; group.add(motes);
+
+    /* 조명과 반사 */
+    scene.fog = new T.Fog(C(theme.fog), 1300, 3400); scene.background = C(theme.fog);
+    const hemi = new T.HemisphereLight(C(theme.hemiTop), C(theme.hemiLow), theme.hemiPower); group.add(hemi);
+    renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = theme.exposure;
+    const env = root.NF_LOOK.environment(renderer, { sky: theme.sky, horizon: theme.horizon, ground: theme.under, key: theme.key, rim: theme.rim });
+    scene.environment = env.texture;
+
+    return {
+      theme, height, setBorder,
+      update(time) { uniforms.time.value = time; motes.position.y = Math.sin(time * 0.35) * 9; motes.position.x = Math.sin(time * 0.11) * 40; planet.rotation.y = time * 0.01; },
+      dispose() {
+        scene.remove(group); env.dispose(); scene.environment = null;
+        const seen = new Set();
+        group.traverse((o) => {
+          if (o.geometry) seen.add(o.geometry);
+          if (o.material) { seen.add(o.material); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) seen.add(o.material[k]); }
+          if (o.isInstancedMesh) o.dispose();
+        });
+        seen.forEach((t) => t.dispose());
+      },
+    };
+  }
+
+  root.NF_WORLD = { build, THEMES, C, softDot };
+})(window);

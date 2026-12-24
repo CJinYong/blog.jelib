@@ -1,18 +1,20 @@
 /* 성운 전선 — Three.js 3D 렌더러 */
 (function (root) {
   'use strict';
-  const T = root.THREE, S = root.NF_SIM, M = root.NF_MODELS;
-  const TEAM = ['#4ee1ff', '#ff5d6c', '#ffc95a'];
+  const T = root.THREE, S = root.NF_SIM, M = root.NF_MODELS, W3 = root.NF_WORLD, C = W3.C;
+  const TEAM = ['#39d6ff', '#ff4a56', '#ffb84a'];
+  // 상대 진영은 같은 종족이라도 한눈에 구별되는 붉은 계열로 칠한다
+  const FOE = { iron: '#b5403a', spore: '#c0602a', crystal: '#d8407c' }, ALLY = { iron: '#3f86d8', spore: '#6fb53a', crystal: '#a56bf0' };
   const X = (x) => x - S.W / 2, Z = (y) => y - S.LANE_Y;
   const TAU = Math.PI * 2;
   let renderer, scene, camera, sun, overlay, octx, rec = new Map(), effects = [], game = null, time = 0;
   let slotMeshes = [], selRing, selRange, moveMark, telegraphs = [], particles, shake = 0;
   const geo = {};
-  let bloom = null, useBloom = true;
+  let bloom = null, useBloom = true, world = null, blobs = null;
   const v = new T.Vector3(), ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
   function addMat(color, opacity) {
-    return new T.MeshBasicMaterial({ color, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    return new T.MeshBasicMaterial({ color: C(color), transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false });
   }
   function ringMesh(r0, r1, color, opacity) {
     const m = new T.Mesh(new T.RingGeometry(r0, r1, 48), addMat(color, opacity));
@@ -33,7 +35,7 @@
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
     g.setAttribute('color', new T.BufferAttribute(col, 3));
-    const pts = new T.Points(g, new T.PointsMaterial({ size: 17, map: tex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    const pts = new T.Points(g, new T.PointsMaterial({ size: 17, map: tex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
     pts.frustumCulled = false;
     const data = Array.from({ length: N }, () => ({ life: 0 }));
     let next = 0;
@@ -41,7 +43,7 @@
     return {
       points: pts,
       burst(x, y, z, color, n, speed, life, gravity) {
-        c.set(color);
+        c.set(color).convertSRGBToLinear();
         for (let i = 0; i < n; i++) {
           const p = data[next]; next = (next + 1) % N;
           const a = Math.random() * TAU, u = Math.random(), s = speed * (0.3 + Math.random() * 0.7);
@@ -62,76 +64,12 @@
     };
   }
 
-  function groundTexture() {
-    const GW = 2048, GH = 512, c = document.createElement('canvas'); c.width = GW; c.height = GH;
-    const x = c.getContext('2d');
-    x.scale(GW / 3300, GH / 720);
-    let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const ox = 1650, oz = 360; // 텍스처 중심 = 전선 중앙
-    x.fillStyle = '#1a1c33'; x.fillRect(0, 0, 3300, 720);
-    for (let i = 0; i < 2600; i++) { x.fillStyle = r() < 0.5 ? `rgba(120,130,200,${r() * 0.09})` : `rgba(0,0,0,${r() * 0.2})`; x.beginPath(); x.arc(r() * 3300, r() * 720, 2 + r() * 16, 0, TAU); x.fill(); }
-    x.fillStyle = '#353962'; x.fillRect(80, oz - S.LANE_HALF, 3140, S.LANE_HALF * 2);
-    x.strokeStyle = 'rgba(10,12,30,.55)'; x.lineWidth = 3;
-    for (let px = 80; px <= 3220; px += 80) for (let pz = oz - S.LANE_HALF; pz < oz + S.LANE_HALF; pz += 60) x.strokeRect(px + (((pz - oz) / 60) % 2 ? 40 : 0), pz, 80, 60);
-    for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(${r() < 0.3 ? '150,160,230' : '0,0,0'},${r() * 0.22})`; x.fillRect(90 + r() * 3100, oz - S.LANE_HALF + r() * S.LANE_HALF * 2, 3 + r() * 20, 2 + r() * 3); }
-    for (const [bx, col] of [[S.BASE_X[0], '78,225,255'], [S.BASE_X[1], '255,93,108']]) {
-      const px = bx - S.W / 2 + ox, g = x.createRadialGradient(px, oz, 10, px, oz, 330);
-      g.addColorStop(0, `rgba(${col},.35)`); g.addColorStop(1, `rgba(${col},0)`);
-      x.fillStyle = g; x.fillRect(px - 330, oz - 330, 660, 660);
-      x.strokeStyle = `rgba(${col},.5)`; x.lineWidth = 4;
-      for (const rad of [100, 135]) { x.beginPath(); x.arc(px, oz, rad, 0, TAU); x.stroke(); }
-    }
-    x.strokeStyle = 'rgba(232,198,106,.55)'; x.lineWidth = 5;
-    const py = oz + Z(S.PIT.y);
-    for (const rad of [50, 90, 130]) { x.beginPath(); x.ellipse(ox, py, rad, rad * 0.62, 0, 0, TAU); x.stroke(); }
-    const t = new T.CanvasTexture(c); t.anisotropy = 4;
-    return t;
-  }
-
-  function buildWorld() {
-    let seed = 11; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const ground = new T.Mesh(new T.PlaneGeometry(3300, 720), new T.MeshStandardMaterial({ map: groundTexture(), color: '#8b8fb0', roughness: 0.85, metalness: 0.15 }));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    // 떠 있는 소행성 지반
-    const rockMat = new T.MeshStandardMaterial({ color: '#2b2c4a', flatShading: true, roughness: 0.95 });
-    const slab = new T.Mesh(new T.BoxGeometry(3300, 60, 720), rockMat); slab.position.y = -31; scene.add(slab);
-    const inst = (g, mat, n, place) => {
-      const m = new T.InstancedMesh(g, mat, n), d = new T.Object3D();
-      for (let i = 0; i < n; i++) { place(d, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
-      m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
-    };
-    inst(new T.DodecahedronGeometry(1), rockMat, 240, (d, i) => {
-      const s = 14 + r() * 34, side = i % 2 ? 1 : -1;
-      d.position.set(-1700 + r() * 3400, -40 - r() * 40, side * (355 + r() * 30)); d.scale.set(s, s * (0.8 + r()), s); d.rotation.set(r() * 3, r() * 3, r() * 3);
-    });
-    inst(new T.DodecahedronGeometry(1), rockMat, 110, (d, i) => {
-      const s = 7 + r() * 20, side = i % 2 ? 1 : -1;
-      let px = -1620 + r() * 3240; const pz = side < 0 ? -255 - r() * 90 : 230 + r() * 100;
-      if (side < 0 && Math.abs(px) < 190) px += 400;
-      d.position.set(px, s * 0.3, pz); d.scale.set(s, s * (0.5 + r()), s); d.rotation.set(r() * 3, r() * 3, r() * 3);
-    });
-    inst(new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ color: '#8fa8ff', emissive: '#4a5ad0', emissiveIntensity: 0.8, flatShading: true }), 70, (d, i) => {
-      const s = 4 + r() * 8, side = i % 2 ? 1 : -1;
-      d.position.set(-1600 + r() * 3200, s, side * (side < 0 ? 290 + r() * 55 : 285 + r() * 55)); d.scale.set(s, s * 2.6, s); d.rotation.set(r() * 0.5 - 0.25, r() * 3, r() * 0.5 - 0.25);
-    });
-    // 전선 가장자리 빛띠
-    for (const s of [-1, 1]) for (const [x0, col] of [[-760, TEAM[0]], [760, TEAM[1]]]) {
-      const strip = new T.Mesh(new T.BoxGeometry(1520, 3, 5), new T.MeshBasicMaterial({ color: col })); strip.position.set(x0, 2, s * (S.LANE_HALF + 3)); scene.add(strip);
-    }
-    // 수풀 = 빛나는 외계 풀
-    const grass = new T.MeshStandardMaterial({ color: '#2fae92', emissive: '#0d4a40', flatShading: true, transparent: true, opacity: 0.8 });
-    for (const b of S.BUSHES) inst(new T.ConeGeometry(1, 1, 5), grass, 70, (d, i) => {
-      const a = i * 2.4, rr = b.r * Math.sqrt((i + 0.5) / 70), h = 18 + r() * 22;
-      d.position.set(X(b.x) + Math.cos(a) * rr, h / 2, Z(b.y) + Math.sin(a) * rr); d.scale.set(4 + r() * 3, h, 4 + r() * 3); d.rotation.set(r() * 0.4 - 0.2, r() * 3, r() * 0.4 - 0.2);
-    });
-    // 별과 행성
-    const star = new Float32Array(3000 * 3);
-    for (let i = 0; i < 3000; i++) { star[i * 3] = -3500 + r() * 7000; star[i * 3 + 1] = -500 - r() * 900; star[i * 3 + 2] = -2500 + r() * 4000; }
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(star, 3));
-    scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#b9c6ff', size: 4, fog: false })));
-    const planet = new T.Mesh(new T.IcosahedronGeometry(420, 3), new T.MeshStandardMaterial({ color: '#5a3f8f', emissive: '#1d1240', flatShading: true, fog: false }));
-    planet.position.set(500, -1100, -1100); scene.add(planet);
-    const belt = ringMesh(520, 660, '#8a7ad8', 0.22); belt.material.fog = false; belt.position.copy(planet.position); belt.rotation.x = -1.2; scene.add(belt);
+  /* 발밑 그림자 얼룩: 유닛이 바닥에 붙어 보이게 한다 */
+  function makeBlobs(tex) {
+    const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const m = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 400), mat = new T.Matrix4();
+    m.frustumCulled = false; m.renderOrder = 1; m.count = 0;
+    return { mesh: m, begin() { m.count = 0; }, put(x, z, size) { if (m.count >= 400) return; mat.makeScale(size, 1, size); mat.setPosition(x, 1.3, z); m.setMatrixAt(m.count++, mat); }, end() { m.instanceMatrix.needsUpdate = true; } };
   }
 
   function init(canvas, over) {
@@ -139,18 +77,18 @@
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputEncoding = T.sRGBEncoding;
     overlay = over; octx = over.getContext('2d');
-    scene = new T.Scene(); scene.background = new T.Color('#070a18'); scene.fog = new T.Fog('#070a18', 1500, 3200);
-    camera = new T.PerspectiveCamera(40, 1, 10, 6000);
-    scene.add(new T.HemisphereLight('#b8c8ff', '#2a1c3c', 0.85));
-    sun = new T.DirectionalLight('#fff1dc', 1.05);
+    scene = new T.Scene();
+    camera = new T.PerspectiveCamera(40, 1, 120, 6000); // 가까운 한계를 크게: 빛 번짐 버퍼의 16비트 깊이에서도 바닥 무늬가 겹쳐 떨리지 않는다
+    sun = new T.DirectionalLight('#ffffff', 2.4);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -800, right: 800, top: 600, bottom: -600, near: 100, far: 2000 });
-    sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0008;
+    sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 1.6;
     scene.add(sun, sun.target);
-    for (const t of [0, 1]) { const l = new T.PointLight(TEAM[t], 1.4, 600); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); }
+    for (const t of [0, 1]) { const l = new T.PointLight(C(TEAM[t]), 1.6, 520, 1.6); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); }
     try { bloom = root.NF_BLOOM.create(renderer, { threshold: 0.9, strength: 0.35 }); } catch (e) { bloom = null; console.warn(e); }
-    buildWorld();
+    M.glowMat.toneMapped = false;
     const tex = glowTexture(); geo.tex = tex;
+    blobs = makeBlobs(W3.softDot()); scene.add(blobs.mesh);
     particles = makeParticles(tex); scene.add(particles.points);
     geo.ball = new T.IcosahedronGeometry(1, 1);
     geo.beam = new T.CylinderGeometry(1, 1, 1, 10, 1, true);
@@ -167,11 +105,26 @@
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
 
+  // 전장이 바뀔 때만 지형을 새로 만든다
+  function setWorld(g) {
+    const info = { theme: 'plain', bushes: S.BUSHES, pit: S.PIT, slots: g.slots }, key = info.theme;
+    if (world && world.key === key) return;
+    if (world) world.dispose();
+    world = W3.build(scene, renderer, info); world.key = key;
+    sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower;
+  }
+  // 영토 경계 = 양쪽에서 가장 앞에 살아 있는 건물의 가운데
+  function border(g) {
+    const front = [S.BASE_X[0], S.BASE_X[1]];
+    for (const f of g.forts) if (f.hp > 0) front[f.team] = f.team === 0 ? Math.max(front[0], f.x) : Math.min(front[1], f.x);
+    return X((front[0] + front[1]) / 2);
+  }
+
   // 유닛이 사라질 때 그 유닛만 쓰던 재질(방어막)을 정리
   function forget(r) { if (r.dome) r.dome.material.dispose(); scene.remove(r.group); }
 
   function reset(g) {
-    game = g; time = 0; shake = 0;
+    game = g; time = 0; shake = 0; setWorld(g);
     for (const r of rec.values()) forget(r);
     rec = new Map();
     for (const e of effects) { scene.remove(e.mesh); e.mesh.material.dispose(); }
@@ -224,7 +177,7 @@
 
   /* ---- 효과 ---- */
   function effect(mesh, life, update) { scene.add(mesh); effects.push({ mesh, life, max: life, update }); }
-  function orb(color, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: geo.tex, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
+  function orb(color, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: geo.tex, color: C(color), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
   function shockwave(x, z, r, color, life) {
     const m = new T.Mesh(geo.ring, addMat(color, 1)); m.rotation.x = -Math.PI / 2; m.position.set(x, 4, z);
     effect(m, life, (k) => { const s = r * (0.2 + k * 0.85); m.scale.set(s, s, 1); m.material.opacity = 1 - k; });
@@ -282,13 +235,14 @@
   /* ---- 매 프레임 ---- */
   function sync(g, view, dt) {
     const seen = new Set();
+    blobs.begin();
     for (const e of g.ents) {
       if (e.hp <= 0) continue;
       seen.add(e.id);
       let r = rec.get(e.id);
       if (!r) {
         const side = g.sides[e.team];
-        const color = side && (e.team === 0 ? side.f.color : mix(side.f.color));
+        const color = side && (e.team === 0 ? ALLY : FOE)[side.key];
         const building = e.armor === 'building';
         r = e.kind === 'boss' ? M.boss() : building ? M.building(side.key, e.kind, e.type || (e.kind === 'core' ? (side.key === 'iron' ? 'gun' : side.key === 'spore' ? 'pod' : 'prism') : { iron: 'gun', spore: 'thorn', crystal: 'prism' }[side.key]), color, e.team)
           : M.mobile(side.key, e.type, color, e.team, e.kind === 'hero');
@@ -308,6 +262,7 @@
       r.group.position.x = X(e.x); r.group.position.z = Z(e.y);
       r.born = Math.min(1, r.born + dt * 4);
       r.aimT -= dt; r.recoil = Math.max(0, r.recoil - dt);
+      blobs.put(X(e.x), Z(e.y), (r.building ? (e.kind === 'core' ? 190 : e.kind === 'tower' ? 128 : 88) : e.r * 4.2) * r.born);
       let want = r.yaw;
       if (r.aimT > 0) want = r.aim; else if (moved > 0.05) want = Math.atan2(-dy, dx);
       let diff = ((want - r.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -336,6 +291,7 @@
       }
     }
     for (const [id, r] of rec) if (!seen.has(id)) { forget(r); rec.delete(id); }
+    blobs.end();
   }
 
   function draw(g, view, dt) {
@@ -343,6 +299,7 @@
     time += dt;
     shake = Math.max(0, shake - dt * 30);
     aimCamera(view);
+    world.update(time); world.setBorder(border(g));
     sync(g, view, dt);
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f, view); }
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -362,7 +319,7 @@
     while (telegraphs.length < g.pending.length) { const m = ringMesh(0.9, 1, '#fff', 0.9); scene.add(m); telegraphs.push(m); }
     telegraphs.forEach((m, i) => {
       const p = g.pending[i]; m.visible = !!p;
-      if (p) { m.material.color.set(TEAM[p.team]); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, p.radius, 1); }
+      if (p) { m.material.color.copy(C(TEAM[p.team])); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, p.radius, 1); }
     });
     if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     drawOverlay(g, view);
@@ -395,11 +352,6 @@
     }
   }
 
-  function mix(hex) {
-    const n = parseInt(hex.slice(1), 16), m = (a, b) => Math.round(a * 0.45 + b * 0.55);
-    return `rgb(${m(n >> 16, 255)},${m((n >> 8) & 255, 70)},${m(n & 255, 85)})`;
-  }
-
   function minimap(ctx, g, view, w, h) {
     ctx.clearRect(0, 0, w, h);
     const sx = w / S.W, sy = h / S.H;
@@ -414,6 +366,6 @@
     ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.strokeRect((view.cam - half) * sx, 1, half * 2 * sx, h - 2);
   }
 
-  const memory = () => Object.assign({}, renderer.info.memory);
-  root.NF_RENDER = { init, reset, resize, draw, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
+  root.NF_RENDER = { get scene() { return scene; }, init, reset, resize, draw, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);
