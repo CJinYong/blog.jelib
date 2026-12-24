@@ -379,7 +379,7 @@
     let amount = e.dmg * buff * (e.mode ? 1 + e.mode.power : 1);
     if (e.hideT > 0) { e.hideT = 0; amount *= 1 + e.ambush; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     const crit = e.kind === 'hero' && g.sides[e.team].mods.crit;
-    if (crit && (e.combo = (e.combo || 0) + 1) % 4 === 0) { amount *= 1 + crit; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
+    if (crit && (e.combo = (e.combo || 0) + 1) % 5 === 0) { amount *= 1 + crit; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     if (e.kind === 'tower' && tgt.kind === 'hero') { e.ramp = e.rampId === tgt.id ? Math.min(2.2, e.ramp + 0.3) : 1; e.rampId = tgt.id; amount *= e.ramp; }
     g.fx.push({ type: e.range > 60 ? 'shot' : 'slash', x: e.x, y: e.y, tx: tgt.x, ty: tgt.y, t: 0.14, team: e.team, big: !!e.splash && (e.kind !== 'hero' || !!e.mode), id: e.id, tid: tgt.id });
     const hits = e.splash ? g.ents.filter((o) => dist(o, tgt) <= e.splash && canHit(g, e, o)) : [tgt];
