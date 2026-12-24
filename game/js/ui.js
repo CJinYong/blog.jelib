@@ -1,7 +1,7 @@
 /* 성운 전선 — 메뉴, HUD, 입력, 게임 루프 */
 (function () {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -30,7 +30,7 @@
   const keysHelp = () => (pad.on ? '왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속'
     : touchUi ? '땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.'
     : `땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력, ${keyOf('u4')}: 결전 병기 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
-  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: () => (store.get('nf_best') ? '최고 기록 ' + store.get('nf_best') : '') });
+  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: () => (store.get('nf_best') ? '최고 기록 ' + store.get('nf_best') : '') });
 
   /* 타이틀 뒤에서 벌어지는 시범 전투 */
   let demo = null, demoT = 0; const demoView = { cam: 1600, zoom: 1, top: 0, bottom: 0, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, cine: true };
@@ -48,6 +48,7 @@
 
   /* ---- 전투 시작 ---- */
   let run = { mode: 'free' };
+  const RUN = 'nf_lane_run';
   function start(ctx) {
     if (!ok3d) return;
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
@@ -56,16 +57,33 @@
     if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.title = `${st.no} ${st.name}`; run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.title = '오늘의 작전'; run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') { o.rules = { horde: true }; run.title = '무한 방어'; }
     const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
-    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; g = S.createGame(o); demo = null;
-    endOutro(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
+    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; g = S.createGame(o); forgetRun(); enter(); banner(startText(), 4.5);
+    if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g);
+  }
+  function enter() { // 새 전투와 이어하는 전투가 함께 쓰는 화면 준비
+    demo = null; endOutro(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-    $('enemyName').textContent = `${FACTIONS[o.enemy].name} · ${DIFFICULTY[o.difficulty].name}`;
+    $('enemyName').textContent = `${g.sides[1].f.name} · ${DIFFICULTY[g.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
-    endGuide(); if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g);
-    scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
+    endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
     hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true;
-    if (g.rules.horde) banner('본진을 지키세요! 적 본진은 부술 수 없고, 물결은 끝없이 이어집니다', 4.5); else banner(run.title ? `${run.title}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : '적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
+  }
+  function startText() {
+    if (g.rules.hold) return `${run.title} — 물결 ${g.rules.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없습니다`;
+    if (g.rules.horde) return '본진을 지키세요! 적 본진은 부술 수 없고, 물결은 끝없이 이어집니다';
+    return run.title ? `${run.title}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : '적 방어탑 2개를 부수고 본진을 파괴하세요!';
+  }
+
+  /* 싸우던 판 이어하기: 5초마다, 그리고 화면을 떠날 때 전투를 적어 둔다 */
+  let keptAt = 0;
+  function keepRun() { if (!g || g.over || g.t < 5) return; keptAt = performance.now(); store.set(RUN, SAVE.pack(g, { run: Object.assign({}, run, { guide: false }), speed })); }
+  function forgetRun() { keptAt = performance.now(); store.set(RUN, ''); }
+  function savedRun() { const raw = store.get(RUN); if (!raw) return null; const r = SAVE.unpack(raw); if (!r || !r.extra.run) { forgetRun(); return null; } return r; }
+  function resumeRun() {
+    const r = ok3d && savedRun(); if (!r) { menu.draw(); return; }
+    g = r.g; run = r.extra.run; enter(); speed = r.extra.speed || 1; $('speedBtn').textContent = speed + '배속'; view.cam = g.sides[0].hero.x;
+    acc = -1.5; banner('곧 이어집니다. 준비하세요!', 2.5); // 화면을 살펴볼 짧은 틈을 준다
   }
   let scouted = false;
   function scout() { // 30초가 지나면 적의 성향을 알려 준다
@@ -73,7 +91,7 @@
     $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = `<b>적 지휘관 ${g.sides[1].f.hero.name}, ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
   }
   function toMenu(page) {
-    endGuide(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
+    keepRun(); endGuide(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
   }
   let goalsSeen = '';
   function drawGoals() { // 원정 목표가 지금 어떤지
@@ -337,8 +355,9 @@
   function togglePause() {
     if (!g || g.over) return;
     paused = !paused; $('pause').hidden = !paused; closeBuild(); if (!paused) return;
-    $('cash').hidden = !(g.rules.horde && g.waveN);
-    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
+    keepRun();
+    $('cash').hidden = !(run.mode === 'horde' && g.waveN);
+    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (g.rules.hold ? `<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
@@ -398,14 +417,14 @@
     $('income').textContent = '+' + S.incomeRate(g, s).toFixed(0) + '/초';
     const t = Math.floor(g.t);
     $('clock').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + (g.t > S.COLLAPSE_T ? ' 붕괴' : g.t > 480 ? ' 총력전' : '');
-    if (g.rules.horde) $('clock').textContent = g.waveN ? `물결 ${g.waveN}` : '준비';
+    if (g.rules.horde) $('clock').textContent = g.waveN ? `물결 ${g.waveN}${g.rules.hold ? '/' + g.rules.hold : ''}` : '준비';
     for (const [id, team] of [['myBase', 0], ['foeBase', 1]]) {
-      if (team && g.rules.horde) { $(id).style.width = Math.max(0, Math.min(1, 1 - g.waveT / HORDE.every)) * 100 + '%'; continue; } // 무한 방어: 다음 물결까지 차오른다
+      if (team && g.rules.horde) { $(id).style.width = (S.lastWave(g) ? 1 : Math.max(0, Math.min(1, 1 - g.waveT / HORDE.every))) * 100 + '%'; continue; } // 무한 방어: 다음 물결까지 차오른다
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
     const can = S.callable(g), call = $('call'); if (call.hidden === can) call.hidden = !can; if (can) call.innerHTML = `${pad.on ? `<i>${pad.label('path')}</i>` : touchUi ? '' : `<i>${keyOf('call')}</i>`}다음 물결 부르기 ◆+${S.callGold(g.waveT)}`;
-    $('score').textContent = (g.rules.horde ? `다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초 · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
+    $('score').textContent = (g.rules.horde ? `${S.lastWave(g) ? '마지막 물결: 남은 적을 모두 쓰러뜨리세요' : `다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초`} · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
     $('heroInfo').textContent = s.buffT > 0 ? `${GUARDIANS[s.buff].power} ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
       const st = btn.state();
@@ -434,13 +453,14 @@
   window.addEventListener('pointerdown', skipOutro); window.addEventListener('keydown', skipOutro);
   function endOutro() { outro = null; view.outro = false; document.body.classList.remove('outro'); }
   function finish() {
-    endOutro(); endGuide('skip');
+    endOutro(); endGuide('skip'); forgetRun();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = `${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
     $('result').hidden = false; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = `${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ` · 새 기록! (이전 ${pay.old})` : ' · 첫 기록!') : ` · 최고 ${p.horde[r.map]}번째`}`; }
+    else if (r.hold) $('verdict').textContent = r.win ? `방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : `패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
     else $('verdict').textContent = g.over.judged ? (r.win ? '판정승! 더 많이 부쉈습니다' : '판정패… 적이 더 많이 부쉈습니다') : r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
-    $('rstars').innerHTML = st ? ['승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
+    $('rstars').innerHTML = st ? [st.hold ? '방어 성공' : '승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = `점수 <b>${r.score.toLocaleString('ko-KR')}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? `<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith('도전') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + `<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ' · 승급!' : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
@@ -457,13 +477,14 @@
     pad.tick(now); if (pad.aim && g) { const i = 0, sk = g.sides[0].f.hero.skills[i], h = g.sides[0].hero; view.aim = aimOf(sk, h.x + pad.aim.x * (sk.range || 0), h.y + pad.aim.y * (sk.range || 0)); padAim = true; } else if (padAim) { padAim = false; view.aim = null; }
     if (!g) { runDemo(dt); return; }
     if (!paused && !g.over) {
+      if (performance.now() - keptAt > 5000) keepRun();
       acc += dt * speed;
       while (acc >= 1 / 30 && !g.sides[0].offer) {
         acc -= 1 / 30; S.step(g, 1 / 30);
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
-          if (f.type === 'horde') { banner(f.boss ? `${f.n}번째 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : `${f.n}번째 물결: ${f.name}`, f.boss ? 3.5 : 2); A.play(f.boss ? 'warn' : 'banner'); continue; }
+          if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? `${end ? '마지막' : `${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : `${end ? '마지막' : `${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? `${f.name} 출격!` : `적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           if (f.type === 'vent') { if (f.first) banner('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!', 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
           if (f.type === 'storm') { // 눈보라 예고·시작·끝
@@ -514,6 +535,12 @@
   });
   $('call').onclick = () => act('call');
   $('cash').onclick = () => { $('pause').hidden = true; paused = false; g.over = { winner: 1, time: g.t, quit: true }; finish(); }; // 무한 방어는 언제든 멈추고 여기까지의 보상을 받는다
+  window.addEventListener('pagehide', keepRun);
+  // 그래픽 연결이 끊기면(메모리 부족, 절전) 멈추고 저장한다. 되살아나면 그래픽 메모리에만 있던 무늬와 반사를 다시 만든다
+  let lostT = 0;
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); clearTimeout(lostT); if (g && !g.over && !paused) togglePause(); keepRun(); lostT = setTimeout(() => { $('dead').hidden = false; $('reload').focus(); }, 6000); });
+  cv.addEventListener('webglcontextrestored', () => setTimeout(() => { clearTimeout(lostT); $('dead').hidden = true; R.restore(); resize(); if (g || demo) R.reset(g || demo); }));
+  $('reload').onclick = () => location.reload();
   $('again').onclick = $('retry').onclick = () => start();
   $('toMenu').onclick = $('quit').onclick = () => toMenu();
   $('toLab').onclick = () => toMenu('lab');
@@ -523,7 +550,7 @@
   $('speedBtn').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; $('speedBtn').textContent = speed + '배속'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over) togglePause(); });
   window.addEventListener('resize', resize);
-  window.addEventListener('storage', (e) => { if (!g && e.key === 'nf_lane_meta') menu.draw(true); });
+  window.addEventListener('storage', (e) => { if (!g && (e.key === 'nf_lane_meta' || e.key === RUN)) menu.draw(true); });
   menu.draw(); $('nogl').hidden = ok3d;
   resize(); requestAnimationFrame(frame);
   window.NF_DEBUG = { openBuild, get game() { return g; }, view, demoView, get demo() { return demo; }, menu, start(ctx, choice) { Object.assign(pick, choice); start(ctx || { mode: 'free' }); } };
