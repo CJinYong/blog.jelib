@@ -95,7 +95,7 @@
 
   // 새로 나온 병사의 상태. 저마다 다른 박자와 버릇을 갖는다
   function muster(v, a) {
-    const q = (a.id * 0.618034) % 1; Object.assign(v, { a, seed: q * TAU, size: 0.965 + ((a.id * 0.37) % 1) * 0.07, habit: a.post == null ? 0 : a.post % 3, w: q, on: 0, yaw: a.dir || H, x: a.x, z: a.z, vx: 0, vz: 0, aim: 0, pitch: 0, hot: 0, kick: 0, hurt: 0, hp: a.hp, kneel: 0, kneelT: 0, still: 0, cheer: 0, joy: 0, born: 0, fall: 0, gone: 0, thin: 0, tx: 0, ty: 1.4, tz: 0, look: 0, lookT: 0 });
+    const q = (a.id * 0.618034) % 1; Object.assign(v, { a, seed: q * TAU, size: 0.965 + ((a.id * 0.37) % 1) * 0.07, habit: a.post == null ? 0 : a.post % 3, w: q, on: 0, yaw: a.dir || H, x: a.x, z: a.z, vx: 0, vz: 0, aim: 0, pitch: 0, hot: 0, kick: 0, hurt: 0, hp: a.hp, kneel: 0, kneelT: 0, still: 0, cheer: 0, joy: 0, born: 0, fall: 0, gone: 0, thin: 0, tx: 0, ty: 1.4, tz: 0, look: 0, lookT: 0, lookTo: 0 });
     for (const f of v.foot) { const s = f.side; f.m = f.t = f.y = f.p = 0; f.a = v.yaw; f.x = a.x + Math.sin(v.yaw) * s * 0.12; f.z = a.z + Math.cos(v.yaw) * s * 0.12; } v.root.scale.setScalar(v.size); v.u.uGone.value = 1; v.u.uFlash.value.set(1, 0.7, 0.3, 0); v.u.uPower.value = 1; v.u.uThin.value = 0;
   }
 
@@ -288,7 +288,7 @@
       for (const v of men.values()) v.seenAt = 0;
       for (const a of g.allies) {
         let v = men.get(a.id); if (!v) { v = pool.pop() || soldier(); muster(v, a); men.set(a.id, v); scene.add(v.root); fx.one('flash', a.x, 1.1, a.z, '#ffb45a', { size: calm() ? 0.6 : 1.3, life: 0.35 }); fx.spray('glow', a.x, 0.6, a.z, '#ffc870', 7, { speed: 1.4, life: 0.8, size: 0.06, up: 1.6, jitter: 0.7 }); }
-        v.seenAt = 1; const mx = a.x - v.x, mz = a.z - v.z, far = Math.hypot(a.x - p.x, a.z - p.z); v.x = a.x; v.z = a.z;
+        v.seenAt = 1; const mx = a.x - v.x, mz = a.z - v.z, far = a.show || Math.hypot(a.x - p.x, a.z - p.z); v.x = a.x; v.z = a.z;
         if (dt > 0) { const w = Math.hypot(mx, mz) > 3 ? 0 : 1 / dt; v.vx += (mx * w - v.vx) * rate(12); v.vz += (mz * w - v.vz) * rate(12); }
         const sp = Math.hypot(v.vx, v.vz), moving = sp > 0.35; v.on += ((moving ? 1 : 0) - v.on) * rate(10); v.still = moving ? 0 : v.still + dt; v.hot = Math.max(0, v.hot - dt); v.kick = Math.max(0, v.kick - dt * 6.5); v.hurt = Math.max(0, v.hurt - dt * 3.4); v.born = Math.min(1, v.born + dt * 1.8);
         // 겨눔: 쏜 뒤 잠깐은 총을 어깨에 붙이고 있다. 상체는 표적의 높이를 따라간다
@@ -301,7 +301,7 @@
         // 웨이브를 막으면 저마다 조금씩 늦게 총을 들거나, 가슴에 손을 얹거나, 손을 흔든다
         if (clear) { v.wait = 0.15 + ((v.seed * 3.7) % 1) * 1.1; v.joy = 1.5 + ((v.seed * 5.3) % 1) * 0.5; } if (v.wait > 0) { v.wait -= dt; if (v.wait <= 0 && !busy) v.cheer = v.joy; } v.cheer = busy ? 0 : Math.max(0, v.cheer - dt);
         if ((v.lookT -= dt) < 0) { v.lookT = rnd(1.2, 4.5); v.lookTo = Math.random() < 0.35 ? 0 : rnd(-0.75, 0.75); } v.look += ((moving ? 0 : v.lookTo) - v.look) * rate(4);
-        const c = Math.cos(v.yaw), s = Math.sin(v.yaw), u = v.u; walk(v, dt, sp, c, s); v.root.position.set(a.x, 0, a.z); v.root.rotation.y = v.yaw; v.mesh.castShadow = far < 18; v.detail(far * 1.5); v.near = far > 7 ? 13.1 : 7.1; /* 그림자는 한 단계 단순한 모양으로 */ halo(v, far); if (v.seen || far < 18) pose(v, now, c, s);
+        const c = Math.cos(v.yaw), s = Math.sin(v.yaw), u = v.u; walk(v, dt, sp, c, s); v.root.position.set(a.x, 0, a.z); v.root.rotation.y = v.yaw; v.mesh.castShadow = far < 18; v.detail(far < 4.6 ? far : far * 1.5); v.near = far > 7 ? 13.1 : 7.1; /* 그림자는 한 단계 단순한 모양으로 */ halo(v, far); if (v.seen || far < 18) pose(v, now, c, s);
         u.uGone.value = v.born < 1 ? 1 - ease(v.born) : 0; u.uFlash.value.set(1, 0.85, 0.6, Math.max(0, v.hurt - 0.55) * (calm() ? 0.12 : 0.34)); u.uPower.value = 1 + Math.sin(now * 7 + v.seed) * 0.05 + Math.sin(now * 17.3 + v.seed * 3) * 0.04;
         if (v.seen && far < 60 && v.posed) { const q = spot(v, 'lamp', 0, 0.01, 0), w = clamp((far - 5) / 25); fx.put('glow', q.x, q.y, q.z, (0.46 + 0.4 * w) * (1 - v.thin), w > 0.3 ? '#8a4a10' : '#56300a'); } v.posed = true;
       }

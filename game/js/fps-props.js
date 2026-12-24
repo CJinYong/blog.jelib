@@ -1,11 +1,11 @@
-/* 최전선의 구조물과 아군 (오리지널): 병사, 포탑 3단계, 아군 반응로, 적 방어탑과 둥지, 보급품, 호위 드론. 앞 방향 +X, 단위 미터.
+/* 최전선의 구조물 (오리지널): 적 방어탑과 둥지, 보급품, 호위 드론. 병사와 포탑과 코어는 fps-allies.js 에 있다. 앞 방향 +X, 단위 미터.
    움직이는 부품은 뼈로 묶어 하나를 한 번에 그린다 */
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, PI = Math.PI, TAU = PI * 2, H = PI / 2, UP = [-H, 0, 0];
-  const { slab, gem, ring, box, tube, blob, plate, turn } = K;
+  const { gem, ring, box, tube, blob, plate, turn } = K;
   const S = (c, m, r, w, o) => Object.assign({ c, m, r, w }, o), glow = (c, g) => ({ c, g: g || 1.4, w: 0 });
-  const M = { plate: S('#a9b6cc', 0.35, 0.42, 0.8), blue: S('#24468c', 0.35, 0.42, 0.7), dark: S('#1d2433', 0.5, 0.5, 0.5), steel: S('#8f98aa', 0.9, 0.3, 0.4), black: S('#101319', 0.4, 0.55, 0.3), cyan: glow('#18b4ff', 1.5), warn: S('#c8901c', 0.3, 0.5, 0.6) };
+  const M = { plate: S('#a9b6cc', 0.35, 0.42, 0.8), blue: S('#24468c', 0.35, 0.42, 0.7), dark: S('#1d2433', 0.5, 0.5, 0.5), steel: S('#8f98aa', 0.9, 0.3, 0.4) };
   // 단계 0(코앞)~4(아주 멀리). 단계마다 화면에서 한 점 안쪽으로만 달라진다. fix 는 거리와 상관없이 늘 쓰는 단계
   const shapes = new Map();
   function make(key, bones, fill, opt) {
