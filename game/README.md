@@ -19,6 +19,7 @@
 ## 실행
 1인칭은 `fps.html`, 전략은 `index.html`을 브라우저로 열면 됩니다. 설치와 빌드가 필요 없습니다. (PC·휴대폰)
 1인칭 게임은 웹 주소(https)에 올리면 휴대폰 홈 화면이나 PC에 앱으로 설치할 수 있고, 한 번 연 뒤에는 인터넷 없이도 켜집니다 (`fps.webmanifest`, `fps-sw.js`, `icons`).
+itch.io 같은 곳에 올릴 묶음은 `node tools/fps-pack.js` 로 만듭니다 (`dist/nebula-front-first-line.zip`, 약 0.8MB).
 3D 라이브러리(Three.js r128, MIT)는 `js/vendor`에 들어 있습니다. 1인칭 게임은 인터넷 없이도 실행됩니다.
 
 ## 구성

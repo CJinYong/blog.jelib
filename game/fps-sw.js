@@ -5,7 +5,7 @@
 const BOX = 'nf-fps', WAIT = 5000, old = new Set(); // old: 간직한 것으로 연 화면들
 // 이 게임의 파일만 맡는다
 const at = new URL('./', self.location).pathname;
-const mine = (url) => { const u = new URL(url); if (u.origin !== self.location.origin || !u.pathname.startsWith(at)) return null; const f = u.pathname.slice(at.length); return /^(fps\.html|fps\.webmanifest|js\/[\w./-]+\.js|icons\/[\w.-]+)$/.test(f) ? at + f : null; };
+const mine = (url) => { const u = new URL(url); if (u.origin !== self.location.origin || !u.pathname.startsWith(at)) return null; const f = u.pathname.slice(at.length) || 'index.html'; return /^(fps\.html|fps\.webmanifest|js\/[\w./-]+\.js|icons\/[\w.-]+)$/.test(f) ? at + f : null; };
 
 // 첫 화면이 부르는 파일을 읽어 목록을 만든다. 파일이 늘어도 여기를 고칠 필요가 없다
 async function keep() {
