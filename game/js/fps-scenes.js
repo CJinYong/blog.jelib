@@ -40,8 +40,8 @@
   /* 장면 하나 { t 초, pace, cast 배우, pos·look 점들, fov [처음, 끝] 시야각의 배율, still 멈춘 그림으로 쓸 때의 자리(0~1) } 의 목록을 돌려준다.
      how: full 처음 보는 작전, short 이미 아는 작전(1초), calm 움직이지 않는 그림 */
   function intro(g, how, tall) {
-    const s = (WAY[g.mapKey] || PLAIN).side, a = intros(g, how, tall, s), free = (q) => room(q.shots[q.shots.length - 1].pos, g); if (how === 'calm' || free(a) > 0.4) return a;
-    const b = intros(g, how, tall, -s); return free(b) > free(a) ? b : a; // 바위나 포대가 없는 쪽으로 내려온다
+    const s = (WAY[g.mapKey] || PLAIN).side, a = intros(g, how, tall, s), n = free(a, g); if (n > 0.3) return a;
+    const b = intros(g, how, tall, -s); return free(b, g) > n ? b : a; // 바위나 포대가 가리지 않는 쪽으로 내려온다
   }
   function intros(g, how, tall, s) {
     const p = g.p, end = eyes(p), w = WAY[g.mapKey] || PLAIN, y = w.high, tz = g.tower ? g.tower.z : p.z - 40, px = p.x, pz = p.z, k = kind(g), ward = g.op && g.op.wards && g.op.wards[0];
@@ -80,6 +80,9 @@
   // 바위와 구조물 곁을 지날 때 살짝 비켜 간다. 끝으로 갈수록 힘을 빼 1인칭의 자리를 바꾸지 않는다
   function block(g) { const hard = (g.solids || []).map((q) => [q.x, q.z, q.r + 0.8]); if (g.tower && g.tower.hp > 0) hard.push([0, g.tower.z, 6]); for (const w of (g.op && g.op.wards) || []) hard.push([w.x, w.z, (w.r || 1.5) + 0.7]); return hard; }
   const room = (list, g) => { const f = path(list), hard = block(g); let m = 99; for (let k = 0; k < 0.95; k += 0.05) { const q = f(k); for (const [x, z, r] of hard) m = Math.min(m, Math.hypot(q[0] - x, q[2] - z) - r); } return m; };
+  // 보여 줄 것과 카메라 사이를 바위가 가리는가
+  function sight(q, g) { let m = 99; for (let t = 0.05; t < q.t * 0.7; t += q.t / 8) { const f = at({ shots: [q] }, t), a = f.pos, b = f.look; for (const o of g.solids || []) for (let k = 0; k < 0.8; k += 0.1) m = Math.min(m, Math.hypot(mix(a[0], b[0], k) - o.x, mix(a[2], b[2], k) - o.z) - o.r); } return m; }
+  const free = (plan, g) => Math.min(plan.how === 'calm' ? 99 : room(plan.shots[plan.shots.length - 1].pos, g), plan.how === 'short' ? 99 : sight(plan.shots[0], g));
   function dodge(pos, g, k) {
     if (pos[1] > 6) return pos; const hard = block(g);
     let [x, y, z] = pos; const f = 1 - k * k * k; for (const [a, b, r] of hard) { const dx = x - a, dz = z - b, d = Math.hypot(dx, dz); if (d < r) { const m = (r - d) * f, n = d || 1; x += (d ? dx / n : 1) * m; z += dz / n * m; } } return [x, y, z];
@@ -132,7 +135,7 @@
     return { kind: 'tale', how, t: 16, shots: [{ t: 16, pace: 'land', cast: q.cast, pos: c ? [pos[1]] : pos, look: c ? [q.look[1]] : q.look, fov: c ? [q.fov[1], q.fov[1]] : q.fov }] };
   }
 
-  const api = { OPENING, TALE, tale, path, times, angles, kind, intro, at, dodge, length, nameOf, calmOf, victory, eyes, giantOf, WAY, CUT };
+  const api = { free, OPENING, TALE, tale, path, times, angles, kind, intro, at, dodge, length, nameOf, calmOf, victory, eyes, giantOf, WAY, CUT };
 
   /* ================ 화면 ================ */
   /* ctx: { F, K, S, touch, still, store, camera, view() 시야각, battle, world, dusk(값), fx, light(세기), sound(이름), shake(세기), lock(), game() 지금 판 } */
@@ -147,7 +150,7 @@
     /* ---- 배우: 따로 만든 판 ---- */
     function stage(opt) { const s = F.createGame(Object.assign({ seed: 7 }, opt)); s.p.dead = 1e9; s.choice = null; s.waveT = 1e9; s.seed0 = 'scene' + ++no; s.ev.length = 0; s.p.drone = 0; return s; }
     const bug = (s, type, x, z, o) => { s.enemies.length = Math.min(s.enemies.length, 60); const e = F.spawnEnemy(s, type, x, z) || s.enemies[s.enemies.length - 1]; e.elite = null; e.dir = -H; return Object.assign(e, o); };
-    const men = (s, list) => { for (const [i, [x, z, dir, post]] of list.entries()) s.allies.push({ id: 91001 + i * 7, post: post == null ? i : post, x, z, hp: 100, max: 100, cool: 9, dir: dir == null ? H : dir }); };
+    const men = (s, list) => { for (const [i, [x, z, dir, post]] of list.entries()) s.allies.push({ id: 91001 + i * 7, post: post == null ? i : post, x, z, hp: 100, max: 100, cool: 9, dir: dir == null ? H : dir, show: 5 }); };
     const at_ = (g) => ({ map: g.mapKey }), pads = (s, g) => { if (g.pads) s.pads.forEach((q, i) => { q.lv = g.pads[i] ? g.pads[i].lv : 0; }); s.stage = g.stage; };
     const CAST = {
       // 작전 그대로, 규칙을 조금 돌려 표시와 구조물이 선 모습
@@ -169,8 +172,8 @@
       // 이긴 뒤의 등대: 불이 커지고 병사들이 기뻐한다
       cheer(g) {
         const s = stage(at_(g)); pads(s, g); s.core.hp = s.core.max * 0.35; men(s, [[0.2, 5.2, H, 2], [-2.6, 6.4, H, 0], [3.1, 7, H, 0], [-4.6, 8.4, H + 0.3, 2], [5, 9.6, H - 0.3, 1]]); let lit = false, beat = 0;
-        return { s, pre: 0.4, tick(t, dt, pre) {
-          if (pre) cheer(s, pre); else cheer(s, t + 0.4); if (t < 0.05) return; s.core.hp = s.core.max * mix(0.35, 1, clamp(t / 0.5)); const f = ctx.fx, z = CORE_Z, soft = calm();
+        return { s, pre: 1.1, tick(t, dt, pre) {
+          cheer(s, pre ? pre - 0.7 : t + 0.4); if (t < 0.05) return; s.core.hp = s.core.max * mix(0.35, 1, clamp(t / 0.5)); const f = ctx.fx, z = CORE_Z, soft = calm();
           if (!lit) { lit = true; ctx.sound('unlock', { x: 0, z }); f.one('flash', 0, 3.4, z - 0.6, '#ffd890', { size: soft ? 1.6 : 4.6, life: 0.4 }); for (const [r, w] of [[7, 0], [12, 0.14], [19, 0.3]]) f.one('wave', 0, 0.12, z, '#ffc46a', { size: r, life: 1.3, delay: w }); ctx.battle.beam(V(0, 3.2, z), V(0, 80, z), 0.55, '#ffb850', 2.2); f.spray('glow', 0, 3.2, z, '#ffd890', 60, { speed: 4.5, life: 2.4, size: 0.11, drag: 1.2, up: 3.6, jitter: 1 }); f.spray('spark', 0, 3.2, z, '#ffe0a0', 50, { speed: 9, life: 1.3, size: 0.03, grav: 7, drag: 0.8, up: 6 }); }
           if ((beat -= dt) < 0) { beat = 0.035; for (let i = 0; i < 2; i++) f.one('fire', rnd(-0.35, 0.35), rnd(3, 3.6), z + rnd(-0.35, 0.35), i ? '#ff9a34' : '#ffc860', { v: [rnd(-0.3, 0.3), rnd(2.4, 4.6), rnd(-0.3, 0.3)], life: rnd(0.5, 0.95), size: rnd(0.5, 0.95) }); f.one('glow', rnd(-7, 7), rnd(0.2, 1), rnd(1, 11), '#ffc870', { v: [0, rnd(0.6, 1.6), 0], life: 2, size: rnd(0.04, 0.09) }); }
           f.put('glow', 0, 3.6, z, 6.4, '#5a2c08'); ctx.light(1 + 0.7 * clamp(t / 0.5));
@@ -200,19 +203,19 @@
     Object.assign(CAST, {
       harbour(g) { const s = stage(at_(g)); return { s, fleet: true, tick(t) { sail([[-14, 12, 40, 0.8, 1.1], [10, 21, 80, -1.1, 1.5], [66, 25, 72, -1.5, 1.6]], t); fire(0, 3.2, CORE_Z, 1); } }; },
       swarm(g) { const s = stage(at_(g)); s.core.hp = 1; for (let i = 0; i < 20; i++) bug(s, ['crawler', 'crawler', 'spitter', 'crawler', 'charger'][i % 5], ((i % 5) - 2) * 2.2 + Math.sin(i * 5) * 0.7, -37 - Math.floor(i / 5) * 3.4 - Math.sin(i * 3)); for (let i = 0; i < 4; i++) bug(s, 'wisp', (i - 1.5) * 4, -41 - i, { y: 3 + i % 2 }); return { s, pre: 0.4, tick(t, dt) { for (const e of s.enemies) { const v = Math.exp(-t / 3); e.z += dt * v * 2.7; e.x += Math.sin(t * 2 + e.id) * dt * 0.3 * v; } } }; },
-      crew(g) { const s = stage(at_(g)); s.stage = 0; men(s, [[-2.9, 5.4, H + 0.15, 1], [-0.9, 3.9, H, 2], [1.2, 4.6, H - 0.1, 0], [3.2, 5.8, H - 0.2, 1], [-4.8, 7.4, H + 0.2, 0]]); return { s, pre: 0.6, tick() { fire(0, 3.3, CORE_Z, 1); } }; },
+      crew(g) { const s = stage(at_(g)); s.stage = 0; men(s, [[-2.9, 5.4, H + 0.15, 1], [-0.9, 3.9, H, 2], [1.2, 4.6, H - 0.1, 0], [3.2, 5.8, H - 0.2, 1], [-4.8, 7.4, H + 0.2, 0]]); return { s, pre: 1.1, tick() { fire(0, 3.3, CORE_Z, 1); } }; },
       ember(g) { const s = empty(g); s.stage = 3; crowd(s, 0, -122, 11, 2.5, 1.15); for (let i = 0; i < 3; i++) bug(s, 'wisp', -3 + i * 3, -125 - i, { y: 2.6 + i * 0.5, dir: H }); return { s, pre: 0.5, tick(t) { const k = 0.75 + 0.25 * Math.sin(t * 2.4), f = ctx.fx; f.put('glow', 0, 0.55, -122, 2.4 * k, '#a85a14'); f.put('glow', 0, 0.55, -122, 0.7 * k, '#ffd08a'); f.put('wave', 0, 0.08, -122, 5 + k, '#6a3408'); if (Math.random() < 0.2) f.one('spark', rnd(-0.2, 0.2), 0.6, -122 + rnd(-0.2, 0.2), '#ffd890', { v: [rnd(-0.2, 0.2), rnd(0.4, 1.1), rnd(-0.2, 0.2)], life: 1.6, size: 0.03 }); warm(0, 1.4, -121.4, 3.2 * k); s.enemies.forEach((e) => { if (e.type === 'wisp') e.y += Math.sin(t * 1.3 + e.id) * 0.004; }); } }; },
       rising(g) { const s = empty(g); for (let i = 0; i < 12; i++) bug(s, 'wisp', Math.sin(i * 2.4) * (3.6 + i % 4), 7 + Math.cos(i * 2.4) * 4, { y: 0.6 + (i * 1.9) % 9, dir: i }); const home = s.enemies.map((e) => [e.x, e.z, e.y]); return { s, tick(t, dt) { ctx.light(1.35); fire(0, 3.3, CORE_Z, 1.2); ctx.fx.put('glow', 0, 3.5, CORE_Z, 5.4, '#5a2c08'); s.enemies.forEach((e, i) => { const a = t * 0.35 + i; e.y = home[i][2] + (t * 0.85) % 26; e.x = home[i][0] + Math.sin(a) * 1.2; e.z = home[i][1] + Math.cos(a) * 1.2; e.dir = -a; }); if (Math.random() < dt * 12) ctx.fx.one('glow', rnd(-7, 7), rnd(0, 2), rnd(4, 14), Math.random() < 0.5 ? '#ffc870' : '#7ae0ff', { v: [rnd(-0.2, 0.2), rnd(1, 2.2), 0], life: 4, size: rnd(0.05, 0.12) }); } }; },
       fleet(g) { const s = empty(g); s.stage = 1; return { s, fleet: true, tick(t) { sail([[-24, 19, -84, 1.9, 1.5], [26, 28, -108, -1.7, 1.8], [-6, 35, -132, 1.6, 2], [8, 15.5, -76, 2, 1.1]], t); } }; },
-      farewell(g) { const s = empty(g); s.stage = 1; men(s, [[-2.8, -3.4, H, 2], [-0.7, -4.4, H, 2], [1.5, -3.6, H - 0.1, 0], [-4.9, -4.8, H + 0.1, 0], [3.5, -4.8, H, 2]]); return { s, fleet: true, pre: 0.6, tick(t, dt, pre) { cheer(s, pre || t + 0.6); sail([[-15, 12.5, -40, 1, 1.2], [13, 17, -52, -0.9, 1.4], [-2, 23, -70, 1, 1.7]], t, true); warm(0, 3.4, 0, 2.6); } }; },
+      farewell(g) { const s = empty(g); s.stage = 1; men(s, [[-2.8, -3.4, H, 2], [-0.7, -4.4, H, 2], [1.5, -3.6, H - 0.1, 0], [-4.9, -4.8, H + 0.1, 0], [3.5, -4.8, H, 2]]); return { s, fleet: true, pre: 1.1, tick(t, dt, pre) { cheer(s, pre ? pre - 0.5 : t + 0.6); sail([[-15, 12.5, -40, 1, 1.2], [13, 17, -52, -0.9, 1.4], [-2, 23, -70, 1, 1.7]], t, true); warm(0, 3.4, 0, 2.6); } }; },
       sleeping(g) { const s = lamp(g, 0.06); return { s, tick(t) { const q = t % 3.4; s.op.glow = q < 0.35 || (q > 0.7 && q < 0.95) ? 0.55 : 0.03; } }; },
       waking(g) { const s = lamp(g, 1); crowd(s, -3, -104, 12, 2.6, 1); s.enemies.forEach((e, i) => { e.x = -9 + (i % 6) * 2.6 + (i > 5 ? 1.2 : 0); e.z = -103 - Math.floor(i / 6) * 3 - Math.sin(i * 3); e.dir = H + 0.35; }); return { s, tick() { s.op.glow = 1; } }; },
       winter(g) { const s = lamp(g, 1); crowd(s, -1, -80, 9, 2.9, 1); return { s, fleet: true, tick(t) { s.op.glow = 1; fire(-1, 0.9, -80, 1.5); ctx.fx.put('wave', -1, 0.08, -80, 7, '#5a2c08'); warm(-1, 1.6, -79.4, 3); sail([[-16, 17, -116, 1.2, 1.4], [15, 25, -134, -1.2, 1.7]], t); } }; },
-      naming(g) { const s = lamp(g, 1); men(s, [[-1.8, -91, H, 2], [0.4, -92.4, H, 0], [2.4, -91.4, H, 2], [-4, -93, H, 1]]); return { s, fleet: true, pre: 0.6, tick(t, dt, pre) { s.op.glow = 1; cheer(s, pre || t + 0.6); warm(0, 3, -88, 1.6); sail([[14, 15, -130, -1, 1.5]], t, true); } }; },
+      naming(g) { const s = lamp(g, 1); men(s, [[-1.8, -91, H, 2], [0.4, -92.4, H, 0], [2.4, -91.4, H, 2], [-4, -93, H, 1]]); return { s, fleet: true, pre: 1.1, tick(t, dt, pre) { s.op.glow = 1; cheer(s, pre ? pre - 0.5 : t + 0.6); warm(0, 3, -88, 1.6); sail([[14, 15, -130, -1, 1.5]], t, true); } }; },
     });
     const lamp = (g, k) => { const s = empty(g); s.stage = 2; s.op = { def: { id: '' }, wards: [], marks: null, glow: k, ember: null }; return s; };
     // 병사들이 되풀이해 기뻐한다: 싸움이 끝난 순간을 만들어 준다
-    const cheer = (s, t) => { s.queue.length = 0; if (t % 3.7 < 0.12) s.queue.push('crawler'); };
+    const cheer = (s, t) => { s.queue.length = 0; if (t % 3.7 < 0.14) s.queue.push('crawler'); };
     // 첫 웨이브에 올 적의 종류
     function first(g) { const ph = g.op ? g.op.def.phases[0] : {}, w = [].concat(ph.hold || ph.stream || ph.waves || [])[0], out = []; for (const m of String(typeof w === 'string' ? w : 'crawler 12').matchAll(/(\w+) (\d+)/g)) for (let i = 0; i < Math.min(10, Number(m[2])); i++) if (F.ENEMIES[m[1]] && m[1] !== 'boss') out.push(m[1]); return out.slice(0, 15).sort((a, b) => (a === 'crawler') - (b === 'crawler') || 0).reverse(); }
 
@@ -220,7 +223,7 @@
     const swap = (s) => { const k = ctx.dusk(); ctx.battle.reset(s); ctx.dusk(k); ctx.world.snap(); };
     function enter(i) {
       const q = on.plan.shots[i]; on.i = i; on.st = 0; const had = on.act; on.act = null; dock();
-      if (q.cast && CAST[q.cast]) { on.act = CAST[q.cast](on.g); swap(on.act.s); const n = on.act.pre || 0; for (let t = 0; t < n; t += 0.05) { if (on.act.tick) on.act.tick(0, 0.05, t); peek(() => ctx.battle.sync(0.05)); } } else if (had) swap(on.g);
+      if (q.cast && CAST[q.cast]) { on.act = CAST[q.cast](on.g); swap(on.act.s); const n = on.act.pre || 0; for (let t = 0; t < n; t += 0.1) { if (on.act.tick) on.act.tick(0, 0.1, t); peek(() => ctx.battle.sync(0.1)); } } else if (had) swap(on.g);
     }
     function run(o) { if (on && on.act && on.g === o.g && o.plan.shots[0].cast) { dock(); on = null; } else clear(); on = Object.assign({ t: 0, st: 0, was: 0, i: 0, act: null }, o); d.body.classList.add('cine'); $('cine').hidden = false; $('cine').className = o.plan.kind + ' ' + o.plan.how + (calm() ? ' soft' : ''); aim(); enter(0); aim(); }
     // 장면을 거두고 진짜 판으로 돌아간다

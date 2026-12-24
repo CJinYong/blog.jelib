@@ -203,7 +203,7 @@
         tower.fall += dt; const k = clamp(tower.fall / 2.6); tower.pose(now, 1, 1); tower.root.position.y = -k * k * 2.6; tower.root.rotation.x = Math.sin(now * 37) * 0.012; tower.u.uGone.value = clamp((k - 0.25) / 0.75); tower.tick -= dt; if (k < 1 && tower.tick < 0) { tower.tick = 0.18; boom(rnd(-4, 4), rnd(1, tower.height), t.z + rnd(-2, 4), rnd(2, 4), '#ff7a2a', true); } tower.root.visible = k < 1;
       } else { tower.mesh.castShadow = Math.abs(g.p.z - t.z) < 48; tower.root.visible = true; tower.pose(now, tower.open, hurt * tower.open); }
       tower.detail(Math.max(4, Math.hypot(g.p.x, g.p.z - t.z) - 4)); // 폭이 넓어 가장 가까운 가지까지의 거리로 고른다
-      showDome(shell, 0, 0, t.z, !t.open && t.hp > 0, dt); fx.put('glow', 0, tower.kind === 'hive' ? 8 : 5.4, t.z, 5, t.hp > 0 ? '#4a0818' : '#000000');
+      showDome(shell, 0, 0, t.z, !t.open && t.hp > 0, dt); if (t.hp > 0) fx.put('glow', 0, tower.kind === 'hive' ? 8 : 5.4, t.z, 5, '#4a0818'); // 검은 빛도 가운데는 희게 보이므로 탑이 없으면 그리지 않는다
       if (t.open && t.hp > 0 && hurt > 0.35 && Math.random() < dt * (6 + hurt * 26)) { const a = rnd(0, TAU), y = rnd(1, tower.height * 0.7); fx.spray('fire', Math.cos(a) * 2.4, y, t.z + Math.sin(a) * 2.4, '#ff6a1a', 1, { speed: 0.6, life: 0.7, size: 0.8, up: 1.6 }); fx.spray('smoke', Math.cos(a) * 2.4, y + 0.6, t.z + Math.sin(a) * 2.4, '#33262a', 1, { speed: 0.5, life: 2, size: 1.4, up: 2 }); }
     }
     // 방어탑이 무너질 때: 전선이 바로 다음 탑으로 넘어가므로, 앞 탑은 따로 무너뜨린다
