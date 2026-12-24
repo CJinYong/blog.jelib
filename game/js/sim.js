@@ -8,7 +8,9 @@
   const CARD_T = [45, 165, 300, 450]; // 전술 카드를 고르는 때(초)
   const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2, WARM = 150, SHOP_R = 190; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
 
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const len = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot 은 느리고 브라우저마다 끝자리가 달라, 다른 기기에서 다시 보기와 도전장이 어긋날 수 있다
+  const even = (v) => Math.round(v * 1e6) / 1e6; // sin·cos·pow 도 브라우저마다 끝자리가 달라 반올림해 쓴다
+  const dist = (a, b) => len(a.x - b.x, a.y - b.y);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const dirOf = (team) => (team === 0 ? 1 : -1);
 
@@ -54,8 +56,10 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  function add(g, e) {
-    e.id = g.nextId++;
+  // 개체는 모두 같은 칸을 같은 차례로 갖는다. 모양이 하나뿐이면 칸을 읽는 일이 훨씬 빠르다(재 보니 전투 계산의 3분의 1이 여기에 들었다)
+  const u = undefined, blank = () => ({ x: 0, y: 0, hp: 0, sh: 0, dmg: 0, range: 0, atk: 0, spd: 0, r: 0, id: 0, maxHp: 0, maxSh: 0, cool: 0, slowT: 0, slow: 0, stunT: 0, hitT: 0, face: 0, team: u, kind: u, type: u, armor: u, splash: u, vsBuilding: u, vsHeavy: u, bounty: u, ward: u, wardR: u, brood: u, broodT: u, chain: u, revealT: u, cold: u, path: u, slow_: u, lv: u, cost: u, slot: u, tier: u, recallT: u, gate: u, level: u, xp: u, skillCd: u, order: u, hasteT: u, aggroT: u, dead: u, hid: u, cleave: u, tough: u, drain: u, hideT: u, guardT: u, modeT: u, retreat: u, dotT: u, dot: u, dotTeam: u, dotKind: u, ramp: u, rampId: u, castT: u, foe: u, mode: u, mom: u, guard: u, ambush: u, life: u, combo: u, gone: u });
+  function add(g, o) {
+    const e = Object.assign(blank(), o); e.id = g.nextId++;
     e.maxHp = e.hp;
     e.maxSh = e.sh = e.sh || 0;
     e.cool = 0; e.slowT = 0; e.slow = 0; e.stunT = 0; e.hitT = 99; e.face = dirOf(e.team);
@@ -161,7 +165,7 @@
   }
   function burst(g, src, x, y, r, dmg, slow) {
     g.fx.push({ type: 'pop', x, y, r, t: 0.3, team: src.team, slow: !!slow });
-    for (const o of g.ents.filter((e) => e.team !== src.team && e.kind !== 'boss' && living(e) && Math.hypot(e.x - x, e.y - y) < r + e.r)) { if (slow && !isBuilding(o)) { o.slowT = 1.5; o.slow = slow; } damage(g, { team: src.team, kind: 'burst' }, o, isBuilding(o) ? dmg * 0.4 : dmg); }
+    for (const o of g.ents.filter((e) => e.team !== src.team && e.kind !== 'boss' && living(e) && len(e.x - x, e.y - y) < r + e.r)) { if (slow && !isBuilding(o)) { o.slowT = 1.5; o.slow = slow; } damage(g, { team: src.team, kind: 'burst' }, o, isBuilding(o) ? dmg * 0.4 : dmg); }
   }
   const spawnColossus = (g, team) => spawnUnit(g, team, { id: 'colossus', hp: 1000 + g.t * 3.4, dmg: 50 + g.t * 0.09, range: 40, atk: 1.3, spd: 55, armor: 'heavy', r: 26, vsBuilding: 1.9, splash: 60, cost: 500 }, BASE_X[team] + dirOf(team) * 90, LANE_Y);
 
@@ -185,7 +189,7 @@
     return !g.forts.some((o) => o.team === e.team && o.hp > 0 && o.tier < e.tier);
   }
 
-  function bushOf(g, e) { return g.map.bushes.findIndex((b) => Math.hypot(e.x - b.x, e.y - b.y) < b.r); }
+  function bushOf(g, e) { return g.map.bushes.findIndex((b) => len(e.x - b.x, e.y - b.y) < b.r); }
 
   function visibleTo(g, team, e) {
     if (e.team === team || isBuilding(e)) return true;
@@ -265,7 +269,7 @@
 
   function gainXp(g, team, x, y, xp) {
     const h = g.sides[team].hero;
-    if (!h || h.dead || Math.hypot(h.x - x, h.y - y) > 520) return;
+    if (!h || h.dead || len(h.x - x, h.y - y) > 520) return;
     h.xp += xp;
     while (h.level < 12 && h.xp >= 80 + h.level * 45) {
       h.xp -= 80 + h.level * 45;
@@ -288,7 +292,7 @@
   function thinkZones(g, dt) {
     for (const z of g.zones) {
       z.t -= dt; const h = g.sides[z.team].hero; if (z.follow) { if (h.dead) { z.t = 0; continue; } z.x = h.x; z.y = h.y; }
-      for (const o of g.ents.filter((e) => e.team !== z.team && living(e) && vulnerable(g, e) && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r)) { damage(g, h.dead ? { team: z.team, kind: 'dot' } : z.follow ? h : { team: z.team, kind: 'dot' }, o, z.dps * dt * (isBuilding(o) ? 0.3 : 1)); afflict(o, z, 1, z.team); }
+      for (const o of g.ents.filter((e) => e.team !== z.team && living(e) && vulnerable(g, e) && len(e.x - z.x, e.y - z.y) < z.r + e.r)) { damage(g, h.dead ? { team: z.team, kind: 'dot' } : z.follow ? h : { team: z.team, kind: 'dot' }, o, z.dps * dt * (isBuilding(o) ? 0.3 : 1)); afflict(o, z, 1, z.team); }
     }
     g.zones = g.zones.filter((z) => z.t > 0);
   }
@@ -335,7 +339,7 @@
 
   /* 용암 호수와 빙벽: 안으로 들어가지 못하고, 건너편으로 가려면 끝을 돌아간다 */
   for (const m of Object.values(MAPS)) m.blocks = m.lake ? [m.lake] : m.rocks || [];
-  const inLake = (L, x, y, pad) => Math.hypot((x - L.x) / (L.rx + pad), (y - L.y) / (L.ry + pad));
+  const inLake = (L, x, y, pad) => len((x - L.x) / (L.rx + pad), (y - L.y) / (L.ry + pad));
   function shore(L, p, pad) { // 호수 안의 점을 물가로 민다
     let k = inLake(L, p.x, p.y, pad); if (k >= 1) return;
     if (k < 0.02) { p.y -= 2; k = inLake(L, p.x, p.y, pad); }
@@ -344,7 +348,7 @@
   }
   function crosses(L, ax, ay, bx, by, pad) { // pad: 밀어내는 크기와 같아야 끝에서 멈추지 않는다
     const rx = L.rx + pad, k = rx / (L.ry + pad), x = ax - L.x, y = (ay - L.y) * k, dx = bx - ax, dy = (by - ay) * k, q = dx * dx + dy * dy; if (!q) return false;
-    const t = clamp(-(x * dx + y * dy) / q, 0, 1); return Math.hypot(x + dx * t, y + dy * t) < rx * 0.985;
+    const t = clamp(-(x * dx + y * dy) / q, 0, 1); return len(x + dx * t, y + dy * t) < rx * 0.985;
   }
   function moveToward(g, e, x, y, dt) {
     for (const L of g.map.blocks) if ((e.y - L.y) * (y - L.y) <= 0 && Math.abs(e.x - L.x) < L.rx + 90 && crosses(L, e.x, e.y, x, y, Math.min(18, e.r))) { // 건너편이면 가까운 쪽 끝으로 돌아간다
@@ -355,7 +359,7 @@
     return step1(g, e, x, y, dt);
   }
   function step1(g, e, x, y, dt) {
-    const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
+    const dx = x - e.x, dy = y - e.y, d = len(dx, dy);
     if (d < 2) return true;
     const sp = e.spd * (g.rules.speed || 1) * (e.cold ? 0.8 : 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (powerOf(g, e.team) === 'golem' ? 1.12 : 1);
     const step = Math.min(d, sp * dt);
@@ -375,7 +379,7 @@
     let amount = e.dmg * buff * (e.mode ? 1 + e.mode.power : 1);
     if (e.hideT > 0) { e.hideT = 0; amount *= 1 + e.ambush; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     const crit = e.kind === 'hero' && g.sides[e.team].mods.crit;
-    if (crit && (e.combo = (e.combo || 0) + 1) % 4 === 0) { amount *= 1 + crit; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
+    if (crit && (e.combo = (e.combo || 0) + 1) % 5 === 0) { amount *= 1 + crit; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     if (e.kind === 'tower' && tgt.kind === 'hero') { e.ramp = e.rampId === tgt.id ? Math.min(2.2, e.ramp + 0.3) : 1; e.rampId = tgt.id; amount *= e.ramp; }
     g.fx.push({ type: e.range > 60 ? 'shot' : 'slash', x: e.x, y: e.y, tx: tgt.x, ty: tgt.y, t: 0.14, team: e.team, big: !!e.splash && (e.kind !== 'hero' || !!e.mode), id: e.id, tid: tgt.id });
     const hits = e.splash ? g.ents.filter((o) => dist(o, tgt) <= e.splash && canHit(g, e, o)) : [tgt];
@@ -438,7 +442,7 @@
     const d = GUARDIANS[e.type], at = d.around ? e : foe; e.castT = d.every;
     for (let i = 0; i < (d.volley || 1); i++) {
       const a = rand(g) * Math.PI * 2, r = i ? 70 : 0, t = d.warn + i * 0.35;
-      g.pending.push({ team: 2, look: e.type, x: at.x + Math.cos(a) * r, y: clamp(at.y + Math.sin(a) * r, 40, H - 40), t, t0: t, radius: d.radius, dmg: e.dmg * d.blow, ...d.hit });
+      g.pending.push({ team: 2, look: e.type, x: at.x + even(Math.cos(a)) * r, y: clamp(at.y + even(Math.sin(a)) * r, 40, H - 40), t, t0: t, radius: d.radius, dmg: e.dmg * d.blow, ...d.hit });
     }
     g.fx.push({ type: 'cast', x: e.x, y: e.y, t: 0.5, team: 2, id: e.id, look: e.type });
   }
@@ -548,7 +552,7 @@
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
     if (!sk || h.dead || h.stunT > 0 || h.skillCd[i] > 0 || h.level < (sk.minLv || 1)) return false;
     if (x == null) { x = h.x + h.face * 100; y = h.y; }
-    const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const dx = x - h.x, dy = y - h.y, d = len(dx, dy) || 1, ux = dx / d, uy = dy / d;
     const power = ((sk.dmg || 0) + (sk.up || 0) * (h.level - 1)) * (1 + (s.mods.skill || 0));
     const reach = Math.min(d, sk.range || 0);
     const src = { team, kind: 'hero', id: h.id, x: h.x, y: h.y, aggroT: 0 };
@@ -595,7 +599,7 @@
       show(90);
       for (let n = 0; n < sk.count; n++) {
         const a = (n / sk.count) * Math.PI * 2;
-        spawnUnit(g, team, s.f.units[0], h.x + Math.cos(a) * 45, h.y + Math.sin(a) * 45, { dmg: 18 + h.level * 3 });
+        spawnUnit(g, team, s.f.units[0], h.x + even(Math.cos(a)) * 45, h.y + even(Math.sin(a)) * 45, { dmg: 18 + h.level * 3 });
       }
     }
     h.skillCd[i] = again ? 1 : skillCd(s, sk);
@@ -605,7 +609,7 @@
   /* 광맥 거점: 한쪽 병력만 곁에 있으면 그쪽으로 넘어간다. hold 는 -1(아군 0) ~ 1(적 1) */
   function thinkWells(g, dt) {
     for (const w of g.wells) {
-      const n = [0, 0]; for (const e of g.ents) if (e.team < 2 && !isBuilding(e) && living(e) && Math.hypot(e.x - w.x, e.y - w.y) < 80) n[e.team]++;
+      const n = [0, 0]; for (const e of g.ents) if (e.team < 2 && !isBuilding(e) && living(e) && len(e.x - w.x, e.y - w.y) < 80) n[e.team]++;
       const pull = n[0] && !n[1] ? -1 : n[1] && !n[0] ? 1 : 0, home = w.owner < 0 ? 0 : w.owner ? 1 : -1;
       if (pull) w.hold = clamp(w.hold + pull * dt * (0.17 + 0.03 * Math.min(4, Math.max(n[0], n[1]))), -1, 1);
       else if (!n[0] && !n[1]) w.hold += clamp(home - w.hold, -dt * 0.15, dt * 0.15);
@@ -622,7 +626,7 @@
     else if ((g.stormWait -= dt) <= 0) { g.stormT = st.dur; g.stormN++; g.fx.push({ type: 'storm', phase: 'start', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: g.stormN === 1 }); }
     else if (before > st.warn && g.stormWait <= st.warn) g.fx.push({ type: 'storm', phase: 'warn', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: !g.stormN });
     for (const e of g.ents) {
-      const warm = g.wells.some((w) => w.owner === e.team && Math.hypot(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm && powerOf(g, e.team) !== 'warden';
+      const warm = g.wells.some((w) => w.owner === e.team && len(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm && powerOf(g, e.team) !== 'warden';
       if (warm && living(e) && !isBuilding(e)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
     }
   }
@@ -641,7 +645,7 @@
     return { n, boss, big, mix: boss ? HORDE.kinds[3].mix : kind.mix, name: boss ? `${f.finisher.name}${big > 1 ? ko` ${big}기` : ''}` : kind.name };
   }
   function hordeWave(g) {
-    const n = g.waveN, s = g.sides[1], plan = hordePlan(g, n), k = HORDE.power[g.difficulty] || 1, hp = (1 + 0.04 * (n - 1)) * Math.pow(1.03, n - 1) * Math.pow(k, 0.8), dmg = (1 + 0.035 * (n - 1)) * Math.pow(k, 0.4); // 난이도는 수보다 단단함으로: 수가 늘면 광석도 늘어 오히려 쉬워진다
+    const n = g.waveN, s = g.sides[1], plan = hordePlan(g, n), k = HORDE.power[g.difficulty] || 1, hp = (1 + 0.04 * (n - 1)) * even(Math.pow(1.03, n - 1) * Math.pow(k, 0.8)), dmg = (1 + 0.035 * (n - 1)) * even(Math.pow(k, 0.4)); // 난이도는 수보다 단단함으로: 수가 늘면 광석도 늘어 오히려 쉬워진다
     const budget = (60 + 66 * n) * Math.sqrt(k); let left = budget * (plan.boss ? 0.55 : 1), i = 0; const crowd = g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length, cap = Math.max(8, Math.min(30, 60 - crowd)), list = [];
     while (left > 0 && list.length < cap) { const u = s.f.units[weighted(g, plan.mix)]; for (let c = 0; c < (u.count || 1); c++) list.push(u); left -= u.cost; }
     for (let c = 0; c < (g.rules.wave || 0); c++) list.push(s.f.units[0]);
@@ -769,7 +773,7 @@
     });
 
     // 이동
-    const zone = g.pending.concat(g.zones.map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && Math.hypot(h.x - p.x, h.y - p.y) < p.radius + 30);
+    const zone = g.pending.concat(g.zones.map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && len(h.x - p.x, h.y - p.y) < p.radius + 30);
     if (zone && rand(g) < skill) { const away = Math.abs(h.x - zone.x) < 6 ? -d : Math.sign(h.x - zone.x); command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
     const home = { x: BASE_X[team] + d * 80, y: LANE_Y };
     if (hpf < (price && calm && s.gold >= price ? 0.55 : st.brave) || (h.retreat && hpf < 0.85)) {
@@ -798,7 +802,7 @@
     if (prey) { command(g, team, { type: 'attack', id: prey.id }); return; }
 
     // 빼앗을 만한 광맥 거점이 가까우면 들른다
-    const well = !invaders.length && hpf > 0.5 && g.wells.filter((w) => w.owner !== team && (w.x - h.x) * d < 520 && (w.x - h.x) * d > -260 && !near(330, (e) => !isBuilding(e) && Math.hypot(e.x - w.x, e.y - w.y) < 260).length).sort((a, b) => dist(a, h) - dist(b, h))[0];
+    const well = !invaders.length && hpf > 0.5 && g.wells.filter((w) => w.owner !== team && (w.x - h.x) * d < 520 && (w.x - h.x) * d > -260 && !near(330, (e) => !isBuilding(e) && len(e.x - w.x, e.y - w.y) < 260).length).sort((a, b) => dist(a, h) - dist(b, h))[0];
     if (well && g.ents.some((e) => e.team === team && e.kind === 'unit' && (e.x - well.x) * d > -260)) { command(g, team, { type: 'move', x: well.x, y: well.y }); return; }
     // 아군 선두 뒤를 따라간다
     let front = null;
@@ -865,7 +869,7 @@
       p.t -= dt;
       if (p.t > 0) continue;
       const src = { team: p.team, kind: p.team < 2 ? 'hero' : 'lava' }, hero = p.team < 2 ? g.sides[p.team].hero : src;
-      for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && Math.hypot(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
+      for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && len(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
         if (p.stun && !isBuilding(o) && o.kind !== 'boss') o.stunT = p.stun;
         if (p.slow && !isBuilding(o) && !(o.slowT > 0 && o.slow > p.slow)) { o.slowT = 2; o.slow = p.slow; }
         if (p.burn) ignite(o, p.burn + g.t / 40, 3, p.team);
@@ -917,7 +921,7 @@
       const a = mob[i], b = mob[j];
       if (a.team !== b.team) continue;
       // 겹치면 세게, 그 밖에서는 모델이 뭉개져 보이지 않을 만큼 살살 벌린다(걷는 힘보다 약해서 싸움을 막지 않는다)
-      const min = (a.r + b.r) * 0.8, wide = a.kind === 'unit' && b.kind === 'unit' && a.spd > 0 && b.spd > 0 ? min * 1.7 : min, dy = b.y - a.y, d = Math.hypot(b.x - a.x, dy);
+      const min = (a.r + b.r) * 0.8, wide = a.kind === 'unit' && b.kind === 'unit' && a.spd > 0 && b.spd > 0 ? min * 1.7 : min, dy = b.y - a.y, d = len(b.x - a.x, dy);
       if (d >= wide) continue;
       const push = Math.max(0, min - d) * 0.25 + (wide > min ? (wide - Math.max(d, min)) * 0.05 : 0), ny = d > 0.01 ? dy / d : 1, nx = d > 0.01 ? (b.x - a.x) / d : 0;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;

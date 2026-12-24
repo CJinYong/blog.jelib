@@ -2,12 +2,12 @@
 (function (root) {
   'use strict';
   const node = typeof module !== 'undefined' && module.exports, D = node ? require('./data.js') : root.NF_DATA, META = node ? require('./lane-meta.js') : root.NF_LANE_META, TAPE = node ? require('./lane-replay.js') : root.NF_LANE_REPLAY;
-  const HEAD = 'NFD1', GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], MODES = ['free', 'stage', 'daily', 'horde'];
+  const HEAD = 'NFD1', GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], MODES = ['free', 'stage', 'daily', 'horde', 'league'];
   const whole = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null), has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
   // run: 어떤 판이었나, o: 전투를 만들 때 쓴 값, r: 결과 요약
   function write(run, o, r) {
-    const mode = run.dare ? run.dare.mode : run.mode, ref = run.dare ? run.dare.ref : mode === 'stage' ? run.stage : mode === 'daily' ? run.day : '';
+    const mode = run.dare ? run.dare.mode : run.mode, ref = run.dare ? run.dare.ref : mode === 'stage' ? run.stage : mode === 'daily' ? run.day : mode === 'league' ? `${run.pts}-${run.n}` : '';
     return META.seal(HEAD, [TAPE.mark(), MODES.indexOf(mode), ref || '', o.faction, o.heroes[0] || D.FACTIONS[o.faction].heroes[0].id, o.enemy, o.heroes[1] || D.FACTIONS[o.enemy].heroes[0].id, o.map, o.difficulty, o.seed, (o.boost && o.boost[0]) || {}, r.score, GRADES.indexOf(r.grade), r.time, r.win ? 1 : 0, r.wave || 0]);
   }
   /* 받은 코드를 전투로 바꾼다. 모르는 값이 하나라도 있으면 받지 않는다 */
@@ -20,6 +20,7 @@
     const o = { faction, enemy, difficulty, map, seed }, d = { mode, ref: '', rules: [], hold: 0, score, grade: GRADES[grade], time, win: !!win, wave, same: rules === TAPE.mark() };
     if (mode === 'stage') { const s = META.stage(ref); if (!s) return null; Object.assign(o, META.stageGame(s)); Object.assign(d, { ref, rules: s.rules, hold: s.hold || 0 }); }
     else if (mode === 'daily') { if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(ref)) return null; const q = META.daily(ref); Object.assign(o, { enemy: q.enemy, difficulty: q.difficulty, map: q.map, styles: [null, q.style] }, META.ruleGame(q.rules)); Object.assign(d, { ref, rules: q.rules }); }
+    else if (mode === 'league') { const m = /^(\d{1,6})-(\d{1,6})$/.exec(ref); if (!m) return null; const q = META.leagueGame({ league: { pts: +m[1], n: +m[2] } }); if (q.seed !== seed) return null; Object.assign(o, q); Object.assign(d, { ref, rules: META.leagueRules(+m[1], +m[2]) }); }
     else if (mode === 'horde') o.rules = { horde: true };
     if (o.enemy !== enemy || o.map !== map || o.difficulty !== difficulty) return null; // 단계의 내용이 바뀌었거나 손댄 코드
     const mine = {}; for (const r of META.RESEARCH) { const v = power[r.key]; if (Number.isFinite(v) && v > 0) mine[r.key] = Math.min(v, r.per * r.max); }

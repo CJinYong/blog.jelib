@@ -3,7 +3,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = node ? require('./data.js') : root.NF_DATA;
-  const STORY = node ? require('./lane-story.js') : root.NF_LANE_STORY, QUEST = node ? require('./lane-quest.js') : root.NF_LANE_QUEST;
+  const STORY = node ? require('./lane-story.js') : root.NF_LANE_STORY, QUEST = node ? require('./lane-quest.js') : root.NF_LANE_QUEST, LEAGUE = node ? require('./lane-league.js') : root.NF_LANE_LEAGUE;
   const S = node ? require('./sim.js') : root.NF_SIM, { ko } = node ? require('./lane-lang.js') : root.NF_LANG;
   const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -33,6 +33,7 @@
     p.research = pickNum(o.research, RESEARCH.map((r) => r.id), (id) => item(id).max);
     p.stars = pickNum(o.stars, STAGES.map((s) => s.id), 7);
     p.fails = pickNum(o.fails, STAGES.map((s) => s.id), 99); // 원정 단계마다 연달아 진 횟수
+    p.league = LEAGUE.clean(o.league);
     p.done = pickNum(o.done, ACHIEVEMENTS.map((a) => a.id), 1);
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
@@ -45,7 +46,7 @@
   }
 
   // 첫 화면에 보일 메뉴: 처음에는 필요한 것만, 해 볼수록 늘어난다. '모든 메뉴 보기'를 누르면 처음부터 다 보인다
-  const OPEN = [['free', 0], ['help', 0], ['stages', 1], ['heroes', 1], ['lab', 1], ['daily', 1], ['horde', 3], ['log', 3], ['feats', 3]];
+  const OPEN = [['free', 0], ['help', 0], ['stages', 1], ['heroes', 1], ['lab', 1], ['daily', 1], ['league', 3], ['horde', 3], ['log', 3], ['feats', 3]];
   const navOpen = (p, id) => { const q = OPEN.find((v) => v[0] === id); return !q || !!p.flags.menu || p.stats.games >= q[1]; }, navAll = (p) => OPEN.every((q) => navOpen(p, q[0]));
 
   function buy(p, id) {
@@ -121,6 +122,11 @@
     r.hero = FACTIONS[r.enemy].heroes[next(2)].id; return r;
   }
 
+  // 성운 리그의 다음 판. 연구의 힘은 붙지 않는다
+  function leagueGame(p) { const q = LEAGUE.match(p.league.pts, p.league.n), o = ruleGame(q.rules); if (q.lesson) o.rules.lesson = Object.assign({}, q.lesson); return Object.assign(o, { enemy: q.enemy, map: q.map, difficulty: q.difficulty, styles: [null, q.style], heroes: [null, q.hero], boost: [null, q.boost], seed: q.seed }); }
+
+  const leagueRules = (pts, n) => LEAGUE.match(pts, n).rules;
+
   /* 도전 과제: at 은 [지금 값, 목표 값] */
   const flag = (k) => (p) => [p.flags[k] || 0, 1], stat = (k, n) => (p) => [p.stats[k], n], allWins = (o, src) => (p) => [Object.keys(src).filter((k) => p[o][k]).length, Object.keys(src).length];
   const topWave = (p) => Math.max(0, ...Object.values(p.horde));
@@ -148,6 +154,9 @@
     { id: 'kills2000', name: ko('전쟁 기계'), desc: ko('적 모두 2,000명 처치'), pay: 200, at: stat('kills', 2000) },
     { id: 'boss10', name: ko('수호자 사냥꾼'), desc: ko('고대 수호자 10번 처치'), pay: 120, at: stat('bosses', 10) },
     { id: 'daily5', name: ko('매일의 전장'), desc: ko('오늘의 작전 5번 승리'), pay: 150, at: stat('dailies', 5) },
+    { id: 'leagueA', name: ko('A 리그의 문'), desc: ko('성운 리그에서 A 리그에 오르기'), pay: 100, at: (p) => [p.league.best, LEAGUE.WIDE * 3] },
+    { id: 'leagueS', name: ko('S 리그의 문'), desc: ko('성운 리그에서 S 리그에 오르기'), pay: 200, at: (p) => [p.league.best, LEAGUE.WIDE * 4] },
+    { id: 'leagueSSS', name: ko('성운의 정점'), desc: ko('성운 리그에서 SSS 리그에 오르기'), pay: 500, at: (p) => [p.league.best, LEAGUE.TOP] },
     { id: 'horde10', name: ko('굳건한 방벽'), desc: ko('무한 방어에서 10번째 물결까지 버티기'), pay: 80, at: (p) => [topWave(p), 10] },
     { id: 'horde20', name: ko('무너지지 않는 전선'), desc: ko('무한 방어에서 20번째 물결까지 버티기'), pay: 200, at: (p) => [topWave(p), 20] },
     { id: 'horde30', name: ko('성운의 방패'), desc: ko('무한 방어에서 30번째 물결까지 버티기'), pay: 400, at: (p) => [topWave(p), 30] },
@@ -210,10 +219,10 @@
       }
       if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay(ko('오늘의 작전 첫 승리'), 120); }
     } else st.streak = 0;
-    const quests = QUEST.advance(p, r, r.today, pay), fresh = grant(p, pay);
+    const league = r.mode === 'league' ? LEAGUE.settle(p, r, pay) : null, quests = QUEST.advance(p, r, r.today, pay), fresh = grant(p, pay);
     const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류
     const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
-    return { quests, joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
+    return { league, quests, joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
   /* 기록 옮기기: 저장값을 짧은 글로 바꾸고 되살린다. 끝의 검사 값이 맞지 않으면(잘리거나 바뀌면) 받지 않는다 */
@@ -226,6 +235,6 @@
   function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
   function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
+  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, leagueGame, leagueRules, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

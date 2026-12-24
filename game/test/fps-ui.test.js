@@ -69,3 +69,8 @@ test('60Hz 화면에서는 한 번 그릴 때마다 꼭 한 걸음씩 나아가�
   for (const round of [0.005, 0.1, 1]) for (const hz of [60, 59.94]) assert.ok(run(hz, round, 30).uneven <= 1, `${hz}Hz ${round}ms: 고르지 않은 화면 ${run(hz, round, 30).uneven}번`);
   for (const hz of [30, 75, 90, 120, 144, 165, 240]) { const r = run(hz, 0.1, 30); assert.ok(Math.abs(r.steps - 1800) <= 2, `${hz}Hz: 30초에 ${r.steps}걸음`); }
 });
+
+test('fps.html 이 부르는 파일이 모두 있고, 문법에 어긋난 곳이 없다', () => {
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), home = path.join(__dirname, '..'), list = [...fs.readFileSync(path.join(home, 'fps.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(list.length > 25); assert.equal(new Set(list).size, list.length, '같은 파일을 두 번 부르지 않는다'); for (const f of list) assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(home, f), 'utf8'), { filename: f }), f);
+});
