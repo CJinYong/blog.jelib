@@ -60,7 +60,7 @@
     v.pose = (w, now) => { const b = v.bones, on = w.hp > 0, k = w.hp / w.max; b.light.scale.setScalar(on ? 0.75 + 0.25 * k + Math.sin(now * 4 + w.id) * 0.02 : 0.001); b.light.rotation.y = now * 0.6; b.base.rotation.set(on ? 0 : -0.05, 0, on ? 0 : w.side * -0.07); v.u.uPower.value = on ? 0.5 + 0.7 * k : 0.02; };
     return v;
   }
-  const MAKE = { cart, pump, lamp };
+  const MAKE = { cart, pump, lamp }, HIGH = { cart: 4.2, pump: 4.2, lamp: 7.8 }; // 다른 파일의 지킬 것도 여기에 더한다(fps-harbor-view.js 의 구조선)
 
   // 바닥 표시. kind 0 점선 고리(곁에 있을 자리), 1 등불이 비추는 둥근 자리
   const FLOOR = 'uniform float kind; uniform float thin; void main(){ vec2 q = u * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard; if (kind > 0.5) { float m = texture2D(tM, q * 0.6).r; gl_FragColor = vec4(tone * pow(1.0 - d, 1.5) * (0.75 + 0.5 * m) * k, 1.0); return; } float w = fwidth(d) * 1.5, an = atan(q.y, q.x) * 0.15915494; float edge = smoothstep(1.0 - thin - w, 1.0 - thin, d) * smoothstep(1.0, 1.0 - w, d); float dash = smoothstep(0.30, 0.36, abs(fract(an * 24.0 + time * 0.12) - 0.5) + 0.2); gl_FragColor = vec4(tone * edge * (0.25 + 0.75 * dash) * k, 1.0); }';
@@ -78,27 +78,27 @@
 
   /* 화면 글자판에 그리는 이름과 체력. project 는 자리를 화면으로 옮긴다 */
   function tags(x, g, project, font, col, ui) {
-    if (!g.op) return; const high = { cart: 4.2, pump: 4.2, lamp: 7.8 };
+    if (!g.op) return;
     for (const w of g.op.wards) {
-      if (w.hp <= 0) continue; const s = project(w.x, high[w.kind], w.z); if (!s || s.y < 60 * ui) continue; /* 화면 위쪽의 같은 체력 칸과 겹치면 적지 않는다 */ const d = Math.hypot(w.x - g.p.x, w.z - g.p.z), bw = Math.max(46, Math.min(96, 900 / Math.max(1, d))) * ui, k = w.hp / w.max, hurt = w.hitT < 0.5;
+      if (w.hp <= 0) continue; const s = project(w.x, HIGH[w.kind], w.z); if (!s || s.y < 60 * ui) continue; /* 화면 위쪽의 같은 체력 칸과 겹치면 적지 않는다 */ const d = Math.hypot(w.x - g.p.x, w.z - g.p.z), bw = Math.max(46, Math.min(96, 900 / Math.max(1, d))) * ui, k = w.hp / w.max, hurt = w.hitT < 0.5;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(s.x - bw / 2 - 2, s.y - 2, bw + 4, 9 * ui + 2); x.fillStyle = k < 0.35 ? col.warn : col.ally; x.fillRect(s.x - bw / 2, s.y, bw * k, 9 * ui - 2); if (hurt) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(s.x - bw / 2 - 2, s.y - 2, bw + 4, 9 * ui + 2); }
       x.font = font(12, 800); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.75)'; const name = w.mend ? ko`${w.name} · 고치는 중` : w.name; x.strokeText(name, s.x, s.y - 6 * ui); x.fillStyle = w.mend ? '#8ff0b8' : '#fff'; x.fillText(name, s.x, s.y - 6 * ui);
     }
   }
 
   function create(k) {
-    const { scene, fx, geo, light, uni, calm, ctx, near } = k, stock = { cart: [], pump: [], lamp: [] }, units = [], pal = new T.Color(), floors = [], sound = (n, at) => ctx.sound && ctx.sound(n, at);
+    const { scene, fx, geo, light, uni, calm, ctx, near } = k, stock = {}, units = [], pal = new T.Color(), floors = [], sound = (n, at) => ctx.sound && ctx.sound(n, at);
     const floor = () => { const m = new T.Mesh(geo.quad, light(FLOOR, uni(SAFE, 1, { kind: { value: 0 }, thin: { value: 0.02 } }))); m.renderOrder = 1; m.frustumCulled = false; m.visible = false; scene.add(m); floors.push(m); return m; };
     const veil = new T.Mesh(geo.quad, new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = vec4(u, 0.0, 1.0); }', fragmentShader: 'uniform float a; varying vec2 u; void main(){ gl_FragColor = vec4(0.006, 0.008, 0.026, a * (0.8 + 0.2 * dot(u, u))); }', transparent: true, depthTest: false, depthWrite: false }));
     veil.frustumCulled = false; veil.renderOrder = 0.4; veil.visible = false; scene.add(veil); let of = null, tick = 0;
     const show = (n, id, x, z, r, tone, power) => { const m = floors[n] || floor(), u = m.material.uniforms; m.visible = true; u.kind.value = id; u.thin.value = 0.16 / r; u.tone.value.copy(pal.set(tone)); u.k.value = power; m.position.set(x, 0.07 + n * 0.004, z); m.scale.set(r, 1, r); return n + 1; };
 
     function sync(dt) {
-      const g = k.game(), o = g.op, now = k.now(); if (of !== g) { of = g; for (const v of units.splice(0)) scene.remove(v.root); const used = { cart: 0, pump: 0, lamp: 0 }; for (const w of o ? o.wards : []) { const list = stock[w.kind], v = list[used[w.kind]++] || (list.push(MAKE[w.kind]()), list[list.length - 1]); v.ready(); v.ward = w; v.last = v.yaw = null; scene.add(v.root); units.push(v); } }
+      const g = k.game(), o = g.op, now = k.now(); if (of !== g) { of = g; for (const v of units.splice(0)) scene.remove(v.root); const used = {}; for (const w of o ? o.wards : []) { const list = stock[w.kind] || (stock[w.kind] = []), n = used[w.kind] || 0, v = list[n] || (list.push(MAKE[w.kind]()), list[list.length - 1]); used[w.kind] = n + 1; v.ready(); v.ward = w; v.last = v.yaw = null; scene.add(v.root); units.push(v); } }
       let n = 0; tick -= dt; const puff = tick <= 0 && dt > 0; if (puff) tick = 0.09;
       for (const v of units) {
-        const w = v.ward, d = Math.hypot(w.x - g.p.x, w.z - g.p.z), on = w.hp > 0, low = w.hp < w.max * 0.45; v.root.position.set(w.x, 0, w.z); v.detail(d); v.pose(w, now, dt); v.root.visible = w.z - g.p.z < 16; const top = w.kind === 'cart' ? 2.1 : w.kind === 'pump' ? 2.4 : 5.2;
-        if (w.kind === 'cart' && on) { fx.put('glow', w.x, 2.1, w.z + 0.1, 1.9, '#7a3c0c'); if (puff) fx.one('fire', w.x + rnd(-0.2, 0.2), 2.3, w.z + 0.1, '#ff8a2a', { v: [0, 1.4, 0], life: 0.5, size: 0.3 }); const near_ = !g.p.dead && d < 11; if (w.state !== 'rest' && w.state !== 'wait') n = show(n, 0, w.x, w.z, 11, near_ ? '#4ac8ff' : FIRE, near_ ? 0.22 : 0.7); const to = o.def.phases[0].cart[o.k]; if (to && w.z > to.to + 1) n = show(n, 0, OPS.bend(o.def.cart.path, to.to), to.to, 2.6, SAFE, 0.4); }
+        const w = v.ward, d = Math.hypot(w.x - g.p.x, w.z - g.p.z), on = w.hp > 0, low = w.hp < w.max * 0.45; v.root.position.set(w.x, 0, w.z); v.detail(d); v.pose(w, now, dt); v.root.visible = w.z - g.p.z < 16; const top = w.kind === 'cart' ? 2.1 : w.kind === 'pump' ? 2.4 : 5.2, veil = 1 - 0.75 * K.veil(v, dt, g, w.x, w.z, w.r, (HIGH[w.kind] || 4.2) - 0.7);
+        if (w.kind === 'cart' && on) { fx.put('glow', w.x, 2.1, w.z + 0.1, 1.9 * veil, '#7a3c0c'); if (puff && veil > 0.6) fx.one('fire', w.x + rnd(-0.2, 0.2), 2.3, w.z + 0.1, '#ff8a2a', { v: [0, 1.4, 0], life: 0.5, size: 0.3 }); const near_ = !g.p.dead && d < 11; if (w.state !== 'rest' && w.state !== 'wait') n = show(n, 0, w.x, w.z, 11, near_ ? '#4ac8ff' : FIRE, near_ ? 0.22 : 0.7); const to = o.def.phases[0].cart[o.k]; if (to && w.z > to.to + 1) n = show(n, 0, OPS.bend(o.def.cart.path, to.to), to.to, 2.6, SAFE, 0.4); }
         if (w.kind === 'pump' && on && puff && Math.random() < 0.5) fx.one('smoke', w.x + w.side * 1.35, 0.3, w.z, '#b8d8e8', { v: [w.side * 0.5, 0.7, 0], life: 1.1, size: 0.35 });
         if (w.kind === 'lamp' && on) { fx.put('glow', w.x, 5.2, w.z, 3.4 + (calm() ? 0 : Math.sin(now * 4 + w.id) * 0.2), '#8a5a1a'); fx.put('glow', w.x, 5.2, w.z, 1, '#ffe0a0'); if (dusk.k > 0.05) n = show(n, 1, w.x, w.z, OPS.GLOW, '#ffb45a', 0.5 * dusk.k); }
         if (on && w.kind !== 'cart' && (w.mend || w.hp < w.max) && d < 12) n = show(n, 0, w.x, w.z, 5, w.mend ? '#5af0a0' : '#4ac8ff', w.mend ? 1 : 0.5); if (w.mend && puff) fx.one('spark', w.x + rnd(-0.8, 0.8), rnd(0.8, 2.2), w.z + rnd(-0.8, 0.8), '#8ff0b8', { v: [0, 1.5, 0], life: 0.6, size: 0.03 });
@@ -127,5 +127,5 @@
     A.add('warddown', ({ tone, noise, sweep }) => { noise(0.6, 0.3, 300); sweep(1.4, 0.16, 1200, 120, 'lowpass'); [392, 311, 233].forEach((f, i) => tone(f, 0.5, 'triangle', 0.12, 0.8, 0.1 + i * 0.16)); }, 1.1);
     A.add('star', ({ tone }) => { [784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, 0, i * 0.07)); }, 1.1, true);
   }
-  root.NF_FPS_OPS_VIEW = { create, lift, fall, tags, warm() { for (const v of [cart(), pump(), lamp()]) K.forget(v); }, get dusk() { return dusk.k; } };
+  root.NF_FPS_OPS_VIEW = { create, lift, fall, tags, MAKE, HIGH, warm() { for (const v of [cart(), pump(), lamp()]) K.forget(v); }, get dusk() { return dusk.k; } };
 })(window);

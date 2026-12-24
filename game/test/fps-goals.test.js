@@ -7,9 +7,9 @@ const run = (g, sec, inp) => { for (let t = 0; t < sec; t += 1 / 30) { g.ev.leng
 const ids = (r) => r.fresh.map((a) => a.id);
 const won = (opt, change) => { const g = F.createGame(Object.assign({ seed: 1 }, opt)); g.wave = 16; g.t = 900; g.over = { win: true, time: 900 }; Object.assign(g.stats, { deaths: 3, built: 4 }); if (change) change(g); return g; };
 
-test('업적: 스물다섯 개 안팎이고, 모두 이름·설명·보상이 있다', () => {
+test('업적: 서른 개 안팎이고, 모두 이름·설명·보상이 있다', () => {
   const list = F.ACHIEVEMENTS;
-  assert.ok(list.length >= 24 && list.length <= 32, String(list.length));
+  assert.ok(list.length >= 24 && list.length <= 36, String(list.length));
   assert.equal(new Set(list.map((a) => a.id)).size, list.length); assert.equal(new Set(list.map((a) => a.name)).size, list.length);
   for (const a of list) { assert.ok(a.name && a.desc && a.pay >= 10 && a.pay <= 100, a.id); assert.ok(a.desc.length <= 26, a.desc); }
   const sum = list.reduce((s, a) => s + a.pay, 0), lab = M.UPGRADES.reduce((s, u) => { for (let i = 1; i <= u.max; i++) s += u.base * i; return s; }, 0);

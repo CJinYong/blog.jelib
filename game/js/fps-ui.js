@@ -7,7 +7,7 @@
   function actions(F) {
     const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로'), 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
       ['reload', ko('장전'), 'KeyR'], ['nade', ko('수류탄'), 'KeyG'], ['ult', ko('궤도 폭격'), 'KeyQ'], ['build', ko('포탑 짓기·강화'), 'KeyE']];
-    F.WEAPONS.forEach((w, i) => list.push(['w' + (i + 1), w.name, 'Digit' + (i + 1)]));
+    F.SLOTS.forEach((w, i) => list.push(['w' + (i + 1), F.WEAPONS[w].name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
     list.push(['depot', ko('정비소 열기'), 'KeyB'], ['pause', ko('일시정지'), 'KeyP'], ['skip', ko('안내 건너뛰기'), 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));
@@ -41,7 +41,7 @@
   }
 
   /* ---- 화면 ---- */
-  const MAP_NOTE = { field: ko('장애물 없는 넓은 평원, 고장 난 포대를 고쳐 쓸 수 있습니다'), canyon: ko('바위는 탄환을 막고, 때마다 솟는 용암은 나와 적을 태웁니다'), city: ko('석등이 탄환을 막고, 변압기를 쏘면 웅덩이까지 감전됩니다') };
+  const MAP_NOTE = { field: ko('장애물 없는 넓은 평원, 고장 난 포대를 고쳐 쓸 수 있습니다'), canyon: ko('바위는 탄환을 막고, 때마다 솟는 용암은 나와 적을 태웁니다'), city: ko('석등이 탄환을 막고, 변압기를 쏘면 웅덩이까지 감전됩니다'), harbor: ko('탐조등으로 적을 비추어 늦추고, 솟는 자리를 읽어 피하는 얼음판입니다') };
   const num = (n) => Math.round(n).toLocaleString('en-US');
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
@@ -76,6 +76,7 @@
       $(id).hidden = false;
       const body = $(id).querySelector('.body'); if (body) body.scrollTop = 0;
       const f = $(id).querySelector('[data-focus]') || $(id); if (f.focus) f.focus({ preventScroll: true });
+      const land = body && f.closest && f.closest('.land'); if (land) { const r = land.getBoundingClientRect(), b = body.getBoundingClientRect(); if (r.bottom > b.bottom) body.scrollTop = Math.min(r.bottom - b.bottom + 8, r.top - b.top - 4); } // 다음 작전이 있는 전장이 바로 보이게
     }
     function go(id) { if (id === 'settings') { settings.open(); return; } stack.push([open, d.activeElement]); show(id); }
     function back() {
@@ -197,7 +198,7 @@
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
-      if (op && r.win && g.op.def.last && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
+      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));

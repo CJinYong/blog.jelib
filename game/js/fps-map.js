@@ -19,6 +19,10 @@
     n2: 'M12 7c2-4 6-5 9-4 0 5-2 8-6 8.500 2 1 3 4 2 7-3 0-4.500-2-5-5-.5 3-2 5-5 5-1-3 0-6 2-7-4-.5-6-3.500-6-8.500 3-1 7 0 9 4z', // 나방
     n3: 'M6.500 2l2.500 3H4zM5 6h3v5H5zM5.500 12h2l1 9h-4zM17.500 2L20 5h-5zM16 6h3v5h-3zM16.500 12h2l1 9h-4z', // 등탑 둘
     n4: 'M12 1.500l3.500 3.500h-7zM9 6h6v5H9zM8.500 12h7l1.500 6H7zM4 19.500h16V22H4zM2 7l4 1.200v1.600L2 11zM22 7l-4 1.200v1.600L22 11z', // 첫 등대
+    h1: 'M12 1.500l1.200 3h-2.400zM9.500 5.500h5L16 12H8zM4 13h16l-2.500 5h-11zM1.500 20q2.600-1.800 5.200 0t5.300 0 5.300 0 5.200 0v2q-2.600 1.600-5.200 0t-5.300 0-5.300 0-5.200 0z', // 부표
+    h2: 'M7 3h3v4H7zM11.500 5H15v3h-3.500zM5 9h12v3.500H5zM1.500 13.500h21L19 19H5zM1 23l2-3.500L5 23zM8 23l2-3 2 3zM14 23l2.500-3.500L19 23z', // 얼음에 갇힌 배
+    h3: 'M12 3c1.800 0 2.800 1.300 3.400 3L23 10.500c-4 .6-6.300 2.200-8 4.500-1.300 1.700-1.900 3.500-2.300 7.500h-1.400c-.4-4-1-5.800-2.300-7.500-1.700-2.300-4-3.900-8-4.500L8.600 6C9.200 4.300 10.200 3 12 3zM10.300 6.500a1 1 0 100 2 1 1 0 000-2zm3.400 0a1 1 0 100 2 1 1 0 000-2z', // 가오리
+    h4: 'M12 1l3 3H9zM9.500 5h5v4h-5zM9 10h6l1.200 7H7.800zM2 4.500L8 6v2H2zM22 4.500L16 6v2h6zM3 1l4.500 2.800-.8 1.200zM21 1l-4.500 2.800.8 1.200zM1 21l3-2.500 3 2 2.500-2h5l2.500 2 3-2 3 2.500v1.500H1z', // 얼음 위의 등대
     lock: 'M7 10V7a5 5 0 0110 0v3h2v11H5V10zm2.500 0h5V7a2.500 2.500 0 00-5 0z',
     star: 'M12 2l3 6.600 7 .9-5.200 4.900 1.400 7.100L12 18l-6.200 3.500 1.400-7.100L2 9.500l7-.9z',
   };
@@ -30,6 +34,7 @@
     field: ['#3a2a6a', '#120d2e', '<circle cx="250" cy="44" r="34" fill="#c98a5a" opacity=".55"/><ellipse cx="250" cy="46" rx="60" ry="9" fill="none" stroke="#e8c79a" stroke-width="3" opacity=".5" transform="rotate(-18 250 46)"/>', '<path d="M0 128q40-30 90-14t92-10 138 6v90H0z" fill="#2a2250"/><path d="M0 158q60-24 130-8t190-16v66H0z" fill="#1c1738"/><path d="M36 168q26-9 52 0M196 176q34-10 68 0" stroke="#4a3f80" stroke-width="3" fill="none"/>'],
     canyon: ['#6a2a24', '#1d0a10', '<circle cx="70" cy="40" r="16" fill="#ffb070" opacity=".5"/>', '<path d="M0 90l22-34h44l10 40 26 12 14-52h40l12 58 40-14 12-44h52l20 40h28v104H0z" fill="#3a1618"/><path d="M0 146l60-16 40 20 60-14 60 18 100-22v68H0z" fill="#220c12"/><path d="M120 200q10-24 38-26t26-16 34-10" stroke="#ff7a2a" stroke-width="5" fill="none" opacity=".8"/>'],
     city: ['#1c2f66', '#080c24', '<circle cx="60" cy="40" r="18" fill="#dfe8ff" opacity=".55"/><circle cx="67" cy="36" r="16" fill="#1c2f66"/>', '<path d="M0 200V96h26V80l-10-2 24-18 24 18-10 2v26h26V70l-12-2 34-26 34 26-12 2v46h30V92l-10-2 28-20 28 20-10 2v24h28V84l-12-2 30-22 30 22v118z" fill="#131a42"/><g fill="#ffb450" opacity=".75"><rect x="34" y="92" width="5" height="7"/><rect x="92" y="84" width="5" height="8"/><rect x="108" y="104" width="5" height="8"/><rect x="180" y="104" width="5" height="8"/><rect x="262" y="96" width="5" height="8"/><rect x="284" y="112" width="5" height="8"/></g><path d="M0 172h320v28H0z" fill="#0a0f2c"/>'],
+    harbor: ['#0d3b46', '#061620', '<path d="M0 62q50-34 96-8t92-14 132 2v26q-60-18-120 2T98 80 0 88z" fill="#46e0b0" opacity=".34"/><path d="M0 40q60-26 130-4t190-18v14q-90 34-180 18T0 58z" fill="#7ff0d0" opacity=".22"/>', '<path d="M0 122l40-30 36 22 46-40 44 36 40-24 50 32 64-28v110H0z" fill="#33606e" opacity=".6"/><path d="M150 60h12v-8l-6-7-6 7zM148 62h16l4 62h-24z" fill="#0b2028"/><path d="M18 60h110v9H18zM26 69h8l5 71h-9zM108 69h8l8 71h-9zM64 69h3v22h-3zM58 91h15v9H58z" fill="#7a2f28"/><path d="M176 116h16v-16h30v10h20v8h70l-12 34H186z" fill="#12303c"/><path d="M176 116h16v-3h30v-3h20v4h70l-2 5H177z" fill="#9fc3cc" opacity=".4"/><g fill="#ffcf7a"><rect x="198" y="104" width="5" height="5"/><rect x="210" y="104" width="5" height="5"/><circle cx="44" cy="74" r="3"/><circle cx="100" cy="74" r="3"/></g><path d="M0 146q80-12 160-2t160-4v60H0z" fill="#4d7f8e" opacity=".7"/><path d="M0 172q90-14 170-2t150-6v36H0z" fill="#1a404d"/>'],
   };
   const scene = (key) => { const [a, b, far, near] = LAND[key]; return `<svg class="view" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky-${key})"/>${far}${near}</svg>`; };
 
@@ -41,6 +46,7 @@
     if (id === 'ring') x.arc(cx, cy, gap + 3, 0, 7);
     else if (id === 'chevron') { for (const s of [-1, 1]) { x.moveTo(cx + s * (gap + 6), cy + gap + 5); x.lineTo(cx + s * 3, cy + gap - 2); } x.moveTo(cx, cy - gap); x.lineTo(cx, cy - gap - 7); }
     else if (id === 'diamond') { const r = gap + 5; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(cx + a * r + (b ? -4 : a * -4), cy + b * r + (a ? -4 : b * -4)); x.lineTo(cx + a * r, cy + b * r); x.lineTo(cx + a * r + (b ? 4 : a * -4), cy + b * r + (a ? 4 : b * -4)); } }
+    else if (id === 'north') { const r = gap + 9, s = gap; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, u = Math.cos(a), v = Math.sin(a); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u - v) * s * 0.42 + u * 2, cy + (v + u) * s * 0.42 + v * 2); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u + v) * s * 0.42 + u * 2, cy + (v - u) * s * 0.42 + v * 2); } }
     else if (id === 'lamp') { const r = gap + 3; for (const s of [-1, 1]) { x.moveTo(cx + s * r * 0.45, cy - r); x.quadraticCurveTo(cx + s * r * 1.25, cy, cx + s * r * 0.45, cy + r); } x.moveTo(cx, cy - r - 2); x.lineTo(cx, cy - r - 7); }
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * gap, cy + dy * gap); x.lineTo(cx + dx * (gap + 7), cy + dy * (gap + 7)); }
     line(); x.fillStyle = '#000'; x.globalAlpha = 0.4; x.fillRect(cx - 2.5, cy - 2.5, 5, 5); x.globalAlpha = 1; x.fillStyle = ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
@@ -66,7 +72,7 @@
 
   /* ctx: { $, F, A, prof() 저장, got() 달성한 업적, edit(fn), num, line, clock, go(화면), looks() 겉모습이 바뀜 } */
   function create(ctx) {
-    const { $, F, A, line } = ctx, d = root.document, state = { op: 'f1', seen: false, tale: [], at: 0, then: null }, now = () => OPS.progress(ctx.prof().ops, ctx.got());
+    const { $, F, A, line } = ctx, d = root.document, state = { op: 'f1', seen: false, fold: false /* 첫 화면의 나머지를 접어 두었는가 */, tale: [], at: 0, then: null }, now = () => OPS.progress(ctx.prof().ops, ctx.got());
     const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all); };
     const count = (n) => ko`별 ${n}/${OPS.OPS.length * 3}`;
 
@@ -75,14 +81,14 @@
       const p = now(), o = p.next, name = o && (o.name.length < 10 ? glue(o.name) : o.name); $('lead').textContent = p.all ? line(badge().name, count(p.all)) : p.open(OPS.OPS[OPS.EACH]) ? ko('전에 이긴 전장까지 작전이 열려 있습니다. 별을 모아 보세요.') : ko('등대의 불을 되찾으러 가는 첫불대의 새 대원이 되어 보세요.');
       $('goText').textContent = !o ? ko('작전을 모두 마쳤습니다') : newcomer ? ko`첫 작전 시작: ${name}` : p.has(o) ? ko`남은 별 모으기: ${name}` : ko`이어서 하기: ${name}`;
       $('goNote').textContent = o ? line(place(o), o.goal) : ko('작전 지도에서 다시 해 볼 수 있습니다'); $('opsNote').textContent = count(p.all);
-      for (const b of d.querySelectorAll('#nav .later, #ops .later')) b.hidden = newcomer;
+      for (const b of d.querySelectorAll('#nav .later, #ops .later')) b.hidden = newcomer; state.fold = newcomer;
     }
 
     /* 지도 */
     const say = (o, p) => (p.open(o) ? `<b>${o.name}</b> ${o.goal}` : `<b>${o.name}</b> ${p.lock(o)}`);
     function map() {
       const p = now(), at = state.seen ? OPS.byId(state.op) : p.next; state.seen = false; $('opsAll').textContent = count(p.all); $('opsTitle').textContent = badge().name;
-      $('lands').innerHTML = OPS.MAPS.map((key) => {
+      $('lands').className = 'n' + OPS.MAPS.length; $('lands').innerHTML = OPS.MAPS.map((key) => {
         const list = OPS.OPS.filter((o) => o.map === key), sum = list.reduce((n, o) => n + OPS.count(p.has(o)), 0), shut = !p.open(list[0]);
         return `<section class="land ${key}${shut ? ' shut' : ''}">${scene(key)}<h3>${F.MAPS[key].name}<small>${ko`별 ${sum}/${list.length * 3}`}</small></h3><div class="path">${list.map((o) => {
           const open = p.open(o), bits = p.has(o), cur = p.next === o; return `<button class="node${open ? '' : ' lock'}${bits & 1 ? ' done' : ''}${cur ? ' next' : ''}" data-op="${o.id}"${at === o ? ' data-focus' : ''} aria-label="${open ? ko`${o.name}. ${o.goal}. 받은 별 ${OPS.count(bits)}개` : ko`${o.name}. 잠김. ${p.lock(o)}`}"><i class="spot">${icon(open ? o.id : 'lock')}</i><b>${o.name}</b>${stars(bits)}</button>`;
@@ -115,7 +121,7 @@
       $('looksAll').textContent = count(p.all);
       for (const kind of Object.keys(OPS.LOOKS)) {
         const cur = OPS.look(kind, mine[kind], p.all).id, box = $('look-' + kind);
-        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = k.need <= p.all; return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
+        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = k.need <= p.all; return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${kind === 'paint' && k.id === cur ? ' data-focus' : ''}${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
         for (const b of box.children) {
           const c = b.querySelector('canvas'); if (c) { const x = c.getContext('2d'); x.scale(2, 2); sight(x, b.dataset.k, 20, 20, 6, ally); }
           b.onclick = () => { ctx.edit((s) => { s.look[kind] = b.dataset.k; }); A.play('build'); looks(); const n = $('look-' + kind).querySelector(`[data-k="${b.dataset.k}"]`); n.focus({ preventScroll: true }); ctx.dress(); };
@@ -136,9 +142,9 @@
       state.seen = false; const g = o.g, op = g.op.def, win = !!g.over.win, haul = o.pay.haul || { had: 0, bits: 0, add: 0 }, p = now(), next = OPS.OPS[op.no + 1];
       $('verdict').textContent = win ? ko('작전 성공') : OPS.LOST[g.over.why] || OPS.LOST.core; $('resultSub').textContent = line(glue(op.name), place(op), glue(ctx.clock(g.t)));
       $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join(''); $('resultRows').innerHTML = rows(op, haul.had, g);
-      $('resultTalk').textContent = win ? (op.last ? '' : op.outro) : ''; $('resultTalkBox').hidden = !win || !!op.last;
+      $('resultTalk').textContent = win ? (op.ending ? '' : op.outro) : ''; $('resultTalkBox').hidden = !win || !!op.ending;
       const open = (haul.open || []).map((k) => k.name), first = win && !(haul.had & 1);
-      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && op.last && ko('작전 열둘을 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다')].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, state.fold && first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && !next && ko`작전 ${OPS.OPS.length}개를 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다`].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
       $('advice').textContent = win ? '' : OPS.HELP[g.over.why] || OPS.HELP.core;
       const go = win && p.next ? p.next : null; $('nextOp').hidden = !go; if (go) { $('nextOp').textContent = ko('다음 작전'); $('nextOp').onclick = () => brief(go.id); }
       return { stars: haul.add ? OPS.count(haul.add) : 0 };

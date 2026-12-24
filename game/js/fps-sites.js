@@ -8,7 +8,7 @@
 
   /* 예고 무늬. kind 1 톱니 원(불씨), 2 불길, 3 지그재그 줄(빛 그물), 4 화살표 길(덮치기), 5 안쪽을 가리키는 고리(안전한 곳),
      6 십자 원(포격), 7 포대 둘레(len: 0 주인 없음 / 1 우리 / -1 적, fill 고친 정도), 8 갈라진 땅(len: 0 잠잠 / 1 예고 물결 / 2 분출), 9 번개 테두리(감전), 10 소용돌이(땅에서 솟음) */
-  const MARK = `uniform float fill; uniform float kind; uniform float len; float zig(float v){ return abs(fract(v) - 0.5) * 2.0; }
+  const MARK = `uniform float fill; uniform float kind; uniform float len; uniform float snow; float zig(float v){ return abs(fract(v) - 0.5) * 2.0; }
     void main(){ vec2 q = u * 2.0 - 1.0; float a = 0.0, d = length(q), an = atan(q.y, q.x), w = fwidth(d) * 1.5; vec3 c = tone;
       if (kind < 1.5) { float r = 0.80 + 0.17 * zig(an * 1.90986 + time * 0.25); if (d > r + w) discard; float edge = smoothstep(r - 0.075 - w, r - 0.075, d) * smoothstep(r + w, r, d); float in_ = 1.0 - fill; float ring = smoothstep(0.05, 0.0, abs(d - in_ * 0.8)); float body = smoothstep(in_ * 0.8 - w, in_ * 0.8, d); float x = min(abs(q.x + q.y), abs(q.x - q.y)); float cross_ = smoothstep(0.05 + w, 0.05, x) * step(d, 0.26); a = edge * 1.1 + ring * 0.9 + body * 0.22 + cross_ * 0.9; }
       else if (kind < 2.5) { float m = texture2D(tM, q * 0.28 + vec2(time * 0.05, time * 0.11)).r, m2 = texture2D(tM, q * 0.7 - vec2(time * 0.16, time * 0.09)).g; float r = 0.62 + 0.38 * m; if (d > r) discard; float t = smoothstep(r, r - 0.35, d) * (0.45 + 0.9 * m2 * m); float lick = smoothstep(0.10, 0.0, abs(d - r + 0.06)); c = mix(vec3(1.0, 0.20, 0.02), vec3(1.0, 0.72, 0.25), smoothstep(0.35, 0.8, m2 * m * 1.7)); a = (t * 0.9 + lick * 0.8) * smoothstep(0.0, 0.18, 1.0 - fill); }
@@ -20,7 +20,7 @@
       else if (kind > 9.5) { if (d > 1.0) discard; float ph = fract(an * 0.477465 + d * 1.3 + time * 0.9); float arm = smoothstep(0.08, 0.16, ph) * smoothstep(0.50, 0.42, ph) * smoothstep(0.12, 0.22, d) * step(d, 0.88); float edge = smoothstep(0.90 - w, 0.915, d) * smoothstep(1.0, 0.985 - w, d); a = arm * (0.35 + 0.65 * step(1.0 - fill, d + 0.02)) + edge * 1.1 + 0.08 + 0.10 * fill; }
       else if (kind > 8.5) { float j = (zig(an * 3.5014 + floor(time * 9.0) * 0.37) - 0.5) * 0.13; float r = 0.90 + j; if (d > 1.0) discard; float edge = smoothstep(0.045 + w, 0.02, abs(d - r)); float sp = zig(d * 4.0 + time * 1.3) - 0.5; float sector = (fract(an * 0.95493 + 0.5) - 0.5) / 0.95493 * d; float bolt = smoothstep(0.035 + w, 0.012, abs(sector - sp * 0.12)) * step(d, r) * step(d, fill * 1.05); a = edge * 1.15 + bolt * 0.95 + step(d, r) * (0.07 + 0.13 * fill); }
       else { if (d > 1.0) discard; float s = an * 2.54648 + 0.5; float tri = step(zig(s) * 0.17, (0.95 - d) * 0.75) * step(0.72, d) * step(d, 0.95); float ring = smoothstep(0.955 - w, 0.965, d) * smoothstep(1.0, 0.99 - w, d); float left = step(fract(an / 6.2831853 + 0.75), 1.0 - fill) * smoothstep(0.60 - w, 0.61, d) * smoothstep(0.67, 0.66 - w, d); a = tri * (0.55 + 0.35 * sin(time * 7.0)) + ring * 1.2 + left * 1.1 + 0.09; }
-      if (kind < 1.5 || (kind > 2.5 && kind < 4.5) || (kind > 5.5 && kind < 6.5) || kind > 8.5) a *= 0.80 + 0.35 * step(0.6, fill) * sin(time * 24.0) + 0.12; gl_FragColor = vec4(mix(c, vec3(1.0, 0.92, 0.84), clamp(a - 0.8, 0.0, 0.5)) * a * k, 1.0); }`;
+      if (kind < 1.5 || (kind > 2.5 && kind < 4.5) || (kind > 5.5 && kind < 6.5) || kind > 8.5) a *= 0.80 + 0.35 * step(0.6, fill) * sin(time * 24.0) + 0.12; gl_FragColor = vec4(mix(c, vec3(1.0, 0.92, 0.84), clamp(a - 0.8, 0.0, 0.5)) * a * k, snow * clamp(0.28 + a, 0.0, 0.88)); }`;
   const KIND = { ember: 1, fire: 2, net: 3, swoop: 4, dark: 5, shell: 6, burrow: 10 }, SAFE = '#ffe9a8';
   // 솟는 용암의 기둥
   const JET = 'uniform float fence; void main(){ if (fence > 0.0) { float tx = abs(fract(u.x * 12.0) - 0.5) * 2.0; float y = u.y * 2.2 - fract(time * 1.6) * 1.1; float ch = fract(y - tx * 0.45); float a = smoothstep(0.55, 0.62, ch) * smoothstep(0.98, 0.92, ch) * (1.0 - u.y) * (0.35 + 0.8 * fence) + smoothstep(0.06, 0.0, u.y) * 0.8; gl_FragColor = vec4(tone * a * k, 1.0); return; } float f = abs(dot(normalize(n), normalize(e))); float m = texture2D(tM, vec2(u.x * 2.0, u.y * 0.7 - time * 1.5)).r, m2 = texture2D(tM, vec2(u.x * 4.0 + 0.3, u.y * 1.3 - time * 2.6)).g; float a = smoothstep(0.30 + u.y * 0.45, 0.75 + u.y * 0.2, m * 0.7 + m2 * 0.5) * pow(f, 0.8) * (1.0 - u.y * u.y); gl_FragColor = vec4(mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.80, 0.36), a * (1.0 - u.y)) * a * k, 1.0); }';
@@ -85,7 +85,7 @@
 
   function create(k) {
     const { scene, fx, geo, light, uni, calm, ctx, V, near, dust } = k, marks = [], pal = new T.Color();
-    const mark = () => { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, kind: { value: 1 }, len: { value: 1 } }))); m.renderOrder = 1; m.frustumCulled = false; m.visible = false; scene.add(m); marks.push(m); return m; };
+    const mark = () => { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, kind: { value: 1 }, len: { value: 1 }, snow: k.SNOW }), k.OVER)); m.renderOrder = 1; m.frustumCulled = false; m.visible = false; scene.add(m); marks.push(m); return m; };
     for (let i = 0; i < 6; i++) mark();
     // 정전: 화면을 어둡게 누르는 막. 총과 화면 글자는 그대로 보인다
     const dark = new T.Mesh(geo.quad, new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = vec4(u, 0.0, 1.0); }', fragmentShader: 'uniform float a; varying vec2 u; void main(){ gl_FragColor = vec4(0.012, 0.010, 0.035, a * (0.86 + 0.14 * dot(u, u))); }', transparent: true, depthTest: false, depthWrite: false }));
@@ -97,9 +97,9 @@
     // 장치의 바닥 표시와 움직임. 다음에 쓸 표시 번호를 돌려준다
     function devices(g, now, dt, n) {
       const show = (id, x, z, r, fill, len, tone, power) => { const m = marks[n] || mark(), u = m.material.uniforms; n++; m.visible = true; u.kind.value = id; u.fill.value = fill; u.len.value = len; u.tone.value.copy(pal.set(tone)); u.k.value = power; m.rotation.set(0, 0, 0); m.position.set(x, 0.09 + n * 0.004, z); m.scale.set(r, 1, r); return m; };
-      spark -= dt; const fly = spark <= 0; if (fly) spark = 0.06; for (const v of units) { const s = v.site; v.detail(Math.hypot(s.x - g.p.x, s.z - g.p.z)); v.pose(s, now, dt); v.root.visible = s.z - g.p.z < 14 && g.p.z - s.z < 95; } let j = 0;
+      spark -= dt; const fly = spark <= 0; if (fly) spark = 0.06; for (const v of units) { const s = v.site; v.detail(Math.hypot(s.x - g.p.x, s.z - g.p.z)); v.pose(s, now, dt); if (s.kind === 'battery') K.veil(v, dt, g, s.x, s.z, 1.1, 2.9, s.own > 0); v.root.visible = s.z - g.p.z < 14 && g.p.z - s.z < 95; } let j = 0;
       for (const s of g.sites) {
-        const d = Math.hypot(s.x - g.p.x, s.z - g.p.z); if (d > 75) continue;
+        const d = Math.hypot(s.x - g.p.x, s.z - g.p.z); if (d > 75 || s.kind === 'light') continue; // 탐조등은 fps-harbor-view.js 가 그린다
         if (s.kind === 'battery') {
           const tone = s.own > 0 || (!s.own && s.fix > 0) ? ALLY : s.own < 0 || s.fix < 0 ? k.tone() : IDLE; if (s.rest <= 0) show(7, s.x, s.z, s.r, s.own ? s.ammo / s.full : Math.abs(s.fix), s.own, tone, d < 30 ? 0.75 : 0.4);
           if (!s.own && Math.abs(s.fix) > 0 && s.rest <= 0) { const m = show(7, s.x, s.z, 0.55, Math.abs(s.fix), s.fix > 0 ? 0 : -1, tone, 1); m.position.y = 3.5; m.rotation.set(H, Math.atan2(g.p.x - s.x, g.p.z - s.z), 0, 'YXZ'); if (fly) fx.spray('spark', s.x + rnd(-0.5, 0.5), rnd(0.8, 2.2), s.z + rnd(-0.5, 0.5), s.fix > 0 ? '#ffd08a' : '#ff5a9a', 1, { speed: 3, life: 0.35, size: 0.02, grav: 9 }); }
@@ -131,7 +131,7 @@
 
     function sync(dt) {
       const g = k.game(), now = k.now(), city = g.mapKey === 'city'; if (made !== g.map) { made = g.map; const parts = fixed(g.sites); if (city) lamps(root.NF_FPS_FOES.perches(g.map), parts); posts.set(parts); if (!posts.root.parent) scene.add(posts.root); } posts.root.visible = city || g.mapKey === 'canyon'; if (posts.root.visible) posts.look(g.p.z);
-      if (siteOf !== g.sites) { siteOf = g.sites; for (const v of units.splice(0)) scene.remove(v.root); const used = { battery: 0, coil: 0 }; for (const s of g.sites) if (s.kind !== 'vent') { const list = stock[s.kind], v = list[used[s.kind]++] || (list.push(s.kind === 'battery' ? battery() : coil()), list[list.length - 1]); v.root.position.set(s.x, 0, s.z); v.ready(); v.site = s; scene.add(v.root); units.push(v); } }
+      if (siteOf !== g.sites) { siteOf = g.sites; for (const v of units.splice(0)) scene.remove(v.root); const used = { battery: 0, coil: 0 }; for (const s of g.sites) if (stock[s.kind]) { const list = stock[s.kind], v = list[used[s.kind]++] || (list.push(s.kind === 'battery' ? battery() : coil()), list[list.length - 1]); v.root.position.set(s.x, 0, s.z); v.ready(); v.site = s; scene.add(v.root); units.push(v); } }
       let n = 0, safe = null; tick -= dt; const puff = tick <= 0; if (puff) tick = 0.07;
       for (const h of g.hazards) {
         const id = KIND[h.kind]; if (!id) continue; const m = marks[n] || mark(), u = m.material.uniforms; n++; m.visible = true; u.kind.value = id; u.fill.value = h.live ? 1 : clamp(1 - h.t / h.max); u.tone.value.copy(pal.set(id === 5 ? SAFE : k.tone())); u.k.value = id === 5 ? 0.9 : 0.85;

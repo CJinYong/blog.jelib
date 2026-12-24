@@ -483,6 +483,18 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     return Object.assign(v, { level: 2, near: 99, detail(dist) { v.near = dist; const n = kit.level(dist, v.level, last()); if (n !== v.level) { v.level = n; if (!v.herd) v.mesh.geometry = o.shape(n); } }, ready() { for (let n = 0; n <= max; n++) o.shape(n); } });
   }
 
+  /* 조준점을 가린 아군 물체를 윤곽만 남기고 비쳐 보이게 한다. 조준선이 물체(반지름 r, 높이 top)를 지나고 겉이 3m 안쪽일 때만이고, 옆이나 뒤에 있으면 그대로다.
+     점을 솎아 그리는 것이라 순서도 그리기 호출도 그대로이고, 부딪힘과 탄이 막히는지는 규칙이 따로 정한다. 지금 얼마나 비치는지(0~1)를 돌려준다 */
+  const part = (v) => Math.max(0, Math.min(1, v));
+  kit.veil = (v, dt, g, x, z, r, top, on) => {
+    const p = g.p, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dx = x - p.x, dz = z - p.z, ahead = dx * fx + dz * fz; let want = 0;
+    if (on !== false && !p.dead && !g.over && ahead > 0 && ahead < r + 3) {
+      const off = Math.abs(dx * fz - dz * fx), eye = p.y + 1.7, up = Math.tan(p.pitch), a = eye + up * Math.max(0, ahead - r), b = eye + up * (ahead + r); // 조준선이 물체의 앞뒤를 지날 때의 높이
+      want = part((r + 3 - Math.hypot(dx, dz)) / 0.6) * part((r + 0.5 - off) / 0.5) * part((top + 0.5 - Math.min(a, b)) / 0.4) * part((Math.max(a, b) + 0.6) / 0.4);
+    }
+    v.veil = (v.veil || 0) + (want - (v.veil || 0)) * Math.min(1, dt * 8); if (v.veil < 0.02) v.veil = 0; v.u.uThin.value = v.veil * 0.88; return v.veil;
+  };
+
   // 길 위를 돌아다니는 눈이 있을 수 있는 자리
   kit.EYE = facing([-16, 0.3, -142, 16, 3.9, 10.5]);
   /* 움직이지 않는 부품들을 길 방향으로 토막 내어, 거리에 맞는 모양으로 그린다. set(부품들) 으로 갈아 끼우고 매 장면 look(눈의 z) 을 부른다 */
