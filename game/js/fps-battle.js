@@ -24,7 +24,7 @@
   function create(ctx) {
     const { scene, world, fx, calm } = ctx, time = { value: 0 }, tM = { value: K.noise }, col = (c) => new T.Color(c);
     let g = null, now = 0;
-    const geo = { dome: new T.SphereGeometry(1, 28, 9, 0, TAU, 0, H), ball: new T.SphereGeometry(1, 20, 12), quad: new T.PlaneGeometry(2, 2), beam: new T.CylinderGeometry(1, 1, 1, 12, 1, true), gem: new T.OctahedronGeometry(0.3) };
+    const geo = { dome: new T.SphereGeometry(1, 24, 6, 0, TAU, 0, H), ball: new T.SphereGeometry(1, 18, 10), quad: new T.PlaneGeometry(2, 2), beam: new T.CylinderGeometry(1, 1, 1, 12, 1, true), gem: new T.OctahedronGeometry(0.3) };
     geo.quad.rotateX(-H);
     const uni = (tone, k, more) => Object.assign({ time, tM, tone: { value: col(tone) }, k: { value: k } }, more);
     const enemies = new Map(), allies = new Map(), freeAllies = [], corpses = [], effects = [], hazards = [], wells = [], domes = [], pickups = { heal: [], other: [] }, drones = [], pads = [], ruins = [];

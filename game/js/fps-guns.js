@@ -232,7 +232,7 @@
     let job = null;
     function* making(id, tier, key) {
       const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide);
-      const r = rigOf(id, tier, K.build(p, 3, K.high ? 0.0003 : 0.0015)); yield; cache.set(key, yield* strip(r));
+      const r = rigOf(id, tier, K.build(p, 3, K.high ? 0.0006 : 0.0025)); yield; cache.set(key, yield* strip(r));
     }
     /* 총은 늘 같은 쪽에서 본다. 평소·달리기·조준·사격·장전·바꿔 들기 동작을 돌려 보며 부품마다 눈의 자리와 화면의 옆면을 모으고, 한 번도 보이지 않는 삼각형을 뺀다 */
     const seen = {}; // 총마다 한 번만 모은다. 단계가 올라도 동작은 같다

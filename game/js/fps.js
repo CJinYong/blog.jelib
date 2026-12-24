@@ -117,7 +117,7 @@
     camera.fov = viewAngle();
     camera.updateProjectionMatrix(); vCamera.updateProjectionMatrix();
     if (bloom) { if (high) bloom.resize(Math.round(w * dpr), Math.round(h * dpr)); else bloom.resize(4, 4); } // 쓰지 않을 때는 그림판을 작게 줄여 그래픽 메모리를 돌려준다
-    window.NF_KIT.px = Math.min(0.009, Math.max(0.0017, (high ? 1.54 : 3.4) / (h * dpr))); // 1m 앞에서 화면 한 점의 크기. 먼 모형을 얼마나 간단하게 그릴지 정한다
+    window.NF_KIT.px = Math.min(0.0135, Math.max(high ? 0.0017 : 0.0095, (high ? 2.1 : 4.6) / (h * dpr))); // 1m 앞에서 화면 한 점의 크기. 먼 모형을 얼마나 간단하게 그릴지 정한다
   }
 
   /* ---------------- 효과 ---------------- */
