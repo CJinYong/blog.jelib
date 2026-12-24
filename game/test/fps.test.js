@@ -358,3 +358,14 @@ test('궤도 폭격은 스스로를 채우지 않고, 무한 모드에서도 연
 test('무기 칸과 숫자 키는 열리는 레벨 순서이고, 모든 무기가 한 번씩 있다', () => {
   const lv = F.SLOTS.map((i) => F.WEAPONS[i].lv); assert.deepEqual(lv, lv.slice().sort((a, b) => a - b)); assert.deepEqual(F.SLOTS.slice().sort(), F.WEAPONS.map((w, i) => i));
 });
+
+test('큰 적의 몸속으로 걸어 들어갈 수 없고, 막혀 서 있으면 밀려난다', () => {
+  const near = (e, p) => Math.hypot(e.x - p.x, e.z - p.z);
+  for (const [type, variant, mode, map, min] of [['boss', null, null, 'field', 3], ['ram', undefined, null, 'field', 1.8], ['boss', 'ray', 'strand', 'harbor', 3]]) {
+    const g = F.createGame({ map, seed: 4 }), p = g.p; g.waveT = 1e9; g.solids = []; p.x = 0; p.z = -30; p.yaw = 0; const e = F.spawnEnemy(g, type, 0, -34); if (variant !== undefined) e.variant = variant;
+    const hold = () => { e.x = 0; e.z = -34; e.hp = e.max; e.stomp = e.sum = e.cool = 1e9; p.hp = p.max = 1e6; if (mode) Object.assign(e, { mode, modeT: 1e6, under: false, y: 0, slap: 1e9, brk: 0 }); g.hazards = []; g.shots = []; };
+    for (let i = 0; i < 90; i++) { hold(); F.step(g, 1 / 60, { mz: 1, sprint: true }); } assert.ok(near(e, p) > min, `${type} ${near(e, p).toFixed(2)}`);
+    p.x = 0.3; p.z = -34; let last = 0; for (let i = 0; i < 40; i++) { const x = p.x, z = p.z; hold(); F.step(g, 1 / 60, {}); last = Math.max(last, Math.hypot(p.x - x, p.z - z)); } assert.ok(near(e, p) > min, type); assert.ok(last < 0.3, '한 번에 튀지 않는다'); e.under = true; p.x = 0.3; p.z = -34;
+  }
+  const g = F.createGame({ map: 'field', seed: 4 }), p = g.p; g.waveT = 1e9; p.x = 0; p.z = -30; F.spawnEnemy(g, 'crawler', 0.2, -30.2); F.step(g, 1 / 60, {}); assert.ok(Math.hypot(p.x, p.z + 30) < 0.01, '작은 적은 길을 막지 않는다');
+});

@@ -4,11 +4,11 @@
   const ko = root.NF_LANG.ko;
   const DATA = root.NF_DATA;
   const KINDS = [['hero', ko('지휘관'), '#c98500'], ['unit', ko('병력'), '#199e70'], ['fort', ko('방어탑'), '#9085e9']]; // 어두운 바탕에서 색각 이상에도 구분되는지 확인한 색
-  const DEEDS = { tower: ko('방어탑 파괴'), boss: ko('수호자 처치'), hero: ko('지휘관 처치'), awaken: ko('지휘관 각성') };
+  const DEEDS = { tower: ko('방어탑 파괴'), boss: ko('수호자 처치'), hero: ko('지휘관 처치'), awaken: ko('지휘관 각성'), cannon: ko('궤도포 발사') };
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.min(59, Math.round(t % 60))}초`;
   const big = (n) => ko.big(n);
   const place = (v) => (Math.abs(v - 0.5) < 0.04 ? ko('전장 한가운데') : v > 0.5 ? ko`적 진영 쪽 ${Math.round((v - 0.5) * 200)}%` : ko`우리 진영 쪽 ${Math.round((0.5 - v) * 200)}%`);
-  const shape = (type, x, y, c) => { const a = `fill="${c}" stroke="#0d1126" stroke-width="2"`; return type === 'tower' ? `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" ${a}/>` : type === 'boss' ? `<path d="M${x} ${y - 7}l7 7-7 7-7-7z" ${a}/>` : type === 'awaken' ? `<path d="M${x} ${y - 8}l2.6 5.4 5.6-1-3.4 4.6 2.6 5.4-7.4-2.2-7.4 2.2 2.6-5.4-3.4-4.6 5.6 1z" ${a}/>` : `<circle cx="${x}" cy="${y}" r="5" ${a}/>`; };
+  const shape = (type, x, y, c) => { const a = `fill="${c}" stroke="#0d1126" stroke-width="2"`; return type === 'tower' ? `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" ${a}/>` : type === 'boss' ? `<path d="M${x} ${y - 7}l7 7-7 7-7-7z" ${a}/>` : type === 'awaken' ? `<path d="M${x} ${y - 8}l2.6 5.4 5.6-1-3.4 4.6 2.6 5.4-7.4-2.2-7.4 2.2 2.6-5.4-3.4-4.6 5.6 1z" ${a}/>` : type === 'cannon' ? `<path d="M${x} ${y + 7}l-5.5-9.5h11z" ${a}/>` : `<circle cx="${x}" cy="${y}" r="5" ${a}/>`; };
   const deed = (e) => `${e.by === 0 ? ko('우리') : ko('적')}: ${DEEDS[e.type]}`;
 
   // 5초마다 적은 전선 위치. 위쪽 절반은 우리가 민 때, 아래쪽 절반은 밀린 때
@@ -47,7 +47,7 @@
   function draw(box, r, col) {
     if (!r.track || r.track.length < 3) { box.innerHTML = ''; return; }
     const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = ko`평균 ${place(avg)}`;
-    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + gear(r)}${table(r)}`;
+    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') || has.has('cannon') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + gear(r)}${table(r)}`;
     const svg = box.querySelector('svg'), cur = svg.querySelector('.cur'), out = box.querySelector('output'); let at = -1;
     const show = (i) => {
       at = Math.max(0, Math.min(c.pts.length - 1, i)); const p = c.pts[at], x = c.x(p.t); cur.removeAttribute('hidden');

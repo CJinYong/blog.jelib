@@ -27,8 +27,8 @@
   function mapArt(m) {
     const d = (k, x, y, a) => `<${k} ${k === 'rect' ? `x="${x}" y="${y}"` : `cx="${x}" cy="${y}"`} ${a}/>`, side = (x) => (x < 1600 ? '#39d6ff' : '#ff5a66'), lane = S.LANE_Y;
     const forts = [170, 170 + m.towers[0], 170 + m.towers[1]].flatMap((x, i) => [x, 3200 - x].map((q) => d('rect', q - (i ? 34 : 60), lane - (i ? 34 : 60), `width="${i ? 68 : 120}" height="${i ? 68 : 120}" rx="14" fill="${side(q)}"`)));
-    return `<svg class="mapart" viewBox="0 0 3200 640" aria-hidden="true">${d('rect', 0, lane - m.half, `width="3200" height="${m.half * 2}" fill="#39405f"`)}${m.lake ? d('ellipse', m.lake.x, m.lake.y, `rx="${m.lake.rx}" ry="${m.lake.ry}" fill="#ff5a1a"`) : ''}${(m.rocks || []).map((q) => d('ellipse', q.x, q.y, `rx="${q.rx}" ry="${q.ry}" fill="#b9d8f0"`)).join('')}`
-      + m.bushes.map((b) => d('circle', b.x, b.y, `r="${b.r}" fill="${m.lake ? '#a860e0' : m.rocks ? '#5fa8c0' : '#2fc9a0'}"`)).join('') + m.wells.map((w) => `<path d="M${w.x} ${w.y - 48}l40 48-40 48-40-48z" fill="${m.fire ? '#ff8a2c' : '#ffd24a'}"/>`).join('') + d('ellipse', m.pit.x, m.pit.y, 'rx="110" ry="58" fill="none" stroke="#ffb84a" stroke-width="16"') + forts.join('') + '</svg>';
+    return `<svg class="mapart" viewBox="0 0 3200 640" aria-hidden="true">${d('rect', 0, lane - m.half, `width="3200" height="${m.half * 2}" fill="#39405f"`)}${m.lake ? d('ellipse', m.lake.x, m.lake.y, `rx="${m.lake.rx}" ry="${m.lake.ry}" fill="#ff5a1a"`) : ''}${(m.rocks || []).map((q) => d('ellipse', q.x, q.y, `rx="${q.rx}" ry="${q.ry}" fill="${m.cannon ? '#b4602a' : '#b9d8f0'}"`)).join('')}`
+      + m.bushes.map((b) => d('circle', b.x, b.y, `r="${b.r}" fill="${m.lake ? '#a860e0' : m.cannon ? '#6fd08a' : m.rocks ? '#5fa8c0' : '#2fc9a0'}"`)).join('') + m.wells.map((w) => `<path d="M${w.x} ${w.y - 48}l40 48-40 48-40-48z" fill="${m.fire ? '#ff8a2c' : '#ffd24a'}"/>`).join('') + d('ellipse', m.pit.x, m.pit.y, 'rx="110" ry="58" fill="none" stroke="#ffb84a" stroke-width="16"') + forts.join('') + '</svg>';
   }
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
@@ -149,7 +149,7 @@ THE SOFTWARE.`;
           const sec = el(`<section><h3>${c} <small>${star(1)} ${got}/${all.length * 3}</small></h3><div class="nodes"></div></section>`);
           const tale = root.NF_LANE_STORY.seen(p, chapters.indexOf(c)); if (tale.length) { const b = btn(ko('이야기'), () => { opt.sound('click'); opt.tell(chapters.indexOf(c), tale, () => b.focus({ preventScroll: true })); }); sec.firstChild.lastChild.before(b); }
           for (const s of all) {
-            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}${s.awaken ? ` <em>${ko('결전')}</em>` : ''}</i><b>${open ? s.name : ko('잠김')}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
+            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}${s.awaken ? ` <em>${ko('결전')}</em>` : ''}</i><b>${open ? s.name : ko('잠김')}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice', orbit: ' dock6' }[s.map] || ''));
             b.disabled = !open; b.dataset.id = s.id; if (s.id === sel) b.setAttribute('aria-current', 'true'); sec.lastChild.appendChild(b);
           }
           list.appendChild(sec);
@@ -224,7 +224,7 @@ THE SOFTWARE.`;
       },
       help(body) {
         body.append(el(ko`<div class="help"><p><b>이기는 법</b> 적 방어탑 두 개를 차례로 부수고 본진을 파괴하세요. 앞 탑이 서 있으면 뒤 건물은 다치지 않습니다.</p>
-          <p><b>광석</b> 지휘관이 마지막 일격(막타)을 넣으면 네 배로 받습니다. 채굴 강화와 광맥 거점이 수입을 늘립니다.</p>
+          <p><b>광석</b> 지휘관이 마지막 일격(막타)을 넣으면 네 배로 받습니다. 채굴 강화와 광맥 거점이 수입을 늘립니다. 서리 협곡의 거점은 화로, 궤도 정거장의 거점은 궤도포를 움직이는 발전기입니다.</p>
           <p><b>탑 공략</b> 병사를 앞세우세요. 탑 앞에서 적 지휘관을 때리면 탑이 나를 노립니다. 5분까지는 탑이 피해를 덜 받습니다.</p>
           <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 수호자를 잡으면 거상 하나와 60초 동안 이어지는 힘을 얻습니다.</p>${Object.keys(MAPS).map((m) => guardHtml(m)).join('')}
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다. 같은 계열을 두 장, 세 장 모으면 효과가 더 붙습니다.</p>

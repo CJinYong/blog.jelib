@@ -31,6 +31,14 @@
       crystal: '#8f9ff0', crystalGlow: '#3a4ad0', grass: ['#16384a', '#c9f0ff'], nebula: ['#0c1424', '#1f4a78', '#2f6a72'], planet: ['#24405e', '#7fa8c8', '#eef6ff'],
       grade: { contrast: 0.2, sat: 1.04, shade: '#d8e4ff', light: '#fdfcff' }, weather: { n: 1500, color: '#f2f7ff', size: 6, fall: 0.11, wind: 46, alpha: 0.75 },
     },
+    // deck: 땅 대신 정거장 갑판
+    orbit: {
+      altar: ['#3b445e', '#ff6ad5'], fog: '#070b18', sky: '#101d3a', horizon: '#4f86d0', under: '#0d1730', key: '#fff4e0', rim: '#6fb4ff', deck: true,
+      sun: '#fff0dc', sunPower: 2.5, hemiTop: '#a4c2ff', hemiLow: '#1b2a4a', hemiPower: 0.4, exposure: 1.0,
+      rock: ['#1a2236', '#2f3a55', '#4c5a7a'], lane: '#6f7a92', laneDark: '#2f384e', prop: '#7f8aa4', dust: '#39435a', hull: '#46526e', plate: '#aeb8cc',
+      crystal: '#c9d4ea', crystalGlow: '#ff4fc4', grass: ['#0c3a26', '#8af0a0'], nebula: ['#050814', '#142c5c', '#3a1c56'], planet: ['#0c3570', '#3b8ad4', '#eaf5ff'],
+      grade: { contrast: 0.2, sat: 1.08, shade: '#dce6ff', light: '#fffaf2' }, weather: { n: 130, color: '#bcd4ff', size: 3.4, fall: 0.004, wind: 9, alpha: 0.4, add: true },
+    },
   };
 
   /* ---- 질감 만들기 ---- */
@@ -210,18 +218,19 @@
     };
     const HALF = mapInfo.half, lake = mapInfo.lake, pit = { x: X(mapInfo.pit.x), z: Z(mapInfo.pit.y) };
 
+    const tmp = new T.Color();
     /* 지형: 전투 구역은 평평하고, 뒤는 절벽, 앞과 옆은 우주로 떨어진다 */
     const NN = 256, noise = tileNoise(NN, NN, 8, 8, 5, 41);
     const N = (x, z, s) => { const u = ((x * s) % NN + NN) % NN, w = ((z * s) % NN + NN) % NN, a = Math.floor(u), b = Math.floor(w), p = u - a, q = w - b, at = (i, j) => noise[(j % NN) * NN + i % NN]; return (at(a, b) * (1 - p) + at(a + 1, b) * p) * (1 - q) + (at(a, b + 1) * (1 - p) + at(a + 1, b + 1) * p) * q; };
-    const height = (x, z) => {
+    const height = theme.deck ? () => -1.2 : (x, z) => {
       const alcove = 95 * (1 - smooth(170, 330, Math.abs(x - pit.x))); // 수호자 자리는 절벽이 물러난다
       const back = smooth(-345 - alcove * 0.75, -440 - alcove, z), side = smooth(1575, 1680, Math.abs(x)), n = N(x, z, 0.16), big = N(x + 900, z, 0.05);
       const cliff = Math.max(back, side) * (46 + big * 150) * (0.55 + n * 0.9);
       const drop = Math.max(smooth(262, 330, z) * (30 + n * 90), smooth(330, 430, z) * 330, smooth(-600, -720, z) * 500, smooth(1760, 1880, Math.abs(x)) * 500);
       return -1.2 - n * 3.5 + cliff - drop;
     };
-    const tg = new T.PlaneGeometry(3900, 1180, 325, 98); tg.rotateX(-Math.PI / 2); tg.translate(0, 0, -150);
-    const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), one = new T.Color(1, 1, 1), tmp = new T.Color();
+    if (!theme.deck) { const tg = new T.PlaneGeometry(3900, 1180, 325, 98); tg.rotateX(-Math.PI / 2); tg.translate(0, 0, -150);
+    const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), one = new T.Color(1, 1, 1);
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i), z = tp.getZ(i), y = height(x, z); tp.setY(i, y);
       const shade = 0.55 + N(x, z, 0.03) * 0.85, near = 1 - 0.35 * (1 - smooth(HALF, HALF + 45, Math.abs(z)));
@@ -229,14 +238,55 @@
       tc[i * 3] = tmp.r; tc[i * 3 + 1] = tmp.g; tc[i * 3 + 2] = tmp.b;
     }
     tg.setAttribute('color', new T.BufferAttribute(tc, 3)); tg.computeVertexNormals();
-    const land = std(Object.assign(rockTextures(theme, 13, 4), { vertexColors: true, roughness: 0.94, metalness: 0.02, normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 0.5 })); add(tg, theme.snow ? skin(land, 'land', theme, skinU, HALF) : land, true);
+    const land = std(Object.assign(rockTextures(theme, 13, 4), { vertexColors: true, roughness: 0.94, metalness: 0.02, normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 0.5 })); add(tg, theme.snow ? skin(land, 'land', theme, skinU, HALF) : land, true); }
 
     /* 전선 바닥 */
     const lg = new T.PlaneGeometry(3180, HALF * 2, 159, 12); lg.rotateX(-Math.PI / 2);
     const lp = lg.attributes.position, lc = new Float32Array(lp.count * 3);
     for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = lp.getZ(i), m = (0.66 + N(x, z, 0.09) * 0.7) * (1 - smooth(HALF - 34, HALF, Math.abs(z)) * 0.35); lc[i * 3] = lc[i * 3 + 1] = lc[i * 3 + 2] = m; }
     lg.setAttribute('color', new T.BufferAttribute(lc, 3));
-    const lane = add(lg, skin(std(Object.assign(laneTextures(theme, 3180 / 480, HALF * 2 / 240), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 })), 'lane', theme, skinU, HALF)); lane.position.y = 0.5;
+    const plates = laneTextures(theme, 3180 / 480, HALF * 2 / 240), lane = add(lg, skin(std(Object.assign({}, plates, { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 })), 'lane', theme, skinU, HALF)); lane.position.y = 0.5;
+
+    // 건설 자리와 길, 수호자 자리, 수풀을 비켜난 빈 곳
+    const clear = (x, z, pad) => Math.abs(z) > HALF + 26 + pad && Math.hypot((x - pit.x) / 1.25, z - pit.z) > 118 + pad && !mapInfo.slots.some((q) => Math.hypot(X(q.x) - x, Z(q.y) - z) < 46 + pad) && !mapInfo.bushes.some((b) => Math.hypot(X(b.x) - x, Z(b.y) - z) < b.r + pad);
+    const freeSpot = (pad, zMin, zMax) => { for (let n = 0; n < 40; n++) { const x = -1560 + r() * 3120, z = zMin + r() * (zMax - zMin); if (clear(x, z, pad)) return [x, z]; } return [-1560 + r() * 3120, -470]; };
+
+    /* 정거장 갑판: 가장자리가 우주로 끊긴 두꺼운 판, 뒤쪽의 선체 구획과 창, 탱크와 안테나, 밖으로 뻗은 태양판 */
+    const box = new T.BoxGeometry(1, 1, 1);
+    if (theme.deck) {
+      const back = (x) => -352 - 95 * (1 - smooth(170, 330, Math.abs(x - pit.x))), FRONT = 262, hull = std({ color: C(theme.hull), roughness: 0.55, metalness: 0.55, envMapIntensity: 0.8 }), pale = std({ color: C(theme.plate), roughness: 0.5, metalness: 0.35, envMapIntensity: 0.7 }), lit = new T.MeshBasicMaterial({ toneMapped: false });
+      const floor = new T.PlaneGeometry(3400, FRONT + 480, 170, 37), fp = floor.attributes.position, fu = floor.attributes.uv, fc = new Float32Array(fp.count * 3); floor.rotateX(-Math.PI / 2); floor.translate(0, -1.2, (FRONT - 480) / 2);
+      for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), z = fp.getZ(i), m = (0.5 + N(x, z, 0.05) * 0.55) * (1 - 0.4 * (1 - smooth(HALF, HALF + 40, Math.abs(z)))) * (1 - 0.35 * smooth(-300, -400, z)); fu.setXY(i, x / 3180 + 0.5, 0.5 - z / (HALF * 2)); fc[i * 3] = m * 0.92; fc[i * 3 + 1] = m * 0.97; fc[i * 3 + 2] = m * 1.06; }
+      floor.setAttribute('color', new T.BufferAttribute(fc, 3)); add(floor, std(Object.assign({}, plates, { vertexColors: true, roughness: 1, metalness: 0.45, normalScale: new T.Vector2(0.8, 0.8), envMapIntensity: 0.6 })));
+      // 갑판 앞 끝의 난간, 아래로 드러난 선체, 경고 불빛
+      const rail = Math.floor(3400 / 85); instanced(box, hull, rail * 2, (d, i, c) => { const x = -1700 + 42 + (i % rail) * 85; if (i < rail) { d.position.set(x, 3, FRONT - 3); d.scale.set(80, 11, 12); } else { d.position.set(x, -46 - (i % 3) * 7, FRONT - 14 - (i % 2) * 7); d.scale.set(82, 84, 22); } c.setScalar(0.6 + r() * 0.5); }, { tint: true });
+      const items = [], glass = [], panel = (list, x, y, z, w, h, dep, col) => list.push([x, y, z, w, h, dep, col]);
+      for (let i = 0; i < rail; i += 2) panel(glass, -1700 + 42 + i * 85, 9.6, FRONT - 3, 14, 2.4, 3, '#ff9a3c');
+      // 선체 구획: 폭과 높이가 다른 상자를 잇고, 앞면과 윗면에 작은 설비와 창을 붙인다
+      const mods = []; for (const row of [0, 1]) for (let x = -1690; x < 1690;) { const w = 70 + r() * 130, cx = x + w / 2, z = back(cx) - 34 - row * 96, h = row ? 95 + r() * 130 : 34 + r() * 62; mods.push([cx, z, w - 5, h, 84]); x += w; }
+      for (const [x, z, w, h, dep] of mods) {
+        const tone = 0.7 + r() * 0.5; panel(items, x, h / 2 - 3, z, w, h, dep, tone); panel(items, x, h - 1, z, w * 0.86, 7, dep * 0.8, tone * 1.25);
+        const face = z + dep / 2, cols = Math.floor(w / 22), rows = Math.floor(h / 22), hue = r() < 0.72 ? '#ffd9a0' : '#8fd4ff'; for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) { const px = x - w / 2 + (a + 0.5) * w / cols, py = 9 + b * 21, k = r(); if (k < 0.42) panel(glass, px, py + 4, face + 0.8, 9, 3.6, 1.6, r() < 0.2 ? '#1c2740' : hue); else if (k < 0.7) panel(items, px, py + 3, face + 1.5, 7 + r() * 9, 5 + r() * 9, 4 + r() * 4, tone * (0.6 + r())); }
+        for (let a = 0; a < 3; a++) panel(items, x + (r() - 0.5) * w * 0.7, h + 6, z + (r() - 0.5) * dep * 0.6, 8 + r() * 22, 8 + r() * 14, 8 + r() * 22, tone * (0.7 + r() * 0.6));
+        if (r() < 0.5) panel(glass, x + (r() - 0.5) * w * 0.6, h + 9, z + dep * 0.34, 3, 3, 3, '#ff4fc4');
+      }
+      instanced(box, hull, items.length, (d, i, c) => { const q = items[i]; d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); c.setScalar(q[6]); }, { tint: true });
+      instanced(box, lit, glass.length, (d, i, c) => { const q = glass[i]; d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); c.copy(C(q[6])); }, { tint: true, cast: false });
+      // 저장 탱크, 접시 안테나
+      const tanks = Array.from({ length: 15 }, (_, i) => { const x = -1560 + i * 222 + (r() - 0.5) * 60; return [x, back(x) + 20, 20 + r() * 12]; }).filter(([x]) => Math.abs(x - pit.x) > 240);
+      instanced(new T.CylinderGeometry(1, 1, 1, 20), pale, tanks.length * 3, (d, i, c) => { const [x, z, s] = tanks[Math.floor(i / 3)], n = i % 3; d.position.set(x, n ? (n === 1 ? s * 0.5 : s * 2.1) : s * 1.3, z); d.scale.set(n ? s * 1.06 : s, n ? 5 : s * 2.5, n ? s * 1.06 : s); c.setScalar(n ? 0.45 : 0.85 + r() * 0.25); }, { tint: true });
+      instanced(new T.SphereGeometry(1, 20, 8, 0, TAU, 0, Math.PI / 2), pale, tanks.length, (d, i, c) => { const [x, z, s] = tanks[i]; d.position.set(x, s * 2.5, z); d.scale.set(s, s * 0.45, s); c.setScalar(0.95); }, { tint: true });
+      const dish = [-1240, -610, 560, 1130].map((x) => [x, back(x) - 70]); instanced(new T.CylinderGeometry(3, 6, 190, 8), hull, dish.length, (d, i) => { d.position.set(dish[i][0], 95, dish[i][1]); }, { tint: true }); // 같은 재질을 쓰는 묶음은 모두 색을 지녀야 한다
+      const bowl = instanced(new T.SphereGeometry(1, 26, 8, 0, TAU, 0, 1.1), std({ color: C(theme.plate), roughness: 0.4, metalness: 0.4, side: T.DoubleSide }), dish.length, (d, i) => { d.position.set(dish[i][0], 196, dish[i][1]); d.scale.set(56, 44, 56); d.rotation.set(2.1, (i % 2 ? 1 : -1) * 0.5, 0); }); bowl.castShadow = false;
+      // 태양판: 갑판 앞쪽 아래와 양 끝 밖으로
+      const cell = document.createElement('canvas'); cell.width = 128; cell.height = 64; const cx = cell.getContext('2d'); cx.fillStyle = '#9fb0cc'; cx.fillRect(0, 0, 128, 64); for (let a = 0; a < 8; a++) for (let b = 0; b < 4; b++) { cx.fillStyle = (a + b) % 3 ? '#16357e' : '#1d449a'; cx.fillRect(a * 16 + 1.5, b * 16 + 1.5, 13, 13); }
+      const ct = new T.CanvasTexture(cell); ct.encoding = T.sRGBEncoding; ct.wrapS = ct.wrapT = T.RepeatWrapping; ct.repeat.set(3, 2); instanced(box, std({ map: ct, roughness: 0.25, metalness: 0.5, envMapIntensity: 1.3 }), 14, (d, i) => { d.position.set(-1500 + i * 232, -150, FRONT + 150 + (i % 2) * 26); d.scale.set(200, 5, 210); d.rotation.x = 0.34; }, { cast: false });
+      instanced(new T.CylinderGeometry(5, 5, 230, 8), hull, 14, (d, i) => { d.position.set(-1500 + i * 232, -118, FRONT + 60); d.rotation.x = Math.PI / 2 + 0.34; }, { tint: true });
+      // 화물 상자, 배관, 바닥 환기구
+      const crates = [], paint = ['#c8702a', '#8a94a8', '#2f7f86', '#a8adb8', '#5b6684']; for (let i = 0; i < 46; i++) { const [x, z] = freeSpot(30, i % 3 ? -345 : HALF + 60, i % 3 ? -HALF - 50 : 236), n = 1 + Math.floor(r() * 3), a = (r() - 0.5) * 0.7; for (let k = 0; k < n; k++) crates.push([x + (k === 1 ? 24 : 0), k === 2 ? 27 : 8.5, z + (k === 1 ? 6 : 0), 18 + r() * 8, a + k * 0.2, paint[Math.floor(r() * 5)]]); }
+      instanced(box, std({ roughness: 0.6, metalness: 0.3 }), crates.length, (d, i, c) => { const q = crates[i]; d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], 18, q[3] * 0.8); d.rotation.y = q[4]; c.copy(C(q[5])).multiplyScalar(0.55 + r() * 0.4); }, { tint: true });
+      instanced(box, hull, crates.length * 2, (d, i, c) => { const q = crates[i >> 1]; d.position.set(q[0], q[1] + (i & 1 ? 6 : -6), q[2]); d.scale.set(q[3] + 1.6, 2, q[3] * 0.8 + 1.6); d.rotation.y = q[4]; c.setScalar(0.6); }, { tint: true });
+    }
 
     /* 용암 호수: 굳은 껍질 사이로 흐르는 용암과 검은 바위 테두리 */
     if (lake) {
@@ -275,8 +325,16 @@
       em.frustumCulled = false; group.add(em);
     }
 
+    // 길목의 화물 컨테이너: 앞쪽은 병사를 가리지 않게 한 층만 쌓는다
+    if (theme.deck && mapInfo.rocks) {
+      const list = []; for (const q of mapInfo.rocks) { const x = X(q.x), z = Z(q.y), far = z < 0, s = x < 0 ? 1 : -1; list.push([x - 21 * s, 13, z, 78, 26, q.ry * 1.65, '#b4602a'], [x + 41 * s, 11, z + 2, 40, 22, q.ry * 1.5, '#5d6a86']); if (far) list.push([x - 10 * s, 37, z - 3, 62, 21, q.ry * 1.45, '#2f7a80']); }
+      instanced(box, std({ roughness: 0.62, metalness: 0.35 }), list.length, (d, i, c) => { const q = list[i]; d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); c.copy(C(q[6])).multiplyScalar(0.85); }, { tint: true });
+      const ribs = list.flatMap((q) => { const n = Math.floor(q[3] / 8); return Array.from({ length: n }, (_, i) => [q[0] - q[3] / 2 + (i + 0.5) * q[3] / n, q[1], q[2], 2.6, q[4] - 5, q[5] + 2.4, q[6], 0.62]).concat([[q[0], q[1] + q[4] / 2 - 1.4, q[2], q[3] + 2.4, 3, q[5] + 3, q[6], 0.4], [q[0], q[1] - q[4] / 2 + 1.4, q[2], q[3] + 2.4, 3, q[5] + 3, q[6], 0.4]]); });
+      instanced(box, std({ roughness: 0.62, metalness: 0.35 }), ribs.length, (d, i, c) => { const q = ribs[i]; d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); c.copy(C(q[6])).multiplyScalar(q[7]); }, { tint: true });
+    }
+
     /* 빙벽: 눈 덮인 얼음 기둥 무더기. 앞쪽 벽은 길목을 가리지 않게 안쪽이 낮다 */
-    const rocks = mapInfo.rocks || [];
+    const rocks = !theme.deck && mapInfo.rocks || [];
     if (rocks.length) {
       const PN = 74, iceMat = frozen(std({ color: C(theme.ice), emissive: C('#083a70'), emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, envMapIntensity: 1.25 }), skinU), snowMat = std({ color: C(theme.snow), roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.55 });
       const prism = new T.CylinderGeometry(0.72, 1, 1, 6), capGeo = new T.CylinderGeometry(0.55, 0.78, 1, 6), at = []; prism.translate(0, 0.5, 0); capGeo.translate(0, 0.5, 0);
@@ -319,24 +377,26 @@
     pools.push([-1430, 0, 620, '#2fb8ff'], [1430, 0, 620, '#ff4350'], [pit.x, pit.z, 420, '#ffb347']);
 
     /* 바위, 수정, 잔해: 건설 자리와 길은 비워 둔다 */
-    const free = (x, z, pad) => Math.abs(z) > HALF + 26 + pad && Math.hypot((x - pit.x) / 1.25, z - pit.z) > 118 + pad && !mapInfo.slots.some((q) => Math.hypot(X(q.x) - x, Z(q.y) - z) < 46 + pad) && !mapInfo.bushes.some((b) => Math.hypot(X(b.x) - x, Z(b.y) - z) < b.r + pad);
-    const spot = (pad, zMin, zMax) => { for (let n = 0; n < 40; n++) { const x = -1560 + r() * 3120, z = zMin + r() * (zMax - zMin); if (free(x, z, pad)) return [x, z]; } return [-1560 + r() * 3120, -470]; };
     const rockGeo = new T.IcosahedronGeometry(1, 2), pebble = new T.IcosahedronGeometry(1, 1); // 잔돌은 면을 적게
     for (const q of [rockGeo, pebble]) { const rp = q.attributes.position; for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 0.72 + 0.4 * Math.abs(Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.9 - y * 2.3)) + 0.12 * Math.sin(x * 9 + z * 7); rp.setXYZ(i, x * k, y * k, z * k); } q.computeVertexNormals(); }
     const rockMat = std({ color: C(theme.prop), roughness: 0.9, metalness: 0.05, flatShading: true, envMapIntensity: 0.5 });
-    const rock = (n, lo, hi, zMin, zMax) => instanced(hi > 12 ? rockGeo : pebble, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = spot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
-    rock(70, 12, 46, -350, -175); rock(150, 3, 10, -340, 250); rock(40, 10, 34, 195, 290); rock(50, 30, 90, -470, -375);
+    const rock = (n, lo, hi, zMin, zMax) => instanced(hi > 12 ? rockGeo : pebble, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = freeSpot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
+    if (!theme.deck) { rock(70, 12, 46, -350, -175); rock(150, 3, 10, -340, 250); rock(40, 10, 34, 195, 290); rock(50, 30, 90, -470, -375); }
     if (theme.snow) { // 길가와 절벽 아래에 쌓인 눈
       const drift = new T.SphereGeometry(1, 14, 6, 0, TAU, 0, Math.PI / 2);
-      instanced(drift, std({ color: C(theme.snow), roughness: 0.96, metalness: 0, envMapIntensity: 0.55 }), 190, (d, i, c) => { const s = 14 + r() * r() * 58, [x, z] = i % 3 ? spot(s * 0.5, -350, 255) : [-1560 + r() * 3120, (r() < 0.5 ? -1 : 1) * (HALF + 14 + r() * 14)], k = i % 3 ? s : 10 + r() * 14; d.position.set(x, height(x, z) - 1.5, z); d.scale.set(k * (1.2 + r()), 3 + k * 0.2, k * 0.8); d.rotation.y = (r() - 0.5) * 0.8; c.setScalar(0.8 + r() * 0.25); }, { tint: true, cast: false });
+      instanced(drift, std({ color: C(theme.snow), roughness: 0.96, metalness: 0, envMapIntensity: 0.55 }), 190, (d, i, c) => { const s = 14 + r() * r() * 58, [x, z] = i % 3 ? freeSpot(s * 0.5, -350, 255) : [-1560 + r() * 3120, (r() < 0.5 ? -1 : 1) * (HALF + 14 + r() * 14)], k = i % 3 ? s : 10 + r() * 14; d.position.set(x, height(x, z) - 1.5, z); d.scale.set(k * (1.2 + r()), 3 + k * 0.2, k * 0.8); d.rotation.y = (r() - 0.5) * 0.8; c.setScalar(0.8 + r() * 0.25); }, { tint: true, cast: false });
     }
     const cg = new T.CylinderGeometry(0.55, 1, 2.4, 6); cg.translate(0, 1.2, 0);
     const tipGeo = new T.ConeGeometry(0.55, 0.9, 6); tipGeo.translate(0, 2.85, 0);
     const crystalGeo = (() => { const g = new T.BufferGeometry(), a = cg.toNonIndexed(), b = tipGeo.toNonIndexed(); for (const k of ['position', 'normal']) { const u = a.attributes[k].array, w = b.attributes[k].array, o = new Float32Array(u.length + w.length); o.set(u); o.set(w, u.length); g.setAttribute(k, new T.BufferAttribute(o, 3)); } return g; })();
-    const crystalMat = std({ color: C(theme.crystal), emissive: C(theme.crystalGlow), emissiveIntensity: 0.5, roughness: 0.18, metalness: 0.15, flatShading: true, envMapIntensity: 0.9 });
-    const clusters = Array.from({ length: 26 }, () => spot(26, -345, 262));
+    const crystalMat = std({ color: C(theme.crystal), emissive: C(theme.crystalGlow), emissiveIntensity: theme.deck ? 0 : 0.5, roughness: 0.18, metalness: 0.15, flatShading: true, envMapIntensity: 0.9 });
+    const clusters = Array.from({ length: theme.deck ? 13 : 26 }, () => freeSpot(26, -345, 262));
     for (const [x, z] of clusters) pools.push([x, z, 150, theme.crystalGlow]);
-    instanced(crystalGeo, crystalMat, clusters.length * 6, (d, i) => {
+    if (theme.deck) { // 축전기: 흰 기둥과 빛나는 고리
+      const spots = clusters.flatMap(([x, z]) => [[x, z, 1], [x + 24, z + 9, 0.7], [x - 20, z + 13, 0.55]]);
+      instanced(new T.CylinderGeometry(7, 8.5, 1, 12), crystalMat, spots.length * 2, (d, i, c) => { const q = spots[i >> 1], top = i & 1; d.position.set(q[0], top ? 40 * q[2] : 15 * q[2], q[1]); d.scale.set(q[2] * (top ? 0.8 : 1.25), (top ? 14 : 30) * q[2], q[2] * (top ? 0.8 : 1.25)); c.setScalar(top ? 0.35 : 0.8); }, { tint: true });
+      instanced(new T.CylinderGeometry(7.4, 7.4, 4, 16), new T.MeshBasicMaterial({ color: C(theme.crystalGlow), toneMapped: false }), spots.length, (d, i) => { const q = spots[i]; d.position.set(q[0], 31.5 * q[2], q[1]); d.scale.set(q[2], q[2], q[2]); }, { cast: false });
+    } else instanced(crystalGeo, crystalMat, clusters.length * 6, (d, i) => {
       const [x, z] = clusters[Math.floor(i / 6)], n = i % 6, a = n * 1.25 + r(), k = n === 0 ? 0 : 7 + r() * 9, s = n === 0 ? 6 + r() * 5 : 2.5 + r() * 3.5;
       d.position.set(x + Math.cos(a) * k, height(x, z) - 2, z + Math.sin(a) * k); d.scale.set(s, s * (1.5 + r()), s); d.rotation.set(Math.sin(a) * 0.5 * (n ? 1 : 0.15), r() * 6, -Math.cos(a) * 0.5 * (n ? 1 : 0.15));
     });
@@ -355,6 +415,10 @@
       sh.vertexShader = 'uniform float time;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 root0 = instanceMatrix[3].xyz; transformed.z += position.y * position.y * 0.28 * sin(time * 1.7 + root0.x * 0.045 + root0.z * 0.06);');
     };
     const PER = 230, bushes = mapInfo.bushes;
+    if (theme.deck) for (const b of bushes) { // 수경 정원: 화분 테두리와 흙
+      const tub = add(new T.TorusGeometry(b.r + 5, 5, 5, 8), std({ color: C(theme.plate), roughness: 0.5, metalness: 0.4, flatShading: true }), true); tub.rotation.set(-Math.PI / 2, 0, Math.PI / 8); tub.position.set(X(b.x), 1.5, Z(b.y));
+      const soil = add(new T.CircleGeometry(b.r + 4, 8), std({ color: C('#1c2a22'), roughness: 1 })); soil.rotation.set(-Math.PI / 2, 0, Math.PI / 8); soil.position.set(X(b.x), 1.2, Z(b.y));
+    }
     instanced(blade, grassMat, PER * bushes.length, (d, i, c) => {
       const b = bushes[Math.floor(i / PER)], n = i % PER, a = n * 2.39996, k = b.r * Math.sqrt((n + 0.5) / PER), h = (24 + r() * 26) * (1 - 0.35 * k / b.r);
       d.position.set(X(b.x) + Math.cos(a) * k, -1, Z(b.y) + Math.sin(a) * k); d.scale.set(5 + r() * 4, h, h); d.rotation.set(0, r() * TAU, 0); c.setScalar(0.7 + r() * 0.6);

@@ -21,9 +21,9 @@
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], zones: [], wards: [], over: null,
       waveT: horde ? HORDE.first : 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
-      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5, early: 0, calls: 0,
+      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, cannonT: 0, cannonN: 0, track: [], log: [], trackT: 5, line: 0.5, early: 0, calls: 0,
     };
-    const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
+    const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.cannonT = map.cannon ? map.cannon.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
     [opt.faction, opt.enemy].forEach((key, team) => {
       const isAI = team === 1 || !!opt.autoplay;
       const pick = HEROES[opt.heroes && opt.heroes[team]], f = pick && pick.faction === key ? Object.assign({}, FACTIONS[key], { hero: pick }) : FACTIONS[key];
@@ -31,7 +31,7 @@
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], gear: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
@@ -401,7 +401,7 @@
     if (dist(e, tgt) - tgt.r > reach(e)) return false;
     e.face = tgt.x >= e.x ? 1 : -1;
     if (e.cool > 0) return true;
-    e.cool = e.atk * (e.hasteT > 0 ? 0.6 : 1);
+    e.cool = e.atk * (e.hasteT > 0 ? 0.6 : 1) / (!isBuilding(e) && powerOf(g, e.team) === 'keeper' ? 1.18 : 1);
     e.revealT = g.t + 1.2;
     const power = isBuilding(e) ? '' : powerOf(g, e.team), buff = powerOf(g, e.team) === 'golem' ? 1.2 : 1;
     let amount = e.dmg * buff * (e.mode ? 1 + e.mode.power : 1);
@@ -468,7 +468,10 @@
   // 수호자의 기술: 바닥에 예고가 차오른 뒤 터진다. 불덩이(volley)는 발밑과 그 둘레에 잇달아 떨어진다
   function guardianCast(g, e, foe) {
     const d = GUARDIANS[e.type], at = d.around ? e : foe; e.castT = d.every;
-    for (let i = 0; i < (d.volley || 1); i++) {
+    if (d.row) { // 상대에게로 곧게 뻗는 줄. 맞으면 줄 밖으로 밀려난다
+      const far = Math.max(1, dist(foe, e)), ux = (foe.x - e.x) / far, uy = (foe.y - e.y) / far;
+      for (let i = 0; i < d.row; i++) { const t = d.warn + i * 0.14; g.pending.push({ team: 2, look: e.type, x: e.x + ux * d.gap * (i + 0.8), y: clamp(e.y + uy * d.gap * (i + 0.8), 40, H - 40), t, t0: t, radius: d.radius, dmg: e.dmg * d.blow, push: d.push, ux, uy }); }
+    } else for (let i = 0; i < (d.volley || 1); i++) {
       const a = rand(g) * Math.PI * 2, r = i ? 70 : 0, t = d.warn + i * 0.35;
       g.pending.push({ team: 2, look: e.type, x: at.x + even(Math.cos(a)) * r, y: clamp(at.y + even(Math.sin(a)) * r, 40, H - 40), t, t0: t, radius: d.radius, dmg: e.dmg * d.blow, ...d.hit });
     }
@@ -574,7 +577,7 @@
   const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
   // 신병 난이도의 적은 몰리면 수입이 늘고(lift), 앞서면 느슨하다. 0: 가운데거나 이기는 중, 1: 본진 가까이 몰렸다
   const pressed = (g, s) => clamp(((s.team ? g.line : 1 - g.line) - 0.5) * 4, 0, 1);
-  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + (g.map.fire ? 0 : g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME)) * (s.isAI ? s.diff.income + (s.diff.lift || 0) * pressed(g, s) : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
+  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + (g.map.fire || g.map.cannon ? 0 : g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME)) * (s.isAI ? s.diff.income + (s.diff.lift || 0) * pressed(g, s) : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
 
   function castSkill(g, team, i, x, y) {
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
@@ -657,6 +660,18 @@
       const warm = g.wells.some((w) => w.owner === e.team && len(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm && powerOf(g, e.team) !== 'warden';
       if (warm && living(e) && !isBuilding(e)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
     }
+  }
+  /* 궤도포: 때가 되면 발전기를 더 많이 쥔 쪽을 위해 쏜다. 같으면 침묵하고 다음 때를 기다린다 */
+  const powered = (g) => { const n = [0, 1].map((t) => g.wells.filter((w) => w.owner === t).length); return n[0] > n[1] ? 0 : n[1] > n[0] ? 1 : 2; };
+  function cannonAim(g, team) {
+    if (g.rules.horde && !team) { const all = g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)), crowd = (e) => all.filter((o) => dist(o, e) < g.map.cannon.r).length; let best = null, n = 0; for (const e of all) { const k = crowd(e); if (k > n) { n = k; best = e; } } return best; } // 방어전: 부술 탑이 없으니 가장 몰린 곳
+    return g.forts.find((f) => f.team !== team && f.kind === 'tower' && living(f) && vulnerable(g, f)) || g.forts.find((f) => f.team !== team && f.kind === 'core' && living(f));
+  }
+  function thinkCannon(g, dt) {
+    const c = g.map.cannon, before = g.cannonT; g.cannonT = Math.max(0, g.cannonT - dt); if (before > c.warn && g.cannonT <= c.warn) g.fx.push({ type: 'cannon', phase: 'warn', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: !g.cannonN });
+    if (g.cannonT > 0) return; const team = powered(g), to = team < 2 ? cannonAim(g, team) : null; if (team < 2 && !to) return; // 쏠 데가 없으면 장전한 채 기다린다
+    g.cannonT = c.every; g.cannonN++; if (!to) { g.fx.push({ type: 'cannon', phase: 'idle', x: W / 2, y: LANE_Y, t: 0.5, team: 2 }); return; }
+    g.sides[team].stats.shots++; g.pending.push({ team, look: 'cannon', cannon: true, x: to.x, y: to.y, t: c.aim, t0: c.aim, radius: c.r, dmg: c.hit + g.t * 0.25 }); g.log.push({ t: g.t, type: 'cannon', team: 1 - team, by: team }); g.fx.push({ type: 'cannon', phase: 'aim', x: to.x, y: to.y, t: c.aim, team });
   }
   // 용암 분출: 한쪽 길에 세 군데, 2.4초 전에 예고한다
   function erupt(g) {
@@ -828,6 +843,10 @@
     if (!eh.dead && dist(eh, h) < h.range + 130 && visibleTo(g, team, eh) && hpf > eh.hp / eh.maxHp + (s.style === 'hunter' ? -0.08 : 0.1 - skill * 0.1) && !threat) {
       command(g, team, { type: 'attack', id: eh.id }); return;
     }
+    // 궤도포가 곧 쏠 때인데 발전기가 모자라면, 막고 선 적이 많지 않은 한 가까운 발전기부터 뒤집는다
+    if (g.map.cannon && g.cannonT < 24 && hpf > 0.5 && powered(g) !== team && rand(g) < skill + 0.2) {
+      const w = g.wells.filter((q) => q.owner !== team && Math.abs(q.x - h.x) < 900 && safe(q)).sort((a, b) => dist(a, h) - dist(b, h))[0]; if (w) { if (dist(w, h) > 40) { command(g, team, { type: 'move', x: w.x, y: w.y }); return; } }
+    }
     const low = near(h.range + 80, (e) => e.kind === 'unit' && e.hp < h.dmg * 1.1)[0];
     if (low && rand(g) < skill) { command(g, team, { type: 'attack', id: low.id }); return; }
     if (threat) { command(g, team, { type: 'attack', id: threat.id }); return; }
@@ -896,17 +915,19 @@
 
     if (g.wells.length) thinkWells(g, dt);
     if (g.map.storm) thinkStorm(g, dt);
+    if (g.map.cannon) thinkCannon(g, dt);
     if ((g.map.lake || g.rules.ventEvery) && (g.ventT -= dt) <= 0) erupt(g);
 
     for (const p of g.pending) {
       p.t -= dt;
       if (p.t > 0) continue;
-      const src = { team: p.team, kind: p.team < 2 ? 'hero' : 'lava' }, hero = p.team < 2 ? g.sides[p.team].hero : src;
+      const src = p.cannon ? { team: p.team, kind: 'cannon', armor: 'building' } : { team: p.team, kind: p.team < 2 ? 'hero' : 'lava' }, hero = p.team < 2 && !p.cannon ? g.sides[p.team].hero : src, share = p.cannon && g.map.cannon;
       for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && len(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
         if (p.stun && !isBuilding(o) && o.kind !== 'boss') o.stunT = p.stun;
         if (p.slow && !isBuilding(o) && !(o.slowT > 0 && o.slow > p.slow)) { o.slowT = 2; o.slow = p.slow; }
         if (p.burn) ignite(o, p.burn + g.t / 40, 3, p.team);
-        damage(g, hero.dead ? src : hero, o, isBuilding(o) ? p.dmg * 0.3 : p.dmg);
+        if (p.push && !isBuilding(o)) { const s = (o.y - p.y) * p.ux - (o.x - p.x) * p.uy >= 0 ? 1 : -1; o.x = clamp(o.x - p.uy * s * p.push, 20, W - 20); o.y = clamp(o.y + p.ux * s * p.push, 40, H - 40); o.recallT = 0; }
+        damage(g, hero.dead ? src : hero, o, share && isBuilding(o) ? o.maxHp * (o.kind === 'core' ? share.core : share.fort) : isBuilding(o) ? p.dmg * 0.3 : p.dmg);
       }
       g.fx.push({ type: 'blast', x: p.x, y: p.y, r: p.radius, t: 0.45, team: p.team, look: p.look, wake: p.wake });
     }
@@ -936,7 +957,7 @@
       if (m.repair && isBuilding(e) && !doomed(g)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
       if (e.kind === 'hero') {
         e.hasteT -= dt; e.aggroT -= dt; e.hideT -= dt; e.guardT -= dt; if (e.mode && (e.modeT -= dt) <= 0) endMode(e); if (e.wake) wakeCast(g, e, dt);
-        for (let k = 0; k < 4; k++) e.skillCd[k] = Math.max(0, e.skillCd[k] - dt);
+        const quick = powerOf(g, e.team) === 'keeper' ? 1.4 : 1; for (let k = 0; k < 4; k++) e.skillCd[k] = Math.max(0, e.skillCd[k] - dt * quick);
         const atHome = Math.abs(e.x - BASE_X[e.team]) < 190;
         if (!e.wake) e.hp = Math.min(e.maxHp, e.hp + (atHome ? e.maxHp * 0.18 : e.hitT > 5 ? e.maxHp * 0.012 : 2) * dt);
       }
@@ -977,6 +998,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

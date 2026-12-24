@@ -425,9 +425,23 @@
     return { group, body, legs: [], arms, spinners: [[halo, 'y', -0.8]], muzzle: [22, 60, 0], gait: 'float', float: true, attack: 'melee' };
   }
 
+  /* ---- 관문지기: 정거장의 문을 지키던 떠 있는 고리 기계 ---- */
+  function keeper() {
+    const group = new T.Group(), body = new T.Group(), HULL = '#39425a', PLATE = '#c4ccdb', DEEP = '#232a3d', HOT = '#ff6ad5', PALE = '#ffd6f3'; group.add(body);
+    const at = (a, r, y) => [Math.sin(a) * 0, y + Math.sin(a) * r, Math.cos(a) * r];
+    body.add(mesh('keeper:body', () => [L(G.ball(9.5, 2), PALE, [3, 58, 0], null, [0.8, 1, 1]), P(new T.TorusGeometry(15, 4.4, 8, 24), HULL, 'metal', [0, 58, 0], [0, PI / 2, 0]), L(new T.TorusGeometry(19.6, 0.9, 6, 32), HOT, [2, 58, 0], [0, PI / 2, 0]),
+      ...around(4, (a) => [P(limb(at(a + 0.78, 17, 58), at(a + 0.78, 33, 58), 4, 3, 7), DEEP, 'metal'), L(limb(at(a + 0.78, 20, 58), at(a + 0.78, 31, 58), 1.1, 1.1, 5), HOT, [4, 0, 0])]),
+      ...around(8, (a, i) => { const p = at(a, 38, 58); return [P(cbox(17, 15, 25, { kx: 0.8, c: 2.4 }), i % 2 ? PLATE : HULL, 'paint', p, [-a - PI / 2, 0, 0]), P(cbox(19, 5, 15, { c: 1.4 }), DEEP, 'metal', at(a, 44, 58), [-a - PI / 2, 0, 0]), ...(i % 2 ? [L(cbox(1.6, 2.2, 15), HOT, [9.2, p[1], p[2]], [-a - PI / 2, 0, 0])] : [P(shard(4, 21, 5, 0.25), PLATE, 'metal', at(a, 51, 58), [PI / 2 - a, 0, 0])])]; }),
+      P(shard(8, 34, 6, 0.7), HULL, 'metal', [0, 8, 0], [PI, 0, 0]), L(shard(3, 14, 5, 0.5), HOT, [0, 1, 0], [PI, 0, 0]), ...[-1, 0, 1].map((i) => P(shard(2.2, 26 - Math.abs(i) * 7, 5, 0.18), PLATE, 'metal', [-4, 104 - Math.abs(i) * 4, i * 7], [i * 0.3, 0, 0.16]))]));
+    const arms = mesh('keeper:arms', () => both((q) => [P(cbox(17, 13, 13, { kx: 0.8, c: 2.4 }), HULL, 'paint', [-2, 2, q * 54]), P(cbox(9, 46, 9, { kx: 1.2, kz: 1.2, c: 2 }), PLATE, 'paint', [4, -18, q * 58], [0, 0, 0.22]), L(cbox(1.4, 30, 2.4), HOT, [9.6, -18, q * 58], [0, 0, 0.22]), P(shard(5, 34, 4, 0.12), '#dfe6f4', 'metal', [15, -48, q * 57], [PI, 0, 0.26], [1, 1, 0.5]), P(G.ball(6.4, 1), DEEP, 'metal', [0, 2, q * 47])]), [0, 58, 0]); body.add(arms);
+    const halo = mesh('keeper:halo', () => around(6, (a, i) => [P(cbox(15, 3.4, 8, { c: 1 }), i % 2 ? PLATE : HULL, 'paint', [Math.cos(a) * 41, 0, Math.sin(a) * 41], [0, -a + PI / 2, 0.24]), ...(i % 2 ? [L(shard(1.8, 8, 4, 0.5), HOT, [Math.cos(a) * 41, -8, Math.sin(a) * 41])] : [])]).concat([ring(36, 0.7, HOT, [0, 0, 0])]), [0, 18, 0]); body.add(halo);
+    group.scale.setScalar(1.05);
+    return { group, body, legs: [], arms, spinners: [[halo, 'y', 1.1]], muzzle: [16, 60, 0], gait: 'float', float: true, attack: 'gun' };
+  }
+
   /* ---- 고대 수호자: 떠 있는 석상 기계 ---- */
   function boss(kind) {
-    if (kind === 'magma') return magma(); if (kind === 'warden') return warden();
+    if (kind === 'magma') return magma(); if (kind === 'warden') return warden(); if (kind === 'keeper') return keeper();
     const group = new T.Group(), body = new T.Group(); group.add(body);
     body.add(mesh('boss:body', () => [P(cbox(22, 27, 22, { kx: 1.15, kz: 1.75, c: 3 }), STONE, 'stone', [0, 41, 0]), P(cbox(9, 20, 17, { kz: 1.5, c: 2.4 }), '#85745c', 'stone', [10.4, 43, 0]), P(cbox(7, 18, 20, { kz: 1.4 }), '#4b4238', 'stone', [-11, 42, 0]), P(shard(10, 26, 6, 0.8), '#4b4238', 'stone', [0, 21, 0]), ...around(5, (a) => [P(shard(3.6, 17, 5, 0.75), '#85745c', 'stone', [Math.cos(a) * 11, 22, Math.sin(a) * 13], [Math.sin(a) * -0.25, 0, Math.cos(a) * 0.25])]), L(G.ball(5.6, 2), '#ffb347', [14.6, 44, 0], null, [0.5, 1, 1]), P(new T.TorusGeometry(7.4, 1.7, 7, 24), GOLD, 'gold', [15.4, 44, 0], [0, PI / 2, 0]), ...around(6, (a) => [L(limb([15.6, 44 + Math.sin(a) * 8.6, Math.cos(a) * 8.6], [14.4, 44 + Math.sin(a) * 13, Math.cos(a) * 13], 0.6), '#ffb347')]),
       ...both((s) => [P(cbox(18, 11, 14, { kx: 0.7, kz: 0.75 }), '#85745c', 'stone', [0, 54, s * 22], [s * 0.3, 0, 0]), P(shard(3.4, 24, 5, 0.2), GOLD, 'gold', [-3, 66, s * 24], [s * 0.4, 0, 0.1]), L(cbox(10, 1.2, 1.2), '#ffb347', [6, 52, s * 16], [s * 0.3, 0, 0])]), P(cbox(13, 12, 12, { kx: 0.75, kz: 0.8 }), STONE, 'stone', [4, 60, 0]), L(cbox(1, 2, 7), '#ffe2a0', [10, 61, 0]), ...[-1, 0, 1].map((i) => P(shard(2.2, 17 - Math.abs(i) * 4, 5, 0.2), GOLD, 'gold', [2, 72 - Math.abs(i) * 2, i * 5], [i * 0.35, 0, 0.12])),
@@ -438,10 +452,16 @@
     return { group, body, legs: [], arms, spinners: [[halo, 'y', 0.7]], muzzle: [20, 42, 0], gait: 'float', float: true, attack: 'melee' };
   }
 
-  /* 광맥 거점: 가운데 광석과 채굴 팔 */
-  function well(fire) {
+  /* 거점: '' 광맥(가운데 광석과 채굴 팔), 'fire' 화로, 'gen' 발전기 */
+  function well(kind) {
     const group = new T.Group();
-    if (fire) { // 화로: 돌그릇에 담긴 불씨
+    if (kind === 'gen') { // 발전기: 세 개의 기둥이 떠 있는 빛을 붙잡고 있다
+      group.add(mesh('gen:base', () => [P(new T.CylinderGeometry(27, 32, 5, 6), '#4b566e', 'dark', [0, 2.5, 0]), P(new T.CylinderGeometry(19, 23, 5, 6), '#aeb8cc', 'metal', [0, 7, 0]), P(new T.CylinderGeometry(10, 12, 6, 12), '#262d40', 'metal', [0, 11, 0]), L(new T.TorusGeometry(15.5, 0.9, 5, 24), '#ffe2a6', [0, 9.8, 0], [Math.PI / 2, 0, 0]),
+        ...around(3, (a) => [P(limb([Math.cos(a) * 25, 4, Math.sin(a) * 25], [Math.cos(a) * 29, 32, Math.sin(a) * 29], 4.6, 3.6, 6), '#aeb8cc', 'paint'), P(limb([Math.cos(a) * 29, 32, Math.sin(a) * 29], [Math.cos(a) * 15, 53, Math.sin(a) * 15], 3.6, 2, 6), '#5b6680', 'metal'), L(limb([Math.cos(a) * 21.4, 14, Math.sin(a) * 21.4], [Math.cos(a) * 24.6, 31, Math.sin(a) * 24.6], 0.9, 0.9, 5), '#ffe2a6'), P(G.ball(3.6, 1), '#c8702a', 'paint', [Math.cos(a) * 14, 54, Math.sin(a) * 14])], 0.5)]));
+      const cell = mesh('gen:cell', () => [L(G.ball(5.4, 2), '#fff4dc', [0, 0, 0]), P(new T.TorusGeometry(10.5, 1.5, 6, 24), '#c4ccdb', 'metal', [0, 0, 0], [0.5, 0, 0]), P(new T.TorusGeometry(13.6, 1.1, 6, 24), '#5b6680', 'metal', [0, 0, 0], [Math.PI / 2 - 0.4, 0, 0])]); cell.position.y = 34; group.add(cell);
+      return { group, ore: cell };
+    }
+    if (kind === 'fire') { // 화로: 돌그릇에 담긴 불씨
       group.add(mesh('fire:base', () => [P(new T.CylinderGeometry(24, 30, 5, 8), '#4a5468', 'dark', [0, 2.5, 0]), P(new T.CylinderGeometry(9, 15, 14, 8), '#39404f', 'metal', [0, 11, 0]), P(new T.CylinderGeometry(21, 11, 9, 10, 1), '#2a2f3c', 'metal', [0, 21, 0]), P(new T.TorusGeometry(20.5, 1.7, 6, 20), GOLD, 'gold', [0, 25.4, 0], [Math.PI / 2, 0, 0]),
         ...around(4, (a) => [P(limb([Math.cos(a) * 26, 2, Math.sin(a) * 26], [Math.cos(a) * 22, 33, Math.sin(a) * 22], 2.8, 1.4, 6), '#6b7690', 'metal'), P(cbox(5, 5, 5), '#8a5a2c', 'paint', [Math.cos(a) * 26, 5, Math.sin(a) * 26], [0, -a, 0])])]));
       const coal = mesh('fire:coal', () => around(7, (a, i) => [i % 2 ? L(G.ball(4.2, 1), '#ff7a2a', [Math.cos(a) * 9, -1, Math.sin(a) * 9]) : P(G.ball(5, 1), '#2a1a16', 'dark', [Math.cos(a) * 10, -1.4, Math.sin(a) * 10])]).concat([L(shard(5, 13, 5, 0.3), '#ffb347', [0, 3, 0])]));

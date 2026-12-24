@@ -583,6 +583,8 @@
   }
 
   /* ---- 진행 ---- */
+  // 몸속으로 걸어 들어갈 수 없는 큰 적: 그 둘레(m). 날거나 얼음 밑에 있으면 0
+  const bulk = (e) => (e.hp <= 0 || e.under || e.y > 1.2 ? 0 : e.type === 'ram' ? 2 : e.type !== 'boss' || (e.variant === 'ray' && e.mode !== 'strand' && e.mode !== 'flip') || (e.variant === 'moth' && e.mode !== 'down') ? 0 : 3.2);
   function movePlayer(g, dt, input) {
     const p = g.p;
     if (p.dead) {
@@ -600,8 +602,8 @@
     const s = p.dashT > 0 ? 28 : spd;
     p.x += (Math.cos(p.yaw) * mx - Math.sin(p.yaw) * mz) * s * dt;
     p.z += (-Math.sin(p.yaw) * mx - Math.cos(p.yaw) * mz) * s * dt;
-    p.x = clamp(p.x, -HALF, HALF); p.z = clamp(p.z, g.tower.z + 6, CORE_Z - 3);
-    pushOut(g, p, 0.5);
+    for (const e of g.enemies) { const r = bulk(e); if (!r) continue; const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz); if (d < r) { const k = Math.min(r - d, 14 * dt) / (d || 1); p.x += dx * k; p.z += (d ? dz : 1) * k; } }
+    p.x = clamp(p.x, -HALF, HALF); p.z = clamp(p.z, g.tower.z + 6, CORE_Z - 3); pushOut(g, p, 0.5);
     if (input.jump && p.y <= 0) p.vy = 6.5;
     p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0 && p.vy < 0) p.vy = 0;
   }
@@ -728,7 +730,7 @@
           ev(g, 'warn', {});
         }
         e.shield = Math.max(0, e.shield - dt); e.shieldCd -= dt;
-        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { kind: 'boss', text: ko('보호막 전개. 머리를 노리세요') }); }
+        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; e.shields = (e.shields || 0) + 1; if (e.shields < 3) ev(g, 'banner', { kind: 'boss', text: ko('보호막 전개. 머리를 노리세요') }); }
         if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: ko('거대 개체 광폭화') }); }
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 9; for (const sx of [-4, 4]) spawnEnemy(g, 'wisp', clamp(e.x + sx, -LANE, LANE), e.z + 2); }
