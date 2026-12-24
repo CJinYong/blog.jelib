@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   // 단추 → 동작 (동작 이름은 키 설정의 이름과 같다)
-  const MAP = { a: 'hit', x: 'q', y: 'w', b: 'e', rt: 'r', up: 'u1', left: 'u2', right: 'u3', down: 'recall', lb: 'eco', rb: 'weapon', lt: 'path', ls: 'follow', start: 'pause', back: 'speed' };
+  const MAP = { a: 'hit', x: 'q', y: 'w', b: 'e', rt: 'r', up: 'u1', left: 'u2', right: 'u3', rs: 'u4', down: 'recall', lb: 'eco', rb: 'weapon', lt: 'path', ls: 'follow', start: 'pause', back: 'speed' };
   const EVERY = 90, LEAD = 130; // 이동 명령 간격(ms)과 앞서 찍는 거리
   // api: hero, box(열린 창 또는 null), onBack(창에서 B), order, skill(번호, 방향), near(가까운 자리나 적), act(이름, 값), focus(패드를 쓰기 시작·그만둠)
   function create(pad, api) {

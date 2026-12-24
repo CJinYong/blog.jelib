@@ -18,7 +18,7 @@
       grade: { contrast: 0.2, sat: 1.1, shade: '#dfe4ff', light: '#fff8ee' },
     },
     rift: {
-      altar: ['#6a5a5e', '#ff6a1a'], fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
+      altar: ['#473a3e', '#ff6a1a'], fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
       sun: '#ffe0c0', sunPower: 2.2, hemiTop: '#c9a6b4', hemiLow: '#481a10', hemiPower: 0.42, exposure: 1.06,
       rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', veins: '#ff5a1a',
       crystal: '#4a2a9a', crystalGlow: '#6a34ff', grass: ['#1d0c2e', '#b45af0'], nebula: ['#14060c', '#5c1c1c', '#5a2c10'], planet: ['#3a1410', '#a8481e', '#ffb468'],
