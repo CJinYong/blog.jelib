@@ -17,12 +17,12 @@
     { id: 'glass', name: '유리 대포', good: '내 피해 +54%', bad: '최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
     { id: 'thin', name: '얇은 껍질', good: '적 체력 -30%', bad: '적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
     { id: 'rush', name: '황금 전선', good: '시작 광석 +400', bad: '코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
-    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +25%', apply: (g) => { g.p.level = 6; harder(g, 1.25, 1); } },
-    { id: 'drone', name: '드론 편대', good: '드론 2기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 2; g.p.perks.drone = 2; g.p.sh = g.p.maxSh = 0; } },
-    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
+    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +15%', apply: (g) => { g.p.level = 6; harder(g, 1.15, 1); } },
+    { id: 'drone', name: '드론 편대', good: '드론 3기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 3; g.p.perks.drone = 3; g.p.sh = g.p.maxSh = 0; } },
+    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
   ];
 
-  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {} });
+  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [] }); // ach: 보상을 이미 준 업적
   // 깨지거나 조작된 저장값도 안전하게 읽는다
   function load(raw) {
     const s = fresh(); let r = raw;
@@ -31,7 +31,8 @@
     const n = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
     s.shards = n(r.shards, 1e6); s.earned = n(r.earned, 1e7);
     for (const u of UPGRADES) { const lv = n(r.up && r.up[u.id], u.max); if (lv) s.up[u.id] = lv; }
-    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
+    if (Array.isArray(r.ach)) s.ach = [...new Set(r.ach.filter((x) => typeof x === 'string'))].slice(0, 200);
+    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && r.daily[k]).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
     return s;
   }
   const level = (s, id) => s.up[id] || 0;
@@ -81,6 +82,12 @@
     g.paid = Math.max(total, before); s.shards += add; s.earned += add;
     return { shards: add, lines };
   }
-  const api = { UPGRADES, MUTATORS, load, level, cost, buy, refund, daily, dayKey, start, reroll, reward };
+  // 달성한 업적의 보상. 이미 준 것은 다시 주지 않으므로 언제 불러도 된다 (예전에 달성한 업적은 이때 소급한다)
+  function claim(F, s, got) {
+    const list = F.ACHIEVEMENTS.filter((a) => (got || []).includes(a.id) && !s.ach.includes(a.id)), shards = list.reduce((n, a) => n + a.pay, 0);
+    s.ach = s.ach.concat(list.map((a) => a.id)); s.shards += shards; s.earned += shards;
+    return { shards, count: list.length, fresh: list };
+  }
+  const api = { claim, UPGRADES, MUTATORS, load, level, cost, buy, refund, daily, dayKey, start, reroll, reward };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

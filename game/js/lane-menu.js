@@ -1,7 +1,7 @@
 /* 성운 전선 — 타이틀, 원정, 오늘의 작전, 연구소, 도전 과제 화면 */
 (function (root) {
   'use strict';
-  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES } = D;
+  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
@@ -17,11 +17,12 @@
   function mapArt(m) {
     const d = (k, x, y, a) => `<${k} ${k === 'rect' ? `x="${x}" y="${y}"` : `cx="${x}" cy="${y}"`} ${a}/>`, side = (x) => (x < 1600 ? '#39d6ff' : '#ff5a66'), lane = S.LANE_Y;
     const forts = [170, 170 + m.towers[0], 170 + m.towers[1]].flatMap((x, i) => [x, 3200 - x].map((q) => d('rect', q - (i ? 34 : 60), lane - (i ? 34 : 60), `width="${i ? 68 : 120}" height="${i ? 68 : 120}" rx="14" fill="${side(q)}"`)));
-    return `<svg class="mapart" viewBox="0 0 3200 640" aria-hidden="true">${d('rect', 0, lane - m.half, `width="3200" height="${m.half * 2}" fill="#39405f"`)}${m.lake ? d('ellipse', m.lake.x, m.lake.y, `rx="${m.lake.rx}" ry="${m.lake.ry}" fill="#ff5a1a"`) : ''}`
-      + m.bushes.map((b) => d('circle', b.x, b.y, `r="${b.r}" fill="${m.lake ? '#a860e0' : '#2fc9a0'}"`)).join('') + m.wells.map((w) => `<path d="M${w.x} ${w.y - 48}l40 48-40 48-40-48z" fill="#ffd24a"/>`).join('') + d('ellipse', m.pit.x, m.pit.y, 'rx="110" ry="58" fill="none" stroke="#ffb84a" stroke-width="16"') + forts.join('') + '</svg>';
+    return `<svg class="mapart" viewBox="0 0 3200 640" aria-hidden="true">${d('rect', 0, lane - m.half, `width="3200" height="${m.half * 2}" fill="#39405f"`)}${m.lake ? d('ellipse', m.lake.x, m.lake.y, `rx="${m.lake.rx}" ry="${m.lake.ry}" fill="#ff5a1a"`) : ''}${(m.rocks || []).map((q) => d('ellipse', q.x, q.y, `rx="${q.rx}" ry="${q.ry}" fill="#b9d8f0"`)).join('')}`
+      + m.bushes.map((b) => d('circle', b.x, b.y, `r="${b.r}" fill="${m.lake ? '#a860e0' : m.rocks ? '#5fa8c0' : '#2fc9a0'}"`)).join('') + m.wells.map((w) => `<path d="M${w.x} ${w.y - 48}l40 48-40 48-40-48z" fill="${m.fire ? '#ff8a2c' : '#ffd24a'}"/>`).join('') + d('ellipse', m.pit.x, m.pit.y, 'rx="110" ry="58" fill="none" stroke="#ffb84a" stroke-width="16"') + forts.join('') + '</svg>';
   }
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
+  const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return `<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
@@ -37,7 +38,20 @@
       }
       return box;
     }
-    const factionRow = () => options(Object.entries(FACTIONS).map(([k, f]) => [k, `<span style="color:${f.color}">${svg(EMBLEM[k])}</span><b>${f.name}</b>`]), 'faction', 'mini');
+    // 고른 종족의 지휘관 둘. 잠긴 쪽은 여는 방법을 알려 준다
+    function heroRow(p, full) {
+      const box = el(`<div class="row heroes${full ? ' full' : ''}" role="group" aria-label="지휘관"></div>`);
+      const fill = () => {
+        box.textContent = ''; const f = FACTIONS[pick.faction], cur = M.heroOpen(p, pick.heroes[f.heroes[0].faction]) ? pick.heroes[pick.faction] : f.heroes[0].id;
+        for (const h of f.heroes) {
+          const open = M.heroOpen(p, h.id), src = opt.face(pick.faction, h.id), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<span><b>${h.name}</b><em>${open ? h.role : `${f.name}(으)로 한 번 이기면 합류`}</em>${full && open ? `<small>${h.tip}</small><small>${h.trait}</small><small>${h.skills.map((k) => k.name).join(' · ')}</small>` : ''}</span>`, () => { pick.heroes[pick.faction] = h.id; opt.savePick(); opt.sound('click'); fill(); }, 'opt' + (h.id === cur ? ' on' : ''));
+          b.disabled = !open; b.title = open ? h.tip : ''; b.setAttribute('aria-pressed', String(h.id === cur)); box.appendChild(b);
+        }
+      };
+      fill(); box.fill = fill; return box;
+    }
+    const factionRow = (heroes) => options(Object.entries(FACTIONS).map(([k, f]) => [k, `<span style="color:${f.color}">${svg(EMBLEM[k])}</span><b>${f.name}</b>`]), 'faction', 'mini', () => heroes.fill());
+    const team = (p) => { const h = heroRow(p); return [label('내 종족'), factionRow(h), h]; };
     const go = (text, ctx) => btn(text, () => opt.start(ctx), 'big go');
     const label = (t) => el(`<h3>${t}</h3>`);
 
@@ -50,24 +64,25 @@
           const all = STAGES.filter((s) => s.chapter === c), got = all.reduce((a, s) => a + M.bitCount(p.stars[s.id] || 0), 0);
           const sec = el(`<section><h3>${c} <small>${star(1)} ${got}/${all.length * 3}</small></h3><div class="nodes"></div></section>`);
           for (const s of all) {
-            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}</i><b>${open ? s.name : '잠김'}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + (s.map === 'rift' ? ' hot' : ''));
+            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}</i><b>${open ? s.name : '잠김'}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
             b.disabled = !open; b.dataset.id = s.id; if (s.id === sel) b.setAttribute('aria-current', 'true'); sec.lastChild.appendChild(b);
           }
           list.appendChild(sec);
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${rulesHtml(cur.rules)}
-          <ul class="goals"><li>${star(bits & 1)} 승리</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), label('내 종족'), factionRow(), go('출격', { mode: 'stage', stage: cur.id }));
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${styleHtml(cur.style, cur.enemy, cur.hero)}${rulesHtml(cur.rules)}
+          <ul class="goals"><li>${star(bits & 1)} 승리</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go('출격', { mode: 'stage', stage: cur.id }));
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
-        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${rulesHtml(r.rules)}
+        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${rulesHtml(r.rules)}
           <p class="note">${won ? '오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.' : '오늘 처음 이기면 성운석 120개를 더 받습니다.'}</p></div>`));
-        body.lastChild.append(label('내 종족'), factionRow(), go('출격', { mode: 'daily', day: r.day }));
+        body.lastChild.append(...team(p), go('출격', { mode: 'daily', day: r.day }));
       },
-      free(body) {
-        body.append(label('내 종족'), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small><small>지휘관 ${f.hero.name} · 궁극기 ${f.hero.skills[3].name}</small>`]), 'faction', 'wide'),
+      free(body, p) {
+        const heroes = heroRow(p, true); body.append(label('내 종족'), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
+          label('지휘관'), heroes,
           label('전장'), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map', 'maps'),
           label('상대 종족'), options([['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
           label('난이도'), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), go('출격', { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
@@ -95,7 +110,7 @@
           <p><b>탑 공략</b> 병사를 앞세우세요. 탑 앞에서 적 지휘관을 때리면 탑이 나를 노립니다. 5분까지는 탑이 피해를 덜 받습니다.</p>
           <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 고대 수호자를 잡으면 거상과 강화를 얻습니다.</p>
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다.</p>
-          <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`));
+          <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn('길잡이와 함께 첫 전투 해 보기', () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
       },
     };
     const GEM = 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z';

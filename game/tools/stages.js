@@ -1,7 +1,7 @@
 // 원정 단계의 난이도 확인: 정예 실력의 아군 AI로 세 종족을 돌려 이긴 비율, 걸린 시간, 별 목표를 채운 비율을 센다
-// node tools/stages.js [판수] [연구: 0 없음 | 1 모두 완료]
+// node tools/stages.js [판수] [연구: 0 없음 | 1 모두 완료] [장: 4- 처럼 번호의 앞부분]
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
-const S = require('../js/sim.js'), M = require('../js/lane-meta.js'), { STAGES, FACTIONS } = require('../js/data.js');
+const S = require('../js/sim.js'), M = require('../js/lane-meta.js'), { STAGES: ALL, FACTIONS } = require('../js/data.js'), STAGES = ALL.filter((s) => s.no.startsWith(process.argv[4] || ''));
 if (!isMainThread) {
   const p = M.load(null); if (workerData.full) { p.shards = 1e9; for (const r of M.RESEARCH) while (M.buy(p, r.id)); }
   for (const j of workerData.jobs) {

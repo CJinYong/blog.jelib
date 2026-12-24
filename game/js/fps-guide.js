@@ -78,8 +78,8 @@
     const t = {
       get on() { return at >= 0; },
       get early() { return at >= 0 && at < STEPS.length - 1; }, // 기본 조작을 아직 다 해 보지 않았다
-      begin(g) { at = 0; walked = 0; rest = 0; held = 0; x = g.p.x; z = g.p.z; base = Object.assign({ stage: g.stage }, g.stats); hold(g); },
-      end(g) { at = -1; g.hold = false; },
+      begin(g) { at = 0; walked = 0; rest = 0; held = 0; x = g.p.x; z = g.p.z; base = Object.assign({ stage: g.stage }, g.stats); g.lesson = true; hold(g); },
+      end(g) { at = -1; g.hold = g.lesson = false; },
       skip(g) { if (at < 0) return; at++; if (at >= STEPS.length) t.end(g); else hold(g); },
       // 한 단계를 해냈으면 true
       step(g, dt) {

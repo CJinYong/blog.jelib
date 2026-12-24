@@ -113,10 +113,14 @@
         $('refund').disabled = !META.UPGRADES.some((u) => META.level(prof, u.id));
       },
       records() {
-        const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, ctx.totals()), best = store.get('nf_fps_best');
-        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? best.split(' ')[0] + ' · ' + num(store.get('nf_fps_score') || 0) + '점' : '없음'], ['모은 파편', num(prof.earned)]]);
-        $('achT').textContent = `업적 ${t.got.length}/${F.ACHIEVEMENTS.length}`;
-        $('achList').innerHTML = F.ACHIEVEMENTS.map((a) => `<div class="ach${t.got.includes(a.id) ? ' got' : ''}"><b>${a.name}</b>${a.desc}${t.got.includes(a.id) ? ' · 달성' : ''}</div>`).join('');
+        const t = F.totals(ctx.totals()), best = store.get('nf_fps_best');
+        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['약점 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? best.split(' ')[0] + ' · ' + num(store.get('nf_fps_score') || 0) + '점' : '없음'], ['모은 파편', num(prof.earned)]]);
+        const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
+        $('achT').textContent = `업적 ${list.filter(has).length}/${list.length}`;
+        $('achList').innerHTML = list.map((a) => {
+          const got = has(a), [n, max] = !got && a.at ? a.at(t) : [0, 0];
+          return `<div class="ach${got ? ' got' : ''}"><b>${a.name}</b>${a.desc}<em>${got ? '달성' : (max ? `${num(n)}/${num(max)} · ` : '') + `파편 ${a.pay}`}</em></div>`;
+        }).join('');
       },
       help() { labels(); },
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },

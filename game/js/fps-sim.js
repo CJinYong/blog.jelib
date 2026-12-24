@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const C = typeof module !== 'undefined' ? require('./fps-cards.js') : root.NF_FPS_CARDS, PERKS = C.PERKS;
-  const CORE_Z = 12, HALF = 15, LANE = 11;
+  const GOALS = typeof module !== 'undefined' ? require('./fps-goals.js') : root.NF_FPS_GOALS;
+  const CORE_Z = 12, HALF = 15, LANE = 11, START_CREDITS = 150;
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
   // 정예: 접두사에 따라 강해지고 보상이 크다
   const ELITES = {
@@ -10,7 +11,7 @@
     armored: { name: '중갑', hp: 2.8, spd: 0.85, color: '#ffd24a' },
     regen: { name: '재생', hp: 1.8, spd: 1, color: '#3ddc84' },
   };
-  const WAVES_PER_STAGE = 4, FINAL_WAVE = 12;
+  const WAVES_PER_STAGE = 4, LAST_WAVE = STAGES.length * WAVES_PER_STAGE;
   const PADS = [[-13, -4], [13, -4], [-13, -24], [13, -24], [-13, -58], [13, -58], [-13, -92], [13, -92]];
 
   // 전장: 장애물은 이동과 탄환을 막고, 용암은 플레이어를 태우고 적을 늦춘다
@@ -31,8 +32,8 @@
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
-    hard: { name: '영웅', hp: 1.65, dmg: 1.55, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', hp: 2.2, dmg: 2.0, score: 2 },
+    hard: { name: '영웅', hp: 1.58, dmg: 1.6, score: 1.4 },
+    nightmare: { name: 'SSS 악몽', hp: 1.88, dmg: 1.95, score: 2 },
   };
   const ENEMIES = {
     crawler: { hp: 42, spd: 4.0, dmg: 8, range: 1.7, rate: 1.0, h: 1.3, r: 0.75, xp: 7, cr: 5 },
@@ -69,13 +70,14 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0 }, hold: false,
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0 }, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
-        level: 1, xp: 0, credits: 150, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
+        level: 1, xp: 0, credits: START_CREDITS, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
         nadeCd: 0, dashCd: 0, dashT: 0, ult: 0, drone: 0, droneT: 0, perks: {}, evo: {}, arms: WEAPONS.slice(), ventT: 0, novaCd: 0,
       },
     };
+    g.seedOf = (n) => (((opt && opt.seed) || 1) + n * 7919) >>> 0; g.lot = { seed: g.seedOf(0) }; // 웨이브마다 따로 뽑는 운
     g.diff = DIFF[g.diffKey];
     g.map = MAPS[g.mapKey];
     g.tower = makeTower(g);
@@ -140,14 +142,19 @@
     return true;
   }
 
-  function spawnEnemy(g, type, x, z) {
-    const d = ENEMIES[type];
-    const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
+  // 웨이브가 지날수록 늘어나는 적 체력의 배율
+  const growth = (n) => 1 + n * 0.13 + n * n * 0.012;
+  // 폭격 충전: 준 피해에 비례하지만, 무한 모드에서는 적 체력이 늘어난 만큼 나눠 폭격이 폭격을 부르지 않게 한다
+  function charge(g, amount) { g.p.ult = Math.min(100, g.p.ult + amount / Math.max(1, growth(g.wave) / growth(LAST_WAVE))); }
+  // lot: 운을 뽑는 곳. 웨이브로 오는 적은 싸움과 상관없이 정해진 운을 쓴다
+  function spawnEnemy(g, type, x, z, lot) {
+    const d = ENEMIES[type]; lot = lot || g;
+    const grow = growth(g.wave);
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant: null, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(lot) * d.rate, h: d.h, r: d.r, lane: (rand(lot) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant: null, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
     // 8, 16… 번째 웨이브의 거대 개체는 수정 거상
     if (type === 'boss' && g.wave >= 8 && Math.floor(g.wave / WAVES_PER_STAGE) % 2 === 0) e.variant = 'colossus';
-    if (type !== 'boss' && type !== 'veil' && g.wave >= 3 && rand(g) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(g) * 3)]);
+    if (type !== 'boss' && type !== 'veil' && g.wave >= 3 && rand(lot) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
     g.enemies.push(e);
     return e;
   }
@@ -160,6 +167,7 @@
   function startWave(g) {
     g.wave++;
     const n = g.wave, q = [];
+    g.lot = { seed: g.seedOf(n) }; // 같은 씨앗이면 어떻게 싸우든 같은 적이 온다 (오늘의 작전)
     const add = (type, c) => { for (let i = 0; i < c; i++) q.push(type); };
     add('crawler', 8 + Math.round(n * 2.2));
     if (n >= 2) add('spitter', 2 + Math.floor(n / 1.7));
@@ -167,14 +175,23 @@
     if (n >= 5) add('wisp', Math.floor((n - 3) / 2));
     if (n >= 4) add('charger', Math.floor((n - 2) / 2.5));
     if (n >= 3) add('ram', Math.floor((n - 1) / 2.2));
-    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(g.lot) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     if (n % WAVES_PER_STAGE === 0) q.splice(Math.floor(q.length / 2), 0, 'boss');
     // 장막충은 앞쪽에 끼워 넣어 뒤따르는 무리가 장막을 지나게 한다
     if (n >= 6) q.splice(2, 0, 'veil');
     g.queue = q; g.spawnT = 0;
-    for (let i = 0; i < 3; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 110 + n * 8, max: 110 + n * 8, cool: rand(g), dir: 0 });
-    if (g.allies.length > 9) g.allies.splice(0, g.allies.length - 9);
+    if (g.allies.length > 6) g.allies.splice(0, g.allies.length - 6);
+    enlist(g, 110 + n * 8);
     ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? `웨이브 ${n} · 거대 개체가 옵니다` : `웨이브 ${n}` });
+  }
+
+  // 병사 셋을 보탠다. 저마다 설 자리가 따로 있어 겹쳐 보이지 않는다
+  const POSTS = [-9, -7, 8.5, -10.4, -5.6, 7, -8, 10, 5.4];
+  function enlist(g, hp) {
+    for (let i = 0, n = 0; i < POSTS.length && n < 3; i++) {
+      if (g.allies.some((a) => a.post === i)) continue;
+      n++; g.allies.push({ id: g.nextId++, post: i, x: POSTS[i], z: CORE_Z - 4 + Math.floor(i / 3) * 0.6, hp, max: hp, cool: rand(g), dir: 0 });
+    }
   }
 
   /* ---- 장막: 장막 안의 적은 장막 밖(from)에서 온 공격을 대부분 막는다 ---- */
@@ -186,7 +203,8 @@
 
   /* ---- 피해 ---- */
   // src: gun(내 총), boom(내 폭발), blast(연쇄 폭발), burn, turret, drone, ally, core. 내 공격만 상태 이상을 건다
-  function hitEnemy(g, e, dmg, head, noBlast, from, src) {
+  // head 는 머리 명중, crit 은 치명타. 둘 다 크게 보여 주지만 약점 처치와 보호막 관통은 머리만 된다
+  function hitEnemy(g, e, dmg, head, noBlast, from, src, crit) {
     if (e.hp <= 0) return;
     const blockedByVeil = !!from && veiled(g, e, from);
     if (blockedByVeil) dmg *= VEIL_PASS;
@@ -195,8 +213,8 @@
     if (mine && e.hp < e.max * 0.3) dmg *= 1 + 0.4 * perk(g, 'exec');
     if (e.mark > 0 && (src === 'turret' || src === 'drone' || src === 'ally')) dmg *= 1 + 0.5 * perk(g, 'link');
     e.hp -= dmg;
-    g.p.ult = Math.min(100, g.p.ult + dmg * 0.014);
-    ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head, veiled: blockedByVeil, src });
+    charge(g, dmg * 0.021);
+    ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head: !!(head || crit), veiled: blockedByVeil, src });
     if (e.hp > 0) { if (mine && !blockedByVeil) afflict(g, e); return; }
     const d = ENEMIES[e.type];
     g.stats.kills++; if (head) g.stats.heads++;
@@ -244,7 +262,7 @@
     const w = g.tower;
     if (!w.open || w.hp <= 0) return false;
     w.hp -= dmg;
-    g.p.ult = Math.min(100, g.p.ult + dmg * 0.008);
+    charge(g, dmg * 0.008);
     ev(g, 'hit', { x: w.x, y: 5, z: w.z + 2, dmg: Math.round(dmg) });
     if (w.hp > 0) return true;
     w.hp = 0;
@@ -265,7 +283,7 @@
     dmg *= g.diff.dmg * (1 + g.wave * 0.06);
     p.hitT = 0;
     ev(g, 'hurt', { x: fromX, z: fromZ });
-    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a;
+    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a; g.stats.hpLost += dmg - a;
     if (a > 0 && p.sh <= 0 && perk(g, 'nova') && p.novaCd <= 0) nova(g);
     if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; }
   }
@@ -354,15 +372,23 @@
   }
   const inPool = (g, x, z) => g.map.pools.some((q) => Math.hypot(x - q.x, z - q.z) < q.r);
   const blocked = (g, x, y, z) => y < 3.2 && g.map.rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r);
-  function pushOut(g, o, radius, slide) {
+  // slide: 바위에 닿은 채 (tx, tz) 쪽으로 돌아가는 거리
+  function pushOut(g, o, radius, slide, tx, tz) {
     for (const r of g.map.rocks) {
       let dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
       const min = r.r + radius;
       if (d >= min) continue;
       if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
       o.x = r.x + dx / d * min; o.z = r.z + dz / d * min;
-      if (slide) o.x += (dx >= 0 ? 1 : -1) * slide; // 옆으로 돌아가게 한다
+      if (!slide) continue;
+      const nx = -dz / d, nz = dx / d, side = nx * tx + nz * tz >= 0 ? slide : -slide; // 바위 둘레를 따라 목표에 가까워지는 쪽
+      o.x += nx * side; o.z += nz * side;
     }
+  }
+  // 두 자리 사이를 바위가 가로막지 않는가. wide 는 지나갈 몸의 너비 (목표 1m 앞까지만 본다)
+  function clear(g, a, x, z, wide) {
+    const dx = x - a.x, dz = z - a.z, q = dx * dx + dz * dz || 1, end = Math.max(0, 1 - 1 / Math.sqrt(q));
+    return g.map.rocks.every((r) => { const t = clamp(((r.x - a.x) * dx + (r.z - a.z) * dz) / q, 0, end); return Math.hypot(a.x + dx * t - r.x, a.z + dz * t - r.z) >= r.r + wide; });
   }
 
   function trace(g, o, d, maxDist) {
@@ -443,7 +469,7 @@
         if (w.id === 'shotgun' && !w.flat) dmg *= 1 - 0.5 * h.t / w.range;
         if (h.tower) { hitTower(g, dmg); end = h.t; break; }
         if (h.head) g.stats.headHits++;
-        hitEnemy(g, h.e, dmg, h.head || crit, false, p, 'gun');
+        hitEnemy(g, h.e, dmg, h.head, false, p, 'gun', crit);
         if (w.burn && h.e.hp > 0 && !veiled(g, h.e, p)) ignite(g, h.e, w.burn * dmgMul(g), 4);
         if (w.stun) stun(g, h.e, w.stun);
         if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1, w.stun);
@@ -497,7 +523,7 @@
     { id: 'heal', name: '응급 치료', cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
     { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100, use: (g) => { g.p.ult = 100; } },
     { id: 'core', name: '코어 수리', cost: 180, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
-    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => { for (let i = 0; i < 3 && g.allies.length < 9; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 130 + g.wave * 10, max: 130 + g.wave * 10, cool: rand(g), dir: 0 }); } },
+    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => enlist(g, 130 + g.wave * 10) },
   ];
   const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2;
   function buy(g, i) {
@@ -532,6 +558,7 @@
     p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0 && p.vy < 0) p.vy = 0;
   }
 
+  const RULES = { rand, spawnEnemy, makeElite, ev, perStage: WAVES_PER_STAGE, resting: (g) => shopOpen(g) && !g.tower.open && (g.endless || g.wave < (g.stage + 1) * WAVES_PER_STAGE) };
   function step(g, dt, input) {
     if (g.over || g.choice) return;
     input = input || {};
@@ -571,7 +598,7 @@
       g.spawnT -= dt;
       if (g.spawnT <= 0) {
         const type = g.queue.shift();
-        spawnEnemy(g, type, type === 'boss' ? 0 : (rand(g) - 0.5) * LANE * 1.8, (g.endless ? -96 : STAGES[g.stage].spawnZ) - rand(g) * 4);
+        spawnEnemy(g, type, type === 'boss' ? 0 : (rand(g.lot) - 0.5) * LANE * 1.8, (g.endless ? -96 : STAGES[g.stage].spawnZ) - rand(g.lot) * 4, g.lot);
         g.spawnT = Math.max(0.2, 0.9 - g.wave * 0.05);
       }
     } else if (!stageDone && g.enemies.length <= 2) {
@@ -582,7 +609,7 @@
       ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
     }
 
-    pullWells(g, dt); smolder(g, dt);
+    pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES);
     if (g.choice || g.over) return;
 
     // 적
@@ -594,6 +621,7 @@
       e.veilOff = Math.max(0, e.veilOff - dt);
       // 중력장에 붙잡히면 걷지도 공격하지도 못하고, 돌진이 끊기며, 비행체는 끌려 내려온다
       if (e.held > 0) { e.held -= dt; e.wind = 0; e.rush = 0; e.cool = Math.max(e.cool, 0.4); if (d.fly) e.y += (0.7 - e.y) * Math.min(1, dt * 6); continue; }
+      if (e.scout) { GOALS.fly(g, e, dt); continue; }
       if (d.fly && e.y < d.fly) e.y = Math.min(d.fly, e.y + dt * 3);
       // 돌진: 예비 동작 뒤 정해 둔 방향으로 질주한다 (옆으로 피할 수 있다)
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
@@ -612,13 +640,14 @@
       for (const a of g.allies) if (a.hp > 0 && kind !== 'player' && Math.hypot(a.x - e.x, a.z - e.z) < Math.max(3, d.range * 0.7)) { tx = a.x; tz = a.z; kind = a; break; }
       const dx = tx - e.x, dz = tz - e.z, dist = Math.hypot(dx, dz) || 1;
       e.dir = Math.atan2(-dz, dx);
-      if (d.rush && kind === 'player' && dist < d.range && e.cool <= 0) {
+      const open = dist > d.range || clear(g, e, tx, tz, d.rush ? e.r * 0.7 : 0); // 바위에 가렸으면 쏘거나 돌진하지 않고 돌아간다
+      if (d.rush && open && kind === 'player' && dist < d.range && e.cool <= 0) {
         e.cool = d.rate; e.wind = 0.8; e.vx = dx / dist * d.rush; e.vz = dz / dist * d.rush;
         ev(g, 'wind', { x: e.x, z: e.z, tx: e.x + e.vx * 0.95, tz: e.z + e.vz * 0.95 });
         continue;
       }
-      const reach = kind === 'core' ? (d.shot ? d.range * 0.8 : d.range + 1.5) : d.range;
-      if (dist > reach) {
+      const near = d.rush && kind !== 'player' ? 1.8 : d.range, reach = kind === 'core' ? (d.shot ? near * 0.8 : near + 1.5) : near; // 돌격충의 range 는 돌진 거리라서 코어와 병사에게는 바짝 다가간다
+      if (dist > reach || !open) {
         const s = d.spd * e.spd * (1 + g.wave * 0.012) * (!d.fly && inPool(g, e.x, e.z) ? 0.6 : 1) * (e.chillT > 0 ? 1 - e.chill * (e.type === 'boss' ? 0.4 : 1) : 1);
         e.x += dx / dist * s * dt; e.z += dz / dist * s * dt;
       } else if (e.cool <= 0) {
@@ -670,7 +699,7 @@
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 8; for (let i = 0; i < 3; i++) spawnEnemy(g, 'crawler', clamp(e.x - 4 + i * 4, -LANE, LANE), e.z + 3); }
       }
-      if (!d.fly) pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5);
+      if (!d.fly) pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5, dx, dz);
       e.x = clamp(e.x, -HALF, HALF);
     }
     // 적끼리 겹치지 않게
@@ -683,6 +712,7 @@
 
     // 표식이 있는 적은 가까운 것으로 쳐서 먼저 노린다
     const nearestEnemy = (x, z, range) => { let best = null, bd = range; for (const e of g.enemies) { const real = Math.hypot(e.x - x, e.z - z), d = e.mark > 0 ? real - 30 : real; if (e.hp > 0 && real < range && d < bd) { bd = d; best = e; } } return best; };
+    const row = (a) => Math.floor(a.post / 3) * 1.4; // 뒤에 온 병사는 한 줄 뒤에 선다
     for (const a of g.allies) {
       if (a.hp <= 0) continue;
       a.cool -= dt;
@@ -690,7 +720,7 @@
       if (t) {
         a.dir = Math.atan2(-(t.z - a.z), t.x - a.x);
         if (a.cool <= 0) { a.cool = 0.8; ev(g, 'bolt', { x: a.x, y: 1.3, z: a.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z }); hitEnemy(g, t, 7 + g.wave, false, false, a, 'ally'); }
-      } else if (a.z > g.tower.z + 14 && (g.tower.open || a.z > -20 - g.stage * 32)) { a.z -= 3 * dt; a.dir = Math.PI / 2; }
+      } else if (a.z - row(a) > g.tower.z + 14 && (g.tower.open || a.z - row(a) > -20 - g.stage * 32)) { a.x += clamp(POSTS[a.post] - a.x, -dt, dt); a.z -= 3 * dt; pushOut(g, a, 0.4, 3 * dt, 0, -1); a.dir = Math.PI / 2; }
       else if (g.tower.open && a.cool <= 0 && a.z <= g.tower.z + 18) { a.cool = 0.8; ev(g, 'bolt', { x: a.x, y: 1.3, z: a.z, tx: 0, ty: 5, tz: g.tower.z }); hitTower(g, 7 + g.wave); }
     }
     g.allies = g.allies.filter((a) => a.hp > 0);
@@ -759,9 +789,9 @@
       }
     }
     g.shots = g.shots.filter((s) => s.life > 0);
-    for (const s of g.strikes) { s.t -= dt; if (s.t <= 0) { explode(g, s.x, 0.5, s.z, s.radius, s.dmg); ev(g, 'strike', { x: s.x, z: s.z, r: s.radius }); } }
+    for (const s of g.strikes) { s.t -= dt; if (s.t <= 0) { const had = g.p.ult; explode(g, s.x, 0.5, s.z, s.radius, s.dmg); g.p.ult = had; /* 폭격으로 준 피해는 다음 폭격을 채우지 않는다 */ ev(g, 'strike', { x: s.x, z: s.z, r: s.radius }); } }
     g.strikes = g.strikes.filter((s) => s.t > 0);
-    g.enemies = g.enemies.filter((e) => e.hp > 0);
+    g.enemies = g.enemies.filter((e) => e.hp > 0 && !e.gone);
   }
 
   // 승리한 뒤 끝없이 이어지는 웨이브에 도전
@@ -774,39 +804,14 @@
   }
 
   /* ---- 업적과 누적 기록 ---- */
-  const ACHIEVEMENTS = [
-    { id: 'win', name: '첫 승리', desc: '적 둥지를 파괴', ok: (g) => g.endless || !!(g.over && g.over.win) },
-    { id: 'boss', name: '거대 사냥꾼', desc: '한 판에 거대 개체 4마리 처치', ok: (g) => g.stats.bosses >= 4 },
-    { id: 'head', name: '명사수', desc: '한 판에 약점 처치 50회', ok: (g) => g.stats.heads >= 50 },
-    { id: 'combo', name: '폭풍', desc: '30연속 처치', ok: (g) => g.bestCombo >= 30 },
-    { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', ok: (g) => g.stats.elites >= 20 },
-    { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', ok: (g) => !!(g.over && g.over.win) && g.stats.deaths === 0 },
-    { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', ok: (g) => g.mapKey === 'canyon' && !!(g.over && g.over.win) },
-    { id: 'city', name: '도심 수호자', desc: '네온 도심에서 승리', ok: (g) => g.mapKey === 'city' && !!(g.over && g.over.win) },
-    { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', ok: (g) => g.wave >= 25 },
-    { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', ok: (g) => !!g.over && rating(g).grade === 'SSS' },
-    { id: 'thousand', name: '천 마리 학살', desc: '누적 1000 처치', ok: (g, total) => total.kills >= 1000 },
-  ];
-  // 판이 끝날 때 호출. 무한 모드로 이어 한 판은 두 번 세지 않는다
-  function record(prev, g) {
-    const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, prev);
-    const before = g.recorded || { kills: 0, counted: false };
-    if (!before.counted) { t.games++; if (g.over && g.over.win) t.wins++; }
-    t.kills += g.stats.kills - before.kills;
-    t.bestWave = Math.max(t.bestWave, g.wave);
-    g.recorded = { kills: g.stats.kills, counted: true };
-    const fresh = ACHIEVEMENTS.filter((a) => !t.got.includes(a.id) && a.ok(g, t));
-    t.got = t.got.concat(fresh.map((a) => a.id));
-    return { total: t, fresh };
-  }
-
+  const record = (prev, g) => GOALS.record(prev, g, rating);
   function rating(g) {
     if (!g.over) return null;
     const st = g.stats;
     let score = st.kills * 12 + st.heads * 15 + g.wave * 200 + st.towers * 900 - st.deaths * 400;
     if (g.over.win || g.endless) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
     score = Math.max(0, Math.round(score * g.diff.score));
-    const table = [['SSS', 20000], ['SS', 16000], ['S', 13000], ['A', 10000], ['B', 7000], ['C', 4500], ['D', 2000], ['F', 0]];
+    const table = [['SSS', 27000], ['SS', 23500], ['S', 18000], ['A', 12000], ['B', 8000], ['C', 4500], ['D', 2000], ['F', 0]];
     let grade = table.find((r) => score >= r[1])[0];
     if (!g.over.win && !g.endless && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
     return { grade, score, win: g.over.win, endless: g.endless };
@@ -852,6 +857,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS, record, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
