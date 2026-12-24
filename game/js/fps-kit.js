@@ -267,19 +267,25 @@
       vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), ga = cross(sy, normal), gb = cross(normal, sx); float dt = dot(sx, ga) * faceDirection;
       normal = normalize(abs(dt) * normal - sign(dt) * (dH.x * ga + dH.y * gb));
     }`;
-  // opt: { skin, rim 테두리 빛, scale 무늬 크기, bump 무늬 깊이(m), dissolve }
+  // 무리로 그릴 때의 정점 계산: 뼈 행렬 세 줄을 그림 한 장에서 읽는다. 자리·기울기는 행렬에 다 들어 있고, 하나마다 다른 빛은 정점 값으로 받는다
+  const MANY = `uniform highp sampler2D uBones; attribute vec4 skinIndex; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;
+vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q = ivec2((k % 128) * 3, k / 128); bx = texelFetch(uBones, q, 0); by = texelFetch(uBones, q + ivec2(1, 0), 0); bz = texelFetch(uBones, q + ivec2(2, 0), 0); }\n`,
+    PLACE = 'transformed = vec3(dot(bx, vec4(transformed, 1.0)), dot(by, vec4(transformed, 1.0)), dot(bz, vec4(transformed, 1.0)));', bonesTex = { value: null };
+  // opt: { skin, many 무리로 그림, rim 테두리 빛, scale 무늬 크기, bump 무늬 깊이(m), dissolve }
   function material(opt) {
     prepare();
     const o = Object.assign({ scale: 2, bump: 0.01 }, opt);
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, skinning: !!o.skin, envMapIntensity: o.env == null ? 1 : o.env });
     const u = m.userData.u = { uNoise: { value: kit.noise }, uSlope: { value: kit.slope }, uRim: { value: lin(o.rim || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uEdge: { value: lin(o.edge || '#ff8a3a') }, uPower: { value: 1 }, uDetail: { value: new T.Vector2(o.scale, o.bump) } };
-    const key = `kit:${o.dissolve ? 1 : 0}:${o.rim ? 1 : 0}`;
+    if (o.many) { o.dissolve = o.rim = true; u.uBones = bonesTex; } const key = `kit:${o.dissolve ? 1 : 0}:${o.rim ? 1 : 0}:${o.many ? 1 : 0}`;
     m.customProgramCacheKey = () => key + (kit.high ? 'h' : 'l');
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u, air);
       const head = (kit.high ? '#define HQ\n' : '') + (o.rim ? '#define RIM\n' : '') + (o.dissolve ? '#define GONE\n' : '');
-      sh.vertexShader = 'attribute vec4 surf;\nvarying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\n' + swap(sh.vertexShader, [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
-      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\nuniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform vec3 uEdge;\nuniform float uPower;\nuniform vec2 uDetail;\nuniform vec3 uSkyUp;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyLow;\n' + swap(sh.fragmentShader, [
+      const own = o.many ? 'varying vec4 vFx;\nvarying vec4 vFlash;\nvarying float vFx2;\n' : '';
+      sh.vertexShader = 'attribute vec4 surf;\nvarying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\n' + own + (o.many ? MANY : '') + swap(sh.vertexShader, o.many ? [['#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n readBone(); objectNormal = vec3(dot(bx.xyz, objectNormal), dot(by.xyz, objectNormal), dot(bz.xyz, objectNormal));'],
+        ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal; vFx = vec4(iB.rgb, iA.y); vFlash = iC; vFx2 = iA.z; ' + PLACE]] : [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
+      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\n' + own + (o.many ? '#define uRim vFx.rgb\n#define uGone vFx.a\n#define uFlash vFlash\n#define uPower vFx2\n' : 'uniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform float uPower;\n') + 'uniform vec3 uEdge;\nuniform vec2 uDetail;\nuniform vec3 uSkyUp;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyLow;\n' + swap(sh.fragmentShader, [
         ['#include <color_fragment>', `#include <color_fragment>
   float glowK = vSurf.z * 4.0, worn = 0.0, edgeK = 0.0;
   vec4 nz = vec4(0.5);
@@ -327,6 +333,12 @@
     return depthMat;
   }
 
+  let depthHerd = null;
+  function depthMany() {
+    if (!depthHerd) { depthHerd = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depthHerd.onBeforeCompile = (sh) => { sh.uniforms.uBones = bonesTex; sh.vertexShader = MANY + swap(sh.vertexShader, [['#include <begin_vertex>', '#include <begin_vertex>\n readBone(); ' + PLACE]]); }; }
+    return depthHerd;
+  }
+
   // 뼈대로 묶은 모델: 움직이는 부품이 많아도 한 번에 그린다. bones: [[이름, 부모 이름|null, 위치, 회전?], …]
   function rig(geometry, bones, mat, shadow) {
     const list = [], by = {};
@@ -338,7 +350,52 @@
     return { mesh, bones: by, material: mat };
   }
 
+  /* ---------------- 무리: 같은 종류·같은 단계의 모델을 한 번에 그린다 ----------------
+     모델은 뼈와 값(u)만 갖고, 장면에 붙어 있는 동안 매 화면 여기서 모아 그린다. 뼈 행렬은 그림 한 장에 이어 적고, 하나마다 다른 테두리 빛·번쩍임·녹아내림은 정점 값으로 보낸다.
+     화면 밖에 있는 것은 빼고, 그림자는 그림자용 단계로 따로 모은다 */
+  const MAX = 96, herd = { scene: null, kinds: new Map(), all: [], data: null, on: true };
+  function herdMesh(kind, n, shade) {
+    const base = kind.shape(n), g = new T.InstancedBufferGeometry(), buf = new T.InstancedInterleavedBuffer(new Float32Array(MAX * 12), 12, 1); buf.setUsage(T.DynamicDrawUsage); g.setIndex(base.index);
+    for (const k of shade ? ['position', 'skinIndex'] : ['position', 'normal', 'color', 'surf', 'skinIndex']) g.setAttribute(k, base.attributes[k]); ['iA', 'iB', 'iC'].forEach((k, i) => g.setAttribute(k, new T.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
+    const m = new T.Mesh(g, kind.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
+  }
+  const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
+  const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();
+  function gather(shadows, camera) {
+    if (!herd.data) { herd.data = new T.DataTexture(new Float32Array(384 * 4 * 6), 384, 6, T.RGBAFormat, T.FloatType); bonesTex.value = herd.data; }
+    for (const k of herd.kinds.values()) for (const s of k.slots) if (s) s.n = 0;
+    frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let n = 0, d = herd.data.image.data;
+    for (const v of herd.all) {
+      if (!v.root.parent || !v.root.visible) continue; const h = v.herd, k = h.kind, e = v.root.matrixWorld.elements, s = Math.hypot(e[4], e[5], e[6]); ball.center.set(e[4] * k.mid + e[12], e[5] * k.mid + e[13], e[6] * k.mid + e[14]); ball.radius = k.radius * s;
+      const seen = frus.intersectsSphere(ball), cast = shadows && v.mesh.castShadow; v.seen = seen; if (!seen && !cast) continue;
+      if ((n + h.list.length) * 12 > d.length) { const q = new Float32Array(d.length * 2); q.set(d); herd.data.image = { data: q, width: 384, height: q.length / 1536 }; d = q; }
+      h.first = n; for (const b of h.list) { const m = b.matrixWorld.elements, o = n++ * 12; d[o] = m[0]; d[o + 1] = m[4]; d[o + 2] = m[8]; d[o + 3] = m[12]; d[o + 4] = m[1]; d[o + 5] = m[5]; d[o + 6] = m[9]; d[o + 7] = m[13]; d[o + 8] = m[2]; d[o + 9] = m[6]; d[o + 10] = m[10]; d[o + 11] = m[14]; }
+      if (seen) put(k.slots[v.level] || (k.slots[v.level] = herdMesh(k, v.level)), v);
+      if (cast) { const q = Math.max(v.level, v.near < 6 ? 2 : 3), at = 10 + q; put(k.slots[at] || (k.slots[at] = herdMesh(k, q, true)), v); }
+    }
+    herd.data.needsUpdate = true;
+    for (const k of herd.kinds.values()) k.slots.forEach((s, i) => { s.m.geometry.instanceCount = s.n; s.m.visible = s.n > 0 && i < 10; if (s.n) { s.buf.updateRange.count = s.n * 12; s.buf.needsUpdate = true; } });
+  }
+  // 그림자를 그리는 동안에만 그림자용 모양을 켠다
+  kit.herdShadow = (on) => { for (const k of herd.kinds.values()) k.slots.forEach((s, i) => { if (i >= 10) s.m.visible = on && s.n > 0; }); };
+  // 무리로 그릴 장면을 정한다. 할 수 없는 기기(WebGL 1)에서는 하나씩 그린다
+  kit.herd = (renderer, scene) => { herd.scene = scene; herd.on = renderer.capabilities.isWebGL2 && renderer.capabilities.floatVertexTextures; if (herd.on) scene.onBeforeRender = (r, s, camera) => gather(r.shadowMap.enabled, camera); };
+  /* 모델 하나. key 가 같으면 함께 그린다.
+     o: { bones: [[이름, 부모, 위치, 회전?], …], shape(단계) → build 결과, look: material 의 opt, max: 가장 간단한 단계(기본 3), radius·mid: 감싸는 공의 반지름과 높이, shadow } */
+  function model(key, o) {
+    const max = o.max || 3, group = new T.Group(); let v;
+    if (herd.on && herd.scene) {
+      let k = herd.kinds.get(key); if (!k) herd.kinds.set(key, k = { shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
+      const list = [], by = {}; for (const [name, parent, at, rot] of o.bones) { const b = new T.Object3D(); b.position.set(...(at || [0, 0, 0])); if (rot) b.rotation.set(...rot); b.userData.home = b.position.clone(); by[name] = b; list.push(b); (parent ? by[parent] : group).add(b); }
+      v = { root: group, mesh: { castShadow: o.shadow !== false }, bones: by, herd: { list, kind: k, first: 0 }, seen: true, u: { uRim: { value: lin((o.look && o.look.rim) || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uPower: { value: 1 } } }; herd.all.push(v);
+    } else {
+      const mat = material(Object.assign({ skin: true }, o.look)), r = rig(o.shape(2), o.bones, mat, o.shadow !== false); group.add(r.mesh); v = { root: group, mesh: r.mesh, bones: r.bones, seen: true, u: mat.userData.u };
+    }
+    // 거리에 맞는 모양을 고른다. ready 는 모든 단계를 미리 만든다
+    return Object.assign(v, { level: 2, near: 99, detail(dist) { v.near = dist; const n = kit.level(dist, v.level, max); if (n !== v.level) { v.level = n; if (!v.herd) v.mesh.geometry = o.shape(n); } }, ready() { for (let n = 0; n <= max; n++) o.shape(n); } });
+  }
+
   for (const [k, f] of Object.entries({ box, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
-  Object.assign(kit, { lin, build, trim, facing, tris, material, rig, prepare, BUMP, STEPS });
+  Object.assign(kit, { lin, build, trim, facing, tris, material, rig, model, prepare, BUMP, STEPS });
   root.NF_KIT = kit;
 })(window);

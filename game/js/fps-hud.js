@@ -89,8 +89,8 @@
       get bottom() { return bottom; },
       // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리. 정찰체는 화면 밖에 있을 때만 화살표로 알린다
       goal(g) {
-        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave);
-        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
+        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave), lamp = g.hazards.find((h) => h.kind === 'dark');
+        return lamp ? { x: lamp.x, y: 4.6, z: lamp.z, name: '켜진 등불' } : pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
       },
       reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)

@@ -67,6 +67,7 @@
     muzzle = new T.Sprite(new T.SpriteMaterial({ map: flashTex(), color: lin('#ffd27a'), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); muzzle.visible = false; vScene.add(muzzle);
     flashLight = new T.PointLight('#ffc070', 0, 2.2, 2); vScene.add(flashLight);
     fx = window.NF_FX.create(scene);
+    window.NF_KIT.herd(renderer, scene); // 같은 종류의 적·아군은 모아서 한 번에 그린다
     battle = window.NF_BATTLE.create({
       scene, world, fx, calm: () => setting('flash', false),
       shake(n, split) { shake = Math.max(shake, n); shock = Math.max(shock, split || 0); },

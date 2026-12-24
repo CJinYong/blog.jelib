@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -35,7 +35,7 @@
   const keysHelp = () => (pad.on ? ko('왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속')
     : touchUi ? ko('땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.')
     : ko`땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력, ${keyOf('u4')}: 결전 병기 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
-  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText });
+  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText, titleOf: (r) => titleOf(r), records: () => TAPE.list(store.get(LOG)), canWatch: TAPE.ready, watch: (e) => watch(e) });
 
   function bestText() { // 예전에는 글로 적어 두었다
     const raw = store.get('nf_best'); if (!raw) return ''; let b = null; try { b = JSON.parse(raw); } catch (e) { /* 예전 글 */ }
@@ -58,7 +58,7 @@
 
   /* ---- 전투 시작 ---- */
   let run = { mode: 'free' };
-  const RUN = 'nf_lane_run';
+  const RUN = 'nf_lane_run', LOG = 'nf_lane_log';
   const titleOf = (r) => { if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
   function start(ctx) {
     if (!ok3d) return;
@@ -68,7 +68,7 @@
     if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') o.rules = { horde: true };
     const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
-    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; g = S.createGame(o); forgetRun(); enter(); banner(startText(), 4.5);
+    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; endFilm(); g = S.createGame(o); run.tape = TAPE.begin(o); forgetRun(); enter(); banner(startText(), 4.5);
     if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g);
   }
   function enter() { // 새 전투와 이어하는 전투가 함께 쓰는 화면 준비
@@ -88,12 +88,12 @@
 
   /* 싸우던 판 이어하기: 5초마다, 그리고 화면을 떠날 때 전투를 적어 둔다 */
   let keptAt = 0;
-  function keepRun(now) { if (!g || g.over || (g.t < 5 && now !== true)) return; keptAt = performance.now(); store.set(RUN, SAVE.pack(g, { run: Object.assign({}, run, { guide: false }), speed, lang: LANG.lang })); }
+  function keepRun(now) { if (!g || film || g.over || (g.t < 5 && now !== true)) return; keptAt = performance.now(); store.set(RUN, SAVE.pack(g, { run: Object.assign({}, run, { guide: false }), speed, lang: LANG.lang })); }
   function forgetRun() { keptAt = performance.now(); store.set(RUN, ''); }
   function savedRun() { const raw = store.get(RUN); if (!raw) return null; const r = SAVE.unpack(raw); if (!r || !r.extra.run) { forgetRun(); return null; } r.extra.run.title = titleOf(r.extra.run); if ((r.extra.lang || 'ko') !== LANG.lang) LANG.data(r.g); return r; }
   function resumeRun() {
     const r = ok3d && savedRun(); if (!r) { menu.draw(); return; }
-    g = r.g; run = r.extra.run; enter(); speed = r.extra.speed || 1; $('speedBtn').textContent = speed + ko('배속'); view.cam = g.sides[0].hero.x;
+    endFilm(); g = r.g; run = r.extra.run; enter(); speed = r.extra.speed || 1; $('speedBtn').textContent = speed + ko('배속'); view.cam = g.sides[0].hero.x;
     acc = -1.5; banner(ko('곧 이어집니다. 준비하세요!'), 2.5); // 화면을 살펴볼 짧은 틈을 준다
   }
   let scouted = false;
@@ -102,13 +102,31 @@
     $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = ko`<b>적 지휘관 ${g.sides[1].f.hero.name}, ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
   }
   function toMenu(page) {
-    keepRun(); endGuide(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
+    keepRun(); endGuide(); endFilm(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
   }
   let goalsSeen = '';
   function drawGoals() { // 원정 목표가 지금 어떤지
     const box = $('goals'); box.hidden = !run.goals; $('hud').classList.toggle('goaled', !!run.goals); if (box.hidden) return; const now = META.summary(g, {});
     const html = run.goals.map((q) => { const v = META.goalState(now, q); return `<li class="${v.state}">${v.state === 'done' ? '★' : '☆'} ${v.text}</li>`; }).join(''); if (html !== goalsSeen) box.innerHTML = goalsSeen = html;
   }
+
+  /* ---- 다시 보기 ---- */
+  let film = null;
+  const reel = window.NF_LANE_FILM.create($('film'), { sound: (n) => A.play(n), colors: () => SET.colors(), eye: () => { view.follow = true; }, exit: () => toMenu('log'), jumped: () => { endOutro(); view.fx = []; stopT = 0; $('banner').hidden = true; } });
+  function endFilm() { film = null; view.all = false; reel.close(); document.body.classList.remove('film'); }
+  function watch(e) {
+    if (!ok3d || !TAPE.ready(e)) return; endFilm(); const p = TAPE.player(e.tape); g = p.g; run = { mode: 'film', title: titleOf(e) || ko('빠른 전투') };
+    film = reel.open(p, e, g.sides.map((s) => s.f.hero.short)); view.all = true; document.body.classList.add('film'); enter(); banner(ko`다시 보기: ${run.title}`, 3); $('film').querySelector('button').focus({ preventScroll: true });
+  }
+  // 옮기는 중이면 조금씩 나눠 계산한다. 다 되면 그때의 전투로 화면을 새로 꾸민다
+  function seekFilm() { if (!film || !film.p.seeking) return false; if (film.p.work(24)) { g = film.p.g; view.fx = []; acc = 0; drawn = null; decks = ''; R.reset(g); drawDecks(); film.x = front(); lookAt(1); updateHud(); } reel.draw(); return true; }
+  const front = () => { let a = S.BASE_X[0], b = S.BASE_X[1]; for (const e of g.ents) if (e.hp > 0 && !e.dead && e.armor !== 'building') { if (e.team === 0) a = Math.max(a, e.x); else if (e.team === 1) b = Math.min(b, e.x); } return (a + b) / 2; }; // 두 편의 맨 앞이 만나는 곳
+  // 시점: 우리 지휘관, 적 지휘관, 싸움이 벌어지는 곳
+  function lookAt(k) {
+    const hits = view.fx.filter((f) => f.type === 'shot' || f.type === 'slash' || f.type === 'die'), to = hits.length ? (hits.reduce((a, f) => a + f.x, 0) / hits.length + front()) / 2 : front(); film.x += (to - film.x) * Math.min(1, k * 0.2 * film.speed);
+    if (view.follow) view.cam += ((film.eye === 2 ? film.x : R.at(g.sides[film.eye].hero, view).x) - view.cam) * Math.min(1, k);
+  }
+  const sideText = (s) => ko`${s.f.hero.short} Lv.${s.hero.level} · 광석 ${Math.floor(s.gold)} · 채굴 ${s.eco} · 무기 ${s.atkUp} · 병력 ${g.ents.filter((e) => e.team === g.sides.indexOf(s) && e.kind === 'unit' && e.hp > 0).length}`;
 
   /* ---- HUD 버튼 ---- */
   let buttons = [];
@@ -184,9 +202,10 @@
     if (g.map.lake) mkBtn($('army'), tag('path'), ko('진군로'), () => ko('<b>진군로</b>병사들이 갈 길을 정합니다. 누를 때마다 북쪽, 나눠서, 남쪽으로 바뀝니다.'), march, () => ({ text: [ko('북쪽 길'), ko('나눠서'), ko('남쪽 길')][s.path + 1] }), icon('path'));
   }
 
+  function give(c) { if (film) return false; c = TAPE.tidy(c); const ok = S.command(g, 0, c); if (ok && run.tape) TAPE.note(run.tape, c); return ok; } // 내린 명령은 다시 보기에 적는다
   function order(c, sound) {
     if (!g || paused || g.over || g.sides[0].offer) return false;
-    const ok = S.command(g, 0, c);
+    const ok = give(c);
     if (ok && sound) A.play(sound);
     if (!ok && sound) A.play('deny');
     return ok;
@@ -221,13 +240,13 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
-    focus: (on) => { document.body.classList.toggle('pad', on); if (g) buildButtons(); if (on && !g) menu.draw(true); },
+    focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
   pad.menu = window.NF_PAD.menu;
   const tag = (id) => (pad.on && pad.label(id)) || keyOf(id);
@@ -249,8 +268,8 @@
     $('rerollBtn').textContent = touchUi ? ko`다시 뽑기 (${n}번 남음)` : ko`다시 뽑기 (${keyOf('reroll')} · ${n}번 남음)`; $('rerollBtn').disabled = n <= 0;
     A.play('unlock');
   }
-  function choose(i) { if (!paused && S.command(g, 0, { type: 'card', i })) { A.play('level'); draft(); } }
-  function reroll() { if (!paused && S.command(g, 0, { type: 'reroll' })) { A.play('click'); draft(); } }
+  function choose(i) { if (!paused && give({ type: 'card', i })) { A.play('level'); draft(); } }
+  function reroll() { if (!paused && give({ type: 'reroll' })) { A.play('click'); draft(); } }
   function peek(on) { if (!g || !g.sides[0].offer) return; $('draft').hidden = on; $('peek').hidden = !on; if (on) $('peek').focus(); }
   $('rerollBtn').onclick = reroll; $('peekBtn').onclick = () => peek(true); $('peek').onclick = () => peek(false);
   function showTip(c, right) { const t = $('tip'); t.style.setProperty('--c', TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
@@ -290,13 +309,17 @@
     view.cw = window.innerWidth; view.ch = window.innerHeight;
     view.top = $('top').offsetHeight || 40; view.bottom = $('bottom').offsetHeight || 130;
     document.documentElement.style.setProperty('--top', view.top + 'px'); document.documentElement.style.setProperty('--bottom', view.bottom + 'px');
-    R.resize(view);
+    const w = mm.clientWidth, k = Math.max(0.7, Math.min(1.2, w / 200)); if (w) { mm.width = Math.round(w * 2 / k); mm.height = Math.round(mm.clientHeight * 2 / k); } // 작은 지도의 점은 어느 화면에서나 비슷한 크기로
+    fit(); R.resize(view);
+  }
+  function fit() { // 버튼보다 긴 이름은 글자를 줄여 맞춘다
+    for (const { b } of buttons) { const t = b.querySelector('b'); t.style.fontSize = ''; const room = b.clientWidth - 5, w = t.offsetWidth; if (room > 0 && w > room) t.style.fontSize = Math.max(8, parseFloat(getComputedStyle(t).fontSize) * room / w).toFixed(1) + 'px'; }
   }
   const clampCam = () => { view.cam = Math.max(330, Math.min(S.W - 330, view.cam)); };
 
   // 화면 좌표에서 가장 가까운 대상을 고른다 (3D 모델은 지면보다 위에 보이므로)
   function tap(px, py) {
-    if (!g || paused || g.over) return;
+    if (!g || paused || g.over || film) return;
     const near = (o, h) => { const p = R.project(view, o.x, o.y, h); return Math.hypot(p.x - px, p.y - py); };
     const reach = Math.max(22, 26 / R.unitsPerPixel(view));
     const slot = g.slots.find((s) => s.team === 0 && Math.min(near(s, 2), s.ent ? near(s, 35) : 1e9) < reach);
@@ -340,6 +363,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g) { if (e.code === 'Escape') menu.back(); return; }
+    if (film) { reel.key(e); return; }
     if (!$('result').hidden) return;
     const c = e.code, id = (SET.action(c) || '').replace('lane_', '');
     if (g.sides[0].offer && !paused) {
@@ -364,11 +388,12 @@
   }
 
   function togglePause() {
+    if (film) { film.hold = true; reel.draw(); return; }
     if (!g || g.over) return;
-    paused = !paused; $('pause').hidden = !paused; closeBuild(); if (!paused) return;
+    paused = !paused; $('pause').hidden = !paused; $('btip').hidden = true; closeBuild(); if (!paused) return;
     keepRun();
     $('cash').hidden = !(run.mode === 'horde' && g.waveN);
-    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
+    $('pauseGoals').innerHTML = `<span>${ko`상대 ${$('enemyName').textContent}`}</span>` + (run.title ? '<br>' : '') + (run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''); $('resume').focus();
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
@@ -419,7 +444,7 @@
     heat += (want - heat) * 0.08; A.setIntensity(g.over ? 0 : heat > 0.94 ? 1 : heat);
   }
   function updateHud() {
-    drawGoals(); mood();
+    drawGoals(); mood(); reel.draw();
     const s = g.sides[0], e = g.sides[1], h = s.hero;
     $('gold').textContent = Math.floor(s.gold);
     if ($('top').offsetHeight !== view.top || $('bottom').offsetHeight !== view.bottom) resize(); // 글자가 늘어 줄이 바뀌면 자리도 다시 잡는다
@@ -436,6 +461,7 @@
     }
     const can = S.callable(g), call = $('call'); if (call.hidden === can) call.hidden = !can; if (can) call.innerHTML = ko`${pad.on ? `<i>${pad.label('path')}</i>` : touchUi ? '' : `<i>${keyOf('call')}</i>`}다음 물결 부르기 ◆+${S.callGold(g.waveT)}`;
     $('score').textContent = (g.rules.horde ? ko`${S.lastWave(g) ? ko('마지막 물결: 남은 적을 모두 쓰러뜨리세요') : ko`다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초`} · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : ko`처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ko` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ko` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ko` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
+    if (film) { $('heroInfo').textContent = sideText(s); $('score').textContent = sideText(e); return; }
     $('heroInfo').textContent = s.buffT > 0 ? ko`${GUARDIANS[s.buff].power} ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
       const st = btn.state();
@@ -466,7 +492,7 @@
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
-    $('result').hidden = false; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
+    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = ko`${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ko` · 새 기록! (이전 ${pay.old})` : ko(' · 첫 기록!')) : ko` · 최고 ${p.horde[r.map]}번째`}`; }
     else if (r.hold) $('verdict').textContent = r.win ? ko`방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : ko`패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
@@ -477,6 +503,7 @@
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
+    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec);
     if (r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
     A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
   }
@@ -495,18 +522,19 @@
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (SET.get('showFps')) countFps(now);
     pad.tick(now); if (pad.aim && g) { const i = 0, sk = g.sides[0].f.hero.skills[i], h = g.sides[0].hero; view.aim = aimOf(sk, h.x + pad.aim.x * (sk.range || 0), h.y + pad.aim.y * (sk.range || 0)); padAim = true; } else if (padAim) { padAim = false; view.aim = null; }
     if (!g) { runDemo(dt); return; }
-    if (!paused && !g.over) {
-      if (performance.now() - keptAt > 5000) keepRun();
-      crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * speed * crawl;
+    if (seekFilm()) return;
+    if (!paused && !g.over && !(film && film.hold)) {
+      const rate = film ? film.speed : speed; if (performance.now() - keptAt > 5000) keepRun();
+      crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * rate * crawl;
       const ear = { cam: view.cam, half: view.cw * R.unitsPerPixel(view) / 2 };
-      while (acc >= 1 / 30 && !g.sides[0].offer) {
-        acc -= 1 / 30; R.before(g); S.step(g, 1 / 30);
+      while (acc >= 1 / 30 && (film ? !film.p.done : !g.sides[0].offer)) {
+        acc -= 1 / 30; R.before(g); if (film) film.p.step(); else { S.step(g, 1 / 30); if (run.tape) run.tape.n++; }
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'num') { if (f.team === 0 && SET.get('nums')) R.number(f); continue; }
           if (f.type === 'gold' && f.team === 0) R.bounty(f);
           if (f.type === 'die' && f.team !== 0 && STOP[f.kind] && Math.abs(f.x - view.cam) < 700 && SET.get('shake') > 0) stopT = STOP[f.kind]; // 큰 적이 쓰러지는 순간 잠깐 멈칫
-          if (f.type === 'card' && f.team === 1) banner(ko`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
+          if (f.type === 'card' && f.team === 1) banner(ko`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3); else if (f.type === 'card' && film) banner(ko`'${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
           if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? ko`${f.name} 출격!` : ko`적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           if (f.type === 'vent') { if (f.first) banner(ko('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!'), 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
@@ -523,21 +551,22 @@
         g.fx.length = 0;
         if (g.over) break;
       }
-      if (g.sides[0].offer) acc = Math.min(acc, 1 / 30);
-      draft(); drawDecks(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
-      if (!g.sides[0].offer) for (const f of view.fx) f.t -= dt * speed;
+      if (g.sides[0].offer && !film) acc = Math.min(acc, 1 / 30);
+      if (!film) draft(); drawDecks(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
+      if (film || !g.sides[0].offer) for (const f of view.fx) f.t -= dt * rate;
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
-      drawGuide(dt * speed); hints(dt); scout(); peril(dt);
+      if (!film) { drawGuide(dt * speed); hints(dt); scout(); peril(dt); }
     }
-    if (g.over && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
+    if (film && !film.ended && film.p.done && (!g.over || g.over.judged || runOutro(dt))) { film.ended = film.hold = true; endOutro(); banner(ko('다시 보기가 끝났습니다'), 3); reel.draw(); }
+    if (g.over && !film && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
     view.alpha = Math.max(0, Math.min(1, acc * 30)); const hp = R.at(h, view);
-    if (view.follow && !drag && !outro) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
-    { const off = view.follow && !outro ? hp.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
+    if (film && !drag && !outro) lookAt(dt * 6); else if (view.follow && !drag && !outro) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
+    { const eye = !film || film.eye === 0 ? hp : film.eye === 1 ? R.at(g.sides[1].hero, view) : { y: S.LANE_Y }, off = view.follow && !outro ? eye.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
     clampCam();
-    R.draw(g, view, outro ? dt * 0.85 : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
+    R.draw(g, view, outro ? dt * 0.85 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && SET.get('quality') === 'auto' && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) setHigh(false); }
     R.minimap(mctx, g, view, mm.width, mm.height);
@@ -553,8 +582,8 @@
     else if (k === 'quality') setHigh(v.quality !== 'low'); else if (k === 'showFps') $('fps').hidden = !v.showFps;
     else if (k === 'shake' && ok3d) R.options({ shake: v.shake }); else if (k === 'flash') { document.body.classList.toggle('calm', v.flash); if (ok3d) R.options({ calm: v.flash }); }
     else if (k === 'uiScale') { document.documentElement.style.fontSize = 16 * v.uiScale + 'px'; resize(); }
-    else if (k === 'palette') { const c = SET.colors(); $('myBase').style.background = c.ally; $('foeBase').style.background = c.enemy; if (ok3d && palette !== v.palette) { palette = v.palette; R.setTeams(c.ally, c.enemy); } }
-    else if (k === 'keys' && g) buildButtons();
+    else if (k === 'palette') { const c = SET.colors(), root = document.documentElement.style; root.setProperty('--ally', c.ally); root.setProperty('--enemy', c.enemy); $('myBase').style.background = c.ally; $('foeBase').style.background = c.enemy; if (ok3d && palette !== v.palette) { palette = v.palette; R.setTeams(c.ally, c.enemy); } }
+    else if (k === 'keys' && g) { buildButtons(); fit(); }
     else if (k === 'lang' && v.lang !== LANG.lang) { keepRun(true); location.reload(); }
   });
   $('call').onclick = () => act('call');
@@ -572,7 +601,7 @@
   $('pauseBtn').onclick = togglePause;
   $('setBtn').onclick = () => settingsPanel.open();
   $('speedBtn').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; $('speedBtn').textContent = speed + ko('배속'); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over) togglePause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && (film || !g.over)) togglePause(); });
   window.addEventListener('resize', resize);
   window.addEventListener('storage', (e) => { if (!g && (e.key === 'nf_lane_meta' || e.key === RUN)) menu.draw(true); });
   menu.draw(); $('nogl').hidden = ok3d;

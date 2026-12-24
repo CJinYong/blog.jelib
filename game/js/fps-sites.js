@@ -38,7 +38,7 @@
     const dark = new T.Mesh(geo.quad, new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = vec4(u, 0.0, 1.0); }', fragmentShader: 'uniform float a; varying vec2 u; void main(){ gl_FragColor = vec4(0.012, 0.010, 0.035, a * (0.86 + 0.14 * dot(u, u))); }', transparent: true, depthTest: false, depthWrite: false }));
     dark.frustumCulled = false; dark.renderOrder = 0.5; dark.visible = false; scene.add(dark);
     const shaft = new T.Mesh(geo.beam, light(SHAFT, uni(SAFE, 0.34))); shaft.renderOrder = 2; shaft.visible = false; scene.add(shaft);
-    const mat = K.material({ scale: 0.6, bump: 0.01 }), posts = new T.Mesh(new T.BufferGeometry(), mat); posts.visible = false; posts.frustumCulled = false; posts.receiveShadow = true; let made = null, gloom = 0, tick = 0;
+    const mat = K.material({ scale: 0.6, bump: 0.01 }), posts = new T.Mesh(new T.BufferGeometry(), mat); posts.visible = false; posts.frustumCulled = false; posts.receiveShadow = true; let made = null, gloom = 0, tick = 0, first = 2;
 
     function sync(dt) {
       const g = k.game(), now = k.now(), city = g.mapKey === 'city'; if (city && made !== g.map) { made = g.map; posts.geometry.dispose(); posts.geometry = lamps(root.NF_FPS_FOES.perches(g.map)); if (!posts.parent) scene.add(posts); } posts.visible = city;
@@ -52,6 +52,7 @@
         else if (id === 5) safe = h;
       }
       for (let i = n; i < marks.length; i++) marks[i].visible = false;
+      if (first > 0) { first--; for (const m of [marks[0], dark, shaft]) m.visible = true; marks[0].scale.setScalar(0.001); dark.material.uniforms.a.value = 0; shaft.scale.setScalar(0.001); return; } // 메뉴 화면에서 셰이더를 미리 만들어 처음 나올 때 끊기지 않게
       const want = safe ? clamp((safe.max - safe.t) / 1.1) * 0.66 : 0; gloom += (want - gloom) * Math.min(1, dt * (want > gloom ? 6 : 2.4)); dark.visible = gloom > 0.01; dark.material.uniforms.a.value = gloom;
       shaft.visible = !!safe; if (safe) { shaft.position.set(safe.x, 4.5, safe.z); shaft.scale.set(safe.r, 9, safe.r); fx.put('glow', safe.x, 3, safe.z, 2.6 + (calm() ? 0 : Math.sin(now * 5) * 0.25), '#8a5a1a'); fx.put('glow', safe.x, 2.7, safe.z, 0.8, '#ffe0a0'); }
     }

@@ -1,5 +1,8 @@
 /* 최전선 전용 적 모델 (오리지널). 단위: 미터, 앞 방향 +X. 뼈대로 묶어 적 하나를 한 번에 그린다.
-   약점(머리 판정)은 높이 h*0.92 부근이라, 어느 적이든 그 높이에 빛나는 머리나 등불을 둔다 */
+   약점(머리 판정)은 높이 h*0.92 부근이라, 어느 적이든 그 높이에 빛나는 머리나 등불을 둔다.
+   새 종류를 더하려면 DEF 에 한 줄을 넣으면 된다: { bones: [[이름, 부모|null, 위치, 회전?]…], legs?: 다리 값, make(add) 부품 붙이기, move(b, s) 매 화면 뼈 움직이기, rim 테두리 빛, goo 피 색, shell 껍질 색, big? 보스 크기 }.
+   같은 종류끼리는 저절로 한 번에 모아 그린다(fps-kit.js 의 model). 그래서 하나마다 다른 재질은 쓸 수 없고, 하나만 다르게 할 수 있는 것은 v.u 의 uRim·uFlash·uGone·uPower 넷이다.
+   다른 파일에 모형을 둘 때는 NF_FPS_MODELS.DEF[이름] = {…} 로 넣거나, 적이 아니면 NF_KIT.model(이름, {…}) 을 바로 쓰고 v.root 를 장면에 붙인다. 거리 단계별 모양은 make 하나에서 저절로 나온다 */
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, PI = Math.PI, TAU = PI * 2, H = PI / 2;
@@ -212,18 +215,15 @@
     d.make(add); const g = K.build(parts, d.big ? 7 : 3.5, K.STEPS[n]); g.boundingSphere.center.y = d.big ? 2.5 : 1; shapes.set(key, g); return g;
   }
   function build(type) {
-    const d = DEF[type], mat = K.material({ skin: true, rim: d.rim, dissolve: true, edge: d.goo, scale: d.crystal ? 0.4 : d.big ? 0.55 : 1.3, bump: d.crystal ? 0.008 : d.big ? 0.022 : 0.008 });
-    const rig = K.rig(shape(type, 2), [...d.bones, ...(d.legs ? legBones(d.legs) : [])], mat, true), group = new T.Group(); group.add(rig.mesh);
-    const u = mat.userData.u, s = { t: 0, w: 0, on: 0, hit: 0, bite: 0, seed: Math.random() * 20, near: 99, e: null, mat: u }, pow = d.big ? 0.8 : 0.62; u.uRim.value.copy(K.lin(d.rim)).multiplyScalar(pow);
-    const v = { type, def: d, root: group, mesh: rig.mesh, bones: rig.bones, u, s, level: 2,
+    const d = DEF[type], pow = d.big ? 0.8 : 0.62, v = K.model(type, { bones: [...d.bones, ...(d.legs ? legBones(d.legs) : [])], shape: (n) => shape(type, n), radius: d.big ? 7 : 3.5, mid: d.big ? 2.5 : 1,
+      look: { rim: d.rim, dissolve: true, edge: d.goo, scale: d.crystal ? 0.4 : d.big ? 0.55 : 1.3, bump: d.crystal ? 0.008 : d.big ? 0.022 : 0.008 } });
+    const s = { t: 0, w: 0, on: 0, hit: 0, bite: 0, seed: Math.random() * 20, near: 99, e: null, mat: v.u }, pick = v.detail;
+    return Object.assign(v, { type, def: d, s,
       // 거리에 맞는 모양을 고른다. 그림자는 가까운 것만 만든다
-      detail(dist) { s.near = dist; const n = K.level(dist, v.level); if (n !== v.level) { v.level = n; rig.mesh.geometry = shape(type, n); } rig.mesh.castShadow = dist < (d.big ? 50 : 18); },
-      pose() { d.move(rig.bones, s); },
-      // 그림자는 간단한 모양으로 그린다
-      shadow(on) { if (v.level < 3 && rig.mesh.castShadow) rig.mesh.geometry = shape(type, on ? (s.near < 6 ? 2 : 3) : v.level); },
-      rage(on) { u.uRim.value.copy(K.lin(on ? '#ff2a3a' : d.rim)).multiplyScalar(on ? 1.5 : pow); },
-      curl(k) { if (d.legs) curl(rig.bones, d.legs, k); }, splay(k) { if (d.legs) splay(rig.bones, d.legs, k); } };
-    return v;
+      detail(dist) { s.near = dist; pick(dist); v.mesh.castShadow = dist < (d.big ? 50 : 18); },
+      pose() { d.move(v.bones, s); },
+      rage(on) { v.u.uRim.value.copy(K.lin(on ? '#ff2a3a' : d.rim)).multiplyScalar(on ? 1.5 : pow); },
+      curl(k) { if (d.legs) curl(v.bones, d.legs, k); }, splay(k) { if (d.legs) splay(v.bones, d.legs, k); } });
   }
   function enemy(type) {
     const list = pools.get(type), v = list && list.length ? list.pop() : build(type);
@@ -233,7 +233,7 @@
   }
   function release(v) { if (v.root.parent) v.root.parent.remove(v.root); if (!pools.has(v.type)) pools.set(v.type, []); pools.get(v.type).push(v); }
   // 첫 등장 때 끊기지 않도록 모양과 셰이더를 미리 준비한다
-  function warm(renderer, scene, camera) { const list = Object.keys(DEF).map((t) => { for (let n = 0; n < 4; n++) shape(t, n); const v = enemy(t); scene.add(v.root); return v; }); renderer.compile(scene, camera); list.forEach(release); }
+  function warm() { for (const t of Object.keys(DEF)) for (let n = 0; n < 4; n++) shape(t, n); }
 
   root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);
