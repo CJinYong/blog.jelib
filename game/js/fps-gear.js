@@ -55,7 +55,7 @@
     function burn(g, s, first) {
       const p = g.p; if (!p.dead && p.y < 2.5 && near(p, s, s.r)) hurtPlayer(g, first ? VENT.dmg : VENT.tick, s.x, s.z, 'vent');
       for (const a of g.allies) if (a.hp > 0 && near(a, s, s.r)) a.hp -= first ? VENT.dmg : VENT.tick;
-      for (const e of g.enemies) if (e.y < 4 && near(e, s, s.r + e.r * 0.5)) strike(g, e, first ? VENT.hit : VENT.burn);
+      for (const e of g.enemies) if (e.y < 4 && !e.under && near(e, s, s.r + e.r * 0.5)) strike(g, e, first ? VENT.hit : VENT.burn);
     }
 
     const wet = (s, a, r) => near(a, s, COIL.r + r) || (s.pool && Math.hypot(a.x - s.pool.x, a.z - s.pool.z) < s.pool.r + 0.6 + r);
@@ -65,7 +65,7 @@
       s.state = 'rest'; s.t = s.max = COIL.rest; says(g, s, 'zap'); const p = g.p;
       if (!p.dead && p.y < 1.5 && wet(s, p, 0)) hurtPlayer(g, COIL.dmg, s.x, s.z, 'coil'); for (const a of g.allies) if (a.hp > 0 && wet(s, a, 0)) a.hp -= COIL.dmg;
       for (const e of g.enemies) {
-        if (e.hp <= 0 || e.scout) continue; if (e.type === 'boss') { if (near(e, s, 10)) { strike(g, e, COIL.hit); R.jolt(g, e); } continue; }
+        if (e.hp <= 0 || e.scout) continue; if (e.under && wet(s, e, 0)) R.unearth(g, e); if (e.type === 'boss') { if (near(e, s, 10)) { strike(g, e, COIL.hit); R.jolt(g, e); } continue; }
         if (!wet(s, e, e.r * 0.5)) continue; strike(g, e, COIL.hit); if (e.hp > 0) e.held = Math.max(e.held, COIL.stun + 0.3 * (g.gearLv || 0));
       }
     }
@@ -92,7 +92,7 @@
     function chance(g) {
       const p = g.p; if (p.dead) return null; for (const s of g.sites) {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
-        if (s.kind === 'coil' && s.state === 'ready' && d > COIL.r + 1.5 && d < 40 && !(s.pool && wet(s, p, 1)) && g.enemies.filter((e) => e.hp > 0 && e.type !== 'boss' && e.y < 3 && wet(s, e, 0)).length >= 3) return { shoot: s };
+        if (s.kind === 'coil' && s.state === 'ready' && d > COIL.r + 1.5 && d < 40 && !(s.pool && wet(s, p, 1)) && g.enemies.filter((e) => e.hp > 0 && e.type !== 'boss' && e.y < 3 && !e.under && wet(s, e, 0)).length >= 3) return { shoot: s };
         if (s.kind === 'battery' && s.own < 1 && s.rest <= 0 && d < 15 && !g.enemies.some((e) => e.hp > 0 && near(e, s, 9))) return { go: s };
       } return null;
     }

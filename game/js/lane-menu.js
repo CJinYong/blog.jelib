@@ -9,7 +9,7 @@
   const NAV = [
     ['stages', ko('원정'), 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', ko('오늘의 작전'), 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', ko('빠른 전투'), 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
     ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
-    ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
+    ['heroes', ko('지휘관실'), 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-5 3-7 8-7s8 2 8 7M9 17l3 2 3-2'], ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
   const TITLE = Object.assign({ about: ko('만든 사람과 라이선스') }, Object.fromEntries(NAV.map((n) => [n[0], n[1]])));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
@@ -81,7 +81,27 @@ THE SOFTWARE.`;
     const go = (text, ctx) => btn(text, () => opt.start(ctx), 'big go');
     const label = (t) => el(`<h3>${t}</h3>`);
 
+    // 지휘관: 여섯 명의 능력, 숙련도, 겉모습. 열리지 않은 겉모습도 미리 입혀 본다
+    let who = null, look = null;
     const PAGES = {
+      heroes(body, p) {
+        const now = pick.heroes[pick.faction], id = HEROES[who] ? who : M.heroOpen(p, now) ? now : FACTIONS[pick.faction].heroes[0].id, h = HEROES[id], f = FACTIONS[h.faction], open = M.heroOpen(p, id), ms = M.mastery(p, id), worn = M.skinOf(p, id), cur = look == null ? worn : look, skin = M.SKINS[id][cur];
+        body.classList.add('two', 'roster'); const list = el('<div class="chapters"></div>'), info = el('<div class="brief"></div>'), see = (next, coat) => { who = next; look = coat; draw(true); }; body.append(list, info);
+        for (const [k, q] of Object.entries(FACTIONS)) {
+          const sec = el(`<section><h3 style="color:${q.color}!important">${q.name}</h3><div class="nodes"></div></section>`); list.append(sec);
+          for (const x of q.heroes) { const ok = M.heroOpen(p, x.id), src = opt.face(k, x.id, { skin: M.SKINS[x.id][M.skinOf(p, x.id)] }), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<b>${x.name}</b><small>${ok ? ko`숙련 ${M.mastery(p, x.id).level}` : ko('아직 합류 전')}</small>`, () => { opt.sound('click'); see(x.id, null); const t = $('pbody').querySelector('.brief'); if (t.getBoundingClientRect().top > innerHeight * 0.6) t.scrollIntoView({ block: 'start' }); }, 'node' + (x.id === id ? ' on' : '') + (ok ? '' : ' locked')); b.setAttribute('aria-current', String(x.id === id)); sec.lastChild.append(b); }
+        }
+        const big = opt.face(h.faction, id, { skin, size: 480 }), wear = el(`<div class="coats" role="group" aria-label="${ko('겉모습')}"></div>`);
+        for (const s of M.SKINS[id]) {
+          const ok = open && M.skinOpen(p, id, s.id), b = btn(`<img src="${opt.face(h.faction, id, { skin: s })}" alt=""><span>${s.name}</span><small>${s.id === worn && open ? ko('입는 중') : ok ? ko('열림') : ko`숙련 ${s.at}`}</small>`, () => { if (ok) { opt.wear(id, s.id); see(id, null); } else see(id, s.id); opt.sound('click'); const b = $('pbody').querySelectorAll('.coats button')[s.id]; if (b) b.focus({ preventScroll: true }); }, (s.id === cur ? 'on' : '') + (ok ? '' : ' locked'));
+          b.setAttribute('aria-pressed', String(s.id === cur)); wear.append(b);
+        }
+        info.append(el(`<div class="dossier">${big ? `<img src="${big}" alt="">` : ''}<div><h3 class="t">${h.name}</h3><p class="facts"><span style="color:${f.color}">${f.name}</span><span>${h.role}</span></p><p class="story">${h.tip}</p><p class="note"><b>${ko('특성')}</b> ${h.trait}</p>
+          <p class="master"><b>${ko`숙련 ${ms.level}`}</b><span class="bar"><i style="width:${ms.next ? ms.now / ms.next * 100 : 100}%"></i></span><small>${ms.next ? `${ms.now}/${ms.next}` : ko('최고')}</small></p></div></div>`), wear,
+          el(`<p class="note">${cur !== worn ? ko`미리 보는 중입니다. 「${skin.name}」 겉모습은 숙련 ${skin.at}단계에 열립니다.` : ko('이 지휘관으로 싸울수록 숙련이 오릅니다. 겉모습은 색만 바뀌고 능력은 같습니다.')}</p>`),
+          el(`<ul class="arts">${h.skills.map((k) => `<li>${opt.skill(k, h.faction)}</li>`).join('')}</ul>`));
+        const b = btn(open ? ko`${h.short} 출격` : ko`${f.name}(으)로 한 번 이기면 합류`, () => { pick.faction = h.faction; pick.heroes[h.faction] = id; opt.savePick(); look = null; show('free'); }, 'big go'); b.disabled = !open; info.append(b);
+      },
       about(body) {
         body.classList.add('one'); const box = el('<div class="about"></div>'), pre = document.createElement('pre'); pre.lang = 'en'; pre.textContent = LICENSE;
         box.append(label(ko('성운 전선')), el(`<p>${ko('종족, 지휘관, 전장, 모델, 효과, 소리는 모두 이 게임을 위해 새로 만들었습니다.')}</p>`), label(ko('기록이 남는 곳')), el(`<p>${ko('원정 별, 연구, 설정, 전투 기록은 이 기기의 브라우저에만 저장하고 밖으로 보내지 않습니다. 브라우저의 사이트 자료를 지우면 함께 사라집니다.')}</p>`), label(ko('사용한 공개 소프트웨어')), el(`<p>${ko('Three.js r128: 3D 그리기')}</p>`), pre); body.append(box);
@@ -184,7 +204,7 @@ THE SOFTWARE.`;
       $('ptitle').textContent = TITLE[page]; body.className = ''; body.textContent = ''; PAGES[page](body, p); body.scrollTop = keep ? top : 0;
       const on = !keep && body.querySelector('.node.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     }
-    function show(to, brief) { page = to; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
+    function show(to, brief) { page = to; if (to !== 'heroes') look = null; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
     for (const [id, name, icon] of NAV) { const b = btn(svg(icon) + `<span>${name}</span>`, () => show(id)); b.dataset.page = id; $('nav').appendChild(b); }
     $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + ko('<span>설정</span>'), () => { opt.sound('click'); opt.settings(); }));
     $('aboutBtn').onclick = () => show('about');

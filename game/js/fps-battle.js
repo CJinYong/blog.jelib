@@ -241,7 +241,7 @@
     // 발밑 그림자: 몸이 땅에 붙어 보이게 한다 (한 번에 모아 그린다)
     function blobs() {
       const s = world.shadows; s.begin();
-      for (const e of g.enemies) { const v = enemies.get(e.id), b = v ? v.born : 1; s.put(e.x, e.z, e.r * 1.25 * b, e.r * b, e.dir, e.y); }
+      for (const e of g.enemies) { if (e.under) continue; const v = enemies.get(e.id), b = v ? v.born : 1; s.put(e.x, e.z, e.r * 1.25 * b, e.r * b, e.dir, e.y); }
       for (const c of corpses) { const k = 1 - c.v.u.uGone.value; if (k > 0.05) s.put(c.x, c.z, c.v.r * 1.2 * k, c.v.r * k, 0, Math.max(0, c.v.root.position.y - 1)); }
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }

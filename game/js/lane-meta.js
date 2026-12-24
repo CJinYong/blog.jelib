@@ -37,6 +37,7 @@
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
     p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide'], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
+    p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
     return p;
   }
@@ -47,6 +48,25 @@
     p.shards -= c; p.research[id] = lv + 1; return true;
   }
   const boost = (p) => { const b = {}; for (const r of RESEARCH) if (level(p, r.id)) b[r.key] = r.per * level(p, r.id); return b; };
+
+  /* 지휘관 숙련도와 겉모습: 색만 바뀌고 능력은 같다. dye 는 모델의 부품 색 이름을 바꿔 칠한다 */
+  const SKIN_AT = [1, 3, 6, 10], SKINS = Object.fromEntries(Object.entries({
+    sera: [[ko('사막 정찰'), '#c2a56e', { DARK: '#3a3226', GUN: '#5a4d38', GOLD: '#f0e2b8' }], [ko('설원'), '#dfe6ee', { DARK: '#2b3a52', GUN: '#4a5f80', GOLD: '#7fb4e8' }], [ko('검은 별'), '#2c303c', { DARK: '#14161d', GUN: '#20232e', METAL: '#b9973f', GOLD: '#ffd24a' }]],
+    rowan: [[ko('조선소'), '#2f8f86', { DARK: '#16302f', AMBER: '#ffe08a' }], [ko('은빛 갑판'), '#c3ccd8', { DARK: '#26304a', AMBER: '#4aa3ff' }], [ko('용광로'), '#33302f', { DARK: '#17120f', GUN: '#3d2a1e', METAL: '#c08a48' }]],
+    veska: [[ko('심해 산호'), '#2b9aa0', { FLESH: '#123a4a', BONE: '#cfeee6' }], [ko('백골'), '#d8d0b4', { FLESH: '#3c4a38', BONE: '#8a7f62' }], [ko('밤의 여왕'), '#2d2a44', { FLESH: '#17131f', BONE: '#e0c46a' }]],
+    sirak: [[ko('푸른 독'), '#3a78c8', { FLESH: '#14264a', BONE: '#d6e6ff' }], [ko('이끼 돌'), '#8f9a86', { FLESH: '#39423a', BONE: '#5f6a52' }], [ko('검은 늪'), '#26302a', { FLESH: '#101611', BONE: '#b8f06a' }]],
+    neris: [[ko('새벽빛'), '#58a8f0', { GOLD: '#e6f4ff' }], [ko('백수정'), '#e4e9f7', { GOLD: '#9fb4dc' }], [ko('한밤의 별'), '#2b2d5e', { GOLD: '#ffd24a' }]],
+    irion: [[ko('비취 칼날'), '#37b592', { GOLD: '#e8f5d8' }], [ko('은의 가면'), '#b7c3d6', { GOLD: '#6f86b4' }], [ko('흑요석'), '#2a2636', { GOLD: '#ffc552' }]],
+  }).map(([id, list]) => [id, [{ id: 0, name: ko('기본'), at: 1 }, ...list.map(([name, color, dye], i) => ({ id: i + 1, name, at: SKIN_AT[i + 1], color, dye }))]]));
+  const MASTER = 10;
+  function mastery(p, id) { let level = 1, now = p.mastery[id] || 0; for (;;) { const next = 100 + (level - 1) * 50; if (level >= MASTER) return { level, now: 0, next: 0 }; if (now < next) return { level, now, next }; now -= next; level++; } }
+  const skinOpen = (p, id, i) => !!(SKINS[id] && SKINS[id][i]) && mastery(p, id).level >= SKINS[id][i].at;
+  const skinOf = (p, id) => (skinOpen(p, id, p.skins[id] || 0) ? p.skins[id] || 0 : 0);
+  function wear(p, id, i) { if (!skinOpen(p, id, i)) return false; p.skins[id] = i; return true; }
+  function train(p, r, n) { // 그 판을 이끈 지휘관이 익숙해진다
+    if (!SKINS[r.hero]) return null; const from = mastery(p, r.hero).level, gain = Math.max(5, Math.round(n * (DIFF_PAY[r.difficulty] || 1))); p.mastery[r.hero] = Math.min(1e6, (p.mastery[r.hero] || 0) + gain);
+    const to = mastery(p, r.hero).level, s = SKINS[r.hero].find((q) => q.at > from && q.at <= to); return { id: r.hero, gain, from, to, skin: s ? s.name : '' };
+  }
 
   /* 계급 */
   const RANKS = [ko('훈련병'), ko('정찰병'), ko('분대장'), ko('소대장'), ko('중대장'), ko('대대장'), ko('연대장'), ko('여단장'), ko('사단장'), ko('군단장'), ko('함대 사령관'), ko('성운 원수')];
@@ -127,7 +147,7 @@
   function summary(g, ctx) {
     const home = g.forts.find((e) => e.team === 0 && e.kind === 'core'), [a, b] = g.sides, r = S.rating(g) || { win: false, score: 0, grade: 'F' };
     return Object.assign({ mode: 'free' }, ctx, {
-      win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
+      win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(),
       wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
@@ -153,7 +173,7 @@
     const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
     pay(ko`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay(ko('새 기록'), (r.wave - old) * 6); }
     const fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
-    return { joined: null, lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
+    return { joined: null, mastery: train(p, r, r.wave * 8), lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
   }
   function grant(p, pay) { const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; }); for (const a of fresh) { p.done[a.id] = 1; pay(ko`도전 과제 「${a.name}」`, a.pay); } return fresh; }
   function settle(p, r) {
@@ -180,9 +200,9 @@
     const fresh = grant(p, pay);
     const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류
     const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
-    return { joined, lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
+    return { joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
-  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
+  const api = { SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

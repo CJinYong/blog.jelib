@@ -35,7 +35,10 @@
   const keysHelp = () => (pad.on ? ko('왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속')
     : touchUi ? ko('땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.')
     : ko`땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력, ${keyOf('u4')}: 결전 병기 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
-  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText, titleOf: (r) => titleOf(r), records: () => TAPE.list(store.get(LOG)), canWatch: TAPE.ready, watch: (e) => watch(e) });
+  const menu = UI.create({ pick, prof, edit, face: (key, hero, o) => (ok3d ? R.portrait(key, 'hero', Object.assign({ hero }, o)) : ''), wear: (id, i) => { edit((p) => META.wear(p, id, i)); dress(); }, skill: (sk, f) => `${icon(sk.type)}<div>${skillText(sk, { hero: { level: 1 }, mods: {}, f: FACTIONS[f] })}</div>`, keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText, titleOf: (r) => titleOf(r), records: () => TAPE.list(store.get(LOG)), canWatch: TAPE.ready, watch: (e) => watch(e) });
+
+  function dress() { const p = prof(); if (ok3d) R.dress(Object.fromEntries(Object.keys(HEROES).map((id) => [id, META.SKINS[id][META.skinOf(p, id)]]).filter(([, s]) => s.id))); } // 내 지휘관의 겉모습
+  dress();
 
   function bestText() { // 예전에는 글로 적어 두었다
     const raw = store.get('nf_best'); if (!raw) return ''; let b = null; try { b = JSON.parse(raw); } catch (e) { /* 예전 글 */ }
@@ -180,8 +183,8 @@
     b.onpointerup = (e) => { if (e.pointerId !== id) return; clearTimeout(held); const p = at(e); end(); if (!far || !sk.range) act(); else if (p.d > 16) order({ type: 'skill', i: g.sides[0].f.hero.skills.indexOf(sk), x: p.x, y: p.y }, 'beam'); };
     b.onpointercancel = () => { clearTimeout(held); end(); };
   }
-  function skillText(sk) {
-    const s = g.sides[0], h = s.hero, power = Math.round(((sk.dmg || 0) + (sk.up || 0) * (h.level - 1)) * (1 + (s.mods.skill || 0)));
+  function skillText(sk, side) { // side 가 없으면 지금 전투의 내 지휘관 기준
+    const s = side || g.sides[0], h = s.hero, power = Math.round(((sk.dmg || 0) + (sk.up || 0) * (h.level - 1)) * (1 + (s.mods.skill || 0)));
     const lv = h.level - 1, slow = sk.slow ? ko`, ${Math.round(sk.slow * 100)}% 느려짐` : '';
     const what = { line: ko`일직선 위의 적 모두에게 피해 ${power}${slow}${sk.dot ? ko`, ${sk.dotT}초 동안 독 ${Math.round((sk.dot + sk.dotUp * lv) * sk.dotT)}` : ''}`,
       hook: ko`처음 맞은 적을 끌어오고 피해 ${power}, ${sk.stun}초 기절`, sentry: ko`${sk.life}초 동안 싸우는 포탑 설치 (체력 ${240 + h.level * 45})`, mode: ko`${sk.dur}초 동안 체력 +${Math.round((sk.hp || 0) * 100)}%, 공격력 +${Math.round((sk.power || 0) * 100)}%, 더 넓게 휘두름`,
@@ -505,6 +508,9 @@
   const skipOutro = (e) => { if (outro && outro.t > 0.9 && $('result').hidden) { outro.t = 99; if (e.type === 'keydown') e.preventDefault(); } };
   window.addEventListener('pointerdown', skipOutro); window.addEventListener('keydown', skipOutro);
   function endOutro() { outro = null; view.outro = false; document.body.classList.remove('outro'); }
+  function mastered(m, p) { // 이 판을 이끈 지휘관의 숙련도
+    if (!m) return ''; const q = META.mastery(p, m.id); return ko`<div><span>${HEROES[m.id].short} 숙련 ${q.level}${m.to > m.from ? ko(' · 올랐습니다!') : ''}</span><span>+${m.gain}</span></div>` + `<span class="bar"><i style="width:${q.next ? q.now / q.next * 100 : 100}%"></i></span>` + (m.skin ? ko`<div class="gold"><span>새 겉모습 「${m.skin}」</span><span>지휘관실에서 입기</span></div>` : '');
+  }
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
@@ -516,7 +522,7 @@
     $('rstars').innerHTML = st ? [st.hold ? ko('방어 성공') : ko('승리'), ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = ko`점수 <b>${r.score.toLocaleString()}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
     const join = pay.joined && HEROES[pay.joined];
-    $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
+    $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
     const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec);

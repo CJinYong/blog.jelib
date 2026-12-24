@@ -62,3 +62,11 @@ test('방어전 단계: 본진 체력과 일찍 부르기 목표가 별로 이�
   const g = S.createGame(Object.assign({ faction: 'iron', seed: 3 }, o)); g.ents.find((e) => e.team === 0 && e.kind === 'core').hp /= 2; g.calls = 2; g.waveN = st.hold; g.over = { winner: 0, time: 200, held: true };
   const r = M.summary(g, { mode: 'stage', stage: st.id }); assert.equal(r.core, 50); assert.equal(r.calls, 2); assert.equal(r.win, true); const p = M.load(null), a = M.settle(p, r); assert.ok(p.stars[st.id] & 1); assert.ok(a.newStars >= 1); assert.equal(p.best.fast, undefined); assert.deepEqual(p.horde, {});
 });
+test('방어전 원정의 막타·처치 목표는 실제로 나오는 적의 수로 이룰 수 있다', () => {
+  for (const st of D.STAGES.filter((s) => s.hold)) for (const [k, v] of st.goals) {
+    if (k !== 'lastHits' && k !== 'kills') continue;
+    const g = S.createGame(Object.assign(M.stageGame(st), { faction: 'iron', autoplay: true, seed: 7 })), ids = new Set(), core = g.ents.find((e) => e.team === 0 && e.kind === 'core');
+    while (!g.over && g.t < 900) { core.hp = core.maxHp; S.step(g, 1 / 20); g.fx.length = 0; for (const e of g.ents) if (e.team === 1 && e.kind === 'unit') ids.add(e.id); }
+    assert.ok(v <= ids.size * (k === 'lastHits' ? 0.5 : 0.8), `${st.no}: 적 ${ids.size}명에 ${k} ${v}`);
+  }
+});
