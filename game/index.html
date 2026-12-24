@@ -150,7 +150,9 @@ h2{font-size:1.35rem}
 .dr{display:grid;grid-template-columns:2.2rem 1fr 3.6rem;align-items:center;gap:8px}.dr b{text-align:right;color:#fff}.db{display:flex;gap:2px;height:18px}.db i{font-style:normal;font-size:.75rem;font-weight:700;line-height:18px;text-align:center;color:#0b0f22;min-width:2px}.db i:last-child{border-radius:0 4px 4px 0}
 #report summary{cursor:pointer;color:#aab3e8;padding:4px 0}#report table{width:100%;border-collapse:collapse;margin-top:4px}#report th,#report td{text-align:left;padding:3px 6px 3px 0;border-bottom:1px solid #1f2650;font-weight:400}#report th{color:#fff;font-weight:700}
 @media (min-width:900px) and (min-height:501px){#result{display:grid;grid-template-columns:minmax(0,400px) minmax(0,400px);column-gap:26px;justify-content:center;align-content:safe center;justify-items:center}#result>*{grid-column:1}#report{grid-column:2;grid-row:1/6;align-self:center;width:100%}#result>.row{grid-column:1/-1;position:sticky;bottom:-18px;z-index:1;width:calc(100vw - 40px);padding:18px 0;background:linear-gradient(#05070f00,#05070f 16px)}#result>.row>button{min-width:140px}#result.slim{grid-template-columns:minmax(0,400px)}}
-body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
+body.outro #hud,body.tour #hud{opacity:0;pointer-events:none;transition:opacity .35s}
+#nav button[hidden],.links button[hidden]{display:none}#draft.first .kin,#draft.first .kins{display:none}
+#tour{position:fixed;inset:0;z-index:12;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px max(9vh,env(safe-area-inset-bottom));background:linear-gradient(#05060fd9,#05060f00 13%,#05060f00 58%,#05060fe0)}#tour[hidden]{display:none}#tour>div{text-align:center;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s;text-shadow:0 2px 14px #000}#tour.on>div{opacity:1;transform:none}#tour b{font-size:clamp(1.7rem,5vw,2.6rem);line-height:1.15}#tour p{margin:6px 0 0;font-size:1.05rem;color:#dfe5ff;text-wrap:balance}#tourGo{pointer-events:auto;position:absolute;right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));min-height:44px;padding:6px 16px}
 #reward .gold{color:#ffd24a;font-weight:700}
 #pauseGoals{font-size:.95rem;line-height:1.7}
 #goals{position:fixed;left:8px;top:calc(var(--top,40px) + 46px);list-style:none;font-size:.8rem;line-height:1.55;color:#dfe5ff;pointer-events:none;text-shadow:0 1px 3px #000,0 0 6px #000}#goals .done{color:#ffd24a}#goals .fail{color:#9a93a8;text-decoration:line-through}
@@ -277,6 +279,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 </div>
 <div id="dead" class="screen dim" role="alertdialog" aria-labelledby="deadT" hidden><h2 id="deadT">화면을 되살리지 못했습니다</h2><p>그래픽 장치가 응답하지 않습니다. 다시 열면 싸우던 판을 이어서 할 수 있습니다.</p><button id="reload" class="big">다시 열기</button></div>
 <div id="story" role="dialog" aria-modal="true" aria-label="원정 이야기" hidden><img alt=""><img alt=""><div class="txt"><small></small><h2></h2><div></div></div><button id="storyGo" type="button">계속</button></div>
+<div id="tour" role="group" aria-label="여는 장면" hidden><div role="status"><b></b><p></p></div><button id="tourGo" type="button">건너뛰기</button></div>
 <div id="versus" role="group" aria-label="대진" hidden><section class="me"><img alt=""><div><small></small><b></b><p></p></div></section><section class="foe"><img alt=""><div><small></small><b></b><p></p></div></section><div class="mid"><small></small><h2></h2><p></p><ul></ul></div><button id="vsGo" type="button">바로 시작<i></i></button></div>
 <div id="menu">
   <div id="mhome">
@@ -286,7 +289,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
     <button id="back" type="button" hidden></button>
     <button id="cta" type="button"></button>
     <nav id="nav" aria-label="메뉴"></nav>
-    <div class="links"><button id="dareBtn" type="button">도전장 받기</button><button id="moveBtn" type="button">기록 옮기기</button><button id="aboutBtn" type="button">만든 사람과 라이선스</button></div>
+    <div class="links"><button id="allBtn" type="button" hidden>모든 메뉴 보기</button><button id="dareBtn" type="button">도전장 받기</button><button id="moveBtn" type="button">기록 옮기기</button><button id="aboutBtn" type="button">만든 사람과 라이선스</button></div>
   </div>
   <section id="mpage" aria-labelledby="ptitle" hidden>
     <header><button id="pback" type="button" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2 id="ptitle"></h2></header>
@@ -298,7 +301,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <div id="grade"></div><h2 id="verdict"></h2><div id="rdare" hidden></div><div id="rstars"></div><div id="detail"></div>
   <div id="reward"></div>
   <div id="report"></div>
-  <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="shotBtn" type="button">결과 공유</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
+  <div class="row"><button class="big" id="next"></button><button class="big" id="aid" type="button" hidden>지원받아 다시 하기</button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="shotBtn" type="button">결과 공유</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
 </div>
 <div class="screen" id="shot" role="dialog" aria-modal="true" aria-label="결과 공유" hidden><img id="shotImg" alt=""><p id="shotNote" role="status"></p><textarea id="dareText" readonly hidden aria-label="도전장 코드"></textarea><div class="row"><button id="shotSend" type="button" class="big">보내기</button><button id="dareCopy" type="button">도전장 복사</button><a id="shotSave" class="btn">그림 저장</a><button id="shotClose" type="button">닫기</button></div></div>
 <div id="fps" hidden></div>
@@ -330,6 +333,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 <script src="js/sim.js"></script>
 <script src="js/lane-story.js"></script>
 <script src="js/lane-quest.js"></script>
+<script src="js/lane-tour.js"></script>
 <script src="js/lane-meta.js"></script>
 <script src="js/lane-save.js"></script>
 <script src="js/models.js"></script>

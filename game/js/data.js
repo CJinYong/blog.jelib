@@ -65,7 +65,7 @@
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '섭정 네리스', hp: 725, sh: 195, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '섭정 네리스', hp: 700, sh: 180, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -117,10 +117,11 @@
     grades: [['SSS', 30], ['SS', 25], ['S', 20], ['A', 16], ['B', 12], ['C', 8], ['D', 4], ['F', 0]],
   };
   const DIFFICULTY = {
-    easy: { name: '신병', income: 0.7, think: 1.6, skill: 0.3, score: 0.6 },
-    normal: { name: '정예', income: 0.95, think: 0.9, skill: 0.65, score: 1.0 },
-    hard: { name: '영웅', income: 1.2, think: 0.5, skill: 0.9, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', income: 1.45, think: 0.3, skill: 1.0, score: 1.9 },
+    // hit: 적이 우리에게 주는 피해, rest: 적이 병력을 사지 않고 기다리는 처음 몇 초, most: 적이 한꺼번에 거느리는 산 병력의 수, lift: 몰렸을 때 늘어나는 수입
+    easy: { name: '신병', desc: '처음이라면 여기서. 적이 덜 아프게 때리고, 적은 병력으로 천천히 옵니다', income: 0.5, think: 1.8, skill: 0.3, score: 0.6, hit: 0.6, rest: 60, most: 6, lift: 0.9 },
+    normal: { name: '정예', desc: '나와 비슷하게 싸우는 상대입니다', income: 0.95, think: 0.9, skill: 0.65, score: 1.0 },
+    hard: { name: '영웅', desc: '적의 수입이 20% 많고, 빈틈을 잘 노립니다', income: 1.2, think: 0.5, skill: 0.9, score: 1.4 },
+    nightmare: { name: 'SSS 악몽', desc: '적의 수입이 45% 많고, 거의 망설이지 않습니다. 점수는 1.9배입니다', income: 1.45, think: 0.3, skill: 1.0, score: 1.9 },
   };
   /* 전술 카드: 전투 중 정해진 때에 세 장 중 하나를 고른다. icon 은 24×24 선 그림 */
   const TIERS = { 1: { name: '기본', color: '#8fb8d8' }, 2: { name: '정예', color: '#ffd24a' }, 3: { name: '전설', color: '#ff8af0' } };
@@ -142,7 +143,7 @@
     { id: 'kit', kind: 'wall', tier: 1, name: '야전 축성', desc: '방어탑 비용 −30%, 체력 +30%, 즉시 광석 +150', icon: 'M4 21h16M6 21V10h12v11M4 10V5h3v2h3V5h4v2h3V5h3v5zM10 21v-5h4v5', mods: { towerCost: 0.3, towerHp: 0.3, gold: 150 } },
     { id: 'focus', kind: 'lead', tier: 1, name: '전투 집중', desc: '지휘관 스킬 대기 시간 −12%', icon: 'M12 3a9 9 0 109 9M12 7v5l3 3M17 2l4 4-4 4M21 6h-6', mods: { cdr: 0.12 } },
     { id: 'leech', kind: 'lead', tier: 1, name: '흡수 무기', desc: '지휘관이 준 피해의 8%만큼 체력 회복', icon: 'M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13M9 15h6M12 12v6', mods: { leech: 0.08 } },
-    { id: 'interest', kind: 'gold', tier: 2, name: '비축 이자', desc: '수입 +4/초, 가진 광석 100마다 +1/초 더 (최대 +6)', icon: 'M4 20h16M6 20v-6h3v6M11 20V9h3v11M16 20V4h3v16', mods: { income: 4, interest: 6 } },
+    { id: 'interest', kind: 'gold', tier: 2, name: '비축 이자', desc: '수입 +5/초, 가진 광석 100마다 +1/초 더 (최대 +6)', icon: 'M4 20h16M6 20v-6h3v6M11 20V9h3v11M16 20V4h3v16', mods: { income: 5, interest: 6 } },
     { id: 'siege', kind: 'fire', tier: 2, name: '공성 교리', desc: '병사와 지휘관이 건물에 주는 피해 +36%', icon: 'M3 21L14 10M12 4l8 8-3 3-8-8zM17 3l4 4', mods: { siege: 0.36 } },
     { id: 'martyr', kind: 'fire', tier: 2, name: '최후의 폭발', desc: '병사가 쓰러지면 터져 주변 적에게 피해 41', icon: 'M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 5-2-5-6 3 3-6-6-2 6-2-3-6 6 3z', mods: { burst: 41 } },
     { id: 'crit', kind: 'lead', tier: 2, name: '급소 공격', desc: '지휘관의 네 번째 공격마다 피해 2.2배', icon: 'M4 20L18 6M18 6V2M18 6h4M4 20l1-5M4 20l5-1M7 4l2 2M4 9h3M15 17l2 2', mods: { crit: 1.2 } },
@@ -258,6 +259,10 @@
   const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe, hold], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null, hold: hold || 0 })));
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco balanced rush hunter hunter balanced'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
   for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
+
+  STAGES[0].lesson = { hit: 0.32, rest: 75, most: 4, soft: 110 }; // 첫 전투: 배우는 동안 무너지지 않게
+  // 정예를 처음 만나는 1-4 부터 3-1 까지는 한 단계씩 매워진다
+  STAGES.slice(3, 11).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.055 * i) * 100) / 100, rest: Math.max(0, 50 - i * 8), most: 6 + i * 2 }; });
 
   const api = { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;

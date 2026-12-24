@@ -176,7 +176,7 @@
     const sx = fx.shake * (Math.random() - 0.5), sy = fx.shake * (Math.random() - 0.5);
     if (view.cine) { // 타이틀: 낮은 곳에서 천천히 흔들리며 바라본다
       const a = Math.sin(time * 0.05) * 0.42, r = 640 * view.zoom; camera.position.set(tx + Math.sin(a) * r, 235 + Math.sin(time * 0.07) * 40, Math.cos(a) * r); camera.lookAt(tx, 38, -30);
-    } else { const oz = (view.lift || 0) - 5; camera.position.set(tx + sx, d * 0.8 + sy, d * 0.6 + oz); camera.lookAt(tx + sx, sy, oz); } // lift: 지휘관이 전선 위아래로 벗어나면 따라간다
+    } else { const oz = (view.lift || 0) - 5, k = view.tilt || 0; camera.position.set(tx + sx - k * d * 0.3, d * (0.8 - 0.5 * k) + sy, d * (0.6 + 0.12 * k) + oz); camera.lookAt(tx + sx, sy + k * 40, oz); } // lift: 지휘관이 전선 위아래로 벗어나면 따라간다
     camera.updateMatrixWorld();
     sun.position.set(tx - 300, 700, 380); sun.target.position.set(tx, 0, 0);
   }
