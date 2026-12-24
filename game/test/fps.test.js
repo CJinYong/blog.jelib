@@ -82,3 +82,10 @@ test('승리하면 무한 모드로 이어 할 수 있고 웨이브가 16을 넘
   assert.equal(F.goEndless(g), true);
   run(g, 8, {}); assert.equal(g.wave, 17); assert.equal(g.over, null);
 });
+
+test('보스는 체력이 절반 아래면 광폭화해 사방으로 탄막을 뿌린다', () => {
+  const g = quiet(), b = F.spawnEnemy(g, 'boss', 0, -40); g.core.cool = 99; b.stomp = 99; b.sum = 99; b.cool = 99;
+  run(g, 2, {}); assert.equal(g.shots.length, 0);
+  b.hp = b.max * 0.4; run(g, 1.6, {});
+  assert.ok(b.enraged); assert.ok(g.shots.length >= 12);
+});

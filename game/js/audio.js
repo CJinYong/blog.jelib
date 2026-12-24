@@ -1,13 +1,13 @@
 /* 성운 전선 — WebAudio로 합성한 효과음과 배경음 */
 (function (root) {
   'use strict';
-  let ac = null, out = null, muted = false, timer = null, beat = 0;
+  let ac = null, out = null, muted = false, timer = null, beat = 0, intensity = 0, volume = 1;
   const last = {};
   function init() {
     if (ac) { ac.resume(); return; }
     const C = root.AudioContext || root.webkitAudioContext;
     if (!C) return;
-    ac = new C(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(ac.destination);
+    ac = new C(); out = ac.createGain(); apply(); out.connect(ac.destination);
     timer = setInterval(music, 300);
   }
   function tone(freq, dur, type, vol, slide, delay) {
@@ -46,8 +46,14 @@
     if (beat % 4 === 0) tone(r, 1.0, 'triangle', 0.07);
     const step = [1, 1.5, 2, 2.4, 3, 2, 1.5, 2.4][beat % 8];
     tone(r * step * 2, 0.22, 'sine', 0.025);
+    // 전투가 격해지면 북과 빠른 선율이 더해진다
+    if (intensity > 0.3) { if (beat % 2 === 0) tone(70, 0.14, 'sine', 0.16, 0.5); if (beat % 4 === 2) tone(1800, 0.04, 'square', 0.015, 0.5); }
+    if (intensity > 0.7) { tone(r * step * 4, 0.1, 'square', 0.012, 0, 0.15); tone(70, 0.1, 'sine', 0.12, 0.5, 0.15); }
     beat++;
   }
-  function toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : 0.5; return muted; }
-  root.NF_AUDIO = { init, play, toggle };
+  function apply() { if (out) out.gain.value = muted ? 0 : 0.5 * volume; }
+  function toggle() { muted = !muted; apply(); return muted; }
+  function setVolume(v) { volume = v; apply(); }
+  function setIntensity(v) { intensity = v; }
+  root.NF_AUDIO = { init, play, toggle, setVolume, setIntensity };
 })(window);

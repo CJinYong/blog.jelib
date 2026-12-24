@@ -105,7 +105,7 @@ h1{font-size:clamp(28px,6vw,46px);letter-spacing:3px;background:linear-gradient(
     <b>목표</b> 4웨이브마다 거대 개체를 막으면 적 방어탑 보호막이 풀립니다. 전진해 부수고, 마지막에 적 둥지를 파괴하세요. 머리를 맞히면 2배 피해.
   </div>
 </div>
-<div class="screen" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
+<div class="screen" id="pause" hidden><h1>일시정지</h1><label>조준 감도 <input type="range" id="sens2" min="0.4" max="2.5" step="0.1"></label><label>음량 <input type="range" id="vol" min="0" max="2" step="0.1"></label><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
 <div class="screen" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><button class="big" id="endless">무한 모드 계속</button><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/audio.js"></script>

@@ -10,6 +10,9 @@
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   const keys = {}, input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const enemies = new Map(), allies = new Map(), corpses = [], hazardMeshes = [], effects = [], texts = [], hurtDirs = [];
+  const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
+    .map((t) => t.map((c) => new T.Color(c)));
+  const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
   let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], gun = null, gunKey = '', muzzle, particles;
   const geo = {};
 
@@ -98,9 +101,9 @@
     }
     // 하늘
     const sky = new T.Mesh(new T.SphereGeometry(600, 24, 16), new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, fog: false,
+      side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
       vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying vec3 p; void main(){ float h = max(p.y, 0.0); vec3 c = mix(vec3(0.20,0.11,0.32), vec3(0.015,0.02,0.07), pow(h,0.45)); c += vec3(0.35,0.12,0.25) * pow(max(0.0, 1.0 - abs(p.y - 0.02) * 6.0), 2.0) * max(0.0, -p.z); gl_FragColor = vec4(c, 1.0); }',
+      fragmentShader: 'uniform vec3 low; uniform vec3 glow; varying vec3 p; void main(){ float h = max(p.y, 0.0); vec3 c = mix(low, vec3(0.015,0.02,0.07), pow(h,0.45)); c += glow * pow(max(0.0, 1.0 - abs(p.y - 0.02) * 6.0), 2.0) * max(0.0, -p.z); gl_FragColor = vec4(c, 1.0); }',
     }));
     scene.add(sky);
     const star = new Float32Array(1800 * 3);
@@ -279,6 +282,7 @@
       else if (e.type === 'strike') { beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 3.4, '#8fd8ff', 0.7); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 1.1, '#ffffff', 0.6); boom(e.x, 1, e.z, e.r, '#8fd8ff'); shake = 1.3; }
       else if (e.type === 'hurt') { hurtA = 1; shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
+      else if (e.type === 'enrage') { ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
       else if (e.type === 'wind') { beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.7, '#ffd23a', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) particles.burst(Math.random() * 4 - 2, 3, F.CORE_Z - 2.5, '#ff7a2a', 10, 5, 0.6, 6); }
       else if (e.type === 'banner') { banner(e.text); A.play('banner'); }
@@ -356,6 +360,10 @@
 
     const key = g.stage + ':' + g.seed0;
     if (key !== towerKey) buildTower();
+    const theme = THEMES[g.stage % 4], k = Math.min(1, dt * 0.6);
+    skyU.low.value.lerp(theme[0], k); skyU.glow.value.lerp(theme[2], k); scene.fog.color.lerp(theme[1], k);
+    A.setIntensity(g.enemies.some((e) => e.type === 'boss') ? 1 : Math.min(0.9, g.enemies.length / 18));
+
     const w = g.tower;
     towerObj.visible = w.hp > 0;
     towerObj.userData.dome.visible = !w.open;
@@ -718,7 +726,12 @@
   $('muteBtn').onclick = () => { $('muteBtn').textContent = A.toggle() ? '소리 끔' : '소리 켬'; };
   $('qualityBtn').onclick = () => { if (ok3d) toggleQuality(); };
   $('auto').onchange = (e) => { autoFire = e.target.checked; };
-  $('sens').oninput = (e) => { sens = Number(e.target.value); store.set('nf_sens', sens); };
+  const setSens = (v) => { sens = v; store.set('nf_sens', v); $('sens').value = v; $('sens2').value = v; };
+  const setVol = (v) => { A.setVolume(v); store.set('nf_vol', v); $('vol').value = v; };
+  $('sens').oninput = (e) => setSens(Number(e.target.value));
+  $('sens2').oninput = (e) => setSens(Number(e.target.value));
+  $('vol').oninput = (e) => setVol(Number(e.target.value));
+  setSens(sens); setVol(store.get('nf_vol') === null ? 1 : Number(store.get('nf_vol')));
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over && !g.choice) togglePause(); });
   window.addEventListener('resize', resize);
   document.body.classList.toggle('touch', touch);

@@ -10,7 +10,7 @@
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
     hard: { name: '영웅', hp: 1.35, dmg: 1.35, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', hp: 1.8, dmg: 1.8, score: 2 },
+    nightmare: { name: 'SSS 악몽', hp: 1.65, dmg: 1.65, score: 2 },
   };
   const ENEMIES = {
     crawler: { hp: 42, spd: 4.0, dmg: 8, range: 1.7, rate: 1.0, h: 1.3, r: 0.75, xp: 7, cr: 5 },
@@ -119,7 +119,7 @@
     const d = ENEMIES[type];
     const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5 };
     g.enemies.push(e);
     return e;
   }
@@ -402,6 +402,16 @@
           e.stomp = 5.5;
           for (let i = 0; i < 1 + g.stage; i++) g.hazards.push({ x: p.x + (i ? (rand(g) - 0.5) * 12 : 0), z: p.z + (i ? (rand(g) - 0.5) * 9 : 0), r: 4, t: 1.4, max: 1.4, dmg: 40 });
           ev(g, 'warn', {});
+        }
+        // 2단계: 체력이 절반 아래면 광폭화해 사방으로 탄막을 뿌린다 (점프로 넘거나 틈으로 피한다)
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { text: '거대 개체 광폭화!' }); }
+        if (e.enraged) {
+          e.nova -= dt;
+          if (e.nova <= 0) {
+            e.nova = 4.2; e.turn = (e.turn || 0) + 0.11;
+            for (let i = 0; i < 18; i++) { const a = e.turn + i / 18 * Math.PI * 2; g.shots.push({ kind: 'enemy', x: e.x, y: 1.1, z: e.z, vx: Math.cos(a) * 10, vz: Math.sin(a) * 10, vy: 0, life: 4, dmg: 12, grav: 0 }); }
+            ev(g, 'enemyShot', { x: e.x, y: 2, z: e.z });
+          }
         }
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 8; for (let i = 0; i < 3; i++) spawnEnemy(g, 'crawler', clamp(e.x - 4 + i * 4, -LANE, LANE), e.z + 3); }
