@@ -133,10 +133,20 @@
     }
 
     /* 레벨업 카드 */
+    // 이 카드가 어떤 진화·결합의 재료인지. 곧 열리는 것부터 두 개까지
+    function hintLine(h) {
+      const what = `${h.name} ${F.TIERS[h.tier].name}`;
+      return h.opens ? `<em class="open">고르면 ${what} 열림</em>` : `<em>${what} · ${h.locked ? `Lv.${h.locked}부터` : h.missing.length ? h.missing.join(', ') + '도 필요' : `${h.have}/${h.want}`}</em>`;
+    }
+    function cardHtml(g, k, i) {
+      const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
+      const foot = evo ? `<em>${from}은 한 번만 진화합니다</em>` : F.hints(g, k.id).slice(0, 2).map(hintLine).join('');
+      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small><b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
+    }
     function choice(g) {
       $('choiceT').textContent = `레벨 ${g.p.level - g.pendingLevels + 1} 달성`;
       const list = $('cards');
-      list.innerHTML = g.choice.map((k, i) => { const n = g.p.perks[k.id] || 0; return `<button class="card" disabled><kbd>${i + 1}</kbd><b>${k.name}</b><span>${k.desc}</span>${pips(n, k.max)}</button>`; }).join('');
+      list.innerHTML = g.choice.map((k, i) => cardHtml(g, k, i)).join('');
       [...list.children].forEach((b, i) => { b.onclick = () => on.pick(i); });
       const re = $('reroll'); $('rerollRow').hidden = !(g.rerolls > 0 || g.rerolled);
       re.disabled = true; re.innerHTML = `다시 뽑기 · ${g.rerolls || 0}회 남음<kbd>4</kbd>`;
@@ -159,7 +169,7 @@
       show('result');
     }
     function pause(g) {
-      const perks = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : ''));
+      const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
       $('pauseInfo').textContent = `${g.daily ? '오늘의 작전 · ' : ''}${place(g.mapKey, g.diffKey)} · ${g.endless ? '무한 ' : ''}웨이브 ${g.wave} · ${clock(g.t)}`;
       $('pausePerks').textContent = (g.daily ? `조건: ${g.daily.mutators.map((m) => `${m.name}(${m.good}, ${m.bad})`).join(' · ')}. ` : '') + (perks.length ? '강화: ' + perks.join(' · ') : '아직 고른 강화가 없습니다.');
       $('guideOff').hidden = !on.guiding();

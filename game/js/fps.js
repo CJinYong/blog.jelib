@@ -241,14 +241,19 @@
         muzzle.visible = true; muzzle.userData.t = 0.045; muzzle.userData.size = { rifle: 0.2, shotgun: 0.42, rail: 0.34, rocket: 0.4, arc: 0.2, anchor: 0.3 }[e.weapon] * (0.8 + Math.random() * 0.5) * (calm ? 0.45 : 1);
         tint(muzzle.material.color, hot); muzzle.material.rotation = Math.random() * TAU; tint(flashLight.color, hot); flashLight.intensity = calm ? 1.5 : 5;
         muzzleLight.position.copy(from); tint(muzzleLight.color, hot); muzzleLight.intensity = calm ? 2 : 5;
-        const col = e.weapon === 'rail' ? '#8fe8ff' : '#ffd27a';
+        const col = e.weapon === 'rail' ? '#8fe8ff' : e.evo === 'shotgun_flame' ? '#ff7a2a' : '#ffd27a', wide = e.weapon === 'rail' ? 0.13 : e.evo === 'shotgun_slug' ? 0.08 : 0.018;
         for (const end of e.ends) {
           const b = V(end.x, end.y, end.z);
           if (e.weapon === 'arc') { zap(from, b); continue; }
-          beam(from, b, e.weapon === 'rail' ? 0.13 : 0.018, col, e.weapon === 'rail' ? 0.35 : 0.07);
+          if (e.evo === 'shotgun_flame') for (let i = 1; i < 5; i++) { const p = from.clone().lerp(b, i / 9); particles.burst(p.x, p.y, p.z, i % 2 ? '#ff7a2a' : '#ffd24a', 3, 2.2, 0.35, -2); }
+          beam(from, b, wide, col, e.weapon === 'rail' ? 0.35 : 0.07);
           if (e.weapon === 'rail') for (let i = 1; i < 16; i++) { const p = from.clone().lerp(b, i / 16); particles.burst(p.x, p.y, p.z, col, 2, 1.2, 0.5); }
           if (b.y < 0.3) particles.burst(b.x, 0.1, b.z, '#ffd9a0', 4, 3, 0.3, 9);
         }
+      } else if (e.type === 'evolve') { HUD.notice.push('news', `무기 진화: ${e.name}`); A.play('unlock'); particles.burst(g.p.x, 1, g.p.z - 1.5, '#ffd24a', 80, 5, 1, -2);
+      } else if (e.type === 'chill') { particles.burst(e.x, e.y, e.z, '#8fe0ff', 14, 2.5, 0.6, 2);
+      } else if (e.type === 'shatter') { ring(e.x, 0.2, e.z, e.r, '#8fe0ff', 0.4); particles.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); particles.burst(e.x, e.y, e.z, '#ff8a2a', 30, 6, 0.5, 4); A.play('blast');
+      } else if (e.type === 'nova') { ring(e.x, 0.3, e.z, e.r, '#b88aff', 0.5); ring(e.x, 1.2, e.z, e.r * 0.8, '#b88aff', 0.4); particles.burst(e.x, 1, e.z, '#b88aff', 80, 11, 0.5); A.play('blast');
       } else if (e.type === 'chain') {
         for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
       } else if (e.type === 'well') {
@@ -258,10 +263,13 @@
         beam(new T.Vector3(e.x, 3.6, e.z), new T.Vector3(e.x, 0.6, F.CORE_Z), 0.5, '#ffffff', 0.4);
         shake = Math.max(shake, 0.5); A.play('blast');
       } else if (e.type === 'hit') {
-        const hv = enemies.get(e.id); if (hv) hv.flinch = e.head ? 0.16 : 0.09;
-        hitA = 1; hitHead = e.head; A.play(e.veiled ? 'deflect' : e.head ? 'head' : 'hit');
-        particles.burst(e.x, e.y, e.z, e.head ? '#ffe45c' : '#ff5d8a', e.head ? 12 : 5, 4, 0.35, 8);
-        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.veiled ? 12 : e.head ? 22 : 15 });
+        // 조준점 표시와 타격음은 내 공격에만. 포탑·병사의 사격과 불길은 작은 숫자만 띄운다
+        const other = e.src && e.src !== 'gun' && e.src !== 'boom', fire = e.src === 'burn';
+        const hv = enemies.get(e.id); if (hv && !fire) hv.flinch = e.head ? 0.16 : 0.09;
+        if (fire) particles.burst(e.x, e.y, e.z, '#ff8a2a', 7, 2, 0.5, -3);
+        if (!other) { hitA = 1; hitHead = e.head; A.play(e.veiled ? 'deflect' : e.head ? 'head' : 'hit'); }
+        if (!fire) particles.burst(e.x, e.y, e.z, e.head ? '#ffe45c' : '#ff5d8a', e.head ? 12 : 5, 4, 0.35, 8);
+        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') { boom(e.x, e.y, e.z, e.r * 1.4, '#ff5d8a'); A.play('kill'); }
       else if (e.type === 'boom') { boom(e.x, e.y, e.z, e.r, e.big ? '#ffd27a' : '#ff9a3a'); if (e.big) { for (let i = 0; i < 5; i++) boom(e.x + Math.random() * 8 - 4, 2 + Math.random() * 8, e.z, 6); shake = 1.2; } A.play('blast'); }
@@ -497,6 +505,7 @@
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
+      if (d < 45) [[e.burnT, '#ff8a2a'], [e.chillT, '#7fd8ff'], [e.mark, '#ffd24a']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillRect(s.x - bw / 2 + i * 7, s.y + 6, 5, 5); }); // 불, 냉기, 표식
       if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + F.ELITES[e.elite].name, s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
@@ -509,7 +518,7 @@
     goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
-      const spread = 6 + F.WEAPONS[p.weapon].spread * 260 + kick * 10;
+      const spread = 6 + F.arm(g, p.weapon).spread * 260 + kick * 10;
       x.strokeStyle = '#fff'; x.lineWidth = 2;
       x.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * spread, cy + dy * spread); x.lineTo(cx + dx * (spread + 7), cy + dy * (spread + 7)); } x.stroke();
       x.fillStyle = col.ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
@@ -708,7 +717,7 @@
   function onTarget() {
     const p = g.p, d = F.aimDir(p.yaw, p.pitch), ox = p.x, oy = p.y + 1.7, oz = p.z;
     const near = (x, y, z, r, max) => { const t = (x - ox) * d.x + (y - oy) * d.y + (z - oz) * d.z; return t > 0 && t < max && Math.hypot(x - ox - d.x * t, y - oy - d.y * t, z - oz - d.z * t) < r; };
-    const max = F.WEAPONS[p.weapon].range || 60;
+    const max = F.arm(g, p.weapon).range || 60;
     return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 
