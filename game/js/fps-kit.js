@@ -190,8 +190,10 @@
       for (const [cx, cy, ca, sa, len, pw] of cut) { const dx = wrap(x - cx), dy = wrap(y - cy), al = dx * ca + dy * sa, ac = Math.abs(-dx * sa + dy * ca); if (Math.abs(al) < len && ac < 1.1) k = Math.max(k, (1 - ac / 1.1) * (1 - Math.abs(al) / len) * (0.4 + pw * 0.6)); }
       d.set([Math.min(255, Math.max(0, ((f - 0.55) * 1.7 + 0.5) * 255)), Math.min(255, (d2 - d1) * 26), k * 255, 90 + r() * 165], (y * N + x) * 4);
     }
-    const t = new T.DataTexture(d, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-    return t;
+    // 높이의 기울기를 따로 담아 두면 화면 칸 단위로 깨지지 않는 요철을 만들 수 있다
+    const e = new Uint8Array(N * N * 4), hh = (x, y) => { const k = (((y + N) % N) * N + (x + N) % N) * 4; return (d[k] * 0.55 + d[k + 1] * 0.45 - d[k + 2] * 0.35) / 255; }, by = (v) => Math.max(0, Math.min(255, 127.5 + v * 510));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) e.set([by(hh(x + 1, y) - hh(x - 1, y)), by(hh(x, y + 1) - hh(x, y - 1)), 0, 255], (y * N + x) * 4);
+    return [d, e].map((q) => { const t = new T.DataTexture(q, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; });
   }
 
   // 정점마다 뼈가 하나라서 행렬도 하나만 읽는다
@@ -201,20 +203,28 @@
   const swap = (src, list) => { for (const [a, b] of list) { if (!src.includes(a)) console.warn('셰이더 조각 없음', a); src = src.replace(a, b); } return src; };
 
   // 셰이더 안에는 한글 주석을 넣지 않는다(일부 기기에서 거부). worn: 깎인 모서리의 칠이 벗겨져 금속이 드러나는 정도, hgt: 무늬 높이로 겉면을 울퉁불퉁하게
-  const kit = { high: true, noise: null };
+  const kit = { high: true, noise: null, slope: null };
+  const prepare = () => { if (!kit.noise) [kit.noise, kit.slope] = makeNoise(); };
+  // 세 방향에서 읽은 기울기로 법선을 기울인다. pos: 무늬 좌표(varying), w: 방향별 비중, k: 무늬 크기와 깊이
+  const BUMP = (pos, w, k) => `{
+      vec3 bq = ${pos} * ${k}.x; vec2 sa = texture2D(uSlope, bq.zy).rg - 0.5, sb = texture2D(uSlope, bq.xz).rg - 0.5, sc = texture2D(uSlope, bq.xy).rg - 0.5;
+      vec3 gr = (${w}.x * vec3(0.0, sa.y, sa.x) + ${w}.y * vec3(sb.x, 0.0, sb.y) + ${w}.z * vec3(sc.x, sc.y, 0.0)) * 32.0 * ${k}.x * ${k}.y; vec2 dH = vec2(dot(gr, dFdx(${pos})), dot(gr, dFdy(${pos})));
+      vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), ga = cross(sy, normal), gb = cross(normal, sx); float dt = dot(sx, ga) * faceDirection;
+      normal = normalize(abs(dt) * normal - sign(dt) * (dH.x * ga + dH.y * gb));
+    }`;
   // opt: { skin, rim 테두리 빛, scale 무늬 크기, bump 무늬 깊이(m), dissolve }
   function material(opt) {
-    if (!kit.noise) kit.noise = makeNoise();
+    prepare();
     const o = Object.assign({ scale: 2, bump: 0.01 }, opt);
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, skinning: !!o.skin, envMapIntensity: o.env == null ? 1 : o.env });
-    const u = m.userData.u = { uNoise: { value: kit.noise }, uRim: { value: lin(o.rim || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uEdge: { value: lin(o.edge || '#ff8a3a') }, uPower: { value: 1 }, uDetail: { value: new T.Vector2(o.scale, o.bump) } };
+    const u = m.userData.u = { uNoise: { value: kit.noise }, uSlope: { value: kit.slope }, uRim: { value: lin(o.rim || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uEdge: { value: lin(o.edge || '#ff8a3a') }, uPower: { value: 1 }, uDetail: { value: new T.Vector2(o.scale, o.bump) } };
     const key = `kit:${o.dissolve ? 1 : 0}:${o.rim ? 1 : 0}`;
     m.customProgramCacheKey = () => key + (kit.high ? 'h' : 'l');
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       const head = (kit.high ? '#define HQ\n' : '') + (o.rim ? '#define RIM\n' : '') + (o.dissolve ? '#define GONE\n' : '');
       sh.vertexShader = 'attribute vec4 surf;\nvarying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\n' + swap(sh.vertexShader, [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
-      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform vec3 uEdge;\nuniform float uPower;\nuniform vec2 uDetail;\n' + swap(sh.fragmentShader, [
+      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\nuniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform vec3 uEdge;\nuniform float uPower;\nuniform vec2 uDetail;\n' + swap(sh.fragmentShader, [
         ['#include <color_fragment>', `#include <color_fragment>
   float glowK = vSurf.z * 4.0, worn = 0.0, edgeK = 0.0;
   vec4 nz = vec4(0.5);
@@ -241,11 +251,7 @@
   #endif`],
         ['#include <metalnessmap_fragment>', 'float metalnessFactor = max(vSurf.x, worn * 0.8);'],
         ['#include <emissivemap_fragment>', `#ifdef HQ
-    {
-      float hgt = (nz.r * 0.55 + nz.g * 0.45 - nz.b * 0.35) * uDetail.y; vec2 dH = vec2(dFdx(hgt), dFdy(hgt));
-      vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), ga = cross(sy, normal), gb = cross(normal, sx); float dt = dot(sx, ga) * faceDirection;
-      normal = normalize(abs(dt) * normal - sign(dt) * (dH.x * ga + dH.y * gb));
-    }
+    ${BUMP('vOP', 'kw', 'uDetail')}
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * glowK * uPower; diffuseColor.rgb *= 1.0 - min(1.0, glowK);
   #ifdef RIM
@@ -273,6 +279,6 @@
     return { mesh, bones: by, material: mat };
   }
 
-  Object.assign(kit, { lin, box, slab, turn, surface, blob, plate, tube, ring, gem, build, material, rig, blank, face });
+  Object.assign(kit, { lin, box, slab, turn, surface, blob, plate, tube, ring, gem, build, material, rig, blank, face, prepare, BUMP });
   root.NF_KIT = kit;
 })(window);
