@@ -47,12 +47,16 @@
     lava: { like: 'blast', v: 0.71, f({ tone, noise, sweep }) { sweep(0.7, 0.3, 260, 1100, 'lowpass', 0, 0.12); tone(62, 0.7, 'triangle', 0.36, 0.6); noise(0.5, 0.2, 700, 0.1); } },
     growl: { like: 'roar', v: 0.87, f({ tone, noise }) { tone(104, 0.8, 'sawtooth', 0.16, 0.55); tone(69, 0.9, 'square', 0.09, 0.6, 0.05); noise(0.7, 0.12, 380); } },
     giant: { like: 'roar', v: 1.23, f({ tone, sweep }) { tone(49, 1.4, 'sawtooth', 0.16, 1.5); [147, 220, 294].forEach((n, i) => tone(n, 0.9, 'sawtooth', 0.05, 1, 0.12 * i)); sweep(1.2, 0.2, 200, 2400, 'bandpass', 0, 0.7); } },
+    bolt: { like: 'beam', v: 1.1, f({ tone, noise, sweep }) { sweep(0.12, 0.26, 7500, 1600, 'highpass'); noise(0.3, 0.2, 2200, 0.02); tone(96, 0.4, 'sawtooth', 0.16, 0.5); [1480, 1109].forEach((n, i) => tone(n, 0.12, 'square', 0.03, 0.7, i * 0.05)); } },
+    charge: { like: 'shieldup', v: 1, f({ tone, sweep }) { tone(98, 2, 'sawtooth', 0.08, 2.4); tone(147, 2, 'triangle', 0.12, 2.4); sweep(2, 0.16, 300, 5200, 'bandpass', 0, 1.7); [0, 0.55, 1, 1.35, 1.6, 1.8].forEach((d) => tone(988, 0.07, 'square', 0.035, 1, d)); } },
+    skyfall: { like: 'blast', v: 0.7, f({ tone, noise, sweep }) { sweep(0.25, 0.3, 8000, 700, 'highpass'); tone(41, 1.8, 'triangle', 0.6, 0.5); tone(82, 0.9, 'sawtooth', 0.16, 0.4); noise(1.1, 0.4, 700); sweep(2.4, 0.22, 1400, 60, 'lowpass', 0.08); for (const d of [0.25, 0.42, 0.7]) noise(0.12, 0.14, 1100, d); } },
     wind: { like: 'dash', v: 1.33, f({ sweep }) { sweep(5.2, 0.2, 320, 760, 'bandpass', 0, 2); sweep(4.6, 0.07, 1500, 2600, 'bandpass', 0.5, 2.2); } },
   };
   const DIE = { iron: 'dieIron', spore: 'dieSpore', crystal: 'dieCrystal' }, LINE = { iron: 'lineIron', spore: 'lineSpore', crystal: 'lineCrystal' }, AREA = { iron: 'orbital', spore: 'splash', crystal: 'shatter' };
 
   // 사건 → { name, gain, pan }. view: { cam: 화면 가운데, half: 화면 너비의 절반 }
   function pick(g, f, view) {
+    if (f.look === 'cannon' && f.type === 'blast' || f.type === 'cannon' && f.phase === 'aim') { const d = (f.x - view.cam) / view.half; return { name: f.type === 'blast' ? 'skyfall' : 'charge', gain: Math.max(0.5, 1.1 - Math.abs(d) * 0.35), pan: Math.max(-0.75, Math.min(0.75, d * 0.5)) }; } // 궤도포는 어디서 터져도 들린다
     const d = (f.x - view.cam) / view.half, far = Math.abs(d), near = far < 0.75 ? 1 : 1 - (far - 0.75) / 0.6; if (!(near > 0)) return null;
     const side = g.sides[f.team], key = side ? side.key : 'boss', out = (name, gain) => ({ name, gain: gain * near, pan: Math.max(-0.75, Math.min(0.75, d * 0.7)) });
     if (f.type === 'shot' || f.type === 'slash') {
@@ -67,7 +71,7 @@
     if (f.type === 'beam') return out(LINE[key], f.team ? 0.75 : 1);
     if (f.type === 'arc') return out('zap', 0.3);
     if (f.type === 'hook') return out('chain', 1);
-    if (f.type === 'blast') return f.look === 'golem' ? out('quake', 1) : f.look === 'warden' ? out('frost', 1) : key === 'boss' ? out('lava', 0.8) : f.soft ? out('deploy', 0.8) : f.r < 60 ? out('pulse', 0.8) : out(AREA[key], f.wake ? 0.5 : f.team ? 0.8 : 1);
+    if (f.type === 'blast') return f.look === 'golem' ? out('quake', 1) : f.look === 'warden' ? out('frost', 1) : f.look === 'keeper' ? out('bolt', 1.3) : key === 'boss' ? out('lava', 0.8) : f.soft ? out('deploy', 0.8) : f.r < 60 ? out('pulse', 0.8) : out(AREA[key], f.wake ? 0.5 : f.team ? 0.8 : 1);
     if (f.type === 'pop') return out('pop', 0.5);
     if (f.type === 'crit') return f.team === 0 ? out('crit', 0.7) : null;
     if (f.type === 'veil') return out('veil', f.team ? 0.6 : 1);

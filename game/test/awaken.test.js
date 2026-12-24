@@ -34,7 +34,7 @@ test('방어전은 마지막 물결에 각성한 지휘관까지 쓰러뜨려야
   run(g, 20, sweep); assert.ok(!g.sides[1].hero.wake && !g.over); run(g, 40, sweep); assert.equal(g.waveN, 2); assert.ok(g.sides[1].hero.wake && !g.over); S.damage(g, g.sides[0].hero, g.sides[1].hero, 1e7); run(g, 1, sweep); assert.ok(g.over && g.over.winner === 0);
 });
 test('장마다 마지막 단계에만 결전이 있고, 갈수록 세진다', () => {
-  const l = D.STAGES.filter((s) => s.awaken); assert.deepEqual(l.map((s) => s.no), ['1-5', '2-5', '3-5', '4-5', '5-5']); for (let i = 1; i < 4; i++) assert.ok(l[i].awaken.hp >= l[i - 1].awaken.hp); for (const s of l) assert.deepEqual(M.stageGame(s).rules.awaken, s.awaken); assert.ok(l.some((s) => s.goals.some(([k]) => k === 'slain'))); assert.ok(M.goalText(['slain', 1]) && M.goalMet({ slain: 1 }, ['slain', 1]) && !M.goalMet({ slain: 0 }, ['slain', 1]));
+  const l = D.STAGES.filter((s) => s.awaken); assert.deepEqual(l.map((s) => s.no), ['1-5', '2-5', '3-5', '4-5', '5-5', '6-5']); for (let i = 1; i < 4; i++) assert.ok(l[i].awaken.hp >= l[i - 1].awaken.hp); for (const s of l) assert.deepEqual(M.stageGame(s).rules.awaken, s.awaken); assert.ok(l.some((s) => s.goals.some(([k]) => k === 'slain'))); assert.ok(M.goalText(['slain', 1]) && M.goalMet({ slain: 1 }, ['slain', 1]) && !M.goalMet({ slain: 0 }, ['slain', 1]));
 });
 test('쓰러뜨리면 바닥에 남은 예고가 사라지고, 변신이 풀려도 각성의 휘두르기는 남는다', () => {
   const g = make({ heroes: ['sera', 'neris'] }), me = g.sides[0].hero, foe = g.sides[1].hero; raze(g, 'tower'); me.x = foe.x - 260; me.y = foe.y; me.hp = me.maxHp = 1e6; for (let i = 0; i < 400 && !g.pending.length; i++) S.step(g, 1 / 30);

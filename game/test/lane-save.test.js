@@ -5,7 +5,7 @@ const run = (g, sec) => { const end = g.t + sec; while (g.t < end && !g.over) { 
 const look = (g) => JSON.stringify([g.t, g.seed, g.waveN, g.nextId, g.sides.map((s) => [s.gold, s.cards, s.stats, s.eco, s.atkUp]), g.ents.map((e) => [e.id, e.type, e.x, e.y, e.hp, e.sh]), g.pending.length, g.zones.length, g.over]);
 
 test('되살린 전투는 원래 전투와 똑같이 이어진다', () => {
-  for (const [faction, enemy, map, rules, sec] of [['iron', 'spore', 'plain', null, 95], ['spore', 'crystal', 'rift', null, 340], ['crystal', 'iron', 'frost', null, 200], ['iron', 'crystal', 'rift', { horde: true }, 150]]) {
+  for (const [faction, enemy, map, rules, sec] of [['iron', 'spore', 'plain', null, 95], ['spore', 'crystal', 'rift', null, 340], ['crystal', 'iron', 'frost', null, 200], ['iron', 'spore', 'orbit', null, 240], ['iron', 'crystal', 'rift', { horde: true }, 150]]) {
     const g = run(S.createGame({ faction, enemy, map, seed: 9, autoplay: true, rules: rules || undefined }), sec); assert.equal(g.over, null);
     const c = SAVE.unpack(SAVE.pack(g, {})).g; assert.equal(look(c), look(g), map); run(g, 40); run(c, 40); assert.equal(look(c), look(g), `${map}: 이어서 40초 뒤에도 같다`);
   }

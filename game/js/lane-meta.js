@@ -38,7 +38,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'geared', 'guide', 'menu', ...STORY.FLAGS], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'geared', 'gunner', 'guide', 'menu', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : ''; p.quest = QUEST.clean(o.quest);
@@ -89,14 +89,14 @@
     time: [(v) => ko`${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? ko`잃은 방어탑 ${v}개 이하` : ko('방어탑을 하나도 잃지 않기')), (r, v) => r.lost <= v],
     deaths: [(v) => (v ? ko`지휘관 사망 ${v}번 이하` : ko('지휘관이 쓰러지지 않기')), (r, v) => r.deaths <= v], lastHits: [(v) => ko`막타 ${v}번`, (r, v) => r.lastHits >= v],
     kills: [(v) => ko`적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => ko`고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
-    slain: [() => ko('각성한 적 지휘관 쓰러뜨리기'), (r) => r.slain > 0],
+    slain: [() => ko('각성한 적 지휘관 쓰러뜨리기'), (r) => r.slain > 0], shots: [(v) => ko`궤도포 ${v}번 쏘기`, (r, v) => r.shots >= v],
     core: [(v) => ko`본진 체력 ${v}% 이상 지키기`, (r, v) => r.core >= v], calls: [(v) => ko`다음 물결을 ${v}번 일찍 부르기`, (r, v) => r.calls >= v],
     wells: [(v) => ko`거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => ko`${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
   };
   const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
   // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
   function goalState(r, [k, v]) {
-    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: ko('잃은 방어탑'), deaths: ko('지휘관 사망'), lastHits: ko('막타'), kills: ko('처치'), bosses: ko('수호자'), wells: ko('거점'), calls: ko('일찍 부르기'), slain: ko('각성 지휘관') }[k];
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: ko('잃은 방어탑'), deaths: ko('지휘관 사망'), lastHits: ko('막타'), kills: ko('처치'), bosses: ko('수호자'), wells: ko('거점'), calls: ko('일찍 부르기'), slain: ko('각성 지휘관'), shots: ko('궤도포') }[k];
     if (k === 'core') return { state: met ? 'open' : 'fail', text: ko`본진 체력 ${r.core}% (${v}% 이상)` };
     return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
   }
@@ -148,6 +148,7 @@
     { id: 'nodeath', name: ko('불사신'), desc: ko('지휘관이 쓰러지지 않고 이기기'), pay: 100, at: flag('nodeath') },
     { id: 'comeback', name: ko('역전의 명수'), desc: ko('방어탑 2개를 모두 잃고도 이기기'), pay: 120, at: flag('comeback') },
     { id: 'wells', name: ko('거점의 주인'), desc: ko('두 거점을 모두 쥔 채 이기기'), pay: 60, at: flag('wells') },
+    { id: 'gunner', name: ko('궤도 포수'), desc: ko('한 전투에서 궤도포를 5번 쏘고 이기기'), pay: 80, at: flag('gunner') },
     { id: 'legend', name: ko('전설을 쥐다'), desc: ko('전설 카드를 고른 판에서 이기기'), pay: 60, at: flag('legend') },
     { id: 'geared', name: ko('완전 무장'), desc: ko('장비 세 개를 모두 2단계로 맞추고 이기기'), pay: 80, at: flag('geared') },
     { id: 'hits60', name: ko('마지막 한 방'), desc: ko('한 판에서 막타 60번'), pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
@@ -172,7 +173,7 @@
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(), gear: [a.gear, b.gear].map((l) => l.map((q) => Object.assign({}, q))),
-      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, shots: a.stats.shots, foeShots: b.stats.shots, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
@@ -186,7 +187,8 @@
     if (r.foeBosses > r.bosses) return ko('적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.');
     if (r.lastHits < min * 4) return ko`막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
     if (map.fire && !r.wells) return ko('화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.');
-    if (map.wells.length && !r.wells) return ko('광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.');
+    if (map.cannon && r.foeShots > r.shots) return ko`궤도포를 적이 ${r.foeShots}번, 우리가 ${r.shots}번 쏘았습니다. 쏘기 직전에 병력과 함께 가운데 발전기를 차지하세요.`;
+    if (map.wells.length && !map.cannon && !r.wells) return ko('광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.');
     if (d.unit / sum < 0.2) return ko`준 피해 가운데 병력의 몫이 ${Math.round(d.unit / sum * 100)}%뿐입니다. 광석이 남지 않게 병력을 꾸준히 내보내세요.`;
     if (d.hero / sum < 0.15) return ko`준 피해 가운데 지휘관의 몫이 ${Math.round(d.hero / sum * 100)}%뿐입니다. 스킬을 아끼지 말고 병사가 몰린 곳에 쓰세요.`;
     if (back > 0.5) return ko('전투의 절반 넘게 전선이 우리 쪽에 있었습니다. 첫 충돌이 벌어지기 전에 병력을 모아 물결과 함께 내보내세요.');
@@ -215,7 +217,7 @@
       const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
       inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
       if (!r.hold) p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
-      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, geared: !!r.gear && r.gear[0].length > 2 && r.gear[0].every((q) => q.lv > 1), legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
+      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, gunner: r.shots >= 5, geared: !!r.gear && r.gear[0].length > 2 && r.gear[0].every((q) => q.lv > 1), legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
       for (const k in f) if (f[k]) p.flags[k] = 1;
       if (r.mode === 'stage' && stage(r.stage)) {
         const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(ko`새 별 ${newStars}개`, newStars * 40);

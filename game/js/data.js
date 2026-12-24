@@ -171,6 +171,7 @@
     golem: { name: '고대 수호자', wake: '고대 수호자가', color: '#ffb347', hp: 2600, dmg: 54, range: 70, atk: 1.4, spd: 70, every: 7, radius: 80, warn: 1.1, blow: 2.2, hit: { stun: 0.7 }, power: '바위의 힘', gift: '공격력 +20%, 이동 속도 +12%', tip: '발밑이 붉어지면 비키세요. 지진에 맞으면 기절합니다' },
     magma: { name: '용암 거수', wake: '용암 거수가', color: '#ff7a2a', hp: 2500, dmg: 44, range: 175, atk: 1.5, spd: 62, every: 8, radius: 62, warn: 1.2, blow: 1.9, volley: 3, hit: { burn: 14 }, power: '용암의 힘', gift: '때린 적이 불타고, 건물에 주는 피해 +25%', tip: '불덩이 셋을 잇달아 던집니다. 한 방향으로 계속 움직이세요' },
     warden: { name: '서리 파수꾼', wake: '서리 파수꾼이', color: '#7fd8ff', hp: 2700, dmg: 48, range: 80, atk: 1.3, spd: 66, every: 9, radius: 165, warn: 1.4, blow: 1.7, around: true, hit: { slow: 0.5 }, power: '서리의 힘', gift: '받는 피해 −20%, 때린 적이 느려지고 눈보라를 타지 않음', tip: '제 둘레를 얼립니다. 고리가 차오르면 멀리 물러나세요' },
+    keeper: { name: '관문지기', wake: '관문지기가', color: '#ff6ad5', hp: 2650, dmg: 50, range: 90, atk: 1.3, spd: 64, every: 8, radius: 66, warn: 1.2, blow: 2, row: 5, gap: 84, push: 105, hit: {}, power: '전류의 힘', gift: '공격 속도 +18%, 지휘관 스킬이 1.4배 빨리 돌아옴', tip: '한 줄로 번개를 뻗습니다. 바닥에 줄이 그어지면 옆으로 비키세요' },
   };
   /* 전장. 좌표는 규칙 좌표(가로 3200, 세로 640, 전선 가운데 y=380) */
   for (const k in GUARDIANS) GUARDIANS[k].id = k;
@@ -193,6 +194,14 @@
       bushes: [{ x: 1392, y: 296, r: 42 }, { x: 1808, y: 296, r: 42 }, { x: 1600, y: 592, r: 40 }],
       rocks: [{ x: 1600, y: 268, rx: 170, ry: 58 }, { x: 1600, y: 492, rx: 170, ry: 58 }],
       wells: [{ x: 1400, y: 440 }, { x: 1800, y: 440 }], fire: true, storm: { first: 70, every: 80, dur: 16, warn: 6 },
+    },
+    // cannon: 궤도포. first 첫 발, every 간격, warn 미리 알림, aim 겨누는 시간(초), r 맞는 반지름, fort·core 탑과 본진이 잃는 몫, hit 병력이 받는 피해
+    orbit: {
+      id: 'orbit', guardian: 'keeper', name: '궤도 정거장', theme: 'orbit', desc: '주인 잃은 정거장에 궤도포가 남아 있다. 때가 되면 발전기 셋 가운데 더 많이 쥔 쪽을 위해 불을 뿜는다',
+      half: 150, towers: [500, 1040], slotX: [380, 500, 790, 930, 1205], slotY: 192, pit: { x: 1600, y: 100 },
+      bushes: [{ x: 1268, y: 262, r: 42 }, { x: 1932, y: 262, r: 42 }, { x: 1600, y: 566, r: 48 }],
+      rocks: [{ x: 1452, y: 268, rx: 64, ry: 28 }, { x: 1748, y: 268, rx: 64, ry: 28 }, { x: 1452, y: 492, rx: 64, ry: 28 }, { x: 1748, y: 492, rx: 64, ry: 28 }],
+      wells: [{ x: 1290, y: 452 }, { x: 1600, y: 380 }, { x: 1910, y: 452 }], cannon: { first: 95, every: 70, warn: 12, aim: 2.2, r: 125, fort: 0.16, core: 0.05, hit: 150 },
     },
   };
   /* 적 지휘관의 성향. towers: 처음 몇 개 + 몇 초마다 하나, eco: 채굴 목표와 간격(초), arms: 무기 강화 간격(초),
@@ -271,6 +280,13 @@
       ['밀물', 'frost', 'spore', 'normal', ['swarm'], '좁은 빙벽 사이로 무리가 끝없이 밀려든다', [['core', 60], ['bosses', 1]], null, 12],
       ['꺼지지 않는 등불', 'rift', 'crystal', 'nightmare', ['meteor'], '성운에 남은 마지막 등불. 동이 틀 때까지 지켜라', [['deaths', 5], ['grade', 'S']], null, 12],
     ]],
+    ['6장 궤도의 문', [
+      ['다시 켜진 불', 'orbit', 'iron', 'normal', [], '관문 너머에 주인 잃은 정거장이 떠 있다. 발전기를 되살려 궤도포를 우리 것으로 만들어라', [['shots', 3], ['lost', 1]]],
+      ['뿌리내린 선체', 'orbit', 'spore', 'normal', ['swarm'], '선체 틈마다 무리가 둥지를 틀었다. 포구가 그들을 향하게 하라', [['shots', 5], ['deaths', 3]]],
+      ['얇은 장갑판', 'orbit', 'crystal', 'hard', ['crumble'], '낡은 요새는 몇 발을 버티지 못한다. 먼저 겨누는 쪽이 이긴다', [['shots', 3], ['time', 840]]],
+      ['문을 지키는 밤', 'orbit', 'crystal', 'hard', [], '문이 열리고 물결이 쏟아진다. 궤도포를 놓치면 그 불이 우리에게 떨어진다', [['shots', 2], ['core', 60]], null, 12],
+      ['궤도의 주인', 'orbit', 'spore', 'nightmare', [], '정거장 깊은 곳에서 어미 개체가 깨어났다. 궤도의 주인을 정할 때다', [['slain', 1], ['grade', 'SS']]],
+    ]],
   ];
   /* 결전: 장의 마지막 단계에서 적 방어탑이 모두 무너지면(방어전은 마지막 물결에) 적 지휘관이 각성해 큰 기술을 쓴다.
      shape: self 제 둘레 · row 나에게로 뻗는 줄 · ring 나와 그 둘레 · rain 내 둘레 여기저기, n 몇 개, gap 사이, step 잇달아 터지는 간격, warn 예고 시간, blow 공격력의 몇 배 */
@@ -283,17 +299,17 @@
     irion: { name: '거울 세례', shape: 'ring', n: 7, gap: 105, step: 0.1, radius: 60, warn: 1, blow: 2, hit: {} },
   };
   const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe, hold], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null, hold: hold || 0 })));
-  'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco balanced rush hunter hunter balanced'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
-  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
+  'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco balanced rush hunter hunter balanced balanced rush eco hunter fort'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
+  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak', '6-1': 'rowan', '6-2': 'sirak', '6-3': 'irion' })) STAGES.find((s) => s.no === no).hero = hero;
 
-  Object.entries({ '1-5': [1.25, 1, 11], '2-5': [1.3, 1, 10], '3-5': [1.35, 1, 10], '4-5': [1.4, 1, 9], '5-5': [1, 0.75, 14] }).forEach(([no, [hp, dmg, every]]) => { STAGES.find((s) => s.no === no).awaken = { hp, dmg, every }; });
+  Object.entries({ '1-5': [1.25, 1, 11], '2-5': [1.3, 1, 10], '3-5': [1.35, 1, 10], '4-5': [1.4, 1, 9], '5-5': [1, 0.75, 14], '6-5': [1.4, 1, 9] }).forEach(([no, [hp, dmg, every]]) => { STAGES.find((s) => s.no === no).awaken = { hp, dmg, every }; });
 
   STAGES[0].lesson = { hit: 0.28, rest: 75, most: 4, soft: 110 }; // 첫 전투: 배우는 동안 무너지지 않게
   // 정예를 처음 만나는 1-4 부터 3-4 까지는 한 단계씩 매워진다
   STAGES.slice(3, 14).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.037 * i) * 100) / 100, rest: Math.max(0, 50 - i * 5), most: 6 + Math.round(i * 1.3) }; });
 
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
-  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.9, 8, 19], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
+  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.9, 8, 19], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
   const api = { FACTIONS, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;

@@ -34,3 +34,30 @@ test('도감: 카메라가 걷는 적을 옆으로 따라가, 좁은 세로 화�
   const s = C.stage(F); s.open('field');
   for (const q of C.LIST) { s.put(q, false); let far = 0; for (let i = 0; i < 540; i++) { s.step(1 / 30); s.cam(cam, 390, 844, { left: 0, bottom: 0.54 }); if (i > 30) far = Math.max(far, Math.abs(at.x - s.e.x)); } assert.ok(far < q.size * 0.12, q.id + ' ' + far.toFixed(2)); }
 });
+
+test('도감: 무기 여섯과 진화 열둘이 빠짐없이 있고 글과 영어가 있다', () => {
+  const L = C.arms(F); assert.equal(L.length, F.WEAPONS.length + F.EVOS.length); assert.deepEqual(L.map((q) => q.id).sort(), [...F.WEAPONS.map((w) => w.id), ...F.EVOS.map((e) => e.id)].sort());
+  L.forEach((q, i) => { assert.equal(!!q.evo, i % 3 > 0, q.id); assert.ok(q.name && q.text && (q.evo ? q.need : q.tip), q.id); }); for (const a of C.ARMS) assert.ok(EN[a.text] && EN[a.tip], a.id);
+  const slug = L.find((q) => q.id === 'shotgun_slug'); assert.equal(slug.spec.dmg, 150); assert.equal(slug.spec.mag, 7); // 진화는 바뀐 수치만 덮는다
+});
+
+test('도감: 무기로 쓰러뜨린 수를 센다. 진화는 본래 무기에도 세고, 포탑이 잡은 것은 세지 않는다', () => {
+  const g = F.createGame({ seed: 3 }), p = g.p; g.wave = 0; p.level = 20; g.queue.length = 0;
+  g.allies.length = 0; g.core.cool = 1e9; const shoot = (id, evo, n) => { g.allies.length = 0; const i = F.WEAPONS.findIndex((w) => w.id === id); if (evo) { p.evo[id] = evo; p.arms[i] = Object.assign({}, F.WEAPONS[i], F.EVOS.find((e) => e.id === evo).set); } p.weapon = i; p.yaw = 0; p.pitch = -0.02;
+    for (let k = 0; k < n; k++) { const e = F.spawnEnemy(g, 'crawler', p.x, p.z - 6); e.hp = 1; p.cool = p.reloadT = 0; p.ammo[i] = 9; p.pitch = Math.atan2(e.h * 0.5 - 1.7, 6); F.fire(g); for (let q = 0; q < 240 && e.hp > 0; q++) { p.hp = p.max; F.step(g, 1 / 60, {}); } assert.ok(e.hp <= 0, id); assert.equal(g.tool, null); } };
+  shoot('rifle', null, 2); shoot('rocket', null, 1); shoot('anchor', null, 1); shoot('rail', 'rail_fork', 1);
+  const a = g.stats.arms; assert.ok(a.rifle >= 2 && a.rocket >= 1 && a.anchor >= 1, JSON.stringify(a)); assert.equal(a.rail, a.rail_fork); const n = JSON.stringify(a);
+  F.hitEnemy(g, F.spawnEnemy(g, 'ram', 0, -20), 1e6, false, true, null, 'turret'); assert.equal(JSON.stringify(a), n);
+  g.over = { win: false }; const one = F.record(null, g); assert.ok(!one.armed.includes('rifle') && one.armed.includes('rail_fork') && one.armed.includes('rocket')); assert.equal(one.total.arms.rifle, a.rifle);
+  const two = F.record(one.total, g); assert.deepEqual(two.armed, []); assert.equal(two.total.arms.rifle, a.rifle); // 두 번 세지 않는다
+});
+
+test('도감: 예전 저장에는 무기 기록이 없고, 깨진 이름은 버린다', () => {
+  assert.deepEqual(GOALS.totals({ kills: 5 }).arms, {}); assert.deepEqual(GOALS.totals({ arms: { rifle: 3.9, rifle_twin: 2, 'a<b': 4, rail: -1, arc: '7' } }).arms, { rifle: 3, rifle_twin: 2 });
+  const L = C.arms(F); assert.equal(L.filter((q) => C.owned(GOALS.totals(null), q)).map((q) => q.id).join(), 'rifle');
+});
+
+test('도감: 고른 무기를 띄우면 적은 치우고, 끌면 돈다', () => {
+  const s = C.stage(F), g = s.open(Object.keys(F.MAPS)[0]); s.put(C.LIST[0], false); for (const q of C.arms(F)) { s.put(q, false); assert.equal(g.enemies.length, 0); const from = s.turn; s.drag = 0.5; for (let i = 0; i < 60; i++) s.step(1 / 60); assert.ok(s.turn > from + 0.5); assert.ok(s.gun().every(Number.isFinite)); }
+  s.put(C.LIST[0], false); assert.equal(g.enemies.length, 1);
+});
