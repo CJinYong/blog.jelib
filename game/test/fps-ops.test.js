@@ -110,6 +110,7 @@ test('보상: 별은 처음 한 번만 파편을 주고, 여러 판에 나누어
 test('저장: 예전 저장도 그대로 열리고, 망가진 별과 겉모습은 버린다', () => {
   const old = M.load('{"v":1,"shards":120,"earned":400,"up":{"vital":2},"daily":{},"ach":["win"]}'); assert.equal(old.shards, 120); assert.deepEqual(old.ops, {}); assert.deepEqual(old.look, {});
   const s = M.load({ ops: { f1: 7, f2: 6, c1: 99, x: 3, n1: 'a' }, look: { paint: 'ember', sight: 'nope', x: 1 } }); assert.deepEqual(s.ops, { f1: 7, c1: 7 }); assert.deepEqual(s.look, { paint: 'ember' }); assert.deepEqual(M.load(JSON.stringify(s)).ops, s.ops);
+  assert.equal(O.look('title', undefined, 17).id, 'hunter', '칭호를 고르지 않았으면 가장 높은 것'); assert.equal(O.look('title', 'scout', 17).id, 'scout'); assert.equal(O.look('paint', undefined, 17).id, 'plain');
   assert.equal(O.look('paint', 'ember', 0).id, 'plain', '별이 모자라면 기본'); assert.equal(O.look('paint', 'ember', 3).id, 'ember'); for (const k of Object.values(O.LOOKS)) { assert.equal(k[0].need, 0); assert.ok(k.every((x) => x.need <= 36)); }
 });
 

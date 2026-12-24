@@ -26,7 +26,7 @@ test('고른 조준점: 모양이 서로 다르고, 총이 퍼지면 함께 벌�
   assert.strictEqual(new Set(all).size, all.length); for (const k of OPS.LOOKS.sight) assert.notStrictEqual(draw(k.id, 6), draw(k.id, 20), k.id);
 });
 test('고른 조준점은 무기의 본래 모양을 대신하고, 퍼짐과 레일건의 다시 쏠 때까지는 그대로 보인다', () => {
-  const f = FEEL.create(), call = (o) => { const got = []; f.draw(paper(), 0, 0, Object.assign({ gap: 10, cool: 0, reload: 0, accent: '#0ff', own: (x, cx, cy, gap, main) => got.push([gap, main]) }, o)); return got; };
+  const f = FEEL.create(), call = (o) => { const got = []; f.draw(paper(), 0, 0, Object.assign({ gap: 10, cool: 0, reload: 0, accent: '#0ff', own: (x, cx, cy, gap, ally, main) => { assert.strictEqual(ally, '#0ff'); got.push([gap, main]); } }, o)); return got; };
   assert.strictEqual(call({ id: 'rifle' }).length, 1); assert.ok(call({ id: 'rifle', gap: 30 })[0][0] > call({ id: 'rifle' })[0][0]); assert.ok(call({ id: 'rail', cool: 1 })[0][0] > call({ id: 'rail', cool: 0 })[0][0]);
   assert.notStrictEqual(call({ id: 'rifle', over: true })[0][1], call({ id: 'rifle' })[0][1]);
 });

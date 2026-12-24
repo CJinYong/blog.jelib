@@ -50,7 +50,7 @@
         const w = FEEL[o.id], b = o.id === id ? bloom : 0, r = Math.max(5, o.gap + b), wob = dry > 0 && !o.still ? Math.sin(dry * 26) * 5 * dry : 0, main = dry > 0 ? '#ff8a8a' : o.over ? '#ffd27a' : '#ffffff'; cx += wob;
         const stroke = (width, path) => { x.lineCap = 'butt'; for (const [c, l, a] of [['#000', width + 2.5, 0.5], [main, width, 1]]) { x.strokeStyle = c; x.lineWidth = l; x.globalAlpha = a; x.beginPath(); path(); x.stroke(); } x.globalAlpha = 1; };
         const line = (a, b2, c, d) => { x.moveTo(cx + a, cy + b2); x.lineTo(cx + c, cy + d); };
-        if (o.own) o.own(x, cx, cy, r + (w.cross === 'gate' ? 13 * ease(clamp(o.cool, 0, 1)) : 0), main); // 겉모습으로 고른 모양
+        if (o.own) o.own(x, cx, cy, r + (w.cross === 'gate' ? 13 * ease(clamp(o.cool, 0, 1)) : 0), o.accent, main); // 겉모습으로 고른 모양
         else if (w.cross === 'cross') stroke(2, () => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line(dx * r, dy * r, dx * (r + 7), dy * (r + 7)); });
         else if (w.cross === 'ring') stroke(2.5, () => { for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.32; x.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.arc(cx, cy, r, a, a + TAU / 4 - 0.64); } });
         else if (w.cross === 'gate') { const q = r + 5 + 13 * ease(clamp(o.cool, 0, 1)); stroke(2, () => { for (const s of [-1, 1]) { line(s * (q - 5), -9, s * q, -9); x.lineTo(cx + s * q, cy + 9); x.lineTo(cx + s * (q - 5), cy + 9); } }); stroke(1, () => { line(0, r + 2, 0, r + 9); line(0, -r - 2, 0, -r - 9); }); }

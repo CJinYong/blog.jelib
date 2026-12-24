@@ -285,7 +285,7 @@
     title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }],
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
-  const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : LOOKS[kind][0]; };
+  const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => x.need <= all).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다
   // 별이 before 에서 after 로 늘어 새로 고를 수 있게 된 것
   const opened = (before, after) => Object.keys(LOOKS).flatMap((kind) => LOOKS[kind].filter((k) => k.need > before && k.need <= after).map((k) => ({ kind, id: k.id, name: k.name })));
   const REWARD = { win: 10, star: 12, per: 8 }; // 작전 성공, 새 별 하나, 처치 몇 마리마다 파편 하나
