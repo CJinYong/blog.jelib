@@ -13,9 +13,11 @@
     void main(){ vec3 d = normalize(p); float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 2.4); float m = texture2D(tM, vec2(atan(d.z, d.x) * 0.32 + time * 0.012, d.y * 0.6 - time * 0.03)).r; float g = smoothstep(0.10, 0.0, hex(vec2(atan(d.z, d.x) * 5.0, d.y * 7.0)));
       float band = smoothstep(0.10, 0.0, abs(fract(d.y * 0.5 - time * 0.16) - 0.5) - 0.02); float low = smoothstep(0.10, 0.0, abs(d.y)); float a = f * (0.42 + 0.35 * m) + g * (0.035 + 0.10 * m * f + 0.10 * band) + low * 0.55 + hit * (0.10 + g * 0.35); gl_FragColor = vec4(tone * a * k, 1.0); }`;
   // 땅의 위험 예고: 바깥 테두리, 차오르는 안쪽, 흐르는 빗금
-  const MARK = `uniform float fill; uniform float line; void main(){ vec2 q = u * 2.0 - 1.0; float a; if (line > 0.5) { float x = abs(q.x), w = fwidth(q.x) * 1.5; float edge = smoothstep(0.90 - w, 0.92, x); float in_ = step(x, fill); float ch = smoothstep(0.42, 0.5, abs(fract(u.y * line * 0.5 - time * 1.8 + x * 0.35) - 0.5)); a = edge * 0.9 + in_ * (0.20 + 0.35 * ch); }
+  const MARK = `uniform float fill; uniform float line; uniform float snow; void main(){ vec2 q = u * 2.0 - 1.0; float a; if (line > 0.5) { float x = abs(q.x), w = fwidth(q.x) * 1.5; float edge = smoothstep(0.90 - w, 0.92, x); float in_ = step(x, fill); float ch = smoothstep(0.42, 0.5, abs(fract(u.y * line * 0.5 - time * 1.8 + x * 0.35) - 0.5)); a = edge * 0.9 + in_ * (0.20 + 0.35 * ch); }
       else { float d = length(q); if (d > 1.0) discard; float w = fwidth(d) * 1.5; float edge = smoothstep(0.93 - w, 0.95, d) * smoothstep(1.0, 0.99 - w, d); float in_ = smoothstep(fill, fill - 0.02 - w, d); float front = smoothstep(0.05, 0.0, abs(d - fill)); float an = atan(q.y, q.x); float tick = smoothstep(0.80, 0.82, d) * step(0.5, fract(an * 3.8197 + time * 0.5)) * step(d, 0.90); float st = smoothstep(0.38, 0.5, abs(fract((q.x + q.y) * 3.0 - time * 0.6) - 0.5)); a = edge * 1.1 + tick * 0.5 + in_ * (0.20 + 0.20 * st) + front * 0.7; }
-      a *= 0.75 + 0.35 * step(0.6, fill) * sin(time * 26.0) + 0.15; gl_FragColor = vec4(mix(tone, vec3(1.0, 0.85, 0.8), clamp(a - 0.75, 0.0, 0.6)) * a * k, 1.0); }`;
+      a *= 0.75 + 0.35 * step(0.6, fill) * sin(time * 26.0) + 0.15; gl_FragColor = vec4(mix(tone, vec3(1.0, 0.85, 0.8), clamp(a - 0.75, 0.0, 0.6)) * a * k, snow * clamp(0.28 + a, 0.0, 0.88)); }`;
+  // 더하면서 뒤를 가릴 수도 있는 섞기. 알파가 0 이면 더하기와 같다
+  const OVER = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, SNOW = { value: 0 }; // SNOW: 눈밭에서는 예고 밑을 어둡게 눌러 또렷하게 한다
   // 광선: 가운데가 희고 결이 흐른다
   const BEAM = 'void main(){ float f = abs(dot(normalize(n), normalize(e))); float m = texture2D(tM, vec2(u.x * 0.5, u.y * 1.4 - time * 1.5)).r; float c = pow(f, 1.6); gl_FragColor = vec4((tone * c * (0.7 + 0.6 * m) + vec3(1.0) * pow(f, 7.0) * 0.85) * k, 1.0); }';
   // 포탑을 지을 자리 표시
@@ -54,7 +56,7 @@
     }
     // 탄이 닿은 자리: 땅과 엄폐물에서 흙·불꽃·물방울이 튄다
     function ground(x, y, z, k) {
-      const wet = g.mapKey === 'city', d = g.mapKey === 'canyon' ? '#6a4a40' : '#8a8690';
+      const wet = g.mapKey === 'city', d = g.mapKey === 'canyon' ? '#6a4a40' : g.mapKey === 'harbor' ? '#b4cbd6' : '#8a8690';
       fx.spray('spark', x, y, z, '#ffd08a', Math.ceil(4 * k), { speed: 5, life: 0.28, size: 0.014, grav: 12, drag: 2, up: 2 }); fx.one('glow', x, y + 0.03, z, '#ffb060', { size: 0.22 * k, life: 0.1 });
       if (wet) fx.spray('goo', x, y, z, '#7a90b8', Math.ceil(3 * k), { speed: 2, life: 0.4, size: 0.03, grav: 12, up: 2.4 }); else fx.spray('dirt', x, y, z, d, Math.ceil(2 * k), { speed: 2, life: 0.6, size: 0.03, grav: 12, up: 2.6 });
       fx.spray('smoke', x, y + 0.1, z, wet ? '#8a96b0' : d, k > 1 ? 2 : 1, { speed: 0.5, life: 0.7, size: 0.24 * k, drag: 2, up: 0.8 }); if (y < 0.3) fx.stain(x, z, 0.16 * k, '#100c0e', 5);
@@ -107,7 +109,7 @@
       // 거상: 떨어져 나간 조각들이 핵으로 빨려 들었다가 한꺼번에 터진다
       colossus: { T: 2.7, start(c, v) { splash(v, 20, 1.8); ctx.shake(0.8, 0.4); c.next = 0; }, step(c, k, dt, v) { const t = c.t, b = v.bones, out = ease(clamp(t / 0.9)), inn = Math.pow(clamp((t - 1.3) / 1.3), 2.2), r = (1 + out * 0.75) * (1 - inn * 0.92); v.s.hit = 0; v.pose(); for (const n of ['head', 'hip', 'sl', 'sr', 'fl', 'fr', 'wl', 'wr']) { const q = b[n]; q.position.multiplyScalar(r); q.rotation.x += Math.sin(t * 5 + q.id) * out * 0.7; q.rotation.y += t * out * 0.9; q.scale.setScalar(1 - inn * 0.7); } b.orbit.rotation.y = t * (3 + t * 5); b.orbit.scale.setScalar(Math.max(0.1, (1 + out * 0.5) * (1 - inn))); b.core.scale.setScalar(1 + out * 0.6 + inn * 1.5 + Math.sin(t * 30) * 0.1); v.u.uPower.value = 1 + k * 2.6; c.next -= dt; if (c.next <= 0) { c.next = 0.05; const a = rnd(0, TAU), q = rnd(3, 5), y = rnd(0.5, 6); fx.one(t < 1.3 ? 'spark' : 'glow', c.x + Math.cos(a) * q, y, c.z + Math.sin(a) * q, '#8fe8ff', { v: [-Math.cos(a) * q * 2, (3 - y) * 2, -Math.sin(a) * q * 2], life: 0.5, size: t < 1.3 ? 0.03 : 0.2 }); } ctx.shake(near(c.x, c.z, 5) * 0.25 * inn, 0); }, end(c, v) { finale(c, '#5ad0ff', '#8fb4ff'); } },
     };
-    const dust = (x, z, r) => { const c = g.mapKey === 'canyon' ? '#6e564e' : g.mapKey === 'city' ? '#6a7088' : '#8c8794'; fx.spray('smoke', x, 0.25, z, c, 2, { speed: 0.9, life: 0.9, size: 0.6 * r, drag: 1.6, up: 0.7, jitter: 0.3 }); fx.spray('dirt', x, 0.1, z, c, 2, { speed: 2 * r, life: 0.7, size: 0.045 * r, grav: 13, up: 2.6 }); };
+    const dust = (x, z, r) => { const c = g.mapKey === 'canyon' ? '#6e564e' : g.mapKey === 'city' ? '#6a7088' : g.mapKey === 'harbor' ? '#a9c0cc' : '#8c8794'; fx.spray('smoke', x, 0.25, z, c, 2, { speed: 0.9, life: 0.9, size: 0.6 * r, drag: 1.6, up: 0.7, jitter: 0.3 }); fx.spray('dirt', x, 0.1, z, c, 2, { speed: 2 * r, life: 0.7, size: 0.045 * r, grav: 13, up: 2.6 }); };
     // 거대 개체의 마지막 폭발
     function finale(c, color, shell) {
       boom(c.x, 2.4, c.z, 8, color); fx.one('flash', c.x, 2.6, c.z, '#ffffff', { size: calm() ? 2 : 5, life: 0.35 }); for (const [r, d] of [[9, 0], [14, 0.12], [20, 0.26]]) fx.one('wave', c.x, 0.12, c.z, color, { size: r, life: 1.1, delay: d });
@@ -174,7 +176,7 @@
     /* ---------------- 위험 예고·중력장 ---------------- */
     // 모양이 다른 예고(h.kind)는 fps-sites.js 가 그린다
     function syncHazards() {
-      const list = g.hazards.some((h) => h.kind) ? g.hazards.filter((h) => !h.kind) : g.hazards; while (hazards.length < list.length) { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, line: { value: 0 } }))); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); hazards.push(m); }
+      const list = g.hazards.some((h) => h.kind) ? g.hazards.filter((h) => !h.kind) : g.hazards; while (hazards.length < list.length) { const m = new T.Mesh(geo.quad, light(MARK, uni('#ff3a52', 1.1, { fill: { value: 0 }, line: { value: 0 }, snow: SNOW }), OVER)); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); hazards.push(m); }
       hazards.forEach((m, i) => { const h = list[i]; m.visible = !!h; if (!h) return; const u = m.material.uniforms; if (m.userData.tone !== warnTone && warnTone) { m.userData.tone = warnTone; u.tone.value.set(warnTone); } u.fill.value = 1 - h.t / h.max; if (h.line) { const L = F.CORE_Z - h.z; u.line.value = L; m.position.set(h.x, 0.1, h.z + L / 2); m.scale.set(h.r, 1, L / 2); } else { u.line.value = 0; m.position.set(h.x, 0.1, h.z); m.scale.set(h.r, 1, h.r); } });
     }
     const HOLE = 'void main(){ float f = abs(dot(normalize(n), normalize(e))); float r = pow(1.0 - f, 1.6); float m = texture2D(tM, vec2(atan(p.z, p.x) * 0.5 + time * 0.9, p.y * 0.5)).r; vec3 c = tone * r * (0.5 + 1.2 * m) * k; gl_FragColor = vec4(c, smoothstep(0.1, 0.45, f)); }', DISK = 'void main(){ vec2 q = u * 2.0 - 1.0; float d = length(q); if (d > 1.0 || d < 0.16) discard; float a = atan(q.y, q.x); float m = texture2D(tM, vec2(a * 0.4774 + time * 0.7 + 1.2 / (d + 0.1), d * 0.7 + time * 0.25)).r; float w = smoothstep(0.35, 0.8, m) * smoothstep(1.0, 0.5, d) * smoothstep(0.14, 0.30, d); vec3 c = mix(tone, vec3(1.0, 0.9, 1.0), smoothstep(0.45, 0.2, d) * 0.35); gl_FragColor = vec4(c * w * 0.62 * k, 0.5 * smoothstep(1.0, 0.45, d)); }', HOLD = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }; // 바닥을 어둡게 누르며 빛나서 밝은 땅에서도 하얗게 타지 않는다
@@ -193,7 +195,7 @@
     const towers = {};
     function syncTower(dt) {
       const t = g.tower, key = g.stage + ':' + g.seed0, kind = t.hive ? 'hive' : 'tower';
-      if (key !== towerKey) { if (tower) { scene.remove(tower.root); tower = null; } towerKey = key; tower = towers[kind] = towers[kind] || (kind === 'tower' && spares.pop()) || PROP[kind](); tower.root.position.set(0, 0, t.z); tower.root.rotation.set(0, 0, 0); tower.u.uGone.value = 0; tower.kind = kind; tower.open = t.open ? 1 : 0; tower.fall = 0; tower.tick = 0; scene.add(tower.root); if (!shell) shell = dome(1, '#ff3a6a', 0.55); shell.r = t.hive ? 9.5 : 6.4; shell.on = 0; }
+      if (key !== towerKey) { if (tower) { scene.remove(tower.root); tower = null; } towerKey = key; tower = towers[kind] = towers[kind] || (kind === 'tower' && spares.pop()) || PROP[kind](); tower.root.position.set(0, 0, t.z); tower.root.rotation.set(0, 0, 0); tower.u.uGone.value = 0; tower.kind = kind; tower.open = t.open ? 1 : 0; tower.fall = t.hp > 0 ? 0 : 9; /* 처음부터 없는 탑은 무너지는 장면도 없다 */ tower.tick = 0; scene.add(tower.root); if (!shell) shell = dome(1, '#ff3a6a', 0.55); shell.r = t.hive ? 9.5 : 6.4; shell.on = 0; }
       const hurt = 1 - t.hp / t.max; tower.open += ((t.open ? 1 : 0) - tower.open) * Math.min(1, dt * 1.6);
       if (t.hp <= 0) { // 무너지는 둥지·탑
         tower.fall += dt; const k = clamp(tower.fall / 2.6); tower.pose(now, 1, 1); tower.root.position.y = -k * k * 2.6; tower.root.rotation.x = Math.sin(now * 37) * 0.012; tower.u.uGone.value = clamp((k - 0.25) / 0.75); tower.tick -= dt; if (k < 1 && tower.tick < 0) { tower.tick = 0.18; boom(rnd(-4, 4), rnd(1, tower.height), t.z + rnd(-2, 4), rnd(2, 4), '#ff7a2a', true); } tower.root.visible = k < 1;
@@ -231,13 +233,13 @@
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
 
-    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js, fps-ops-view.js)
-    const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, dome, showDome, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
+    // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js, fps-ops-view.js, fps-harbor-view.js)
+    const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, dome, showDome, V, game: () => g, now: () => now, OVER, SNOW, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
     const squad = root.NF_FPS_ALLIES.create(tools); // 아군의 모형과 몸짓은 fps-allies.js
-    const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
+    const extra = [root.NF_FPS_HARBOR_VIEW, root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
     // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
-    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), ...squad.samples(), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });
+    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 }, snow: SNOW }), OVER), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), ...squad.samples(), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });
 
     return {
       samples,
@@ -254,7 +256,7 @@
       shadow: K.herdShadow,
       // 새 판: 앞 판의 물체를 모두 거두어 다시 쓸 수 있게 둔다
       reset(next) {
-        g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; squad.reset();
+        g = next; SNOW.value = g.mapKey === 'harbor' ? 1 : 0; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; squad.reset();
         for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; for (const x of extra) if (x.reset) x.reset(); fx.clear();
       },
       // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다 (null 이면 기본 색)

@@ -1,10 +1,11 @@
-/* 최전선 — 작전 지도: 작전 열둘의 자료와 규칙, 별, 진행. 화면과 무관하며 Node에서도 실행된다. 쓰는 규칙 함수(R)는 fps-sim.js 가 넘겨준다.
-   작전은 단계(phases)를 차례로 푼다. 단계의 종류는 셋뿐이고, 나머지는 있는 적과 장치의 조합이다
+/* 최전선 — 작전 지도: 작전 열여섯의 자료와 규칙, 별, 진행. 화면과 무관하며 Node에서도 실행된다. 쓰는 규칙 함수(R)는 fps-sim.js 가 넘겨준다.
+   작전은 단계(phases)를 차례로 푼다. 서리 항구의 작전 넷과 그 단계는 fps-harbor-ops.js 에 있다. 여기 단계의 종류는 셋뿐이고, 나머지는 있는 적과 장치의 조합이다
      hold  정해진 웨이브를 버틴다 / tower 방어탑을 부순다(limit 이 있으면 시간 안에, call 은 체력이 줄 때마다 부르는 무리) / cart 수레 곁을 지키며 나아간다
    여기에 작전 전체에 걸리는 조건: wards 지킬 것 둘, dark 어둠, only 무기 하나 */
 (function (root) {
   'use strict';
   const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
+  const ICE = typeof module !== 'undefined' && module.exports ? require('./fps-harbor-ops.js') : root.NF_FPS_HARBOR_OPS;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const XP = 1.6, REST = 6, STOP = 12, NEAR = 11, FOE = 8.5, FAR = 62, SIGHT = 21, GLOW = 15, LIT = 9, MEND = 0.03; // 경험치 배율(한 판이 짧은 만큼 빨리 자란다), 웨이브 사이, 수레가 쉬는 시간, 수레가 따라오는 거리, 수레를 멈추는 적의 거리, 적이 나타나는 거리, 어둠 속에서 보이는 거리, 등탑이 밝히는 거리, 변압기가 밝히는 시간, 초당 고치는 비율
 
@@ -31,7 +32,8 @@
     lamps: { type: 'both', text: () => ko('등탑 두 곳을 모두 지키기'), have: (g) => g.op.wards.filter((w) => w.hp > 0).length },
   };
 
-  /* ---------------- 작전 열둘 ----------------
+  Object.assign(STARS, ICE.STARS);
+  /* ---------------- 작전 ----------------
      power [적 체력, 적 공격], deep 적이 몇 웨이브만큼 더 센가, stage 어디까지 나아간 전선인가, z 시작하는 자리
      kit { level 시작 레벨, picks 고르고 시작하는 카드 수, credits 광석 }. 웨이브의 적은 「종류 수」로 적고, L: R: 은 왼쪽·오른쪽 */
   const PUMP = { key: 'pump', r: 1.7, name: [ko('왼쪽 펌프'), ko('오른쪽 펌프')], lost: [ko('왼쪽 펌프가 멈췄습니다. 오른쪽을 지키세요'), ko('오른쪽 펌프가 멈췄습니다. 왼쪽을 지키세요')], come: [ko('왼쪽 펌프로 몰려옵니다'), ko('오른쪽 펌프로 몰려옵니다'), ko('두 펌프로 나뉘어 몰려옵니다')] };
@@ -107,7 +109,7 @@
         { hold: ['crawler 18, digger 4, charger 4', 'boss:colossus 1, crawler 16, wisp 5'], dark: true, say: ko('거리의 불이 꺼졌습니다. 변압기를 쏘아 앞을 밝히세요') },
         { tower: 1, limit: 130, every: 10, dark: false, say: ko('적 둥지가 드러났습니다. 시간 안에 부수세요'), stream: ['crawler 8, spitter 4', 'crawler 7, digger 2, charger 2', 'gate 2, crawler 6', 'crawler 9, bomber 5'], call: ['crawler 15, spitter 6, charger 3', 'gate 4, crawler 12, wisp 4', 'crawler 18, ram 3, bomber 6, charger 3'] }],
       stars: [['left', 25], ['deaths', 2]] },
-  ];
+  ].concat(ICE.OPEN ? ICE.OPS : []);
   OPS.forEach((o, i) => { o.no = i; o.part = i % 4 + 1; o.stars = [{ clear: true, text: o.goal }].concat(o.stars.map(([kind, n]) => ({ kind, n, text: STARS[kind].text(n) }))); });
   const byId = (id) => OPS.find((o) => o.id === id) || null;
 
@@ -120,6 +122,8 @@
     pump: ko('몰려오는 쪽을 먼저 알려 줍니다. 웨이브 사이에는 약해진 펌프 곁에 서서 고치세요.'), lamp: ko('몰려오는 쪽을 먼저 알려 줍니다. 웨이브 사이에는 약해진 등탑 곁에 서서 고치세요.'),
   };
 
+  Object.assign(LOST, ICE.LOST); Object.assign(HELP, ICE.HELP);
+
   /* ---------------- 판의 상태 ---------------- */
   // 'L:crawler 9, boss:moth 1' → 한 마리씩의 목록
   function parse(text) {
@@ -127,9 +131,9 @@
     for (const part of (m ? m[2] : text).split(',')) { const [what, n] = part.trim().split(' '), [type, variant] = what.split(':'); for (let i = 0; i < Number(n); i++) list.push({ type, variant: variant || null, side: side || (m ? (list.length % 2 ? 1 : -1) : 0) }); }
     return { list, side };
   }
-  const waves = (def) => def.phases.reduce((n, p) => n + (p.hold ? p.hold.length : p.cart ? p.cart.length : 0), 0);
+  const waves = (def) => def.phases.reduce((n, p) => n + (p.hold ? p.hold.length : p.cart ? p.cart.length : ICE.waves(p)), 0);
   function state(def) {
-    const o = { id: def.id, def, n: 0, k: 0, leg: 0, t: 0, rest: 0, calls: 0, calling: false, clock: null, warned: 0, deep: def.deep || 0, dark: !!def.dark, giant: null, hits: {}, hitAt: {}, wards: [], cart: null, total: waves(def), side: null };
+    const o = { id: def.id, def, n: 0, k: 0, leg: 0, t: 0, rest: 0, calls: 0, calling: false, clock: null, warned: 0, deep: def.deep || 0, dark: !!def.dark, giant: null, hits: {}, hitAt: {}, wards: [], cart: null, total: waves(def), side: null }; Object.assign(o, ICE.state());
     if (def.wards) o.wards = def.wards.at.map(([x, z], i) => ({ kind: def.wards.kind.key, id: i, side: i ? 1 : -1, x, z, r: def.wards.kind.r, hp: def.wards.hp, max: def.wards.hp, name: def.wards.kind.name[i], hitT: 9, mend: false }));
     if (def.cart) { o.cart = { kind: 'cart', id: 0, side: 0, x: bend(def.cart.path, def.cart.z), z: def.cart.z, dir: 0, r: 1.5, hp: def.cart.hp, max: def.cart.hp, name: ko('불씨 수레'), state: 'rest', hitT: 9, mend: false }; o.wards = [o.cart]; }
     return o;
@@ -140,7 +144,7 @@
     for (let i = 1; i < path.length; i++) if (z >= path[i][0]) { const [a, x] = path[i - 1], [b, y] = path[i], k = (a - z) / (a - b); return x + (y - x) * k * k * (3 - 2 * k); }
     return path[path.length - 1][1];
   }
-  const alive = (g) => g.enemies.some((e) => e.hp > 0 && !e.gone);
+  const alive = (g) => g.enemies.some((e) => e.hp > 0 && !e.gone && !e.still);
   // 어둠: 변압기가 방전한 뒤 한동안 밝다. 켜진 등탑 둘레는 언제나 보인다
   const lit = (g) => g.sites.some((s) => s.kind === 'coil' && s.state === 'rest' && s.max - s.t < LIT);
   const sight = (g) => (g.op && g.op.dark && !lit(g) ? SIGHT : 60);
@@ -154,14 +158,15 @@
     // 판을 시작할 때 한 번: 전선과 레벨을 맞춘다
     function begin(g) {
       const o = g.op, d = o.def, p = g.p, k = d.kit || {};
-      g.solids = g.solids.concat(o.wards); g.waveT = 6; p.z = d.z; p.credits = k.credits || 150; p.level = k.level || 1; if (d.only != null) p.weapon = d.only;
+      g.solids = g.solids.concat(o.wards); g.waveT = 6; if (d.bare) g.tower.hp = 0; // bare: 방어탑이 이미 없는 길
+      p.z = d.z; p.credits = k.credits || 150; p.level = k.level || 1; if (d.only != null) p.weapon = d.only;
       enter(g, true); if (k.picks) { g.pendingLevels = k.picks; R.offer(g); }
     }
     function enter(g, first) {
       const o = g.op, ph = phase(g); o.k = 0; if (ph.deep != null) o.deep = ph.deep; if (ph.dark != null) o.dark = ph.dark;
       if (ph.tower) { g.tower.open = true; g.wave = Math.max(1, g.wave); o.t = 2; o.squads = o.calls = 0; o.calling = false; if (first) R.enlist(g, 150); }
       o.clock = ph.limit ? (o.clock || 0) + ph.limit : null; o.warned = 0;
-      if (ph.cart) { o.rest = first ? 6 : STOP; o.leg = 0; } else g.waveT = first ? 6 : 8;
+      if (ph.cart) { o.rest = first ? 6 : STOP; o.leg = 0; } else g.waveT = first ? 6 : 8; const kind = ICE.kindOf(ph); if (kind) NORTH.ENTER[kind](g, ph);
       if (ph.say && !first) say(g, ph.say, 'wave');
     }
     function next(g) { const o = g.op; o.n++; if (o.n >= o.def.phases.length) { o.n--; end(g, true); } else enter(g, false); }
@@ -178,7 +183,7 @@
     }
     function pour(g, dt) {
       g.spawnT -= dt; if (g.spawnT > 0 || !g.queue.length) return;
-      const o = g.op, q = g.queue.shift(), lot = g.lot, far = R.spawnZ(g), z = (o.cart ? Math.max(far, o.cart.z - FAR) : far) - rand(lot) * 4;
+      const o = g.op, q = g.queue.shift(), lot = g.lot, far = R.spawnZ(g), z = (o.cart ? Math.max(far, o.cart.z - FAR) : o.focus != null ? Math.max(far, o.focus - 48) : far) - rand(lot) * 4;
       o.giant = q.variant; const x = q.type === 'boss' ? 0 : q.side ? q.side * (5 + rand(lot) * 6) : (rand(lot) - 0.5) * R.LANE * 1.8, e = R.spawnEnemy(g, q.type, x, z, lot);
       e.side = q.side; if (q.side) e.lane = q.side * Math.abs(e.lane); g.spawnT = Math.max(0.22, 0.85 - (g.wave + o.deep) * 0.045);
     }
@@ -226,7 +231,7 @@
         w.hitT += dt; w.mend = false; if (w.hp <= 0 || w.hp >= w.max || g.p.dead || (w.kind === 'cart' && w.state !== 'rest')) continue;
         if (Math.hypot(g.p.x - w.x, g.p.z - w.z) < 5 && !g.enemies.some((e) => e.hp > 0 && !e.under && Math.hypot(e.x - w.x, e.z - w.z) < 10)) { w.mend = true; w.hp = Math.min(w.max, w.hp + w.max * MEND * dt); }
       }
-      pour(g, dt); (ph.hold ? FLOW.hold : ph.cart ? FLOW.cart : FLOW.tower)(g, ph, dt);
+      pour(g, dt); const kind = ICE.kindOf(ph); (kind ? NORTH.FLOW[kind] : ph.hold ? FLOW.hold : ph.cart ? FLOW.cart : FLOW.tower)(g, ph, dt);
     }
 
     /* ---- 지킬 것 ---- */
@@ -240,18 +245,19 @@
     // 적의 탄이 지킬 것에 맞았는가
     function struck(g, s) { const w = g.op.wards.find((q) => q.hp > 0 && s.y < 3.2 && Math.hypot(s.x - q.x, s.z - q.z) < q.r + 0.3); if (!w) return false; hurt(g, w, s.dmg); return true; }
     // 별이 세는 맞은 횟수. 용암은 밟고 있는 동안 0.5초마다 데므로 잇달아 맞은 것은 한 번으로 친다
-    const taken = (g, why) => { if (!why) return; const { hits, hitAt } = g.op, again = g.t - hitAt[why] < 0.8; hitAt[why] = g.t; if (!again) hits[why] = (hits[why] || 0) + 1; };
-    const home = (g) => (g.op.cart ? g.op.cart.z + 5 : g.op.def.z);
+    const taken = (g, why) => { NORTH.taken(g); if (!why) return; const { hits, hitAt } = g.op, again = g.t - hitAt[why] < 0.8; hitAt[why] = g.t; if (!again) hits[why] = (hits[why] || 0) + 1; };
+    const home = (g) => (g.op.cart ? g.op.cart.z + 5 : g.op.base != null ? g.op.base : g.op.def.z);
     // 병사가 나아가 설 자리의 끝
-    const front = (g) => (g.op.cart ? g.op.cart.z - 5 : g.op.wards.length ? g.op.wards[0].z - 2 : g.op.def.z - 12);
+    const front = (g) => (g.op.cart ? g.op.cart.z - 5 : g.op.base != null ? g.op.base - 8 : g.op.wards.length ? g.op.wards[0].z - 2 : g.op.def.z - 12);
 
     /* 자동 조종이 서 있을 자리. null 이면 하던 대로 */
     function spot(g) {
-      const o = g.op; if (o.cart) return { x: o.cart.x + 2.6, z: o.cart.z - (o.cart.state === 'rest' ? 1 : 3) }; if (!o.wards.length) return null;
+      const o = g.op; if (ICE.kindOf(phase(g))) { const at = NORTH.spot(g); if (at || !o.wards.length) return at; } if (o.cart) return { x: o.cart.x + 2.6, z: o.cart.z - (o.cart.state === 'rest' ? 1 : 3) }; if (!o.wards.length) return null;
       const up = o.wards.filter((w) => w.hp > 0), heat = (w) => g.enemies.reduce((s, e) => s + (e.hp > 0 && target(g, e) === w ? 1 / Math.max(6, Math.hypot(e.x - w.x, e.z - w.z)) : 0), 0), calm = !alive(g) && !g.queue.length, best = up.reduce((a, w) => { const v = calm ? 1 - w.hp / w.max : heat(w); return !a || v > a.v ? { w, v } : a; }, null);
       return best && { x: best.w.x * 0.72, z: best.w.z + (calm ? 2.4 : 1) };
     }
-    return { begin, flow, felled, called, target, hurt, struck, taken, home, front, spot };
+    const NORTH = ICE.make(R, { say, muster, alive, end, next, hurt });
+    return { begin, flow, felled, called, target, hurt, struck, taken, home, front, spot, gaze: NORTH.gaze };
   }
 
   /* ---------------- 별 ---------------- */
@@ -267,7 +273,7 @@
 
   /* ---------------- 진행: 어디까지 열렸는가 ----------------
      stars { 작전 id: 비트 }, got 이미 달성한 업적(자유 출격에서 이긴 전장을 알 수 있다) */
-  const BEAT = { field: 'plain', canyon: 'canyon', city: 'city' }, MAPS = ['field', 'canyon', 'city'], EACH = OPS.length / MAPS.length;
+  const BEAT = { field: 'plain', canyon: 'canyon', city: 'city', harbor: 'harbor' }, MAPS = ['field', 'canyon', 'city'].concat(ICE.OPEN ? ['harbor'] : []), EACH = OPS.length / MAPS.length;
   function progress(stars, got) {
     const won = MAPS.reduce((m, id, i) => ((got || []).includes(BEAT[id]) ? i + 1 : m), 0), free = Math.min(OPS.length, won * EACH + (won ? 1 : 0)); // 전장에서 이긴 적이 있으면 그 전장의 작전은 모두 열려 있다
     const has = (o) => stars[o.id] || 0, open = (o) => o.no === 0 || o.no < free || !!(has(OPS[o.no - 1]) & 1), skip = Math.min(OPS.length - EACH, won * EACH);
@@ -277,13 +283,14 @@
 
   /* ---------------- 겉모습 ----------------
      별을 모으면 고를 수 있다. 능력에는 영향이 없다 */
+  const NEW = (list) => (ICE.OPEN ? list : []);
   const LOOKS = {
     paint: [
       { id: 'plain', name: ko('기본 도장'), need: 0 }, { id: 'ember', name: ko('노을 주황'), need: 3, color: '#b8501e', plate: '#e08a4a' }, { id: 'moss', name: ko('이끼 초록'), need: 8, color: '#3c6b46', plate: '#7fa878' },
       { id: 'ice', name: ko('서리 하늘'), need: 14, color: '#4f86a8', plate: '#b4dcec' }, { id: 'rose', name: ko('새벽 분홍'), need: 21, color: '#a0476a', plate: '#e59ab4' }, { id: 'dawn', name: ko('등대 황금'), need: 30, color: '#b78a22', plate: '#f4dc92' },
-    ],
-    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }],
-    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }],
+    ].concat(NEW([{ id: 'aurora', name: ko('오로라 청록'), need: 39, color: '#17635f', plate: '#8fe6cc' }, { id: 'snow', name: ko('첫눈 하양'), need: 45, color: '#a9bcc6', plate: '#2f6f80' }])),
+    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }].concat(NEW([{ id: 'north', name: ko('북쪽 별'), need: 33 }])),
+    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }].concat(NEW([{ id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }])),
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
   const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => x.need <= all).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다

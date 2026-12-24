@@ -236,7 +236,8 @@
   function release(v) { if (v.root.parent) v.root.parent.remove(v.root); if (!pools.has(v.type)) pools.set(v.type, []); pools.get(v.type).push(v); }
   // 첫 등장 때 끊기지 않도록 모양과 셰이더를 미리 준비한다
   // 모든 종류를 등록해, 모양을 틈틈이 만들 수 있게 한다(NF_KIT.shapeNext)
-  function warm() { Object.keys(DEF).map(enemy).forEach(release); }
+  // map 을 주면 다른 전장에서만 나오는 것(home)은 빼 둔다: 고르지 않은 전장 때문에 첫 실행이 길어지지 않게
+  function warm(map) { Object.keys(DEF).filter((k) => !map || !DEF[k].home || DEF[k].home === map).map(enemy).forEach(release); }
 
   root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);

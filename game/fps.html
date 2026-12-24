@@ -146,11 +146,11 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
 /* 작전 지도: 전장 셋을 길 하나로 잇는다 */
 #ops .sheet{width:min(66rem,100%)}#front{position:relative}#road{position:absolute;inset:0;pointer-events:none;z-index:1}#road path{fill:none;stroke:#8b96cf;stroke-opacity:.45;stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}#road .open{stroke:var(--gold);stroke-opacity:.95;stroke-dasharray:none}
-#lands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding-top:.5rem}
+#lands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding-top:.5rem}#lands.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.n4 .land{min-height:12.5rem}.n4 .city{order:4}.n4 .harbor{order:3}.n4 .city .path,.n4 .harbor .path{direction:rtl}.path .node{direction:ltr}
 .land{position:relative;overflow:hidden;border:1px solid #3d4687;border-radius:12px;min-height:14.5rem;display:flex;flex-direction:column;container-type:inline-size}.land .view{position:absolute;inset:0;width:100%;height:100%}.land.shut .view{filter:grayscale(.45) brightness(.75)}
 .sheet .land h3{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin:0;padding:.5rem .7rem;font-size:1rem;background:linear-gradient(#060818d9,#06081800);text-shadow:0 1px 4px #000}.land h3 small{color:var(--gold);font-size:.82rem;white-space:nowrap}
 .path{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;padding:.2rem .2rem .5rem}.path .node{position:relative;top:calc(var(--zig,1.1rem)*-1)}.path .node:nth-child(even){top:var(--zig,1.1rem)}
-@media (min-width:1000px) and (min-height:640px){.land{min-height:19rem;--zig:1.9rem}.screen .node{font-size:.94rem}.spot{width:3.6rem;height:3.6rem}.spot svg{width:2rem;height:2rem}}
+@media (min-width:1000px) and (min-height:640px){.land{min-height:19rem;--zig:1.9rem}.n4 .land{min-height:15rem;--zig:1.3rem}.screen .node{font-size:.94rem}.spot{width:3.6rem;height:3.6rem}.spot svg{width:2rem;height:2rem}}
 @container (max-width:15rem){.path{grid-template-columns:1fr 1fr}.path .node.node{top:0;gap:0;padding:.05rem}.path{padding:0 .2rem .2rem}}
 .screen .node{display:flex;flex-direction:column;align-items:center;gap:.12rem;min-width:0;padding:.25rem .1rem;background:none;border-color:transparent;font-size:.86rem;line-height:1.2;text-shadow:0 1px 3px #000,0 0 6px #000}
 .spot{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:#1a2050;border:2px solid #8b96cf;color:#e8edff}.spot svg{width:1.6rem;height:1.6rem}svg:not(.view) path{fill:currentColor}
@@ -225,14 +225,14 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .col{width:min(30rem,100%);margin:0 auto}#menu .col{margin-bottom:0}
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
 .sheet>header{flex-wrap:wrap;gap:0 1rem}#brief header{flex-wrap:nowrap;gap:1rem}#result header{gap:.3rem 1rem}#result header>div{flex:1 1 12rem;min-width:0}
-#lands{grid-template-columns:minmax(0,1fr)}.land{min-height:11.5rem}.land.canyon .path{direction:rtl}.sheet .land.canyon h3{justify-content:flex-start}.sheet .land.city h3{justify-content:flex-end}.node{direction:ltr}#resultStars svg{width:2.2rem;height:2.2rem}#depot .purse{flex:1 1 auto}
+#lands,#lands.n4{grid-template-columns:minmax(0,1fr)}.land,.n4 .land{min-height:11.5rem}.n4 .land{order:0}.land.canyon .path{direction:rtl}.n4 .city .path{direction:ltr}.sheet .land.canyon h3,.sheet .land.harbor h3{justify-content:flex-start}.sheet .land.city h3{justify-content:flex-end}#resultStars svg{width:2.2rem;height:2.2rem}#depot .purse{flex:1 1 auto}
 .split{grid-template-columns:1fr}
 }
 @media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #menu button{min-height:max(44px,min(2.75rem,12vh))}#goOn{font-size:1.05rem;padding:.35rem .9rem}#goOn small{font-size:.72rem;margin:0}#mapBtn{padding:.3rem .6rem;font-size:.92rem}
-.land{min-height:min(12.5rem,54vh)}.why{padding:.25rem .4rem;font-size:.76rem;line-height:1.3}.spot{width:max(44px,2.6rem);height:max(44px,2.6rem)}.screen .node{font-size:.78rem}[lang=en] .node b{font-size:.7rem;letter-spacing:-.02em}.sheet .land h3{font-size:.9rem;padding:.3rem .5rem}#opsSay{margin-top:.25rem;font-size:.82rem}#ops .body{padding-bottom:.2rem}#lands{padding-top:.3rem}#briefStory{margin-top:.4rem;padding:.4rem .7rem;line-height:1.5}#briefGoal{font-size:1rem}.rows li{padding:.28rem .6rem}#resultStars svg{width:2.2rem;height:2.2rem}#taleText{font-size:1.15rem;min-height:6rem}#tale .col{gap:.8rem;width:min(38rem,92vw)}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
+.land{min-height:min(12.5rem,54vh)}#lands.n4{gap:.35rem .5rem;padding-top:.1rem}.n4 .land{min-height:31vh;--zig:.2rem}.sheet .n4 .land h3{padding:.15rem .5rem}.n4 .path{padding:0 .2rem .15rem}.screen .n4 .node{gap:0;padding:.1rem}.n4 .spot{width:2.35rem;height:2.35rem}.n4 .stars svg{width:.85rem;height:.85rem}.why{padding:.25rem .4rem;font-size:.76rem;line-height:1.3}.spot{width:max(44px,2.6rem);height:max(44px,2.6rem)}.screen .node{font-size:.78rem}[lang=en] .node b{font-size:.7rem;letter-spacing:-.02em}.sheet .land h3{font-size:.9rem;padding:.3rem .5rem}#opsSay{margin-top:.25rem;font-size:.82rem}#ops .body{padding-bottom:.2rem}#lands{padding-top:.3rem}#briefStory{margin-top:.4rem;padding:.4rem .7rem;line-height:1.5}#briefGoal{font-size:1rem}.rows li{padding:.28rem .6rem}#resultStars svg{width:2.2rem;height:2.2rem}#taleText{font-size:1.15rem;min-height:6rem}#tale .col{gap:.8rem;width:min(38rem,92vw)}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}.sheet>footer button{padding-inline:min(1rem,1.6vw)}.land h3{flex-wrap:wrap;gap:0 .5rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
@@ -444,9 +444,11 @@ THE SOFTWARE.</pre>
 <script src="js/fps-fx.js"></script>
 <script src="js/fps-guns.js"></script>
 <script src="js/fps-scenery.js"></script>
+<script src="js/fps-harbor-scenery.js"></script>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-props.js"></script>
+<script src="js/fps-harbor.js"></script>
 <script src="js/fps-foes.js"></script>
 <script src="js/fps-gear.js"></script>
 <script src="js/fps-depot.js"></script>
@@ -454,8 +456,10 @@ THE SOFTWARE.</pre>
 <script src="js/fps-sites.js"></script>
 <script src="js/fps-cards.js"></script>
 <script src="js/fps-goals.js"></script>
+<script src="js/fps-harbor-ops.js"></script>
 <script src="js/fps-ops.js"></script>
 <script src="js/fps-ops-view.js"></script>
+<script src="js/fps-harbor-view.js"></script>
 <script src="js/fps-sim.js"></script>
 <script src="js/fps-allies.js"></script>
 <script src="js/fps-battle.js"></script>

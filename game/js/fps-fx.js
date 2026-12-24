@@ -63,7 +63,7 @@
     /* 껍질 파편: 튀어 올라 땅에 구르다 사라진다 */
     const G = 72, shard = K.build([[K.plate(0.5, 0.34, 0.42, 0.75, 1.9, 0.72, 0.16, 5, 3), { c: '#ffffff', m: 0.1, r: 0.4, w: 0 }, [0, -0.3, 0]], [K.plate(0.44, 0.29, 0.37, 0.8, 1.85, 0.66, 0.05, 4, 2), { c: '#59303a', m: 0, r: 0.8, w: 0 }, [0, -0.3, 0], null, [1, 0.94, 1]]]);
     const gibMat = K.material({ scale: 1.4, bump: 0.02 }), gibs = new T.InstancedMesh(shard, gibMat, G), D = Array.from({ length: G }, () => ({ life: 0 })), o3 = new T.Object3D(); let gn = 0, active = 0;
-    gibs.frustumCulled = false; gibs.count = 0; scene.add(gibs); gibs.setColorAt(0, c.set('#ffffff'));
+    gibs.frustumCulled = false; scene.add(gibs); gibs.setColorAt(0, c.set('#ffffff')); gibs.count = 0; // 색의 자리는 그때의 개수만큼 잡히므로 개수를 0 으로 하기 전에 잡는다
     function shards(x, y, z, color, n, speed, size, dir) {
       const col = K.lin(color); for (let i = 0; i < n; i++) { const p = D[gn]; gn = (gn + 1) % G; const a = Math.random() * TAU, s = speed * (0.4 + Math.random() * 0.8), k = 0.75 + Math.random() * 0.5; Object.assign(p, { x: x + Math.cos(a) * size * 0.4, y: y + (Math.random() - 0.3) * size, z: z + Math.sin(a) * size * 0.4, vx: Math.cos(a) * s + (dir ? dir[0] * speed * 0.6 : 0), vy: speed * (0.35 + Math.random() * 0.7), vz: Math.sin(a) * s + (dir ? dir[2] * speed * 0.6 : 0), rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, sx: (Math.random() - 0.5) * 16, sy: (Math.random() - 0.5) * 16, size: size * (0.45 + Math.random() * 0.8), life: 1.5 + Math.random() * 1.1, r: col.r * k, g: col.g * k, b: col.b * k }); }
       active = 3;

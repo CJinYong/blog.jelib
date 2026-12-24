@@ -41,7 +41,7 @@
   }
 
   /* ---- 화면 ---- */
-  const MAP_NOTE = { field: ko('장애물 없는 넓은 평원, 고장 난 포대를 고쳐 쓸 수 있습니다'), canyon: ko('바위는 탄환을 막고, 때마다 솟는 용암은 나와 적을 태웁니다'), city: ko('석등이 탄환을 막고, 변압기를 쏘면 웅덩이까지 감전됩니다') };
+  const MAP_NOTE = { field: ko('장애물 없는 넓은 평원, 고장 난 포대를 고쳐 쓸 수 있습니다'), canyon: ko('바위는 탄환을 막고, 때마다 솟는 용암은 나와 적을 태웁니다'), city: ko('석등이 탄환을 막고, 변압기를 쏘면 웅덩이까지 감전됩니다'), harbor: ko('탐조등으로 적을 비추어 늦추고, 솟는 자리를 읽어 피하는 얼음판입니다') };
   const num = (n) => Math.round(n).toLocaleString('en-US');
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => ko`${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
@@ -197,7 +197,7 @@
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
-      if (op && r.win && g.op.def.last && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
+      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));

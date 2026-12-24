@@ -1,4 +1,4 @@
-/* 최전선 — 곡 다섯과 승패의 마무리 (전부 새로 지은 우리 곡). 악보와 편곡 규칙만 있고 소리는 내지 않는다: 소리는 fps-sound.js 가 낸다.
+/* 최전선 — 곡 여섯과 승패의 마무리 (전부 새로 지은 우리 곡). 악보와 편곡 규칙만 있고 소리는 내지 않는다: 소리는 fps-sound.js 가 낸다.
    모든 곡은 같은 여섯 음의 주제(1 5 7 6 4 5도)를 저마다의 음계로 부른다 */
 (function (root, make) { const api = make(); if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_MUSIC = api; })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
@@ -100,6 +100,24 @@
         E: { c: 'Bm | G | Em | F#', v: '-:16 | -:16 | -:16 | -:8 A#4:4 C#5:4', arp: 1, bass: 'c', drum: 'e', ost: 0 },
       },
     },
+    // 항구: 다단조, 얼음 위에서 삐걱이며 흔들리는 세 박자 뱃노래. 손풍금 가락에 서리 같은 종. 격전에서는 세 박을 둘로 쪼개 달린다
+    harbor: {
+      name: 'frozen harbor', key: 'C', bpm: 120, steps: 12, beat: 4, scale: 'C D Eb F G Ab Bb', form: "I A B C D A' B' D' E", low: 52, high: 71,
+      who: { pad: 'frost', arp: 'icebell', lead: 'squeeze', soft: 'flute', harm: 'cello', ost: 'bow', bass: 'round' },
+      arps: [[[0, 0], [2, 2], [4, 3], [6, 2], [8, 4], [10, 3]], [[0, 3], [4, 2], [6, 4], [8, 3], [10, 1]], [[0, 0], [3, 2], [6, 4], [9, 3]], [[2, 1], [4, 3], [8, 4], [10, 2]]],
+      osts: [[[0, 0], [2, 0], [3, 0], [4, 2], [6, 0], [7, 0], [8, 1], [10, 2]], [[0, 0], [1, 0], [3, 2], [4, 0], [6, 0], [7, 0], [9, 3], [10, 0]]],
+      basses: { a: [[0, 5, 'r'], [8, 3, '5']], b: [[0, 3, 'r'], [4, 3, '5'], [8, 2, 'r'], [10, 2, 'n']], c: [[0, 2, 'r'], [3, 2, 'r'], [6, 2, '8'], [9, 3, 'n']], q: [[0, 11, 'r']] },
+      drums: [null, { a: { d: 'X.......x...', s: '....x.......', q: '....x.o.x.o.', k: 'X...........' }, b: { d: 'X.....x.x...', s: '....X.....o.', q: 'o.o.x.o.x.o.', k: 'X.......x...' }, q: { d: 'x...........', q: '....o...o...' }, e: { d: 'X..x..X..x..', q: 'x.ox.ox.ox.o', k: 'X.....X.....' } },
+        { a: { k: 'X..x..X..x..', d: 'X.......x...', s: '....X...o.o.', h: 'xoxoxoxoxoxo' }, b: { k: 'X..x..X..x..', d: 'X.....x.x.x.', s: '....X...X.oo', h: 'xoxxoxxoxxox' }, q: { k: 'x.....x.....', d: 'X...o...o...', h: 'x.o.x.o.x.o.' }, e: { k: 'X..X..X..X..', d: 'X.xx.xX.xx.x', s: '......X..o.o', h: 'x..x..x..x..' } }],
+      parts: {
+        I: { c: 'Csus2 | Cm | Abmaj7 | Bb', v: '-:12 | -:4 G4:8 | -:12 | -:4 F4:8', arp: 2, bass: 'a', drum: 'e', ost: 0, still: true },
+        A: { c: 'Cm | Eb Ab | Fm Cm | Gm | Ab | Bb | Cm7 | Gsus4 G', v: 'C4:8 G4:4 | Bb4:6 Ab4:6 | F4:6 G4:6 | D4:8 G4:4 | C5:4 Eb5:4 C5:4 | D5:8 Bb4:4 | G4:4 Bb4:4 Eb5:4 | C5:6 B4:6', arp: 0, bass: 'a', drum: 'a', ost: 0 },
+        B: { c: 'Eb | Bb/D | Cm | Gm | Ab | Eb/G | Fm7 | G', v: 'G5:6 F5:2 Eb5:4 | D5:4 F5:4 Bb5:4 | G5:8 Eb5:4 | D5:4 Bb4:8 | C5:4 Eb5:4 Ab5:4 | G5:8 Bb4:4 | Ab4:4 C5:4 F5:4 | D5:4 B4:8', arp: 1, bass: 'b', drum: 'b', ost: 1 },
+        C: { c: 'Csus2 | Abmaj7 | Eb/G | Bb | Cm7 | Fm7 | Ab | Gsus4 G', v: '-:4 G4:4 D5:4 | Eb5:8 C5:4 | -:4 Bb4:4 G4:4 | F4:12 | -:4 G4:4 Eb5:4 | C5:8 Ab4:4 | Ab4:4 C5:4 Eb5:4 | C5:6 B4:6', arp: 3, bass: 'q', drum: 'q', ost: 0, rest: true },
+        D: { c: 'Cm | Cm | Ab | Bb | Cm | Eb | Fm | G', v: 'C5:2 D5:2 Eb5:4 G5:4 | F5:2 Eb5:2 C5:8 | C5:2 Eb5:2 Ab5:4 Eb5:4 | D5:2 F5:2 Bb5:4 F5:4 | Eb5:2 F5:2 G5:4 C6:4 | Bb5:6 G5:2 Eb5:4 | Ab5:4 F5:4 C5:4 | D5:4 B4:4 G4:4', arp: 2, bass: 'c', drum: 'b', ost: 1, still: true },
+        E: { c: 'Cm | Ab | Fm | G', v: '-:12 | -:12 | -:12 | -:4 B4:4 D5:4', arp: 1, bass: 'c', drum: 'e', ost: 0 },
+      },
+    },
     // 거대 개체: 라 프리지아로 내리누르는 낮은 현과 쇠나팔, 합창. 전장의 조에 맞춰 옮겨 부르고, 분노하면 반음 올라간다
     boss: {
       name: 'skyfall', key: 'D', bpm: 138, steps: 16, beat: 4, scale: 'D Eb F G A Bb C', form: "I A D B C A' D' B' E", low: 50, high: 67,
@@ -120,7 +138,7 @@
     },
   };
   // 전장마다 거대 개체의 곡을 그 전장의 조로 옮긴다
-  const BOSS_KEY = { field: 0, canyon: 2, city: -3 }, RAGE = 1, KEYS = { field: 2, canyon: 4, city: 11, title: 2, boss: 2 };
+  const BOSS_KEY = { field: 0, canyon: 2, city: -3, harbor: -2 }, RAGE = 1, KEYS = { field: 2, canyon: 4, city: 11, harbor: 0, title: 2, boss: 2 };
   // 마디 끝의 북 채움. 뒤에서부터 센 칸에 맞춘다: 숫자는 북의 높이(1 높음 ~ 3 낮음)
   const FILLS = { 16: ['............1122', '..........1.2233', '........1.12.23.', '..........112.33', '........11.22.33'], 12: ['......1.12.3', '.........123', '......112233', '...1..2..3.3'] };
 
