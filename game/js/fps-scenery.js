@@ -110,10 +110,10 @@
       const s = i % 2 ? 1 : -1, big = r() < 0.4, k = big ? 2.6 + r() * 3.6 : 0.4 + r() * 1.2, x = big ? 23 + r() * 20 : 17 + r() * 9; tone(c, 0.55 + r() * 0.4);
       d.position.set(s * x, k * 0.12 + (x - 16) * 0.22, 26 - (i / 100) * 176 + r() * 3); d.scale.set(k * (0.8 + r() * 0.5), k * (0.6 + r() * 0.9), k * (0.8 + r() * 0.5)); d.rotation.set(r() * 6, r() * 6, r() * 6);
     });
-    // 떠다니는 소행성: 무리째 아주 천천히 돈다
-    const sizes = Array.from({ length: 34 }, () => 2 + r() * r() * 11), belts = [[1, sizes.filter((k) => k > 4.5)], [0, sizes.filter((k) => k <= 4.5)]].filter((q) => q[1].length).map(([detail, list]) => scatter(kit, rockGeo(11, detail, 0.62), rock, list.length, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = list[i]; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); }));
+    // 떠다니는 소행성: 무리째 아주 천천히 돈다. 여러 개를 한 번에 그리는 것과 재질을 나눠 쓰면 매 장면 셰이더를 다시 고르므로 따로 둔다
+    const rocky = kit.rockMaterial({ scale: 0.16 }), sizes = Array.from({ length: 34 }, () => 2 + r() * r() * 11), belts = [[1, sizes.filter((k) => k > 4.5)], [0, sizes.filter((k) => k <= 4.5)]].filter((q) => q[1].length).map(([detail, list]) => scatter(kit, rockGeo(11, detail, 0.62), rocky, list.length, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = list[i]; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); }));
     // 저화질은 큰 것도 간단한 모양으로 그린다
-    const big = belts[0], plain = new T.InstancedMesh(rockGeo(11, 0, 0.62), rock, big.count); plain.instanceMatrix = big.instanceMatrix; plain.instanceColor = big.instanceColor; plain.frustumCulled = false; kit.group.add(plain); belts.push(plain);
+    const big = belts[0], plain = new T.InstancedMesh(rockGeo(11, 0, 0.62), rocky, big.count); plain.instanceMatrix = big.instanceMatrix; plain.instanceColor = big.instanceColor; plain.frustumCulled = false; kit.group.add(plain); belts.push(plain);
     kit.moving.push((t) => { big.visible = K.high; plain.visible = !K.high; for (const m of belts) { m.position.y = Math.sin(t * 0.12) * 1.6; m.rotation.y = Math.sin(t * 0.02) * 0.06; } });
     // 결정 무리
     const c1 = bag(kit, false, { rim: '#5a78ff', scale: 0.8, bump: 0.02 }, 36);

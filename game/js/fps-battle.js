@@ -132,17 +132,18 @@
     function showDome(d, x, y, z, on, dt) { d.on = (d.on || 0) + ((on ? 1 : 0) - (d.on || 0)) * Math.min(1, dt * 6); d.hit = Math.max(0, d.hit - dt * 3.5); d.mesh.visible = d.on > 0.02; d.mesh.position.set(x, y, z); d.mesh.scale.setScalar(d.r * (0.85 + 0.15 * d.on)); d.mesh.material.uniforms.k.value = d.k * d.on; d.mesh.material.uniforms.hit.value = d.hit * (calm() ? 0.4 : 1); }
     const dropDome = (d) => { if (d) { scene.remove(d.mesh); d.on = 0; domes.push(d); } };
 
+    let turn = 0; const len = (x, z) => Math.sqrt(x * x + z * z), gone = (v, id) => { if (v.turn !== turn) { dropDome(v.dome); v.dome = null; enemies.delete(id); fell(v); } }; // 이번 장면에 없던 적
     function syncEnemies(dt) {
-      const seen = new Set();
+      turn++;
       for (const e of g.enemies) {
-        seen.add(e.id); let v = enemies.get(e.id);
+        let v = enemies.get(e.id);
         if (!v) {
           v = MOB.enemy(e.variant || e.type); Object.assign(v, { born: 0, hit: 0, bite: 0, roar: 0, cool: e.cool, px: e.x, pz: e.z, r: e.r, h: e.h, dome: null, tick: 0, ice: 0, heat: 0 }); enemies.set(e.id, v); scene.add(v.root); if (e.type === 'boss') arrive(e); else fx.spray('glow', e.x, e.y + 0.8, e.z, v.def.goo, 7, { speed: 2.4, life: 0.6, size: 0.2, drag: 2, jitter: 0.8 }); if (e.enraged) v.rage(true);
         }
-        const moved = Math.hypot(e.x - v.px, e.z - v.pz), sp = dt > 0 ? moved / dt : 0, big = v.def.big, s = v.s; v.px = e.x; v.pz = e.z; if (moved < 3) s.w += moved * v.def.stride;
+        v.turn = turn; const moved = len(e.x - v.px, e.z - v.pz), sp = dt > 0 ? moved / dt : 0, big = v.def.big, s = v.s; v.px = e.x; v.pz = e.z; if (moved < 3) s.w += moved * v.def.stride;
         v.born = Math.min(1, v.born + dt * (big ? 0.72 : 2.4)); v.hit = Math.max(0, v.hit - dt * 5.5); v.roar = Math.max(0, v.roar - dt);
         if (e.cool > v.cool + 0.25) v.bite = 1; v.cool = e.cool; v.bite = Math.max(0, v.bite - dt * 3.4);
-        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(Math.hypot(e.x - g.p.x, e.z - g.p.z)); if (v.seen || v.mesh.castShadow) v.pose(); // 화면 밖에서는 뼈를 움직이지 않는다
+        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(len(e.x - g.p.x, e.z - g.p.z)); if (v.seen || v.mesh.castShadow) { if (big || s.near < 24 || (e.id + turn) % 2) v.pose(); } // 화면 밖에서는 뼈를 움직이지 않고, 멀리 있는 것은 두 장면에 한 번만 움직인다
         // 맞은 쪽 반대로 밀리며 몸이 흔들린다
         const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y && !v.def.perch ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
@@ -161,7 +162,7 @@
         // 정예: 발밑의 고리와 머리 위 빛
         if (e.elite) { const c = F.ELITES[e.elite].color; fx.put('wave', e.x, e.y + 0.08, e.z, e.r * (6.6 + Math.sin(now * 5) * 0.6), c); fx.put('flash', e.x, e.y + e.h + 0.55, e.z, 0.42, c); fx.put('glow', e.x, e.y + e.h * 0.5, e.z, e.r * 1.7, elite(c)); }
       }
-      for (const [id, v] of enemies) if (!seen.has(id)) { dropDome(v.dome); v.dome = null; enemies.delete(id); fell(v); }
+      enemies.forEach(gone);
       for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], q = DEATH[c.v.type]; c.t += dt; const k = Math.min(1, c.t / q.T); c.v.s.t = now; q.step(c, k, dt, c.v); const f = c.v.u.uFlash.value; if (c.v.type !== 'bomber') f.w = Math.max(0, f.w - dt * 2.4); if (k >= 1) { if (q.end) q.end(c, c.v); MOB.release(c.v); corpses.splice(i, 1); } }
     }
     const dim = new Map(), elite = (c) => { if (!dim.has(c)) dim.set(c, col(c).multiplyScalar(0.28)); return dim.get(c); };
