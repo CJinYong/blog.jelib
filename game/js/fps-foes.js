@@ -1,24 +1,25 @@
 /* 최전선 — 새 적의 규칙: 도심의 거대 개체 「등불 나방」. 화면과 무관하며 Node에서도 실행된다. 쓰는 규칙 함수(R)는 fps-sim.js 가 넘겨준다 */
 (function (root) {
   'use strict';
+  const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 
   /* ---------------- 이름과 쓰러진 까닭 ---------------- */
-  const NAMES = { crawler: '톱니벌레', spitter: '산성벌레', bomber: '폭탄벌레', wisp: '빛해파리', charger: '돌격충', ram: '철갑충', veil: '장막충', gate: '철문게', digger: '땅거미', boss: '공허의 모체', colossus: '수정 거상', moth: '등불 나방' };
+  const NAMES = { crawler: ko('톱니벌레'), spitter: ko('산성벌레'), bomber: ko('폭탄벌레'), wisp: ko('빛해파리'), charger: ko('돌격충'), ram: ko('철갑충'), veil: ko('장막충'), gate: ko('철문게'), digger: ko('땅거미'), boss: ko('공허의 모체'), colossus: ko('수정 거상'), moth: ko('등불 나방') };
   const nameOf = (e) => NAMES[e.variant || e.type] || NAMES.crawler;
   // 쓰러졌을 때 보여 주는 한 문장. 나중에 통째로 옮겨 적을 수 있게 조각내지 않는다
   const WHY = {
-    crawler: '톱니벌레에게 물려 쓰러졌습니다. 달라붙기 전에 쏘세요', spitter: '산성벌레의 탄을 맞고 쓰러졌습니다. 옆으로 움직이며 싸우세요', bomber: '폭탄벌레가 곁에서 터졌습니다. 멀리 있을 때 먼저 쏘세요', wisp: '빛해파리의 탄을 맞고 쓰러졌습니다. 옆으로 움직이며 싸우세요',
-    charger: '돌격충에게 들이받혔습니다. 노란 선 밖으로 피하세요', ram: '철갑충에게 받혔습니다. 거리를 두고 등 위의 수정을 쏘세요', veil: '장막충에게 맞았습니다. 등불을 쏘아 먼저 쓰러뜨리세요',
-    boss: '거대 개체의 탄막에 쓰러졌습니다. 탄 사이의 틈으로 움직이세요', slam: '지면 강타에 맞았습니다. 붉은 원이 차오르기 전에 벗어나세요', laser: '거상의 광선에 맞았습니다. 붉은 띠에서 옆으로 벗어나세요', tower: '적 방어탑의 포격에 쓰러졌습니다. 멈추지 말고 옆으로 움직이세요', pool: '바닥의 웅덩이에 타서 쓰러졌습니다. 빛나는 웅덩이를 밟지 마세요',
-    ember: '등불 나방이 떨어뜨린 불씨에 맞았습니다. 톱니 모양 원에서 벗어나세요', fire: '남은 불길에 타서 쓰러졌습니다. 불길이 꺼질 때까지 돌아가세요', net: '등불 나방의 빛줄에 걸렸습니다. 줄 사이로 피하거나 점프로 넘으세요', swoop: '등불 나방이 덮쳤습니다. 화살표 길에서 옆으로 벗어나세요', dark: '정전 속에서 쓰러졌습니다. 켜진 등불 곁으로 피하세요',
-    shell: '적이 차지한 포대의 포격에 맞았습니다. 십자 원에서 벗어나세요', vent: '솟아오른 용암에 데었습니다. 갈라진 땅이 끓으면 물러나세요', coil: '변압기가 방전해 감전됐습니다. 불꽃이 튀면 멀어지세요',
-    gate: '철문게의 문에 치였습니다. 문이 열리면 물러나거나 옆으로 도세요', digger: '땅거미에게 물렸습니다. 솟은 직후 비틀거릴 때 쏘세요', burrow: '발밑에서 땅거미가 솟았습니다. 흙이 도는 원에서 벗어나세요',
+    crawler: ko('톱니벌레에게 물려 쓰러졌습니다. 달라붙기 전에 쏘세요'), spitter: ko('산성벌레의 탄을 맞고 쓰러졌습니다. 옆으로 움직이며 싸우세요'), bomber: ko('폭탄벌레가 곁에서 터졌습니다. 멀리 있을 때 먼저 쏘세요'), wisp: ko('빛해파리의 탄을 맞고 쓰러졌습니다. 옆으로 움직이며 싸우세요'),
+    charger: ko('돌격충에게 들이받혔습니다. 노란 선 밖으로 피하세요'), ram: ko('철갑충에게 받혔습니다. 거리를 두고 등 위의 수정을 쏘세요'), veil: ko('장막충에게 맞았습니다. 등불을 쏘아 먼저 쓰러뜨리세요'),
+    boss: ko('거대 개체의 탄막에 쓰러졌습니다. 탄 사이의 틈으로 움직이세요'), slam: ko('지면 강타에 맞았습니다. 붉은 원이 차오르기 전에 벗어나세요'), laser: ko('거상의 광선에 맞았습니다. 붉은 띠에서 옆으로 벗어나세요'), tower: ko('적 방어탑의 포격에 쓰러졌습니다. 멈추지 말고 옆으로 움직이세요'), pool: ko('바닥의 웅덩이에 타서 쓰러졌습니다. 빛나는 웅덩이를 밟지 마세요'),
+    ember: ko('등불 나방이 떨어뜨린 불씨에 맞았습니다. 톱니 모양 원에서 벗어나세요'), fire: ko('남은 불길에 타서 쓰러졌습니다. 불길이 꺼질 때까지 돌아가세요'), net: ko('등불 나방의 빛줄에 걸렸습니다. 줄 사이로 피하거나 점프로 넘으세요'), swoop: ko('등불 나방이 덮쳤습니다. 화살표 길에서 옆으로 벗어나세요'), dark: ko('정전 속에서 쓰러졌습니다. 켜진 등불 곁으로 피하세요'),
+    shell: ko('적이 차지한 포대의 포격에 맞았습니다. 십자 원에서 벗어나세요'), vent: ko('솟아오른 용암에 데었습니다. 갈라진 땅이 끓으면 물러나세요'), coil: ko('변압기가 방전해 감전됐습니다. 불꽃이 튀면 멀어지세요'),
+    gate: ko('철문게의 문에 치였습니다. 문이 열리면 물러나거나 옆으로 도세요'), digger: ko('땅거미에게 물렸습니다. 솟은 직후 비틀거릴 때 쏘세요'), burrow: ko('발밑에서 땅거미가 솟았습니다. 흙이 도는 원에서 벗어나세요'),
   };
 
   // 결과 화면에 적는 짧은 이름. 여기 없으면 그 적의 이름
-  const BY = { boss: '거대 개체의 탄막', slam: '지면 강타', laser: '거상의 광선', tower: '적 방어탑', pool: '바닥 웅덩이', ember: '나방의 불씨', fire: '남은 불길', net: '나방의 빛줄', swoop: '나방의 덮치기', dark: '정전', shell: '포대의 포격', vent: '솟은 용암', coil: '변압기 감전', burrow: '솟은 땅거미' };
-  const byName = (why) => BY[why] || NAMES[why] || '알 수 없음';
+  const BY = { boss: ko('거대 개체의 탄막'), slam: ko('지면 강타'), laser: ko('거상의 광선'), tower: ko('적 방어탑'), pool: ko('바닥 웅덩이'), ember: ko('나방의 불씨'), fire: ko('남은 불길'), net: ko('나방의 빛줄'), swoop: ko('나방의 덮치기'), dark: ko('정전'), shell: ko('포대의 포격'), vent: ko('솟은 용암'), coil: ko('변압기 감전'), burrow: ko('솟은 땅거미') };
+  const byName = (why) => BY[why] || NAMES[why] || ko('알 수 없음');
 
   /* ---------------- 전장마다 다른 거대 개체의 차례 ---------------- */
   const BOSSES = { city: ['moth', 'colossus', null] };
@@ -148,7 +149,7 @@
         e.to = { x: x2, y: 0.3, z: z2 }; put('swoop', SWOOP, { x: e.x, z: e.z, x2, z2 }); e.modeT = e.modeD = SWOOP.t;
       } else {
         const s = safeLamp(g); put('dark', DARK, { x: s.x, z: s.z }); e.modeT = e.modeD = DARK.t;
-        say(g, '등불이 하나만 남습니다. 켜진 등불 곁으로 가세요', 'dark');
+        say(g, ko('등불이 하나만 남습니다. 켜진 등불 곁으로 가세요'), 'dark');
       }
       ev(g, 'moth', { what: 'cast', kind: what, x: e.x, y: e.y, z: e.z });
     }
@@ -163,8 +164,8 @@
       if (e.mode === null) { e.y = 13; hop(g, e); }
       if (ph > e.phase) {
         e.phase = ph; e.beat = ph === 1 ? 1 : 0; // 새 공격부터 보여 준다
-        if (ph === 1) { say(g, '등불 나방이 낮게 날아 덮칩니다. 화살표 길을 비키세요'); ev(g, 'moth', { what: 'rage', x: e.x, y: e.y, z: e.z }); }
-        else { e.enraged = true; ev(g, 'enrage', { x: e.x, y: e.y, z: e.z }); say(g, '등불 나방 광폭화'); }
+        if (ph === 1) { say(g, ko('등불 나방이 낮게 날아 덮칩니다. 화살표 길을 비키세요')); ev(g, 'moth', { what: 'rage', x: e.x, y: e.y, z: e.z }); }
+        else { e.enraged = true; ev(g, 'enrage', { x: e.x, y: e.y, z: e.z }); say(g, ko('등불 나방 광폭화')); }
       }
       e.modeT -= dt;
       if (e.mode === 'fly') {

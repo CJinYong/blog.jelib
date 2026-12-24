@@ -1,6 +1,7 @@
 /* 최전선(1인칭) — 게임 규칙. 화면과 무관하며 Node에서도 실행된다. 단위: 미터, 적은 -Z에서 온다 */
 (function (root) {
   'use strict';
+  const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   const C = typeof module !== 'undefined' ? require('./fps-cards.js') : root.NF_FPS_CARDS, PERKS = C.PERKS;
   const GOALS = typeof module !== 'undefined' ? require('./fps-goals.js') : root.NF_FPS_GOALS;
   const FOES = typeof module !== 'undefined' ? require('./fps-foes.js') : root.NF_FPS_FOES;
@@ -10,33 +11,34 @@
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
   // 정예: 접두사에 따라 강해지고 보상이 크다
   const ELITES = {
-    swift: { name: '신속', hp: 1.3, spd: 1.55, color: '#4ee1ff' },
-    armored: { name: '중갑', hp: 2.8, spd: 0.85, color: '#ffd24a' },
-    regen: { name: '재생', hp: 1.8, spd: 1, color: '#3ddc84' },
+    swift: { name: ko('신속'), hp: 1.3, spd: 1.55, color: '#4ee1ff' },
+    armored: { name: ko('중갑'), hp: 2.8, spd: 0.85, color: '#ffd24a' },
+    regen: { name: ko('재생'), hp: 1.8, spd: 1, color: '#3ddc84' },
   };
   const WAVES_PER_STAGE = 4, LAST_WAVE = STAGES.length * WAVES_PER_STAGE;
   const PADS = [[-13, -4], [13, -4], [-13, -24], [13, -24], [-13, -58], [13, -58], [-13, -92], [13, -92]];
 
   // 전장: 장애물은 이동과 탄환을 막고, 용암은 플레이어를 태우고 적을 늦춘다
+  // giant: 거대 개체의 체력. 협곡은 피할 자리가 좁아 줄이고, 막는 것이 없거나 약점이 자주 드러나는 곳은 늘렸다
   const MAPS = {
-    field: { name: '소행성 평원', rocks: [], pools: [] },
+    field: { name: ko('소행성 평원'), giant: 1.05, rocks: [], pools: [] },
     canyon: {
-      name: '용암 협곡',
+      name: ko('용암 협곡'), giant: 0.88,
       rocks: [[-6, -12, 1.8], [6.5, -30, 2], [-7, -52, 2], [5, -68, 1.8], [-5, -88, 2], [7, -104, 1.8]].map(([x, z, r]) => ({ x, z, r })),
       pools: [[7, -10, 3], [-7, -34, 3.2], [3, -46, 2.6], [-8, -72, 3], [6, -90, 3], [-4, -108, 2.8]].map(([x, z, r]) => ({ x, z, r })),
     },
     city: {
-      name: '네온 도심',
+      name: ko('네온 도심'), giant: 1.15,
       // 바위 자리에는 석등, 웅덩이는 전기가 흐르는 빗물
       rocks: [[-4.5, -9, 1.1], [4.5, -9, 1.1], [-7, -38, 1.3], [7, -38, 1.3], [0, -58, 1.4], [-6, -78, 1.2], [6, -96, 1.2], [-5, -106, 1.2]].map(([x, z, r]) => ({ x, z, r })),
       pools: [[0, -24, 2.6], [8, -54, 3], [-8, -62, 3], [2, -86, 2.8]].map(([x, z, r]) => ({ x, z, r })),
     },
   };
   const DIFF = {
-    easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
-    normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
-    hard: { name: '영웅', hp: 2.0, dmg: 1.9, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', hp: 2.45, dmg: 2.35, score: 2 },
+    easy: { name: ko('신병'), hp: 0.7, dmg: 0.55, score: 0.6 },
+    normal: { name: ko('정예'), hp: 1, dmg: 1, score: 1 },
+    hard: { name: ko('영웅'), hp: 2.06, dmg: 1.93, score: 1.4 },
+    nightmare: { name: ko('SSS 악몽'), hp: 2.45, dmg: 2.35, score: 2 },
   };
   const ENEMIES = {
     crawler: { hp: 42, spd: 4.0, dmg: 8, range: 1.7, rate: 1.0, h: 1.3, r: 0.75, xp: 7, cr: 5 },
@@ -53,13 +55,13 @@
     boss: { hp: 1500, spd: 1.35, dmg: 30, range: 24, rate: 2.6, h: 5.2, r: 2.4, xp: 200, cr: 150, shot: 15 },
   };
   const WEAPONS = [
-    { id: 'rifle', name: '돌격 소총', lv: 1, dmg: 15, rate: 0.11, mag: 32, reload: 1.3, spread: 0.012, pellets: 1, auto: true },
-    { id: 'shotgun', name: '분쇄 산탄총', lv: 3, dmg: 13, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26 },
-    { id: 'rail', name: '관통 레일건', lv: 6, dmg: 170, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
-    { id: 'rocket', name: '유성 발사기', lv: 9, dmg: 130, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
-    { id: 'arc', name: '연쇄 전격포', lv: 12, dmg: 48, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
+    { id: 'rifle', name: ko('돌격 소총'), lv: 1, dmg: 15, rate: 0.11, mag: 32, reload: 1.3, spread: 0.012, pellets: 1, auto: true },
+    { id: 'shotgun', name: ko('분쇄 산탄총'), lv: 3, dmg: 13, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26 },
+    { id: 'rail', name: ko('관통 레일건'), lv: 6, dmg: 170, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
+    { id: 'rocket', name: ko('유성 발사기'), lv: 9, dmg: 130, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
+    { id: 'arc', name: ko('연쇄 전격포'), lv: 12, dmg: 48, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
     // 특이점 중력닻: 피해는 작지만 적을 한 점에 모아 붙잡는다 (anchor = 탄속)
-    { id: 'anchor', name: '특이점 중력닻', lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
+    { id: 'anchor', name: ko('특이점 중력닻'), lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
   ];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (g) => {
@@ -112,7 +114,7 @@
     p.xp += n;
     while (p.xp >= xpNeed(p.level)) {
       p.xp -= xpNeed(p.level); p.level++; g.pendingLevels++;
-      for (const w of WEAPONS) if (w.lv === p.level) ev(g, 'banner', { kind: 'news', text: `새 무기: ${w.name}` });
+      for (const w of WEAPONS) if (w.lv === p.level) ev(g, 'banner', { kind: 'news', text: ko`새 무기: ${w.name}` });
       ev(g, 'level', {});
     }
     offer(g);
@@ -158,7 +160,7 @@
     const d = ENEMIES[type]; lot = lot || g;
     const grow = growth(g.wave);
     const variant = type === 'boss' ? FOES.bossOf(g.mapKey, g.wave, WAVES_PER_STAGE) : null;
-    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1) * (variant === 'moth' ? FOES.MOTH.hp : 1);
+    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? (1 + g.stage * 0.8) * g.map.giant : 1) * (variant === 'moth' ? FOES.MOTH.hp : 1);
     const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(lot) * d.rate, h: d.h, r: d.r, lane: (rand(lot) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
     if (type !== 'boss' && type !== 'veil' && g.wave >= 3 && rand(lot) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
     FOE.born(g, e);
@@ -190,7 +192,7 @@
     g.queue = q; g.spawnT = 0;
     if (g.allies.length > 6) g.allies.splice(0, g.allies.length - 6);
     enlist(g, 110 + n * 8);
-    ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? `웨이브 ${n} · 거대 개체가 옵니다` : `웨이브 ${n}` });
+    ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? ko`웨이브 ${n} · 거대 개체가 옵니다` : ko`웨이브 ${n}` });
   }
 
   // 병사 셋을 보탠다. 저마다 설 자리가 따로 있어 겹쳐 보이지 않는다
@@ -283,7 +285,7 @@
     else {
       g.stage++; g.tower = makeTower(g); g.waveT = 8;
       g.core.hp = Math.min(g.core.max, g.core.hp + 400);
-      ev(g, 'banner', { text: '방어탑 파괴. 전선이 앞으로 나아갑니다' });
+      ev(g, 'banner', { text: ko('방어탑 파괴. 전선이 앞으로 나아갑니다') });
     }
     return true;
   }
@@ -533,10 +535,10 @@
 
   /* ---- 보급 상점: 웨이브 사이에만 열린다 ---- */
   const SHOP = [
-    { id: 'heal', name: '응급 치료', cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
-    { id: 'ult', name: '폭격 충전', cost: 200, ok: (g) => g.p.ult < 100 && g.struck !== g.wave, use: (g) => { g.p.ult = 100; g.struck = g.wave; } }, // 웨이브마다 한 번
-    { id: 'core', name: '코어 수리', cost: 180, more: 70, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.mends++; g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
-    { id: 'squad', name: '병사 증원', cost: 120, ok: (g) => g.allies.length < 9, use: (g) => enlist(g, 130 + g.wave * 10) },
+    { id: 'heal', name: ko('응급 치료'), cost: 80, ok: (g) => !g.p.dead && g.p.hp < g.p.max, use: (g) => { g.p.hp = g.p.max; g.p.sh = g.p.maxSh; } },
+    { id: 'ult', name: ko('폭격 충전'), cost: 200, ok: (g) => g.p.ult < 100 && g.struck !== g.wave, use: (g) => { g.p.ult = 100; g.struck = g.wave; } }, // 웨이브마다 한 번
+    { id: 'core', name: ko('코어 수리'), cost: 180, more: 70, ok: (g) => g.core.hp < g.core.max, use: (g) => { g.mends++; g.core.hp = Math.min(g.core.max, g.core.hp + 350); } },
+    { id: 'squad', name: ko('병사 증원'), cost: 120, ok: (g) => g.allies.length < 9, use: (g) => enlist(g, 130 + g.wave * 10) },
   ];
   const price = (g, i) => SHOP[i].cost + (SHOP[i].more || 0) * g.mends; // 코어 수리는 할 때마다 비싸진다. 싼 수리를 되풀이해 버티지 못하게 한다
   const shopOpen = (g) => !g.over && g.wave > 0 && !g.queue.length && g.enemies.length <= 2 && !g.enemies.some((e) => e.type === 'boss' && e.hp > 0);
@@ -631,7 +633,7 @@
       if (g.waveT <= 0) { startWave(g); g.waveT = 6; }
     } else if (stageDone && !g.tower.open && !g.enemies.length) {
       g.tower.open = true;
-      ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
+      ev(g, 'banner', { text: g.tower.hive ? ko('적 둥지가 드러났습니다. 나아가 부수세요') : ko('방어탑 보호막 해제. 나아가 부수세요') });
     }
 
     pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES); GEAR.step(g, dt);
@@ -700,8 +702,8 @@
           ev(g, 'warn', {});
         }
         e.shield = Math.max(0, e.shield - dt); e.shieldCd -= dt;
-        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { kind: 'boss', text: '보호막 전개. 머리를 노리세요' }); }
-        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: '거대 개체 광폭화' }); }
+        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { kind: 'boss', text: ko('보호막 전개. 머리를 노리세요') }); }
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: ko('거대 개체 광폭화') }); }
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 9; for (const sx of [-4, 4]) spawnEnemy(g, 'wisp', clamp(e.x + sx, -LANE, LANE), e.z + 2); }
       } else if (e.type === 'boss') {
@@ -713,7 +715,7 @@
           ev(g, 'warn', {});
         }
         // 2단계: 체력이 절반 아래면 광폭화해 사방으로 탄막을 뿌린다 (점프로 넘거나 틈으로 피한다)
-        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: '거대 개체 광폭화' }); }
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: ko('거대 개체 광폭화') }); }
         if (e.enraged) {
           e.nova -= dt;
           if (e.nova <= 0) {
@@ -827,7 +829,7 @@
     if (!g.over || !g.over.win) return false;
     g.over = null; g.endless = true; g.tower.hp = 0; g.tower.open = false; g.waveT = 6;
     g.hazards = []; g.shots = []; g.wells = [];
-    ev(g, 'banner', { text: '무한 모드. 버틸수록 파편을 더 받습니다' });
+    ev(g, 'banner', { text: ko('무한 모드. 버틸수록 파편을 더 받습니다') });
     return true;
   }
 
@@ -907,6 +909,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, byName: FOES.byName, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, byName: FOES.byName, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, depotReady: DEP.ready, depotAdvice: DEP.advice, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

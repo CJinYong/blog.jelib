@@ -40,3 +40,16 @@ test('설명과 이름은 한 문장씩 있고, 자동 조종도 정비소를 �
   for (const d of F.DEPOT) { assert.ok(d.name.length <= 8); for (let n = 1; n <= d.cost.length; n++) assert.ok(d.say(n).length > 5 && d.say(n).length <= 34, d.say(n)); }
   const g = F.createGame({ seed: 2 }); while (!g.over && g.wave < 13 && g.t < 1500) { F.step(g, 1 / 30, F.bot(g, 0.6)); g.ev.length = 0; } assert.ok(g.stats.spent > 1500, String(g.stats.spent));
 });
+
+test('거대 개체의 체력은 전장마다 조금 다르고, 차이는 크지 않다', () => {
+  const hp = Object.keys(F.MAPS).map((map) => { const g = F.createGame({ map, seed: 1 }); const e = F.spawnEnemy(g, 'boss', 0, -40); assert.ok(F.MAPS[map].giant >= 0.8 && F.MAPS[map].giant <= 1.2, map); return e.max; }); assert.ok(hp.every((v) => v > 0)); assert.ok(F.MAPS.canyon.giant < F.MAPS.field.giant && F.MAPS.field.giant < F.MAPS.city.giant);
+});
+
+test('살 수 있는 강화의 수를 세어 정비소 단추에 알린다', () => {
+  const g = rest(); g.p.credits = 499; assert.equal(F.depotReady(g), 0); g.p.credits = 600; assert.equal(F.depotReady(g), 4, '장치·병사·무기·방벽'); g.p.credits = 1e5; assert.equal(F.depotReady(g), F.DEPOT.length);
+  assert.ok(F.refit(g, at('spare'))); assert.equal(F.depotReady(g), F.DEPOT.length - 1, '가진 것은 세지 않는다');
+});
+
+test('광석을 많이 남기고 지면 결과 화면이 정비소를 권하고, 이기거나 다 썼으면 말하지 않는다', () => {
+  const g = rest(); g.p.credits = 4200; assert.match(F.depotAdvice(g, false), /4,200.*정비소/); assert.equal(F.depotAdvice(g, true), ''); g.p.credits = 900; assert.equal(F.depotAdvice(g, false), '');
+});

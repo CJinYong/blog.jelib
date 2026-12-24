@@ -1,25 +1,26 @@
 /* 최전선 — 판 사이 성장과 오늘의 작전. 규칙 파일(fps-sim)의 시작 상태만 바꾸므로 전투 규칙은 그대로다 */
 (function (root) {
   'use strict';
+  const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   // base × (지금 단계 + 1) 이 다음 단계의 값, at(n) 은 n 단계의 효과
   const UPGRADES = [
-    { id: 'vital', name: '강화 신체', at: (n) => `시작 체력 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.max += 8 * n; g.p.hp = g.p.max; } },
-    { id: 'barrier', name: '예비 역장', at: (n) => `시작 보호막 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.maxSh += 8 * n; g.p.sh = g.p.maxSh; } },
-    { id: 'fund', name: '선발대 보급', at: (n) => `시작 광석 +${40 * n}`, max: 5, base: 15, apply: (g, n) => { g.p.credits += 40 * n; } },
-    { id: 'core', name: '코어 외벽', at: (n) => `코어 체력 +${100 * n}`, max: 5, base: 15, apply: (g, n) => { g.core.max += 100 * n; g.core.hp = g.core.max; } },
-    { id: 'pad', name: '사전 배치', at: (n) => `포탑 ${n}기로 시작`, max: 2, base: 60, apply: (g, n) => { for (let i = 0; i < n; i++) g.pads[i].lv = 1; } },
-    { id: 'reroll', name: '전술 재검토', at: (n) => `판마다 카드 다시 뽑기 ${n}회`, max: 3, base: 45, apply: (g, n) => { g.rerolls = n; } },
-    { id: 'veteran', name: '노련한 출발', at: (n) => `강화 카드 ${n}장을 고르고 시작`, max: 2, base: 90, apply: (g, n, F) => { for (let i = 0; i < n; i++) F.gainXp(g, F.xpNeed(g.p.level) - g.p.xp); } },
+    { id: 'vital', name: ko('강화 신체'), at: (n) => ko`시작 체력 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.max += 8 * n; g.p.hp = g.p.max; } },
+    { id: 'barrier', name: ko('예비 역장'), at: (n) => ko`시작 보호막 +${8 * n}`, max: 5, base: 20, apply: (g, n) => { g.p.maxSh += 8 * n; g.p.sh = g.p.maxSh; } },
+    { id: 'fund', name: ko('선발대 보급'), at: (n) => ko`시작 광석 +${40 * n}`, max: 5, base: 15, apply: (g, n) => { g.p.credits += 40 * n; } },
+    { id: 'core', name: ko('코어 외벽'), at: (n) => ko`코어 체력 +${100 * n}`, max: 5, base: 15, apply: (g, n) => { g.core.max += 100 * n; g.core.hp = g.core.max; } },
+    { id: 'pad', name: ko('사전 배치'), at: (n) => ko`포탑 ${n}기로 시작`, max: 2, base: 60, apply: (g, n) => { for (let i = 0; i < n; i++) g.pads[i].lv = 1; } },
+    { id: 'reroll', name: ko('전술 재검토'), at: (n) => ko`판마다 카드 다시 뽑기 ${n}회`, max: 3, base: 45, apply: (g, n) => { g.rerolls = n; } },
+    { id: 'veteran', name: ko('노련한 출발'), at: (n) => ko`강화 카드 ${n}장을 고르고 시작`, max: 2, base: 90, apply: (g, n, F) => { for (let i = 0; i < n; i++) F.gainXp(g, F.xpNeed(g.p.level) - g.p.xp); } },
   ];
   const harder = (g, hp, dmg) => { g.diff = Object.assign({}, g.diff, { hp: g.diff.hp * hp, dmg: g.diff.dmg * dmg }); g.tower.hp = g.tower.max = g.tower.max * hp; };
   // 오늘의 작전에 붙는 조건: 얻는 것(good)과 잃는 것(bad)이 함께 있다
   const MUTATORS = [
-    { id: 'glass', name: '유리 대포', good: '내 피해 +54%', bad: '최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
-    { id: 'thin', name: '얇은 껍질', good: '적 체력 -30%', bad: '적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
-    { id: 'rush', name: '황금 전선', good: '시작 광석 +400', bad: '코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
-    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +15%', apply: (g) => { g.p.level = 6; harder(g, 1.15, 1); } },
-    { id: 'drone', name: '드론 편대', good: '드론 3기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 3; g.p.perks.drone = 3; g.p.sh = g.p.maxSh = 0; } },
-    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
+    { id: 'glass', name: ko('유리 대포'), good: ko('내 피해 +54%'), bad: ko('최대 체력 절반'), apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
+    { id: 'thin', name: ko('얇은 껍질'), good: ko('적 체력 -30%'), bad: ko('적 공격 +50%'), apply: (g) => harder(g, 0.7, 1.5) },
+    { id: 'rush', name: ko('황금 전선'), good: ko('시작 광석 +400'), bad: ko('코어 체력 절반'), apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
+    { id: 'vet', name: ko('숙련병 투입'), good: ko('6레벨로 시작'), bad: ko('적 체력 +8%'), apply: (g) => { g.p.level = 6; harder(g, 1.08, 1); } },
+    { id: 'drone', name: ko('드론 편대'), good: ko('드론 3기로 시작'), bad: ko('보호막 없음'), apply: (g) => { g.p.drone = 3; g.p.perks.drone = 3; g.p.sh = g.p.maxSh = 0; } },
+    { id: 'fort', name: ko('요새화'), good: ko('포탑 4기로 시작'), bad: ko('시작 광석 없음'), apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
   ];
 
   const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [] }); // ach: 보상을 이미 준 업적
@@ -68,17 +69,17 @@
     const r = F.rating(g.over ? g : Object.assign({}, g, { over: { win: false, time: g.t } })), won = !!(r.win || r.endless);
     // 무한 모드에서 코어가 부서지면 점수가 내려가므로 가장 높았던 점수로 센다
     g.peak = Math.max(g.peak || 0, r.score);
-    const lines = [['전투 성과', Math.round(g.peak / 400)]];
-    if (won) { lines.push(['승리', 15]); if (g.winWave == null) g.winWave = g.wave; }
-    if (r.endless && g.wave > g.winWave) lines.push([`무한 모드 ${g.wave - g.winWave}웨이브`, (g.wave - g.winWave) * 2]);
+    const lines = [[ko('전투 성과'), Math.round(g.peak / 400)]];
+    if (won) { lines.push([ko('승리'), 15]); if (g.winWave == null) g.winWave = g.wave; }
+    if (r.endless && g.wave > g.winWave) lines.push([ko`무한 모드 ${g.wave - g.winWave}웨이브`, (g.wave - g.winWave) * 2]);
     if (g.daily) {
       const old = s.daily[g.daily.day];
       if (won && !(old && old.win)) g.firstWin = true;
-      if (g.firstWin) lines.push(['오늘의 작전 첫 승리', 40]);
+      if (g.firstWin) lines.push([ko('오늘의 작전 첫 승리'), 40]);
       s.daily[g.daily.day] = { score: Math.max(r.score, old ? old.score : 0), win: won || !!(old && old.win) };
     }
     const total = lines.reduce((a, l) => a + l[1], 0), before = g.paid || 0, add = Math.max(0, total - before);
-    if (before) lines.push(['앞서 받은 파편', add - total]);
+    if (before) lines.push([ko('앞서 받은 파편'), add - total]);
     g.paid = Math.max(total, before); s.shards += add; s.earned += add;
     return { shards: add, lines };
   }

@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>성운 전선: 최전선 — 1인칭 성장 디펜스</title>
+<script>
+/* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙이다 */
+window.NF_TONGUE = function (v) {
+  if (v === 'ko' || v === 'en') return v;
+  var list = navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language || 'ko'];
+  return list.some(function (l) { return /^ko/i.test(l); }) ? 'ko' : 'en';
+};
+(function () {
+  var v = null; try { v = JSON.parse(localStorage.getItem('nf_settings')).lang; } catch (e) { v = null; }
+  document.documentElement.lang = window.NF_TONGUE(v); if (document.documentElement.lang === 'en') document.title = 'Nebula Front: First Line — First-Person Defense';
+})();
+</script>
 <meta name="claude:search" content="성운 전선: 최전선은 1인칭 시점으로 한 줄 전선에 몰려오는 외계 생명체를 쏘아 막는 성장형 디펜스 슈팅입니다. 레벨업 강화 카드, 진화하는 무기, 포탑 건설을 거쳐 적 방어탑을 부수고 전진합니다. 우주 소행성 전장의 3D 그래픽입니다.">
 <style>
 :root{--ally:#4ee1ff;--enemy:#ff5d6c;--warn:#ff3a5a;--gold:#ffd24a;--ink:#e8ecff;--mute:#a9b2de;--line:#4a55a0;--ui:1}
@@ -140,7 +152,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.6rem}
 .rule>div,.lab{background:#161c47;border-radius:10px;padding:.7rem .9rem}
 .rule b{display:block;font-size:1.05rem;margin-bottom:.2rem}.rule span{display:block;font-size:.88rem}
-.good::before,.bad::before{display:inline-block;width:2.3em;font-weight:800;font-size:.86em}.good::before{content:'이득';color:var(--ally)}.bad::before{content:'대가';color:var(--enemy)}
+.good i,.bad i{display:inline-block;min-width:2.3em;margin-right:.45em;font-style:normal;font-weight:800;font-size:.86em}.good i{color:var(--ally)}.bad i{color:var(--enemy)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.2rem,42%),1fr));gap:.3rem 1rem;margin:.6rem 0}
 .facts .wide{grid-column:span 2}.facts dt{color:var(--mute);font-size:.8rem}.facts dd{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
 .labs{display:grid;gap:.5rem;margin-top:.6rem}
@@ -162,9 +174,9 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 #choice .sheet,#result .sheet{width:min(48rem,100%)}
 #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;padding-top:.8rem}
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
-.fits{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding-top:.6rem}#depotMore{grid-template-columns:repeat(2,1fr)}#depot .sheet{width:min(50rem,100%)}#depot footer{align-items:center}#depot footer .note{color:var(--mute);font-size:.82rem}
+.fits{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding-top:.6rem}#depotMore{grid-template-columns:repeat(2,1fr)}#depot .sheet{width:min(50rem,100%)}#depot footer{align-items:center}#depot .purse{text-align:right}#depot .purse *{white-space:nowrap}#depot footer .note{color:var(--mute);font-size:.82rem}
 .screen .fit{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.15rem .6rem;text-align:left;padding:.5rem .8rem;font-weight:500}.fit b{color:#fff;font-size:1.02rem}.fit .pips{margin:0 0 0 .5rem}.fit span{font-size:.84rem;color:#c9d0f4;grid-column:1/-1;grid-row:2}.fit b span{color:inherit}.fit em{font-style:normal;font-weight:800;color:var(--gold)}
-body.touch #shop button:nth-child(3),body.touch #shop button:nth-child(4){display:none}#shop .open{border-color:var(--gold)}
+body.touch #shop button:nth-child(3),body.touch #shop button:nth-child(4){display:none}#shop .open{border-color:var(--gold)}#shop .can{background:#4a3a08;color:#fff}#shop .can em{font-weight:700}.ore{white-space:nowrap}#advice{margin-top:.6rem;color:#fff;border-left:3px solid var(--gold);padding-left:.6rem;line-height:1.5}#advice:empty{display:none}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
 body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p{text-wrap:balance}
 .card{--tier:#8b96cf}.card.rare{--tier:var(--ally)}.card.combo{--tier:#c39bff}.card.evo{--tier:var(--gold)}
@@ -230,6 +242,41 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <div id="loadFail" role="alert" hidden><h2>게임을 시작하지 못했습니다</h2><p id="loadWhy"></p><button class="go" id="loadRetry">다시 시도</button></div>
   </div>
 </section>
+<script>
+/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다. 다른 파일을 받기 전에도 맞는 언어로 보이게 이 화면의 영어는 여기에 적는다 */
+(function () {
+  var done = 0, bad = [], errors = [], over = false, started = false, english = document.documentElement.lang === 'en';
+  var EN = {
+    '성운 전선': 'Nebula Front',
+    '최전선': 'First Line',
+    '불러오는 중': 'Loading',
+    '게임을 시작하지 못했습니다': 'The game could not start',
+    '다시 시도': 'Try again',
+    '받지 못한 파일: {0}. 인터넷 연결을 확인하고 다시 시도해 주세요.': 'Could not load: {0}. Check your connection and try again.',
+    '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})': 'Something went wrong while getting ready. If it happens again, try another browser. ({0})',
+    '알 수 없음': 'Unknown'
+  };
+  var $ = function (id) { return document.getElementById(id); }, say = function (s, v) { return (english && EN[s] || s).replace('{0}', function () { return v; }); };
+  if (english) (function put(e) { if (e.nodeType === 3) { var t = e.data.trim(); if (EN[t]) e.data = EN[t]; } else { var a = e.getAttribute('aria-label'); if (a) e.setAttribute('aria-label', say(a)); [].forEach.call(e.childNodes, put); } })($('load'));
+  var L = window.NF_LOAD = {
+    step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
+    ok: function () { if (bad.length || errors.length) L.fail(); return !over; },
+    done: function () { over = true; $('load').hidden = true; },
+    fail: function (why) {
+      if (over) return; over = true;
+      $('loadWhy').textContent = why || (bad.length ? say('받지 못한 파일: {0}. 인터넷 연결을 확인하고 다시 시도해 주세요.', bad.join(', ')) : say('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})', errors[0] || say('알 수 없음')));
+      $('loadBox').hidden = true; $('loadFail').hidden = false; $('loadRetry').focus();
+    },
+    // 게임 도중 더 이어 갈 수 없게 되었을 때
+    dead: function (title, why) { $('loadFail').firstElementChild.textContent = title; $('loadWhy').textContent = why; $('loadBox').hidden = true; $('loadFail').hidden = false; $('load').hidden = false; $('load').style.zIndex = 80; $('loadRetry').focus(); }
+  };
+  $('loadRetry').onclick = function () { location.reload(); };
+  document.addEventListener('load', function (e) { if (!started && e.target.tagName === 'SCRIPT') $('loadBar').style.width = 70 * (1 - Math.pow(0.86, ++done)) + '%'; }, true);
+  window.addEventListener('error', function (e) { if (over) return; if (e.target && e.target.tagName === 'SCRIPT') bad.push(e.target.getAttribute('src')); else errors.push(e.message || ''); }, true);
+  // 모든 파일을 받았는데 게임이 시작을 알리지 않았으면 실패다
+  window.addEventListener('load', function () { setTimeout(function () { if (!started) L.fail(); }, 50); });
+})();
+</script>
 <main class="screen" id="menu" aria-label="첫 화면" hidden>
   <div class="col">
     <h1 class="title"><small>성운 전선</small>최전선</h1>
@@ -313,7 +360,7 @@ THE SOFTWARE.</pre>
   <footer id="rerollRow"><span class="gap"></span><button id="reroll"></button></footer>
 </div></section>
 <section class="screen" id="depot" role="dialog" aria-modal="true" aria-labelledby="depotT" hidden tabindex="-1"><div class="sheet">
-  <header><h2 id="depotT">전선 정비소</h2><span class="purse"><span id="depotGun"></span> <b>◆ <span id="depotOre"></span></b></span></header>
+  <header><h2 id="depotT">전선 정비소</h2><span class="purse"><span id="depotGun"></span> <b class="ore">◆ <span id="depotOre"></span></b></span></header>
   <div class="body"><div class="fits" id="depotList"></div><div class="fits" id="depotMore"></div></div>
   <footer><span class="note">여는 동안 전투가 멈춥니다</span><span class="gap"></span><button class="go" id="depotClose" data-focus>전선으로</button></footer>
 </div></section>
@@ -326,38 +373,17 @@ THE SOFTWARE.</pre>
 </div></section>
 <section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
   <header><b id="grade"></b><div><h2 id="verdict"></h2><p id="resultSub"></p></div></header>
-  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p></div></div>
+  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
   <footer><button id="toMenu">메뉴로</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again" data-focus>재출격</button></footer>
 </div></section>
 <div id="toast" role="status" hidden></div>
-<script>
-/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다 */
-(function () {
-  var done = 0, bad = [], errors = [], over = false, started = false;
-  var $ = function (id) { return document.getElementById(id); };
-  var L = window.NF_LOAD = {
-    step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
-    ok: function () { if (bad.length || errors.length) L.fail(); return !over; },
-    done: function () { over = true; $('load').hidden = true; },
-    fail: function (why) {
-      if (over) return; over = true;
-      $('loadWhy').textContent = why || (bad.length ? '받지 못한 파일: ' + bad.join(', ') + '. 인터넷 연결을 확인하고 다시 시도해 주세요.' : '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + (errors[0] || '알 수 없음') + ')');
-      $('loadBox').hidden = true; $('loadFail').hidden = false; $('loadRetry').focus();
-    },
-    // 게임 도중 더 이어 갈 수 없게 되었을 때
-    dead: function (title, why) { $('loadFail').firstElementChild.textContent = title; $('loadWhy').textContent = why; $('loadBox').hidden = true; $('loadFail').hidden = false; $('load').hidden = false; $('load').style.zIndex = 80; $('loadRetry').focus(); }
-  };
-  $('loadRetry').onclick = function () { location.reload(); };
-  document.addEventListener('load', function (e) { if (!started && e.target.tagName === 'SCRIPT') $('loadBar').style.width = 70 * (1 - Math.pow(0.86, ++done)) + '%'; }, true);
-  window.addEventListener('error', function (e) { if (over) return; if (e.target && e.target.tagName === 'SCRIPT') bad.push(e.target.getAttribute('src')); else errors.push(e.message || ''); }, true);
-  // 모든 파일을 받았는데 게임이 시작을 알리지 않았으면 실패다
-  window.addEventListener('load', function () { setTimeout(function () { if (!started) L.fail(); }, 50); });
-})();
-</script>
 <script src="js/vendor/three.min.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>
+<script src="js/fps-en.js"></script>
+<script src="js/lane-lang.js"></script>
+<script src="js/fps-lang.js"></script>
 <script>window.NF_LINEAR = true; // 모델 색을 선형으로 변환 (물 빠진 색 방지)</script>
 <script src="js/look.js"></script>
 <script src="js/bloom.js"></script>
