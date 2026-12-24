@@ -1,43 +1,44 @@
 /* 최전선 — 업적과 누적 기록, 웨이브 사이의 짧은 임무. 화면과 무관하며 Node에서도 실행된다 */
 (function (root) {
   'use strict';
+  const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   /* ---------------- 업적 ---------------- */
   // ok(g 이번 판, t 누적, rating) 이면 달성. pay 는 한 번만 주는 성운 파편, at 은 누적 업적의 진행도
   const won = (g) => !!(g.over && g.over.win), kinds = (g) => Object.keys(g.p.evo).length, sum = (key, n) => ({ at: (t) => [Math.min(n, t[key]), n], ok: (g, t) => t[key] >= n });
   const COMBOS = ['shatter', 'link', 'mine', 'nova', 'frenzy'];
   const ACHIEVEMENTS = [
-    { id: 'win', name: '첫 승리', desc: '적 둥지를 파괴', pay: 20, ok: (g) => g.endless || won(g) },
-    { id: 'plain', name: '평원 개척', desc: '소행성 평원에서 승리', pay: 15, ok: (g) => g.mapKey === 'field' && won(g) },
-    { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', pay: 15, ok: (g) => g.mapKey === 'canyon' && won(g) },
-    { id: 'city', name: '도심 수호자', desc: '네온 도심에서 승리', pay: 15, ok: (g) => g.mapKey === 'city' && won(g) },
-    { id: 'hero', name: '영웅의 길', desc: '영웅 이상 난이도에서 승리', pay: 40, ok: (g) => won(g) && (g.diffKey === 'hard' || g.diffKey === 'nightmare') },
-    { id: 'nightmare', name: '악몽을 넘어', desc: 'SSS 악몽 난이도에서 승리', pay: 80, ok: (g) => won(g) && g.diffKey === 'nightmare' },
-    { id: 'daily', name: '오늘도 출격', desc: '오늘의 작전에서 승리', pay: 20, ok: (g) => won(g) && !!g.daily },
-    { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', pay: 40, ok: (g) => won(g) && g.stats.deaths === 0 },
-    { id: 'fast', name: '속전속결', desc: '정예 이상 난이도에서 10분 안에 승리', pay: 40, ok: (g) => won(g) && g.diffKey !== 'easy' && g.over.time <= 600 },
-    { id: 'nofort', name: '맨몸의 전선', desc: '포탑 없이 승리', pay: 30, ok: (g) => won(g) && !g.stats.built && g.pads.every((p) => !p.lv) },
-    { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', pay: 40, ok: (g, t, rating) => !!g.over && rating(g).grade === 'SSS' },
-    { id: 'evo', name: '첫 진화', desc: '무기를 처음 진화', pay: 10, ok: (g) => kinds(g) >= 1 || g.stats.evos >= 1 },
-    { id: 'evo3', name: '무기 장인', desc: '한 판에 무기 3종을 진화', pay: 25, ok: (g) => g.stats.evos >= 3 },
-    { id: 'mix', name: '조합의 달인', desc: '한 판에 결합 카드 3종 습득', pay: 25, ok: (g) => COMBOS.filter((id) => g.p.perks[id]).length >= 3 },
-    { id: 'shatter', name: '불과 얼음', desc: '한 판에 열충격 20회', pay: 20, ok: (g) => g.stats.shatters >= 20 },
-    { id: 'boss', name: '거대 사냥꾼', desc: '한 판에 거대 개체 4마리 처치', pay: 20, ok: (g) => g.stats.bosses >= 4 },
-    { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 적 20마리 처치', pay: 20, ok: (g) => g.stats.elites >= 20 },
-    { id: 'head', name: '명사수', desc: '한 판에 머리를 맞혀 50마리 처치', pay: 20, ok: (g) => g.stats.heads >= 50 },
-    { id: 'combo', name: '폭풍', desc: '30연속 처치', pay: 15, ok: (g) => g.bestCombo >= 30 },
-    { id: 'combo100', name: '태풍', desc: '100연속 처치', pay: 40, ok: (g) => g.bestCombo >= 100 },
-    { id: 'fort', name: '철벽', desc: '3단계 포탑 4기 완성', pay: 25, ok: (g) => g.pads.filter((p) => p.lv >= 3).length >= 4 },
-    { id: 'endless', name: '끝없는 전선', desc: '무한 모드에서 웨이브 25 도달', pay: 40, ok: (g) => g.wave >= 25 },
-    { id: 'task', name: '첫 임무', desc: '웨이브 사이 임무 완료', pay: 10, ok: (g) => g.stats.tasks >= 1 },
-    { id: 'moth', name: '등불 사냥꾼', desc: '등불 나방 처치', pay: 20, ok: (g) => g.stats.moths >= 1 },
-    { id: 'dark', name: '꺼지지 않는 빛', desc: '정전에 맞지 않고 등불 나방 처치', pay: 25, ok: (g) => g.stats.moths >= 1 && !g.stats.darkHits },
-    { id: 'gear', name: '전장의 주인', desc: '한 판에 장치로 적 30마리 처치', pay: 20, ok: (g) => g.stats.gear >= 30 },
-    { id: 'flank', name: '빗장 따기', desc: '한 판에 철문게 8마리를 옆이나 뒤에서 처치', pay: 20, ok: (g) => g.stats.flanks >= 8 },
-    { id: 'spend', name: '큰손', desc: '한 판에 보급과 정비로 광석 8000 사용', pay: 20, ok: (g) => g.stats.spent >= 8000 },
-    Object.assign({ id: 'task30', name: '해결사', desc: '누적 임무 30회', pay: 30 }, sum('tasks', 30)),
-    Object.assign({ id: 'thousand', name: '천 마리 학살', desc: '누적 1000마리 처치', pay: 20 }, sum('kills', 1000)),
-    Object.assign({ id: 'eagle', name: '매의 눈', desc: '머리를 맞혀 누적 1000마리 처치', pay: 30 }, sum('heads', 1000)),
-    Object.assign({ id: 'veteran', name: '역전의 용사', desc: '누적 10승', pay: 40 }, sum('wins', 10)),
+    { id: 'win', name: ko('첫 승리'), desc: ko('적 둥지를 파괴'), pay: 20, ok: (g) => g.endless || won(g) },
+    { id: 'plain', name: ko('평원 개척'), desc: ko('소행성 평원에서 승리'), pay: 15, ok: (g) => g.mapKey === 'field' && won(g) },
+    { id: 'canyon', name: ko('용암 정복'), desc: ko('용암 협곡에서 승리'), pay: 15, ok: (g) => g.mapKey === 'canyon' && won(g) },
+    { id: 'city', name: ko('도심 수호자'), desc: ko('네온 도심에서 승리'), pay: 15, ok: (g) => g.mapKey === 'city' && won(g) },
+    { id: 'hero', name: ko('영웅의 길'), desc: ko('영웅 이상 난이도에서 승리'), pay: 40, ok: (g) => won(g) && (g.diffKey === 'hard' || g.diffKey === 'nightmare') },
+    { id: 'nightmare', name: ko('악몽을 넘어'), desc: ko('SSS 악몽 난이도에서 승리'), pay: 80, ok: (g) => won(g) && g.diffKey === 'nightmare' },
+    { id: 'daily', name: ko('오늘도 출격'), desc: ko('오늘의 작전에서 승리'), pay: 20, ok: (g) => won(g) && !!g.daily },
+    { id: 'clean', name: ko('불사신'), desc: ko('한 번도 쓰러지지 않고 승리'), pay: 40, ok: (g) => won(g) && g.stats.deaths === 0 },
+    { id: 'fast', name: ko('속전속결'), desc: ko('정예 이상 난이도에서 10분 안에 승리'), pay: 40, ok: (g) => won(g) && g.diffKey !== 'easy' && g.over.time <= 600 },
+    { id: 'nofort', name: ko('맨몸의 전선'), desc: ko('포탑 없이 승리'), pay: 30, ok: (g) => won(g) && !g.stats.built && g.pads.every((p) => !p.lv) },
+    { id: 'sss', name: 'SSS', desc: ko('SSS 등급 달성'), pay: 40, ok: (g, t, rating) => !!g.over && rating(g).grade === 'SSS' },
+    { id: 'evo', name: ko('첫 진화'), desc: ko('무기를 처음 진화'), pay: 10, ok: (g) => kinds(g) >= 1 || g.stats.evos >= 1 },
+    { id: 'evo3', name: ko('무기 장인'), desc: ko('한 판에 무기 3종을 진화'), pay: 25, ok: (g) => g.stats.evos >= 3 },
+    { id: 'mix', name: ko('조합의 달인'), desc: ko('한 판에 결합 카드 3종 습득'), pay: 25, ok: (g) => COMBOS.filter((id) => g.p.perks[id]).length >= 3 },
+    { id: 'shatter', name: ko('불과 얼음'), desc: ko('한 판에 열충격 20회'), pay: 20, ok: (g) => g.stats.shatters >= 20 },
+    { id: 'boss', name: ko('거대 사냥꾼'), desc: ko('한 판에 거대 개체 4마리 처치'), pay: 20, ok: (g) => g.stats.bosses >= 4 },
+    { id: 'elite', name: ko('정예 파괴자'), desc: ko('한 판에 정예 적 20마리 처치'), pay: 20, ok: (g) => g.stats.elites >= 20 },
+    { id: 'head', name: ko('명사수'), desc: ko('한 판에 머리를 맞혀 50마리 처치'), pay: 20, ok: (g) => g.stats.heads >= 50 },
+    { id: 'combo', name: ko('폭풍'), desc: ko('30연속 처치'), pay: 15, ok: (g) => g.bestCombo >= 30 },
+    { id: 'combo100', name: ko('태풍'), desc: ko('100연속 처치'), pay: 40, ok: (g) => g.bestCombo >= 100 },
+    { id: 'fort', name: ko('철벽'), desc: ko('3단계 포탑 4기 완성'), pay: 25, ok: (g) => g.pads.filter((p) => p.lv >= 3).length >= 4 },
+    { id: 'endless', name: ko('끝없는 전선'), desc: ko('무한 모드에서 웨이브 25 도달'), pay: 40, ok: (g) => g.wave >= 25 },
+    { id: 'task', name: ko('첫 임무'), desc: ko('웨이브 사이 임무 완료'), pay: 10, ok: (g) => g.stats.tasks >= 1 },
+    { id: 'moth', name: ko('등불 사냥꾼'), desc: ko('등불 나방 처치'), pay: 20, ok: (g) => g.stats.moths >= 1 },
+    { id: 'dark', name: ko('꺼지지 않는 빛'), desc: ko('정전에 맞지 않고 등불 나방 처치'), pay: 25, ok: (g) => g.stats.moths >= 1 && !g.stats.darkHits },
+    { id: 'gear', name: ko('전장의 주인'), desc: ko('한 판에 장치로 적 30마리 처치'), pay: 20, ok: (g) => g.stats.gear >= 30 },
+    { id: 'flank', name: ko('빗장 따기'), desc: ko('한 판에 철문게 8마리를 옆이나 뒤에서 처치'), pay: 20, ok: (g) => g.stats.flanks >= 8 },
+    { id: 'spend', name: ko('큰손'), desc: ko('한 판에 보급과 정비로 광석 8000 사용'), pay: 20, ok: (g) => g.stats.spent >= 8000 },
+    Object.assign({ id: 'task30', name: ko('해결사'), desc: ko('누적 임무 30회'), pay: 30 }, sum('tasks', 30)),
+    Object.assign({ id: 'thousand', name: ko('천 마리 학살'), desc: ko('누적 1000마리 처치'), pay: 20 }, sum('kills', 1000)),
+    Object.assign({ id: 'eagle', name: ko('매의 눈'), desc: ko('머리를 맞혀 누적 1000마리 처치'), pay: 30 }, sum('heads', 1000)),
+    Object.assign({ id: 'veteran', name: ko('역전의 용사'), desc: ko('누적 10승'), pay: 40 }, sum('wins', 10)),
   ];
 
   /* ---------------- 누적 기록 ---------------- */
@@ -64,9 +65,9 @@
   /* ---------------- 웨이브 사이의 임무 ----------------
      쉬는 동안 하나씩 저절로 나온다. 해내면 광석과 폭격 충전을 받고, 못 해도 조용히 사라진다 */
   const TASKS = {
-    scout: { name: '정찰체 격추', sec: 30 },
-    guard: { name: '체력 잃지 않기', sec: 20, wait: true }, // wait: 다음 웨이브가 시작된 뒤부터 잰다
-    head: { name: '머리 맞히기', sec: 30, goal: 8, wait: true },
+    scout: { name: ko('정찰체 격추'), sec: 30 },
+    guard: { name: ko('체력 잃지 않기'), sec: 20, wait: true }, // wait: 다음 웨이브가 시작된 뒤부터 잰다
+    head: { name: ko('머리 맞히기'), sec: 30, goal: 8, wait: true },
   };
   // 쓰는 규칙 함수: { rand, spawnEnemy, makeElite, ev, resting(g) }
   function offer(g, R) {

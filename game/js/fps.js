@@ -1,7 +1,7 @@
 /* 최전선(1인칭) — 3D 화면, 조작, HUD */
 (function () {
   'use strict';
-  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, META = window.NF_META;
+  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, META = window.NF_META, LANG = window.NF_FPS_LANG, { ko } = LANG;
   // 첫 화면의 배경 전투는 소리를 내지 않는다. 전투음은 일어난 곳(src)의 방향과 거리에 맞춰 들려준다
   let src = null;
   const A = Object.assign({}, window.NF_AUDIO, { play(name) { if (!demo || name === 'click' || name === 'unlock') window.NF_AUDIO.play(name, src && U.FAR[name] ? U.hear(g.p, src.x, src.z, U.FAR[name]) : undefined); } });
@@ -17,7 +17,9 @@
   let g = null, paused = false, demo = false, lastStart = {}, high = true;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   // 첫 판 안내는 처음 하는 사람에게만 켜 두고, 다 해 보면 저절로 꺼진다
-  S.extend({ guide: { tab: '조작', name: '첫 판 안내', def: !store.get('nf_total') && !store.get('nf_hints'), help: '켜면 이동부터 전진까지 하나씩 다시 알려 줍니다' } });
+  S.extend({ guide: { tab: '조작', name: ko('첫 판 안내'), def: !store.get('nf_total') && !store.get('nf_hints'), help: ko('켜면 이동부터 전진까지 하나씩 다시 알려 줍니다') } });
+  // 언어는 전략 게임과 함께 쓰는 값(nf_settings.lang)이다. 자동이면 브라우저를 따른다
+  S.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: 'auto', options: { auto: ko('자동'), ko: '한국어', en: 'English' } } });
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const HUD = window.NF_FPS_HUD.create({ F, K, S, store });
@@ -74,7 +76,7 @@
       flashAt(x, y, z, color, power) { boomLight.position.set(x, y, z); tint(boomLight.color, color); boomLight.intensity = power; },
       pulse(color, power) { pulseC = color; pulseA = power; },
       sound(name, at) { const old = src; src = at; A.play(name); src = old; },
-      onBoss(e) { src = e; A.play('blast'); A.play('roar'); src = null; HUD.notice.push('boss', `거대 개체 「${HUD.bossName(e)}」`); },
+      onBoss(e) { src = e; A.play('blast'); A.play('roar'); src = null; HUD.notice.push('boss', ko`거대 개체 「${HUD.bossName(e)}」`); },
     });
     lodShadow();
     octx = $('overlay').getContext('2d');
@@ -89,8 +91,8 @@
     e.preventDefault(); lost = true;
     if (live()) { settle(); if (fighting()) togglePause(); }
     if (!booted) return;
-    ui.toast('그래픽 연결이 끊겨 멈췄습니다. 화면을 되살리는 중입니다');
-    clearTimeout(lostT); lostT = setTimeout(() => window.NF_LOAD.dead('화면을 되살리지 못했습니다', '그래픽 장치가 응답하지 않습니다. 지금까지 모은 파편은 저장했습니다. 다시 열어 주세요.'), 6000);
+    ui.toast(ko('그래픽 연결이 끊겨 멈췄습니다. 화면을 되살리는 중입니다'));
+    clearTimeout(lostT); lostT = setTimeout(() => window.NF_LOAD.dead(ko('화면을 되살리지 못했습니다'), ko('그래픽 장치가 응답하지 않습니다. 지금까지 모은 파편은 저장했습니다. 다시 열어 주세요.')), 6000);
   }
   function onRestored() {
     clearTimeout(lostT); lost = false; lodShadow(); resize();
@@ -100,7 +102,7 @@
       const other = Object.keys(F.MAPS).find((k) => k !== g.mapKey);
       world.setMap({ mapKey: other, map: F.MAPS[other] });
       renderer.info.reset(); // 한 화면으로 치면 방금 버린 모형을 다시 올리지 않아 반사가 검게 나온다
-      applyMap(); world.snap(); ui.toast('화면을 되살렸습니다');
+      applyMap(); world.snap(); ui.toast(ko('화면을 되살렸습니다'));
     }, 60);
   }
 
@@ -143,7 +145,7 @@
         battle.shot(e, from);
         if (e.evo === 'shotgun_flame') { const d = V(0, 0, -1).applyQuaternion(camera.quaternion); fx.spray('fire', from.x, from.y, from.z, '#ff7a2a', 16, { speed: 30, life: 0.32, size: 0.42, drag: 2.5, up: 0.5, dir: [d.x, d.y, d.z], cone: 0.22 }); }
         if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V(b.x, b.y, b.z), 0.07, '#ffe0a0', 0.22);
-      } else if (e.type === 'evolve') { HUD.notice.push('news', `무기 진화: ${e.name}`); A.play('unlock'); fx.wave(g.p.x, 0.12, g.p.z, 5, '#ffb82a', 0.9); fx.burst(g.p.x, 1, g.p.z - 1.5, '#ffb82a', 80, 5, 1, -2);
+      } else if (e.type === 'evolve') { HUD.notice.push('news', ko`무기 진화: ${e.name}`); A.play('unlock'); fx.wave(g.p.x, 0.12, g.p.z, 5, '#ffb82a', 0.9); fx.burst(g.p.x, 1, g.p.z - 1.5, '#ffb82a', 80, 5, 1, -2);
       } else if (e.type === 'chill') { fx.one('flash', e.x, e.y, e.z, '#5ac8ff', { size: 0.9, life: 0.18 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 12, 2.5, 0.6, 2);
       } else if (e.type === 'shatter') { fx.wave(e.x, 0.12, e.z, e.r, '#5ac8ff', 0.5); fx.one('flash', e.x, e.y, e.z, '#8fe0ff', { size: 2.6, life: 0.16 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); fx.shards(e.x, e.y, e.z, '#9adcff', 8, 7, 0.4); fx.spray('fire', e.x, e.y, e.z, '#ff8a2a', 10, { speed: 6, life: 0.5, size: 0.9, drag: 4 }); A.play('blast');
       } else if (e.type === 'nova') { fx.wave(e.x, 0.12, e.z, e.r, '#9a5aff', 0.6); fx.wave(e.x, 1.1, e.z, e.r * 0.8, '#9a5aff', 0.45); fx.burst(e.x, 1, e.z, '#b88aff', 70, 11, 0.5, 2); A.play('blast');
@@ -158,7 +160,7 @@
         const other = e.src && e.src !== 'gun' && e.src !== 'boom', fire = e.src === 'burn';
         if (fire) fx.spray('fire', e.x, e.y, e.z, '#ff7a2a', 4, { speed: 1, life: 0.5, size: 0.5, drag: 2, up: 1.8, jitter: 0.4 }); else battle.hit(e);
         if (!other) { hitA = 1; hitHead = e.head; A.play(e.veiled ? 'deflect' : e.head ? 'head' : 'hit'); }
-        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? `막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
+        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? ko`막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
       } else if (e.type === 'kill') A.play('kill'); // 쓰러지는 장면은 종류마다 다르게 fps-battle.js 가 맡는다
       else if (e.type === 'boom') { if (e.big) battle.towerFell(e); else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); A.play('blast'); }
@@ -169,12 +171,12 @@
       else if (e.type === 'hurt') { hurtA = 1; shock = Math.max(shock, 0.6); shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
       else if (e.type === 'pickup') { A.play('pickup'); fx.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#2adc7a' : '#ffb82a', 25, 3, 0.6, -3); }
-      else if (e.type === 'overdrive') { HUD.notice.push('news', `${e.combo}연속 처치. 과부하로 발사 속도가 오릅니다`); A.play('level'); }
+      else if (e.type === 'overdrive') { HUD.notice.push('news', ko`${e.combo}연속 처치. 과부하로 발사 속도가 오릅니다`); A.play('level'); }
       else if (e.type === 'enrage') { A.play('roar'); battle.enrage(e); }
       else if (e.type === 'wind') { battle.beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.32, '#ffb020', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) battle.coreHit(); }
       else if (e.type === 'banner') { HUD.notice.push(e.kind || 'wave', e.text, { ok: e.hazard && (() => g.hazards.some((h) => h.kind === e.hazard)) }); A.play('banner'); }
-      else if (e.type === 'task') { HUD.notice.push('news', `임무 완료: ${e.name}. 광석 +${e.pay}`); A.play('unlock'); }
+      else if (e.type === 'task') { HUD.notice.push('news', ko`임무 완료: ${e.name}. 광석 +${e.pay}`); A.play('unlock'); }
       else if (e.type === 'level') { A.play('level'); fx.burst(g.p.x, 0.5, g.p.z - 2, '#ffb82a', 60, 5, 1, -3); }
       else if (e.type === 'build') { A.play('build'); fx.wave(e.x, 0.12, e.z, 4, '#2ab8ff', 0.7); fx.burst(e.x, 0.6, e.z, '#6ad0ff', 24, 5, 0.6, 6); }
       else if (e.type === 'reload') A.play('reload');
@@ -268,14 +270,14 @@
     for (const e of g.enemies) {
       if (e.under) continue; // 땅속에 있는 적
       // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
-      if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = font(12); x.fillText('◈ 장막충', n.x, n.y); } }
+      if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = font(12); x.fillText('◈ ' + F.nameOf(e), n.x, n.y); } }
       if (e.type === 'boss' || (e.hp >= e.max && !e.elite)) continue; // 거대 개체의 체력은 위쪽 막대에 있다
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
       // 불, 냉기, 표식. 색을 가리지 못해도 알 수 있게 모양을 달리한다
       if (d < 45) { x.font = font(9); [[e.burnT, '#ff8a2a', '▲'], [e.chillT, '#7fd8ff', '◆'], [e.mark, '#ffd24a', '●']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillText(m[2], s.x - bw / 2 + 4 * ui + i * 10 * ui, s.y + 5 + 9 * ui); }); }
-      if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? '정찰체' : F.ELITES[e.elite].name), s.x, s.y - 4); }
+      if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? ko('정찰체') : F.ELITES[e.elite].name), s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
     for (let i = texts.length - 1; i >= 0; i--) {
@@ -292,7 +294,7 @@
       x.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * spread, cy + dy * spread); x.lineTo(cx + dx * (spread + 7), cy + dy * (spread + 7)); } x.stroke();
       x.fillStyle = col.ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
       if (hitA > 0) { x.strokeStyle = hitHead ? '#ffe45c' : '#ff6a7a'; x.globalAlpha = hitA; x.lineWidth = 3; x.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(cx + dx * 7, cy + dy * 7); x.lineTo(cx + dx * (hitHead ? 21 : 14), cy + dy * (hitHead ? 21 : 14)); } x.stroke(); x.globalAlpha = 1; } // 머리는 표시가 더 길다
-      if (p.reloadT > 0) { x.fillStyle = '#ffd24a'; x.font = font(14, 700); x.fillText('재장전 중', cx, cy + 28 + 14 * ui); }
+      if (p.reloadT > 0) { x.fillStyle = '#ffd24a'; x.font = font(14, 700); x.fillText(ko('재장전 중'), cx, cy + 28 + 14 * ui); }
     }
     hitA = Math.max(0, hitA - dt * 5);
     // 피격 방향 & 비네트
@@ -433,7 +435,7 @@
     const prev = ps; ps = pad.poll();
     if (prev && prev.connected && !ps.connected) {
       if (!K.usePad) return;
-      usePad(false); ui.toast('게임패드 연결이 끊겼습니다');
+      usePad(false); ui.toast(ko('게임패드 연결이 끊겼습니다'));
       if (running) togglePause();
       return;
     }
@@ -494,7 +496,7 @@
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live() && !paused && !F.buy(g, i)) A.play('deny'); });
     $('shop').appendChild(b);
   });
-  { const b = document.createElement('button'); b.className = 'open'; b.innerHTML = '<i></i>정비소<em>강화</em>'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) act('depot'); }); $('shop').appendChild(b); }
+  { const b = document.createElement('button'); b.className = 'open'; b.innerHTML = `<i></i>${ko('정비소')}<em>${ko('강화')}</em>`; b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) act('depot'); }); $('shop').appendChild(b); }
 
   // 조준이 적에게 닿으면 자동 사격 (터치 기본)
   function onTarget() {
@@ -554,14 +556,14 @@
     demo = false; enter(next); $('hud').hidden = false;
     if (S.get('guide') && !g.daily) HUD.guide.begin(g); else HUD.guide.end(g); // 오늘의 작전은 모두 같은 조건이어야 한다
     lock(); resize();
-    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 옵니다. 코어를 지키세요');
+    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : ko('적이 정면에서 옵니다. 코어를 지키세요'));
   }
   /* 전장은 옆에서 조금씩 짓는다(fps-world.js 의 load). 첫 화면에서는 지금 전장을 그리면서 짓고, 다 짓기 전에 출격하면 막대를 보여 주며 마저 짓는다 */
   let load = null; // { key, it: 짓는 일, then: 다 지으면 할 일(없으면 첫 화면을 새 전장으로 바꾼다) }
   function ready(next, then) {
     if (world.key === next.mapKey) { load = null; then(); return; }
     if (!load || load.key !== next.mapKey) load = { key: next.mapKey, it: world.load(next) };
-    load.then = then; window.NF_LOAD.step(0, '전장을 준비하는 중'); $('load').style.zIndex = 80; $('load').hidden = false;
+    load.then = then; window.NF_LOAD.step(0, ko('전장을 준비하는 중')); $('load').style.zIndex = 80; $('load').hidden = false;
   }
   // 한 번에 ms 밀리초까지만 짓는다
   function pump(ms) {
@@ -608,20 +610,21 @@
     if (told.game !== g) Object.assign(told, { game: g, total: loadTotal(), ids: new Set(), t: 1 });
     if ((told.t -= dt) > 0) return;
     told.t = 1;
-    for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', `업적 달성: ${a.name}`); A.play('unlock'); }
+    for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', ko`업적 달성: ${a.name}`); A.play('unlock'); }
   }
   // 도중에 그만둔 판도 누적 처치와 업적, 파편에 남긴다
   function leave() {
-    if (live() && !g.over) { settle(); const n = (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); if (n) ui.toast(`작전을 중단하고 파편 ${n}개를 받았습니다`); }
+    if (live() && !g.over) { settle(); const n = (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); if (n) ui.toast(ko`작전을 중단하고 파편 ${n}개를 받았습니다`); }
+    if (LANG.differs(S.get('lang'))) { window.location.reload(); return; }
     paused = false; unlock(); hadLock = false; title(); ui.show('menu');
   }
   function finish() {
     shown = g; unlock(); hadLock = false; release();
     const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
-    if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([`업적 보상 ${bonus.count}개`, bonus.shards]); }
+    if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([ko`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && r.score > (Number(store.get('nf_fps_score')) || 0);
-    if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}점, ${F.DIFF[g.diffKey].name})`); }
+    if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
     ui.result({ g, rating: r, pay, fresh, newBest });
     A.play(r.win || r.endless ? 'win' : 'lose');
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
@@ -712,7 +715,7 @@
     on: {
       start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
-      map() { clearTimeout(mapT); if (!demo) return; if (world.key === ui.picked.map) { load = null; return; } if (load && load.key === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { const want = ui.picked.map; if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
+      map() { clearTimeout(mapT); if (!demo) return; if (world.key === ui.picked.map) { load = null; return; } if (load && load.key === ui.picked.map) return; ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { const want = ui.picked.map; if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
@@ -720,13 +723,18 @@
   /* ---------------- 설정 ---------------- */
   // 바뀐 키를 화면의 모든 안내에 다시 적는다
   function keyLabels() {
-    const put = (el, id) => { el.firstElementChild.textContent = K.name(id).replace('오른쪽 스틱', 'RS'); };
+    const put = (el, id) => { el.firstElementChild.textContent = K.name(id).replace(ko('오른쪽 스틱'), 'RS'); };
     // 패드에는 무기별 단추가 없으므로 줄의 양 끝에 앞뒤로 넘기는 단추를 적는다
     document.querySelectorAll('.wp').forEach((b, i, all) => put(b, K.usePad ? (i === 0 ? 'weaponPrev' : i === all.length - 1 ? 'weaponNext' : '') : 'w' + (i + 1)));
     [...$('shop').children].forEach((b, i) => put(b, F.SHOP[i] ? 'shop' + (i + 1) : 'depot'));
     put($('nade'), 'nade'); put($('ult'), 'ult');
-    $('pauseBtn').title = K.tag('pause') + '일시정지';
+    $('pauseBtn').title = K.tag('pause') + ko('일시정지');
     ui.labels();
+  }
+  // 언어를 바꾸면 새 언어로 다시 연다. 싸우는 중이면 그 판을 잃지 않게 첫 화면으로 돌아갈 때까지 미룬다
+  function retell() {
+    if (!LANG.differs(S.get('lang'))) return;
+    if (live()) ui.toast(LANG.other(() => ko('첫 화면으로 돌아가면 이 언어로 바뀝니다'))); else window.location.reload();
   }
   S.on((k, v) => {
     if (k === 'master') A.setVolume(v.master);
@@ -737,6 +745,7 @@
     else if (k === 'uiScale') document.documentElement.style.setProperty('--ui', v.uiScale);
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
     else if (k === 'keys') keyLabels();
+    else if (k === 'lang') retell();
     else if (k === 'guide' && live()) { if (v.guide && !HUD.guide.on && !g.daily) HUD.guide.begin(g); else if (!v.guide && HUD.guide.early) HUD.guide.end(g); }
   });
   keyLabels();
@@ -772,28 +781,28 @@
     const L = window.NF_LOAD, KIT = window.NF_KIT, rest = (ms) => new Promise((r) => setTimeout(r, ms || 0)); // 화면을 그릴 틈
     // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다
     const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); await rest(q.value < 0 ? 12 : 0); } };
-    L.step(0.7, '무늬를 만드는 중'); await rest(30);
+    L.step(0.7, ko('무늬를 만드는 중')); await rest(30);
     if (!L.ok()) return; // 빠진 파일이 있으면 이유를 알리고 멈춘다
     await run(KIT.steps(), 0.7, 0.74);
     try { init(); } catch (e) {
       ok3d = false; console.warn(e);
-      L.fail(renderer ? '' : '이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.'); return;
+      L.fail(renderer ? '' : ko('이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.')); return;
     }
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
-    const map = ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, '전장을 만드는 중');
-    await run(armory(), 0.9, 0.99, '병력을 배치하는 중');
+    const map = ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
+    await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다
     if (auto()) {
       let cost = 1e9; for (let i = 0; i < 3 && (i < 1 || cost < 60); i++) { const t = performance.now(); draw(0, 0); const done = KIT.fence(renderer); while (!done()) await rest(1); cost = Math.min(cost, performance.now() - t); }
       if (high !== grade.steps[grade.start(cost)].high) { await run(variant(!high), 0.99, 1); setTier(!high); } store.set('nf_grade', String(grade.at)); resize();
     }
     frame(performance.now()); await rest();
-    L.step(1, '준비 끝'); L.done(); booted = true;
+    L.step(1, ko('준비 끝')); L.done(); booted = true;
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');
-    if (old.shards) ui.toast(`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
-    else if (!store.set('nf_check', '1')) ui.toast('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다');
+    if (old.shards) ui.toast(ko`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
+    else if (!store.set('nf_check', '1')) ui.toast(ko('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다'));
   }
-  boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
+  boot().catch((e) => { console.warn(e); window.NF_LOAD.fail(ko`게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (${e.message})`); });
   window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; } };
 })();

@@ -1,10 +1,11 @@
 /* 최전선 — 전투 화면의 막대·글자·알림. 규칙(g)을 읽어 보여 주기만 한다 */
 (function (root) {
   'use strict';
+  const LANG = root.NF_FPS_LANG, { ko } = LANG;
   const bossName = (e) => root.NF_FPS.nameOf(e);
   // 등불 나방은 때를 노려야 하므로 지금 무엇을 할지를 체력 자리에 적는다
-  const MOTH = { drink: '심장이 드러났습니다 · 지금 쏘세요', down: '떨어졌습니다 · 지금 몰아치세요' };
-  const bossState = (e) => (e.shield > 0 ? '보호막 · 머리를 노리세요' : (e.variant === 'moth' && MOTH[e.mode]) || `${e.enraged ? '광폭화 · ' : ''}${e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast') ? '날개로 막는 중 · ' : ''}${Math.ceil(e.hp / e.max * 100)}%`);
+  const MOTH = { drink: ko('심장이 드러났습니다 · 지금 쏘세요'), down: ko('떨어졌습니다 · 지금 몰아치세요') };
+  const bossState = (e) => (e.shield > 0 ? ko('보호막 · 머리를 노리세요') : (e.variant === 'moth' && MOTH[e.mode]) || [e.enraged && ko('광폭화'), e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast') && ko('날개로 막는 중'), Math.ceil(e.hp / e.max * 100) + '%'].filter(Boolean).join(' · '));
 
   // ctx: { F, K, S, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
   function create(ctx) {
@@ -18,24 +19,24 @@
     /* 상황에 맞는 도움말: 끝까지 보여 준 것은 다시 나오지 않는다 */
     const byGear = (g, kind, ok) => g.sites.some((s) => s.kind === kind && ok(s, Math.hypot(s.x - g.p.x, s.z - g.p.z)));
     const TIPS = [
-      ['nade', (g) => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
-      ['ult', (g) => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비. 폭격 버튼을 누르세요' : `${K.tag('ult')}궤도 폭격 준비. 바닥을 겨누고 누르세요`, (g) => g.p.ult >= 100],
-      ['boss', (g) => g.hazards.some((h) => !h.line && !h.kind), () => '붉은 원에서 벗어나거나 점프하세요'],
-      ['moth', (g) => g.enemies.some((e) => e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast')), () => '나방이 날개를 펴고 등불을 마실 때 가슴의 심장을 쏘세요', (g) => g.enemies.some((e) => e.variant === 'moth')],
-      ['net', (g) => g.hazards.some((h) => h.kind === 'net'), () => '지그재그 빛줄은 줄 사이로 피하거나 점프로 넘으세요'],
-      ['swoop', (g) => g.hazards.some((h) => h.kind === 'swoop'), () => '화살표 길은 나방이 덮칠 자리입니다. 옆으로 피하세요'],
-      ['dark', (g) => g.hazards.some((h) => h.kind === 'dark'), () => '등불이 꺼지기 전에 켜진 등불 곁으로 가세요', (g) => g.hazards.some((h) => h.kind === 'dark')],
-      ['battery', (g) => g.wave && byGear(g, 'battery', (s, d) => d < 16 && s.own < 1 && s.rest <= 0), () => '고장 난 포대 곁에 잠시 서 있으면 고쳐져 적을 쏩니다'],
-      ['shell', (g) => g.hazards.some((h) => h.kind === 'shell'), () => '십자 원은 적이 차지한 포대의 포격입니다. 벗어나세요'],
-      ['vent', (g) => byGear(g, 'vent', (s, d) => d < 26 && s.state === 'warn'), () => '물결치는 땅에서 곧 용암이 솟습니다. 적은 그 위로 끌어들이세요'],
-      ['coil', (g) => g.wave && byGear(g, 'coil', (s, d) => d < 24 && s.state === 'ready'), () => '빛나는 변압기를 쏘면 방전해 둘레의 적이 마비됩니다'],
-      ['gate', (g) => g.enemies.some((e) => e.type === 'gate' && Math.hypot(e.x - g.p.x, e.z - g.p.z) < 28), () => '철문게는 정면을 막습니다. 옆이나 뒤로 돌아 등불을 쏘세요'],
-      ['burrow', (g) => g.enemies.some((e) => e.under), () => '땅 위로 솟은 등가시는 땅거미입니다. 흙이 도는 원에서 솟습니다'],
-      ['depot', (g) => F.shopOpen(g) && g.p.credits >= 600, () => K.tag('depot') + '정비소에서 광석으로 무기와 병사를 강화하세요', (g) => F.shopOpen(g)],
-      ['laser', (g) => g.hazards.some((h) => h.line), () => '붉은 띠는 광선이 지나갈 자리입니다'],
-      ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 안으로 들어가서 쏘세요'],
-      ['anchor', (g) => F.unlocked(g, 5), () => K.tag('w6') + '중력닻은 적을 모으고 장막을 끕니다'],
-      ['charge', (g) => g.enemies.some((e) => e.wind > 0), () => '노란 선은 돌진할 길입니다. 옆으로 피하세요'],
+      ['nade', (g) => g.wave >= 2, () => ko`${K.tag('nade')}적이 뭉치면 수류탄을 던지세요`],
+      ['ult', (g) => g.p.ult >= 100, () => K.hands() ? ko('궤도 폭격 준비. 폭격 버튼을 누르세요') : ko`${K.tag('ult')}궤도 폭격 준비. 바닥을 겨누고 누르세요`, (g) => g.p.ult >= 100],
+      ['boss', (g) => g.hazards.some((h) => !h.line && !h.kind), () => ko('붉은 원에서 벗어나거나 점프하세요')],
+      ['moth', (g) => g.enemies.some((e) => e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast')), () => ko('나방이 날개를 펴고 등불을 마실 때 가슴의 심장을 쏘세요'), (g) => g.enemies.some((e) => e.variant === 'moth')],
+      ['net', (g) => g.hazards.some((h) => h.kind === 'net'), () => ko('지그재그 빛줄은 줄 사이로 피하거나 점프로 넘으세요')],
+      ['swoop', (g) => g.hazards.some((h) => h.kind === 'swoop'), () => ko('화살표 길은 나방이 덮칠 자리입니다. 옆으로 피하세요')],
+      ['dark', (g) => g.hazards.some((h) => h.kind === 'dark'), () => ko('등불이 꺼지기 전에 켜진 등불 곁으로 가세요'), (g) => g.hazards.some((h) => h.kind === 'dark')],
+      ['battery', (g) => g.wave && byGear(g, 'battery', (s, d) => d < 16 && s.own < 1 && s.rest <= 0), () => ko('고장 난 포대 곁에 잠시 서 있으면 고쳐져 적을 쏩니다')],
+      ['shell', (g) => g.hazards.some((h) => h.kind === 'shell'), () => ko('십자 원은 적이 차지한 포대의 포격입니다. 벗어나세요')],
+      ['vent', (g) => byGear(g, 'vent', (s, d) => d < 26 && s.state === 'warn'), () => ko('물결치는 땅에서 곧 용암이 솟습니다. 적은 그 위로 끌어들이세요')],
+      ['coil', (g) => g.wave && byGear(g, 'coil', (s, d) => d < 24 && s.state === 'ready'), () => ko('빛나는 변압기를 쏘면 방전해 둘레의 적이 마비됩니다')],
+      ['gate', (g) => g.enemies.some((e) => e.type === 'gate' && Math.hypot(e.x - g.p.x, e.z - g.p.z) < 28), () => ko('철문게는 정면을 막습니다. 옆이나 뒤로 돌아 등불을 쏘세요')],
+      ['burrow', (g) => g.enemies.some((e) => e.under), () => ko('땅 위로 솟은 등가시는 땅거미입니다. 흙이 도는 원에서 솟습니다')],
+      ['depot', (g) => F.shopOpen(g) && g.p.credits >= 600, () => ko`${K.tag('depot')}정비소에서 광석으로 무기와 병사를 강화하세요`, (g) => F.shopOpen(g)],
+      ['laser', (g) => g.hazards.some((h) => h.line), () => ko('붉은 띠는 광선이 지나갈 자리입니다')],
+      ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => ko('보랏빛 장막 안으로 들어가서 쏘세요')],
+      ['anchor', (g) => F.unlocked(g, 5), () => ko`${K.tag('w6')}중력닻은 적을 모으고 장막을 끕니다`],
+      ['charge', (g) => g.enemies.some((e) => e.wind > 0), () => ko('노란 선은 돌진할 길입니다. 옆으로 피하세요')],
     ];
     function tip(g) {
       if (g.p.dead) return;
@@ -43,20 +44,20 @@
     }
 
     function waveLine(g) {
-      if (!g.wave && g.hold) return '첫 웨이브 대기 중';
-      if (!g.wave) return `첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
-      const head = g.endless ? `무한 웨이브 ${g.wave}` : `웨이브 ${g.wave}/${F.STAGES.length * F.WAVES_PER_STAGE}`, left = g.enemies.length + g.queue.length;
-      if (g.tower.open) return `${head} · ${g.tower.hive ? '적 둥지를' : '방어탑을'} 부수세요`;
+      if (!g.wave && g.hold) return ko('첫 웨이브 대기 중');
+      if (!g.wave) return ko`첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
+      const head = g.endless ? ko`무한 웨이브 ${g.wave}` : ko`웨이브 ${g.wave}/${F.STAGES.length * F.WAVES_PER_STAGE}`, left = g.enemies.length + g.queue.length;
+      if (g.tower.open) return `${head} · ${g.tower.hive ? ko('적 둥지를 부수세요') : ko('방어탑을 부수세요')}`;
       const last = !g.endless && g.wave >= (g.stage + 1) * F.WAVES_PER_STAGE;
-      if (g.hold) return `${head} · 보급 시간`;
-      return !last && !g.queue.length && g.enemies.length <= 2 ? `${head} · 다음까지 ${Math.max(0, Math.ceil(g.waveT))}초` : `${head} · 남은 적 ${left}`;
+      if (g.hold) return `${head} · ${ko('보급 시간')}`;
+      return !last && !g.queue.length && g.enemies.length <= 2 ? `${head} · ${ko`다음까지 ${Math.max(0, Math.ceil(g.waveT))}초`}` : `${head} · ${ko`남은 적 ${left}`}`;
     }
 
     function drawBoss(g) {
       const list = g.enemies.filter((e) => e.type === 'boss' && e.hp > 0), e = list[0];
       $('boss').hidden = !e;
       if (!e) return;
-      text('bossName', bossName(e) + (list.length > 1 ? ` 외 ${list.length - 1}` : ''));
+      text('bossName', list.length > 1 ? ko`${bossName(e)} 외 ${list.length - 1}` : bossName(e));
       text('bossState', bossState(e));
       width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0 || e.mode === 'sit' || e.mode === 'cast'); $('boss').classList.toggle('open', e.mode === 'drink' || e.mode === 'down');
     }
@@ -65,7 +66,7 @@
     function drawTask(g) {
       const v = F.taskView(g), packed = K.hands() && root.innerHeight < root.innerWidth && !$('shop').hidden && !$('notice').hidden; // 가로 휴대폰에서 상점과 알림이 함께 뜨면 자리를 비켜 준다
       $('task').hidden = !v || g.p.dead > 0 || packed; if (!v) return;
-      text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? '다음 웨이브부터' : Math.ceil(v.left) + '초'); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
+      text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? ko('다음 웨이브부터') : ko`${Math.ceil(v.left)}초`); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
     }
 
     // 배운 강화: 진화와 결합을 앞에, 나머지는 많이 올린 것부터 짧은 이름과 단계로
@@ -82,13 +83,13 @@
       const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
       if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
         const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('depot'), key = v.id + say + by;
-        if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', `안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = '건너뛰기' + (by && ` <i>${by}</i>`); }
+        if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', ko`안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = ko('건너뛰기') + (by && ` <i>${by}</i>`); }
         text('noticeCount', v.goal > 1 && v.id !== 'move' ? `${v.have}/${v.goal}` : ''); width('noticeBar', v.have / v.goal); $('notice').hidden = false; shown = v; return;
       }
       if (now === shown) return;
       shown = now; lesson = ''; const box = $('notice'); box.hidden = !now;
       if (!now) return;
-      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text); text('noticeCount', '');
+      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? ko('경고') : ''); text('noticeText', now.text); text('noticeCount', '');
     }
 
     return {
@@ -98,7 +99,7 @@
       // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리. 정찰체는 화면 밖에 있을 때만 화살표로 알린다
       goal(g) {
         const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave), lamp = g.hazards.find((h) => h.kind === 'dark');
-        return lamp ? { x: lamp.x, y: 4.6, z: lamp.z, name: '켜진 등불' } : pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
+        return lamp ? { x: lamp.x, y: 4.6, z: lamp.z, name: ko('켜진 등불') } : pad ? { x: pad.x, y: 3.2, z: pad.z, name: ko('포탑 자리') } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: ko('목표') } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: ko('정찰체'), away: true } : null;
       },
       reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
@@ -108,18 +109,18 @@
         text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); $('ammo').classList.toggle('hot', p.ventT > 0); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
         text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
         text('wave', waveLine(g)); width('coreBar', g.core.hp / g.core.max);
-        $('towerBox').hidden = g.endless; text('towerName', tw.hive ? '적 둥지' : `적 방어탑 ${g.stage + 1}/3`); width('towerBar', tw.hp / tw.max); $('towerBox').classList.toggle('shut', !tw.open);
+        $('towerBox').hidden = g.endless; text('towerName', tw.hive ? ko('적 둥지') : ko`적 방어탑 ${g.stage + 1}/3`); width('towerBar', tw.hp / tw.max); $('towerBox').classList.toggle('shut', !tw.open);
         slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? 'Lv.' + a.lv : a.tag || a.name.split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
-        $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
-        $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
+        $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : ko('수류탄');
+        $('ult').lastElementChild.textContent = p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');
         bb.hidden = !site || site.lv >= 3 || p.dead > 0;
-        if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
+        if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? ko`포탑 강화 Mk.${site.lv + 1}` : ko('포탑 건설')} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
         const shop = $('shop'); shop.hidden = !F.shopOpen(g);
-        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); const n = F.depotReady(g), b = shop.lastElementChild, t = n ? `${n}가지 가능` : '강화'; b.classList.toggle('poor', !n); b.classList.toggle('can', n > 0); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }
+        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); const n = F.depotReady(g), b = shop.lastElementChild, t = n ? ko`${n}가지 가능` : ko('강화'); b.classList.toggle('poor', !n); b.classList.toggle('can', n > 0); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
-        if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
-        $('dead').hidden = !p.dead; if (p.dead) { text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }
+        if (!cb.hidden) { text('comboText', g.combo >= 3 ? ko`${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? ko`과부하 ${Math.ceil(g.over_)}초` : ''); }
+        $('dead').hidden = !p.dead; if (p.dead) { text('deadT', ko`재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }
         drawBoss(g); drawPerks(g); drawTask(g);
         if (dt && !guide.view(g)) tip(g);
         drawNotice(g, dt);

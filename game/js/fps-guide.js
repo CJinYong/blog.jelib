@@ -1,6 +1,7 @@
 /* 최전선 — 전투 중 알림 순서표와 첫 판 안내. 화면과 무관하며 Node에서도 실행된다 */
 (function (root) {
   'use strict';
+  const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   /* rank 가 높을수록 먼저, hold 초 동안 보이고, keep 초 안에 차례가 오지 않으면 건너뛴다 */
   const KINDS = {
     boss: { rank: 4, hold: 2.8, keep: 5 },
@@ -51,12 +52,12 @@
   function say(id, K, auto) {
     const hands = K.hands(), pad = K.usePad;
     switch (id) {
-      case 'move': return hands ? '화면 왼쪽을 끌어 움직이세요' : pad ? '왼쪽 스틱으로 움직이세요' : `${['forward', 'left', 'back', 'right'].map(K.name).join(' ')} 키로 움직이세요`;
-      case 'shoot': return hands ? (auto ? '오른쪽을 끌어 적을 겨누면 저절로 쏩니다' : '오른쪽을 끌어 겨누고 사격을 누르세요') : pad ? '오른쪽 스틱으로 겨누고 RT로 쏘세요' : '마우스로 적을 겨누고 왼쪽 버튼으로 쏘세요';
-      case 'head': return '이번에는 머리를 맞히세요. 피해가 2배입니다';
-      case 'build': return hands ? '빛나는 표식으로 가서 포탑을 지으세요' : `빛나는 표식으로 가서 ${K.tag('build')}포탑을 지으세요`;
-      case 'supply': return hands ? '위쪽 버튼으로 보급을 하나 받으세요' : `${['shop1', 'shop2', 'shop3', 'shop4'].map(K.name).filter(Boolean).join(' ')} 가운데 하나로 보급을 받으세요`;
-      default: return '방어탑이 열렸습니다. 나아가 부수세요';
+      case 'move': return hands ? ko('화면 왼쪽을 끌어 움직이세요') : pad ? ko('왼쪽 스틱으로 움직이세요') : ko`${['forward', 'left', 'back', 'right'].map(K.name).join(' ')} 키로 움직이세요`;
+      case 'shoot': return hands ? (auto ? ko('오른쪽을 끌어 적을 겨누면 저절로 쏩니다') : ko('오른쪽을 끌어 겨누고 사격을 누르세요')) : pad ? ko('오른쪽 스틱으로 겨누고 RT로 쏘세요') : ko('마우스로 적을 겨누고 왼쪽 버튼으로 쏘세요');
+      case 'head': return ko('이번에는 머리를 맞히세요. 피해가 2배입니다');
+      case 'build': return hands ? ko('빛나는 표식으로 가서 포탑을 지으세요') : ko`빛나는 표식으로 가서 ${K.tag('build')}포탑을 지으세요`;
+      case 'supply': return hands ? ko('위쪽 버튼으로 보급을 하나 받으세요') : ko`${['shop1', 'shop2', 'shop3', 'shop4'].map(K.name).filter(Boolean).join(' ')} 가운데 하나로 보급을 받으세요`;
+      default: return ko('방어탑이 열렸습니다. 나아가 부수세요');
     }
   }
 

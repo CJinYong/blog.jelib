@@ -104,7 +104,7 @@
 @media (max-height:500px){.nf-set{padding:6px}.nf-set header{display:none}.nf-set .tabs{padding-top:2px}.nf-set footer{padding:6px 14px}.nf-set .list{min-height:0;padding-top:0}.nf-set .item{padding:5px 0}}`;
 
   function panel(api, opt) {
-    const d = root.document, hide = new Set((opt && opt.hide) || []);
+    const d = root.document, hide = new Set((opt && opt.hide) || []), L = root.NF_LANG || { ko: (s) => s, word: (s) => s }; // 창의 글은 게임이 옮기고(NF_LANG.follow), 다른 글과 이어 붙는 것만 여기서 옮긴다
     const el = (tag, cls, text) => { const e = d.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     if (!d.getElementById('nf-set-css')) { const s = el('style'); s.id = 'nf-set-css'; s.textContent = CSS; d.head.appendChild(s); }
     const wrap = el('div', 'nf-set'), box = el('div', 'box'), tabs = el('div', 'tabs'), list = el('div', 'list'), foot = el('footer'), head = el('header');
@@ -137,8 +137,8 @@
       if (tab !== '조작' || (opt && opt.touch) || !api.actionList().length) return;
       list.append(el('h3', '', '키 바꾸기'), el('p', 'note', '버튼을 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.'));
       for (const a of api.actionList()) {
-        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : api.keyName(api.key(a.id)));
-        b.type = 'button'; b.setAttribute('aria-label', a.name + ' 키 바꾸기'); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
+        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : L.word(api.keyName(api.key(a.id))));
+        b.type = 'button'; b.setAttribute('aria-label', a.name + L.ko(' 키 바꾸기')); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
         ctl.appendChild(b); row.append(el('span', '', a.name), ctl); list.appendChild(row);
       }
     }
