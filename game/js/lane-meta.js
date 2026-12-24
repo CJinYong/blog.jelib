@@ -35,7 +35,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend'], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide'], 1);
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
     return p;
   }
@@ -125,6 +125,7 @@
       eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
+  function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
   // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
   function advice(r) {
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
@@ -167,6 +168,6 @@
     return { joined, lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
-  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice };
+  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

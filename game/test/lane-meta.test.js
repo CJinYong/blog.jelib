@@ -81,3 +81,8 @@ test('전투 중에 목표가 이뤄졌는지, 놓쳤는지 알려 준다', () =
   assert.equal(M.goalState(r, ['lastHits', 10]).state, 'done'); assert.equal(M.goalState(r, ['lastHits', 30]).state, 'open'); assert.match(M.goalState(r, ['lastHits', 30]).text, /12\/30/);
   assert.equal(M.goalState(r, ['lost', 0]).state, 'fail'); assert.equal(M.goalState(r, ['lost', 1]).state, 'open'); assert.equal(M.goalState(r, ['time', 60]).state, 'fail'); assert.equal(M.goalState(r, ['wells', 2]).state, 'open'); assert.equal(M.goalState(r, ['grade', 'S']).state, 'open');
 });
+
+test('길잡이를 마치면 성운석을 한 번만 준다', () => {
+  const p = M.load(null), had = p.shards; assert.equal(M.guided(p), 40); assert.equal(p.shards, had + 40); assert.equal(M.guided(p), 0); assert.equal(p.shards, had + 40);
+  assert.equal(M.load(JSON.stringify(p)).flags.guide, 1, '저장했다가 읽어도 남는다');
+});

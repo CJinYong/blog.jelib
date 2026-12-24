@@ -97,6 +97,19 @@
     });
   }
 
+  /* 길잡이 표시: 가야 할 곳에 고리와 화살표 */
+  let mark = null;
+  function drawMark(view) {
+    if (!mark) { mark = new T.Group(); const tip = new T.Mesh(new T.ConeGeometry(15, 34, 4), new T.MeshBasicMaterial({ color: C('#ffb31a'), toneMapped: false })); tip.rotation.x = Math.PI; mark.add(ringMesh(38, 44, '#ffd24a', 0.95), ringMesh(38, 41, '#ffd24a', 0.6), tip); scene.add(mark); }
+    const p = view.mark; mark.visible = !!p; if (!p) return;
+    const k = time * 0.9 % 1; mark.position.set(X(p.x), 4, Z(p.y)); mark.children[1].scale.setScalar(1 + k * 0.7); mark.children[1].material.opacity = 0.6 * (1 - k); mark.children[2].position.y = 78 + Math.sin(time * 5) * 9; mark.children[2].rotation.y = time * 1.6;
+  }
+  function edgeArrow(view, x) { // 가야 할 곳이 화면 밖이면 가장자리에 방향을 알린다
+    const p = view.mark && project(view, view.mark.x, view.mark.y, 0); if (!p || (p.x > 30 && p.x < view.cw - 30)) return;
+    const d = view.mark.x > view.cam ? 1 : -1, ax = d > 0 ? view.cw - 34 : 34, ay = view.top + (view.ch - view.top - view.bottom) * 0.5, s = 1 + Math.sin(time * 5) * 0.12;
+    x.save(); x.translate(ax, ay); x.scale(d * s, s); x.fillStyle = '#0b0f22d9'; x.strokeStyle = '#ffd24a'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 21, 0, 7); x.fill(); x.stroke(); x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-4, -9); x.lineTo(6, 0); x.lineTo(-4, 9); x.stroke(); x.restore();
+  }
+
   /* 광맥 거점: 주인 색 고리와 차지하는 정도를 보여 주는 호 */
   let wells = [];
   function buildWells(g) {
@@ -408,6 +421,7 @@
     const sel = view.selected && (view.selected.ent || view.selected);
     selRing.visible = !!sel; selRange.visible = !!(sel && sel.range);
     if (sel) { selRing.position.set(X(sel.x), 3, Z(sel.y)); selRange.position.set(X(sel.x), 3, Z(sel.y)); if (sel.range) { const q = sel.kind ? S.reach(sel) : sel.range; selRange.scale.set(q, q, 1); } }
+    drawMark(view);
     const o = g.sides[0].hero.order;
     moveMark.visible = !!(o && o.type === 'move');
     if (moveMark.visible) { moveMark.position.set(X(o.x), 3, Z(o.y)); moveMark.scale.setScalar(1 + (time * 2) % 0.6); }
@@ -424,6 +438,7 @@
   function drawOverlay(g, view) {
     const x = octx;
     x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine || view.outro) return;
+    edgeArrow(view, x);
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
