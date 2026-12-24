@@ -14,7 +14,9 @@
     .map((t) => t.map((c) => new T.Color(c)));
   const CANYON = [['#5a2410', '#2c130c', '#d0601a'], ['#601a10', '#300e0a', '#e04a10'], ['#48102a', '#240a18', '#d02a50'], ['#601408', '#300804', '#ff5a00']]
     .map((t) => t.map((c) => new T.Color(c)));
-  let groundMat, mapGroup = null;
+  const CITY = [['#2a1c5a', '#140e30', '#c0308a'], ['#14305e', '#0a1430', '#2090c0'], ['#3a1650', '#180a2a', '#d0486a'], ['#40102e', '#1c0616', '#e02060']]
+    .map((t) => t.map((c) => new T.Color(c)));
+  let groundMat, mapGroup = null, nature = null, city = null;
   // 전장에 맞춰 바닥색을 바꾸고 바위와 용암을 배치
   function applyMap() {
     if (mapGroup) {
@@ -22,13 +24,23 @@
       mapGroup.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== M.solidMat && o.material !== M.glowMat) o.material.dispose(); });
     }
     mapGroup = new T.Group(); scene.add(mapGroup);
-    groundMat.color.set(g.mapKey === 'canyon' ? '#a0685a' : '#6a6e96');
+    const isCity = g.mapKey === 'city';
+    groundMat.color.set(g.mapKey === 'canyon' ? '#a0685a' : isCity ? '#54587a' : '#6a6e96');
+    // 도심에서는 소행성 대신 거리 풍경 (처음 고를 때 한 번만 만든다)
+    if (isCity && !city) { city = window.NF_CITY.create(); scene.add(city); }
+    if (city) city.visible = isCity;
+    nature.visible = !isCity;
     for (const q of g.map.pools) {
-      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: '#a02e08' })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive('#ff7a10', 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive('#ff9a20', 0.2));
+      const [deep, edge, mid] = isCity ? ['#0b3a66', '#3ad8ff', '#8ff0ff'] : ['#a02e08', '#ff7a10', '#ff9a20'];
+      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: deep })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive(edge, 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive(mid, 0.2));
       for (const [m, y] of [[lava, 0.04], [rim, 0.06], [core, 0.07]]) { m.rotation.x = -Math.PI / 2; m.position.set(q.x, y, q.z); mapGroup.add(m); }
     }
     for (const [i, rk] of g.map.rocks.entries()) {
-      const m = M.merge([[new T.DodecahedronGeometry(1), '#3a2420', [0, 1.3, 0], [i, i * 2, 0], [rk.r, 2, rk.r]], [new T.DodecahedronGeometry(1), '#2a1814', [rk.r * 0.4, 0.5, rk.r * 0.3], [1, i, 2], [rk.r * 0.7, 0.8, rk.r * 0.7]], [M.G.oct(0.3), '#ff8a2a', [0, 3.3, 0], null, [1, 2, 1], true]]);
+      const k = rk.r;
+      const m = M.merge(isCity ? [ // 석등
+        [M.G.cyl(k * 0.95, k, 0.5, 8), '#6a6c80', [0, 0.25, 0]], [M.G.cyl(k * 0.38, k * 0.5, 1.5, 8), '#80839a', [0, 1.2, 0]], [M.G.cyl(k * 0.75, k * 0.5, 0.35, 8), '#6a6c80', [0, 2.1, 0]],
+        [M.G.box(k * 0.8, 0.65, k * 0.8), '#ffc86a', [0, 2.6, 0], null, null, true], [M.G.cone(k * 1.15, 0.75, 6), '#3a3e56', [0, 3.3, 0]], [M.G.ball(k * 0.18, 0), '#80839a', [0, 3.8, 0]],
+      ] : [[new T.DodecahedronGeometry(1), '#3a2420', [0, 1.3, 0], [i, i * 2, 0], [rk.r, 2, rk.r]], [new T.DodecahedronGeometry(1), '#2a1814', [rk.r * 0.4, 0.5, rk.r * 0.3], [1, i, 2], [rk.r * 0.7, 0.8, rk.r * 0.7]], [M.G.oct(0.3), '#ff8a2a', [0, 3.3, 0], null, [1, 2, 1], true]]);
       const o = new T.Group(), a = new T.Mesh(m.solid, M.solidMat); a.castShadow = true; o.add(a, new T.Mesh(m.glow, M.glowMat)); o.position.set(rk.x, 0, rk.z); mapGroup.add(o);
     }
   }
@@ -99,11 +111,12 @@
     groundMat = new T.MeshStandardMaterial({ map: groundTex(), color: '#6a6e96', roughness: 0.8, metalness: 0.2 });
     const ground = new T.Mesh(new T.PlaneGeometry(56, 180), groundMat);
     ground.rotation.x = -Math.PI / 2; ground.position.z = -65; ground.receiveShadow = true; scene.add(ground);
+    nature = new T.Group(); scene.add(nature);
     const rock = new T.MeshStandardMaterial({ color: '#1c1c34', flatShading: true, roughness: 0.95 });
     const inst = (gm, mat, n, place) => {
       const m = new T.InstancedMesh(gm, mat, n), d = new T.Object3D();
       for (let i = 0; i < n; i++) { place(d, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
-      m.castShadow = true; scene.add(m);
+      m.castShadow = true; nature.add(m);
     };
     inst(new T.DodecahedronGeometry(1), rock, 260, (d, i) => {
       const side = i % 2 ? 1 : -1, s = 1.5 + r() * 4;
@@ -428,7 +441,7 @@
 
     const key = g.stage + ':' + g.seed0;
     if (key !== towerKey) buildTower();
-    const theme = (g.mapKey === 'canyon' ? CANYON : THEMES)[g.stage % 4], k = Math.min(1, dt * 0.6);
+    const theme = (g.mapKey === 'canyon' ? CANYON : g.mapKey === 'city' ? CITY : THEMES)[g.stage % 4], k = Math.min(1, dt * 0.6);
     skyU.low.value.lerp(theme[0], k); skyU.glow.value.lerp(theme[2], k); scene.fog.color.lerp(theme[1], k);
     A.setIntensity(g.enemies.some((e) => e.type === 'boss') ? 1 : Math.min(0.9, g.enemies.length / 18));
 

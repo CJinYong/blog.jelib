@@ -20,6 +20,12 @@
       rocks: [[-6, -12, 1.8], [6.5, -30, 2], [-7, -52, 2], [5, -68, 1.8], [-5, -88, 2], [7, -104, 1.8]].map(([x, z, r]) => ({ x, z, r })),
       pools: [[7, -10, 3], [-7, -34, 3.2], [3, -46, 2.6], [-8, -72, 3], [6, -90, 3], [-4, -108, 2.8]].map(([x, z, r]) => ({ x, z, r })),
     },
+    city: {
+      name: '네온 도심',
+      // 바위 자리에는 석등, 웅덩이는 전기가 흐르는 빗물
+      rocks: [[-4.5, -9, 1.1], [4.5, -9, 1.1], [-7, -38, 1.3], [7, -38, 1.3], [0, -58, 1.4], [-6, -78, 1.2], [6, -96, 1.2], [-5, -106, 1.2]].map(([x, z, r]) => ({ x, z, r })),
+      pools: [[0, -24, 2.6], [8, -54, 3], [-8, -62, 3], [2, -86, 2.8]].map(([x, z, r]) => ({ x, z, r })),
+    },
   };
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
@@ -636,6 +642,7 @@
     { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', ok: (g) => g.stats.elites >= 20 },
     { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', ok: (g) => !!(g.over && g.over.win) && g.stats.deaths === 0 },
     { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', ok: (g) => g.mapKey === 'canyon' && !!(g.over && g.over.win) },
+    { id: 'city', name: '도심 수호자', desc: '네온 도심에서 승리', ok: (g) => g.mapKey === 'city' && !!(g.over && g.over.win) },
     { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', ok: (g) => g.wave >= 25 },
     { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', ok: (g) => !!g.over && rating(g).grade === 'SSS' },
     { id: 'thousand', name: '천 마리 학살', desc: '누적 1000 처치', ok: (g, total) => total.kills >= 1000 },

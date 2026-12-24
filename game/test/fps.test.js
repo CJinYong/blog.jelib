@@ -182,3 +182,10 @@ test('바위 위에서 떨어진 아이템도 주울 수 있다', () => {
   for (let i = 0; i < 150; i++) F.step(g, 1 / 30, { mz: g.pickups.length ? 1 : 0 });
   assert.equal(g.pickups.length, 0); assert.ok(g.p.hp >= 40, `hp ${g.p.hp}`);
 });
+
+test('네온 도심도 자동 조종으로 끝까지 진행되고 업적이 열린다', () => {
+  const g = F.createGame({ seed: 3, map: 'city', difficulty: 'easy' });
+  while (!g.over && g.t < 1800) { F.step(g, 1 / 30, F.bot(g, 0.7)); g.ev.length = 0; }
+  assert.ok(g.over && g.over.win, `wave ${g.wave} stage ${g.stage}`);
+  assert.ok(F.record(null, g).fresh.some((a) => a.id === 'city'));
+});
