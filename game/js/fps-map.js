@@ -133,7 +133,7 @@
 
     /* 결과: 별과 이야기. 나머지 칸은 fps-ui.js 가 채운다 */
     function result(o) {
-      const g = o.g, op = g.op.def, win = !!g.over.win, haul = o.pay.haul || { had: 0, bits: 0, add: 0 }, p = now(), next = OPS.OPS[op.no + 1];
+      state.seen = false; const g = o.g, op = g.op.def, win = !!g.over.win, haul = o.pay.haul || { had: 0, bits: 0, add: 0 }, p = now(), next = OPS.OPS[op.no + 1];
       $('verdict').textContent = win ? ko('작전 성공') : OPS.LOST[g.over.why] || OPS.LOST.core; $('resultSub').textContent = line(glue(op.name), place(op), glue(ctx.clock(g.t)));
       $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join(''); $('resultRows').innerHTML = rows(op, haul.had, g);
       $('resultTalk').textContent = win ? (op.last ? '' : op.outro) : ''; $('resultTalkBox').hidden = !win || !!op.last;
