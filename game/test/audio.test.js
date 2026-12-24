@@ -3,7 +3,7 @@ const assert = require('node:assert');
 
 let made = 0;
 const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
-const node = (extra) => Object.assign({ connect() {}, start() { made++; }, stop() {} }, extra);
+const node = (extra) => Object.assign({ connect() {}, disconnect() {}, start() { made++; }, stop() {} }, extra);
 class Fake {
   constructor() { this.currentTime = 0; this.sampleRate = 8000; this.destination = {}; this.state = 'running'; Fake.last = this; }
   resume() { this.state = 'running'; return Promise.resolve(); }
@@ -15,6 +15,7 @@ class Fake {
   createConvolver() { return node({}); }
   createStereoPanner() { return node({ pan: param() }); }
   createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
+  createWaveShaper() { Fake.shapers = (Fake.shapers || 0) + 1; return node({ curve: null }); }
   createBufferSource() { return node({}); }
 }
 const on = {}, listen = (type, fn) => { (on[type] = on[type] || []).push(fn); }, fire = (type) => (on[type] || []).forEach((fn) => fn({}));
@@ -74,4 +75,11 @@ test('곡을 바꿔 끼우면 그 곡만 흐르고, 음소거하면 새 곡도 �
 test('효과음 수의 한도는 정한 게임에만 있고, 중요한 소리는 한도를 넘어도 난다', () => {
   const real = Date.now; let now = real() + 9000; Date.now = () => now += 100; const count = (name) => { const before = made; A.play(name); return made - before; };
   try { for (let i = 0; i < 30; i++) assert.ok(count('blast') > 0); A.setVoices(6, ['warn']); for (let i = 0; i < 10; i++) A.play('blast'); assert.equal(count('hit'), 0); assert.ok(count('warn') > 0); Fake.last.currentTime += 5; assert.ok(count('hit') > 0, '앞의 소리가 끝나면 다시 난다'); } finally { A.setVoices(0, []); Date.now = real; }
+});
+
+test('천장을 정한 게임만 마지막에 부드럽게 눌러, 아무리 겹쳐도 그 크기를 넘지 않는다', () => {
+  const c = A.ceiling(0.94), at = (x) => { const p = (Math.max(-1, Math.min(1, x / 2)) + 1) / 2 * (c.length - 1), i = Math.min(c.length - 2, Math.floor(p)); return c[i] + (c[i + 1] - c[i]) * (p - i); };
+  for (const x of [0, 0.1, -0.3, 0.6, -0.7]) assert.ok(Math.abs(at(x) - x) < 1e-4, `보통 크기는 그대로: ${x} ${at(x)}`);
+  let last = -9; for (let x = -3; x <= 3; x += 0.01) { const y = at(x); assert.ok(y >= last - 1e-9 && Math.abs(y) <= 0.94 + 1e-6, `${x} ${y}`); last = y; }
+  const before = Fake.shapers || 0; A.setCeiling(0.94); assert.equal(Fake.shapers, before + 1); A.setCeiling(0); assert.equal(Fake.shapers, before + 1, '끄면 원래 길로');
 });
