@@ -698,7 +698,7 @@
     '끔': 'Off',
     '켬': 'On',
     '키 바꾸기': 'Change keys',
-    '단추를 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.': 'Press a button, then a new key. If the key is already used, the two are swapped.',
+    '버튼을 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.': 'Press a button, then a new key. If the key is already used, the two are swapped.',
     '쓸 수 없는 키': 'Key not allowed',
     '키를 누르세요': 'Press a key',
     ' 키 바꾸기': ' – change key',
