@@ -98,6 +98,27 @@
     },
   };
 
+  // 수정 거상: 떠 있는 결정체 거인
+  BUILD.colossus = (r) => {
+    const body = part('colossus', () => [[G.oct(1.4), '#3a3a8a', [0, 0, 0], null, [1, 1.5, 1.2]], [G.oct(0.6), '#8fa8ff', [0.2, 2.5, 0], null, [1, 1.3, 1]],
+      [G.ball(0.18, 0), '#ffffff', [0.72, 2.6, 0.22], null, null, true], [G.ball(0.18, 0), '#ffffff', [0.72, 2.6, -0.22], null, null, true],
+      ...[-1, 1].flatMap((s) => [[G.oct(0.75), '#6a5ad0', [0, 1.3, s * 2.1], [s * 0.4, 0, 0], [1, 1.4, 1]], [G.oct(0.55), '#b88aff', [0.4, -0.6, s * 2.5], [-s * 0.2, 0, 0], [1, 2.2, 1]]]),
+      [G.cone(0.9, 2.2, 5), '#24245a', [0, -2.6, 0], [PI, 0, 0]]]);
+    body.position.y = 3.6; r.add(body);
+    const core = new T.Mesh(cache.get('boss:core') || cache.set('boss:core', new T.IcosahedronGeometry(0.55, 1)).get('boss:core'), new T.MeshBasicMaterial({ color: '#8ff0ff' }));
+    core.userData.own = true; core.position.set(1.35, 0, 0); body.add(core);
+    const orbit = new T.Group(); body.add(orbit);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2, s = part('colossus:shard', () => [[G.oct(0.28), '#aee8ff', [0, 0, 0], null, [1, 2.4, 1], true]], false); s.position.set(Math.cos(a) * 3.1, Math.sin(a * 2) * 0.5, Math.sin(a) * 3.1); orbit.add(s); }
+    if (!cache.has('colossus:dome')) cache.set('colossus:dome', new T.IcosahedronGeometry(3.6, 2));
+    const dome = new T.Mesh(cache.get('colossus:dome'), new T.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
+    dome.userData.own = true; body.add(dome);
+    return (t, w, moving, e) => {
+      body.position.y = 3.6 + Math.sin(t * 1.6) * 0.35; orbit.rotation.y = t * (e.enraged ? 2.4 : 0.9);
+      core.material.color.set(e.enraged ? '#ff5a8a' : '#8ff0ff'); core.scale.setScalar(1 + Math.sin(t * 5) * 0.2);
+      dome.visible = e.shield > 0;
+    };
+  };
+
   function enemy(type) {
     const r = new T.Group(), animate = BUILD[type](r);
     return { root: r, animate };

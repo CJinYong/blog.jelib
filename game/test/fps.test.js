@@ -189,3 +189,22 @@ test('네온 도심도 자동 조종으로 끝까지 진행되고 업적이 열�
   assert.ok(g.over && g.over.win, `wave ${g.wave} stage ${g.stage}`);
   assert.ok(F.record(null, g).fresh.some((a) => a.id === 'city'));
 });
+
+test('8번째 웨이브의 거대 개체는 수정 거상: 직선 광선은 점프로 못 피하고 옆으로 피한다', () => {
+  const g = quiet(); g.wave = 8; g.core.cool = 99; g.allies = [];
+  const e = F.spawnEnemy(g, 'boss', 0, -30); assert.equal(e.variant, 'colossus');
+  g.p.x = 0; g.p.z = -5; e.stomp = 0; run(g, 0.1, {});
+  const h = g.hazards.find((q) => q.line); assert.ok(h);
+  const hp = g.p.hp + g.p.sh; g.p.y = 2; g.p.vy = 0; h.t = 0.01; run(g, 0.05, {});
+  assert.ok(g.p.hp + g.p.sh < hp);
+  e.stomp = 0; run(g, 0.1, {}); g.p.x = 8; const hp2 = g.p.hp + g.p.sh; run(g, 1.5, {});
+  assert.ok(g.p.hp + g.p.sh >= hp2);
+});
+
+test('수정 거상의 보호막은 몸통 피해를 크게 줄이지만 약점은 통한다', () => {
+  const g = quiet(); g.wave = 8;
+  const e = F.spawnEnemy(g, 'boss', 0, -30); e.shield = 3;
+  let hp = e.hp; F.hitEnemy(g, e, 100, false); assert.ok(hp - e.hp <= 25);
+  hp = e.hp; F.hitEnemy(g, e, 100, true); assert.equal(hp - e.hp, 100);
+  g.wave = 4; assert.equal(F.spawnEnemy(g, 'boss', 0, -30).variant, null);
+});

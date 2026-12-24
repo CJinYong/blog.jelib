@@ -142,7 +142,9 @@
     const d = ENEMIES[type];
     const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1 };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant: null, shield: 0, shieldCd: 7 };
+    // 8, 16… 번째 웨이브의 거대 개체는 수정 거상
+    if (type === 'boss' && g.wave >= 8 && Math.floor(g.wave / WAVES_PER_STAGE) % 2 === 0) e.variant = 'colossus';
     if (type !== 'boss' && g.wave >= 3 && rand(g) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(g) * 3)]);
     g.enemies.push(e);
     return e;
@@ -174,6 +176,7 @@
   /* ---- 피해 ---- */
   function hitEnemy(g, e, dmg, head, noBlast) {
     if (e.hp <= 0) return;
+    if (e.shield > 0 && !head) dmg *= 0.2;
     e.hp -= dmg;
     g.p.ult = Math.min(100, g.p.ult + dmg * 0.014);
     ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head });
@@ -515,7 +518,20 @@
         else if (kind === 'core') hurtCore(g, d.dmg);
         else kind.hp -= d.dmg;
       }
-      if (e.type === 'boss') {
+      if (e.type === 'boss' && e.variant === 'colossus') {
+        // 수정 거상: 직선 광선(옆으로 피해야 한다)과 주기적인 보호막
+        e.stomp -= dt;
+        if (e.stomp <= 0 && !p.dead && dp < 55) {
+          e.stomp = 5;
+          for (const off of e.enraged ? [0, -6, 6] : [0]) g.hazards.push({ line: true, x: clamp(p.x + off, -HALF, HALF), z: e.z, r: 1.8, t: 1.3, max: 1.3, dmg: 45 });
+          ev(g, 'warn', {});
+        }
+        e.shield = Math.max(0, e.shield - dt); e.shieldCd -= dt;
+        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { text: '보호막 전개! 약점을 노리세요' }); }
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { text: '거대 개체 광폭화!' }); }
+        e.sum -= dt;
+        if (e.sum <= 0) { e.sum = 9; for (const sx of [-4, 4]) spawnEnemy(g, 'wisp', clamp(e.x + sx, -LANE, LANE), e.z + 2); }
+      } else if (e.type === 'boss') {
         // 지면 강타: 플레이어 발밑에 경고 원이 생기고 잠시 뒤 폭발
         e.stomp -= dt;
         if (e.stomp <= 0 && !p.dead && dp < 45) {
@@ -599,6 +615,11 @@
     for (const h of g.hazards) {
       h.t -= dt;
       if (h.t > 0) continue;
+      if (h.line) {
+        ev(g, 'laser', { x: h.x, z: h.z });
+        if (!p.dead && p.z > h.z && Math.abs(p.x - h.x) < h.r) hurtPlayer(g, h.dmg, h.x, h.z);
+        continue;
+      }
       ev(g, 'boom', { x: h.x, y: 0.5, z: h.z, r: h.r });
       if (!p.dead && p.y < 0.9 && Math.hypot(p.x - h.x, p.z - h.z) < h.r) hurtPlayer(g, h.dmg, h.x, h.z);
     }

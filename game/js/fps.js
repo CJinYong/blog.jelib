@@ -257,8 +257,8 @@
   }
   // 적마다 따로 만든 발광 재질은 함께 해제한다
   function drop(root) { root.traverse((o) => { if (o.isSprite || (o.isMesh && (o.geometry === geo.ring || o.userData.own))) o.material.dispose(); }); scene.remove(root); }
-  function enemyModel(type) {
-    const m = window.NF_FPS_MODELS.enemy(type), root = new T.Group();
+  function enemyModel(type, variant) {
+    const m = window.NF_FPS_MODELS.enemy(variant || type), root = new T.Group();
     root.add(m.root);
     if (type === 'bomber' || type === 'boss') { const sp = sprite(type === 'boss' ? '#ff3ad0' : '#ff8a1a', type === 'boss' ? 5 : 1.7); sp.position.y = type === 'boss' ? 2 : 0.9; sp.material.opacity = 0.6; root.add(sp); }
     return { root, halo: null, animate: m.animate, walk: Math.random() * 6, born: 0, px: 0, pz: 0 };
@@ -338,6 +338,10 @@
         }
       } else if (e.type === 'chain') {
         for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
+      } else if (e.type === 'laser') {
+        beam(new T.Vector3(e.x, 3.6, e.z), new T.Vector3(e.x, 0.6, F.CORE_Z), 1.6, '#ff5a8a', 0.45);
+        beam(new T.Vector3(e.x, 3.6, e.z), new T.Vector3(e.x, 0.6, F.CORE_Z), 0.5, '#ffffff', 0.4);
+        shake = Math.max(shake, 0.5); A.play('blast');
       } else if (e.type === 'hit') {
         const hv = enemies.get(e.id); if (hv) hv.flinch = e.head ? 0.16 : 0.09;
         hitA = 1; hitHead = e.head; A.play(e.head ? 'head' : 'hit');
@@ -374,9 +378,9 @@
       seen.add(e.id);
       let v = enemies.get(e.id);
       if (!v) {
-        v = enemyModel(e.type); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
+        v = enemyModel(e.type, e.variant); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
         // 보스 등장 연출: 하늘에서 빛기둥, 충격파, 지진
-        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; A.play('blast'); $('bossIntro').hidden = false; bossIntroT = 2.6; }
+        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; A.play('blast'); $('bossIntro').querySelector('b').textContent = e.variant === 'colossus' ? '거대 개체 「수정 거상」' : '거대 개체 「공허의 모체」'; $('bossIntro').hidden = false; bossIntroT = 2.6; }
       }
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
       v.born = Math.min(1, v.born + dt * (e.type === 'boss' ? 0.9 : 3));
@@ -409,7 +413,17 @@
     }
     hazardMeshes.forEach((m, i) => {
       const h = g.hazards[i]; m.visible = !!h;
-      if (h) { m.position.set(h.x, 0.12, h.z); m.scale.set(h.r, h.r, 1); m.userData.fill.scale.setScalar(Math.max(0.02, 1 - h.t / h.max)); }
+      // 직선 광선 예고는 긴 띠, 지면 강타는 원
+      const strip = m.userData.strip;
+      if (strip) strip.visible = !!(h && h.line);
+      if (!h) return;
+      m.children[0].visible = m.userData.fill.visible = !h.line;
+      if (h.line) {
+        if (!strip) { const q = new T.Mesh(new T.PlaneGeometry(1, 1), additive('#ff3a5a', 0.3)); m.add(q); m.userData.strip = q; q.visible = true; }
+        const len = F.CORE_Z - h.z;
+        m.position.set(h.x, 0.12, h.z + len / 2); m.scale.set(1, 1, 1);
+        m.userData.strip.scale.set(h.r * 2 * (0.4 + 0.6 * (1 - h.t / h.max)), len, 1);
+      } else { m.position.set(h.x, 0.12, h.z); m.scale.set(h.r, h.r, 1); m.userData.fill.scale.setScalar(Math.max(0.02, 1 - h.t / h.max)); }
     });
     seen.clear();
     for (const a of g.allies) {
@@ -793,7 +807,8 @@
     ['build', () => g.wave >= 1 && g.p.credits >= 120, touch ? '빛나는 표식 가까이 가면 포탑을 지을 수 있습니다' : '옆의 빛나는 표식으로 가서 E로 포탑을 지으세요'],
     ['nade', () => g.wave >= 2, touch ? '적이 뭉치면 수류탄!' : '적이 뭉치면 G로 수류탄!'],
     ['ult', () => g.p.ult >= 100, touch ? '궤도 폭격 준비! 노란 버튼을 누르세요' : '궤도 폭격 준비! 바닥을 겨누고 Q'],
-    ['boss', () => g.hazards.length > 0, '붉은 원에서 벗어나거나 점프하세요'],
+    ['boss', () => g.hazards.some((h) => !h.line), '붉은 원에서 벗어나거나 점프하세요'],
+    ['laser', () => g.hazards.some((h) => h.line), '붉은 띠는 광선 예고입니다. 옆으로 피하세요'],
     ['charge', () => g.enemies.some((e) => e.wind > 0), touch ? '노란 선은 돌진 경고 — 옆으로 피하세요' : '노란 선은 돌진 경고 — 옆으로 피하거나 F 대시'],
   ];
   let hintT = 0;
