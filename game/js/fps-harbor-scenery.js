@@ -54,6 +54,8 @@
   /* ---------------- 얼음 구멍 ----------------
      보스가 얼음판을 가르면 자리가 바뀌므로, 열리고 닫히는 정도를 하나씩 다룬다 */
   const HOLES = 16, SHARDS = 13;
+  // 얼음 조각의 재질: 속에 금이 비친다
+  const frost = (m) => { m.onBeforeCompile = (q) => { q.uniforms.tIce = { value: K.noise }; q.vertexShader = 'varying vec3 vI;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vI = position + instanceMatrix[3].xyz;'); q.fragmentShader = 'varying vec3 vI; uniform sampler2D tIce;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float iq = texture2D(tIce, vI.xy * 0.33 + vI.z * 0.21).r; diffuseColor.rgb = mix(diffuseColor.rgb * (0.55 + 0.9 * iq), vec3(0.62, 0.84, 0.90), 0.55 * smoothstep(0.035, 0.0, abs(iq - 0.5)));'); }; return m; };
   function holes(kit) {
     const N = 34, p = [], e = [], idx = [], disc = new T.InstancedBufferGeometry(); p.push(0, 0, 0); e.push(0);
     for (let i = 0; i < N; i++) { const a = i / N * TAU, r = 1 + 0.06 * Math.sin(a * 5 + 1) + 0.045 * Math.sin(a * 9); p.push(Math.cos(a) * r, 0, Math.sin(a) * r); e.push(1); idx.push(0, 1 + (i + 1) % N, 1 + i); }
@@ -64,12 +66,13 @@
     water.frustumCulled = false; water.renderOrder = 2.5; kit.group.add(water);
     // 가장자리로 밀려 올라간 얼음 조각
     const chip = new T.BufferGeometry(), V = [[-0.5, -0.3, 0.16], [0.5, -0.3, 0.2], [0.34, 0.62, 0.02], [-0.22, 0.5, 0.06], [-0.46, -0.3, -0.2], [0.42, -0.3, -0.16], [0.3, 0.5, -0.14], [-0.3, 0.42, -0.12]], F = [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7]], cp = []; for (const f of F) for (const k of [0, 1, 2, 0, 2, 3]) cp.push(...V[f[k]]); chip.setAttribute('position', new T.Float32BufferAttribute(cp, 3)); chip.computeVertexNormals();
-    const shards = new T.InstancedMesh(chip, new T.MeshPhongMaterial({ color: kit.lin('#a9d3de'), emissive: kit.lin('#1d4a58'), specular: kit.lin('#cfeef4'), shininess: 60, flatShading: true }), HOLES * SHARDS); shards.frustumCulled = false; shards.count = 0; shards.receiveShadow = true; kit.group.add(shards);
+    const cc = [], deep = kit.lin('#1c5262'), pale = kit.lin('#b4dbe4'); for (let i = 0; i < cp.length; i += 3) { const t = Math.pow(Math.min(1, (cp[i + 1] + 0.301) / 0.9), 1.4), v = deep.clone().lerp(pale, t); cc.push(v.r, v.g, v.b); } chip.setAttribute('color', new T.Float32BufferAttribute(cc, 3)); // 물에 잠긴 쪽은 깊은 청록, 끝은 서리
+    const shards = new T.InstancedMesh(chip, frost(new T.MeshPhongMaterial({ vertexColors: true, emissive: kit.lin('#0d2c36'), specular: kit.lin('#9fd0da'), shininess: 70, flatShading: true })), HOLES * SHARDS); shards.frustumCulled = false; shards.count = 0; shards.receiveShadow = true; kit.group.add(shards);
     const list = [], O = new T.Object3D(); let dirty = true;
     const put = (q, now) => { const old = list.find((h) => Math.abs(h.x - q.x) < 0.01 && Math.abs(h.z - q.z) < 0.01); if (old) { old.to = 1; if (now) old.k = 1; } else if (list.length < HOLES) list.push({ x: q.x, z: q.z, r: q.r, k: now ? 1 : 0, to: 1 }); dirty = true; };
     const draw = () => {
       let n = 0; list.forEach((h, i) => {
-        at.setXYZW(i, h.x, h.z, h.r, Math.max(0.001, h.k)); for (let j = 0; j < SHARDS; j++) { const s = Math.sin(h.x * 7 + h.z * 3 + j * 12.9) * 0.5 + 0.5, a = (j + s * 0.6) / SHARDS * TAU, R = h.r * h.k * 1.03 + 0.05, b = (0.42 + s * 0.62) * Math.min(1, h.k * 1.4); O.position.set(h.x + Math.cos(a) * R, 0.06, h.z + Math.sin(a) * R); O.rotation.set(-0.95 + s * 0.5, H - a, s * 0.5, 'YXZ'); O.scale.set(b * 1.5, b * 0.8, b); O.updateMatrix(); shards.setMatrixAt(n++, O.matrix); }
+        at.setXYZW(i, h.x, h.z, h.r, Math.max(0.001, h.k)); for (let j = 0; j < SHARDS; j++) { const s = Math.sin(h.x * 7 + h.z * 3 + j * 12.9) * 0.5 + 0.5, a = (j + s * 0.6) / SHARDS * TAU, R = h.r * h.k * 1.03 + 0.05, b = (0.34 + s * 0.6) * Math.min(1, h.k * 1.4), flat = j % 3 === 1; O.position.set(h.x + Math.cos(a) * R, 0.06, h.z + Math.sin(a) * R); O.rotation.set(flat ? -1.38 + s * 0.2 : -0.9 + s * 0.75, H - a + (s - 0.5) * 0.7, (s - 0.5) * 0.9, 'YXZ'); O.scale.set(b * (flat ? 1.9 : 1.2), b * (flat ? 1.1 : 0.85), b * 1.3); O.updateMatrix(); shards.setMatrixAt(n++, O.matrix); }
       }); disc.instanceCount = list.length; at.needsUpdate = true; shards.count = n; shards.instanceMatrix.needsUpdate = true;
     };
     kit.moving.push((t, dt) => { for (let i = list.length - 1; i >= 0; i--) { const h = list[i]; if (h.k === h.to) continue; h.k = h.to ? Math.min(1, h.k + (dt || 0) * 2.6) : Math.max(0, h.k - (dt || 0) * 1.4); if (!h.k) list.splice(i, 1); dirty = true; } if (dirty) { dirty = false; draw(); } });
@@ -134,7 +137,7 @@
     // 부두 가장자리: 나무 방충재, 눈, 배 묶는 기둥, 등불
     for (const s of [-1, 1]) {
       for (let z = 14, i = 0; z > -146; z -= 7, i++) {
-        A(box(0.62, 0.62, 6.5, 0.05), M.stone, [s * 15.7, 0.3, z]); B(cap(0.8, 0.22, 6.3), SNOW, [s * 15.74, 0.66, z], LIE); if (i % 2) B(blob(0.62, 0.30, 1.8 + r(), 7, 4), SNOW, [s * (15.1 - r() * 0.2), 0.05, z + (r() - 0.5) * 4], 0, 0, 0.12);
+        A(box(0.62, 0.62, 6.5, 0), M.stone, [s * 15.7, 0.3, z]); B(cap(0.8, 0.22, 6.3), SNOW, [s * 15.74, 0.66, z], LIE); if (i % 2) B(blob(0.62, 0.30, 1.8 + r(), 7, 4), SNOW, [s * (15.1 - r() * 0.2), 0.05, z + (r() - 0.5) * 4], 0, 0, 0.12);
         if (i % 2) { A(turn([[0, 1.16], [0.36, 1.12, 1], [0.38, 0.94], [0.2, 0.84], [0.24, 0.2], [0.42, 0]], 7), M.dark, [s * 16.7, 0.55, z + 1.6], UP); B(blob(0.34, 0.14, 0.34, 6, 3), SNOW, [s * 16.7, 1.72, z + 1.6], 0, 0, 0.07); }
       }
       for (const z of LAMPS) {

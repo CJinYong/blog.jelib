@@ -27,7 +27,7 @@
       goal: ko('탐조등으로 얼어붙은 부표 다섯을 비추어 깨우세요'), teach: ko('탐조등 곁에 서면 보는 쪽을 비춥니다. 빛 속의 적은 느려지고 더 크게 다칩니다'),
       intro: ko('도심의 등대가 켜진 지 사흘째 밤, 지도에도 없는 북쪽 끝에서 아주 오래된 신호가 왔습니다. 얼어붙은 항구입니다. 답을 보내려면 잠든 부표들을 빛으로 깨워야 합니다.'), outro: ko('부표들이 함께 깜박였어요. 그러자 저쪽에서도 바로 답이 왔어요. 저 끝에 무언가 아직 깨어 있어요.'),
       phases: [{ beacon: [[9.5, -57], [-11, -64], [-0.5, -73], [-11, -82], [9.2, -100]], waves: ['crawler 14, spitter 4', 'whelk 3, crawler 13', 'crawler 15, charger 4, wisp 3', 'whelk 4, crawler 12, bomber 5', 'veil 1, crawler 14, ram 2', 'crawler 16, whelk 3, spitter 5', 'whelk 5, crawler 14, charger 3', 'crawler 18, bomber 6, ram 3'] }],
-      stars: [['beam', 45], ['deaths', 1]] },
+      stars: [['beam', 55], ['deaths', 1]] },
     { id: 'h2', map: 'harbor', name: ko('얼음에 갇힌 배'), stage: 1, z: -33, power: [2.7, 2.1], deep: 5, wards: { kind: SHIP, hp: 1500, at: [[0, -44]] }, kit: { level: 10, picks: 3, credits: 900 },
       goal: ko('구조선이 부서지기 전에 얼음 기둥을 모두 깨세요'), teach: ko('얼음 기둥에는 총보다 수류탄과 폭발이 잘 듭니다. 탐조등을 비추면 녹습니다'),
       intro: ko('이 항구를 마지막으로 떠나려던 구조선이 부두 앞에 얼어붙어 있습니다. 얼음 기둥이 자라나 배를 조여 옵니다. 부서지기 전에 풀어 주세요.'), outro: ko('배 안에서 항해 일지를 찾았어요. 「가장 오래된 등대가 첫 불을 켰고, 다른 등대는 모두 그 불을 나눠 받았다」고 적혀 있어요.'),
