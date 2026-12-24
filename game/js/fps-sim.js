@@ -54,18 +54,18 @@
     { id: 'anchor', name: '특이점 중력닻', lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
   ];
   const PERKS = [
-    { id: 'dmg', name: '고폭 탄약', desc: '모든 무기 피해 +18%', max: 8 },
-    { id: 'rate', name: '과열 총열', desc: '발사 속도 +14%', max: 5 },
-    { id: 'mag', name: '확장 탄창', desc: '탄창 +35%, 재장전 -15%', max: 4 },
-    { id: 'hp', name: '강화 장갑', desc: '최대 체력 +30, 완전 회복', max: 6 },
-    { id: 'shield', name: '역장 발생기', desc: '보호막 +30', max: 5 },
-    { id: 'leech', name: '흡수 탄두', desc: '처치 시 체력 +4', max: 4 },
-    { id: 'crit', name: '약점 분석', desc: '치명타 확률 +12% (2배 피해)', max: 5 },
-    { id: 'drone', name: '호위 드론', desc: '자동 사격 드론 1기 추가', max: 4 },
-    { id: 'turret', name: '포탑 공학', desc: '포탑 피해 +35%, 코어 수리 250', max: 4 },
-    { id: 'speed', name: '기동 부츠', desc: '이동 속도 +10%, 대시 대기 -20%', max: 3 },
-    { id: 'blast', name: '폭발 처치', desc: '쓰러진 적이 주변에 폭발 피해', max: 3 },
-    { id: 'nade', name: '유탄 주머니', desc: '수류탄 대기 -25%, 피해 +30%', max: 3 },
+    { id: 'dmg', tag: '화력', name: '고폭 탄약', desc: '모든 무기 피해 +18%', max: 8 },
+    { id: 'rate', tag: '연사', name: '과열 총열', desc: '발사 속도 +14%', max: 5 },
+    { id: 'mag', tag: '탄창', name: '확장 탄창', desc: '탄창 +35%, 재장전 -15%', max: 4 },
+    { id: 'hp', tag: '장갑', name: '강화 장갑', desc: '최대 체력 +30, 완전 회복', max: 6 },
+    { id: 'shield', tag: '역장', name: '역장 발생기', desc: '보호막 +30', max: 5 },
+    { id: 'leech', tag: '흡수', name: '흡수 탄두', desc: '처치 시 체력 +4', max: 4 },
+    { id: 'crit', tag: '치명', name: '약점 분석', desc: '치명타 확률 +12% (2배 피해)', max: 5 },
+    { id: 'drone', tag: '드론', name: '호위 드론', desc: '자동 사격 드론 1기 추가', max: 4 },
+    { id: 'turret', tag: '포탑', name: '포탑 공학', desc: '포탑 피해 +35%, 코어 수리 250', max: 4 },
+    { id: 'speed', tag: '기동', name: '기동 부츠', desc: '이동 속도 +10%, 대시 대기 -20%', max: 3 },
+    { id: 'blast', tag: '폭발', name: '폭발 처치', desc: '쓰러진 적이 주변에 폭발 피해', max: 3 },
+    { id: 'nade', tag: '유탄', name: '유탄 주머니', desc: '수류탄 대기 -25%, 피해 +30%', max: 3 },
   ];
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +116,7 @@
     p.xp += n;
     while (p.xp >= xpNeed(p.level)) {
       p.xp -= xpNeed(p.level); p.level++; g.pendingLevels++;
-      for (const w of WEAPONS) if (w.lv === p.level) ev(g, 'banner', { text: `새 무기: ${w.name} (${WEAPONS.indexOf(w) + 1}번)` });
+      for (const w of WEAPONS) if (w.lv === p.level) ev(g, 'banner', { kind: 'news', text: `새 무기: ${w.name}` });
       ev(g, 'level', {});
     }
     offer(g);
@@ -176,7 +176,7 @@
     g.queue = q; g.spawnT = 0;
     for (let i = 0; i < 3; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 110 + n * 8, max: 110 + n * 8, cool: rand(g), dir: 0 });
     if (g.allies.length > 9) g.allies.splice(0, g.allies.length - 9);
-    ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? `웨이브 ${n} — 거대 개체 접근!` : `웨이브 ${n}` });
+    ev(g, 'banner', { text: n % WAVES_PER_STAGE === 0 ? `웨이브 ${n} · 거대 개체가 옵니다` : `웨이브 ${n}` });
   }
 
   /* ---- 장막: 장막 안의 적은 장막 밖(from)에서 온 공격을 대부분 막는다 ---- */
@@ -229,7 +229,7 @@
     else {
       g.stage++; g.tower = makeTower(g); g.waveT = 8;
       g.core.hp = Math.min(g.core.max, g.core.hp + 400);
-      ev(g, 'banner', { text: '적 방어탑 파괴! 전선 전진' });
+      ev(g, 'banner', { text: '방어탑 파괴. 전선이 앞으로 나아갑니다' });
     }
     return true;
   }
@@ -240,7 +240,7 @@
     p.hitT = 0;
     ev(g, 'hurt', { x: fromX, z: fromZ });
     const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a;
-    if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; ev(g, 'banner', { text: '쓰러졌습니다 — 곧 재투입' }); }
+    if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; }
   }
   function hurtCore(g, dmg) {
     if (g.over) return;
@@ -508,7 +508,7 @@
       if (g.waveT <= 0) { startWave(g); g.waveT = 6; }
     } else if (stageDone && !g.tower.open && !g.enemies.length) {
       g.tower.open = true;
-      ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 돌격해 파괴하세요!' : '방어탑 보호막 해제! 전진해서 파괴하세요' });
+      ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
     }
 
     pullWells(g, dt);
@@ -574,8 +574,8 @@
           ev(g, 'warn', {});
         }
         e.shield = Math.max(0, e.shield - dt); e.shieldCd -= dt;
-        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { text: '보호막 전개! 약점을 노리세요' }); }
-        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { text: '거대 개체 광폭화!' }); }
+        if (e.shieldCd <= 0) { e.shieldCd = 12; e.shield = 3.5; ev(g, 'banner', { kind: 'boss', text: '보호막 전개. 머리를 노리세요' }); }
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: '거대 개체 광폭화' }); }
         e.sum -= dt;
         if (e.sum <= 0) { e.sum = 9; for (const sx of [-4, 4]) spawnEnemy(g, 'wisp', clamp(e.x + sx, -LANE, LANE), e.z + 2); }
       } else if (e.type === 'boss') {
@@ -587,7 +587,7 @@
           ev(g, 'warn', {});
         }
         // 2단계: 체력이 절반 아래면 광폭화해 사방으로 탄막을 뿌린다 (점프로 넘거나 틈으로 피한다)
-        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { text: '거대 개체 광폭화!' }); }
+        if (!e.enraged && e.hp < e.max * 0.5) { e.enraged = true; ev(g, 'enrage', { x: e.x, z: e.z }); ev(g, 'banner', { kind: 'boss', text: '거대 개체 광폭화' }); }
         if (e.enraged) {
           e.nova -= dt;
           if (e.nova <= 0) {
@@ -697,7 +697,7 @@
     if (!g.over || !g.over.win) return false;
     g.over = null; g.endless = true; g.tower.hp = 0; g.tower.open = false; g.waveT = 6;
     g.hazards = []; g.shots = []; g.wells = [];
-    ev(g, 'banner', { text: '무한 모드 — 어디까지 버틸 수 있을까?' });
+    ev(g, 'banner', { text: '무한 모드. 버틸수록 파편을 더 받습니다' });
     return true;
   }
 
