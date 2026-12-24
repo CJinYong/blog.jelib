@@ -16,6 +16,7 @@
      E 를 화면 한 점의 크기에 맞추면 가까운 모양과 먼 모양이 바뀌어도 윤곽이 한 점 넘게 움직이지 않는다 */
   let E = 0;
   const lazy = (f) => (...a) => ({ f, a, e: -1, g: null });
+  const now = () => performance.now();
   const made = (q) => { if (!q.f) return q; if (q.e !== E) { q.e = E; q.g = q.f(...q.a); } return q.g; };
   // 반지름 r, 각 a 인 호에 필요한 칸 수: 둥근 선과 꺾은 선이 E 넘게 벌어지지 않는다
   const arc = (r, a, n, min) => (E > 0 ? Math.min(n, Math.max(min, r > E ? Math.ceil(a / 2 / Math.acos(1 - E / r)) : min)) : n);
@@ -175,9 +176,10 @@
   // 모형을 만드는 함수 f 를 조금씩 실행한다. f 안의 build 를 가로채 재료만 받아 두고, 나누어 만든 다음 f 를 다시 불러 건네준다
   function* slowly(f) { const q = { a: null, g: null }; ask = q; try { f(); return; } catch (e) { if (e !== q) throw e; } finally { ask = null; } q.g = yield* building(...q.a); ask = q; try { f(); } finally { ask = null; } }
   function* building(parts, radius, e) {
-    let back = E, turnNo = 0; E = e || 0; let nv = 0, ni = 0; const list = [];
+    // 부품마다 무게가 크게 다르므로(몸통 하나가 작은 부품 백 개만큼 든다) 개수가 아니라 걸린 시간을 보고 쉰다
+    let back = E, t0 = now(); E = e || 0; let nv = 0, ni = 0; const list = [];
     for (const q of parts) {
-      if (++turnNo % 12 === 0) { E = back; yield; back = E; E = e || 0; }
+      if (now() - t0 > 0.8) { E = back; yield; back = E; E = e || 0; t0 = now(); }
       const g = made(q[0]), scl = q[4], k3 = scl ? (Array.isArray(scl) ? scl : [scl, scl, scl]) : [1, 1, 1];
       if (E > 0) { // 화면에서 점보다 작을 부품. 빛나는 것은 더 오래 남긴다
         if (!g.size) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let k = 0; k < g.p.length; k++) { const v = g.p[k], i = k % 3; if (v < lo[i]) lo[i] = v; if (v > hi[i]) hi[i] = v; } g.size = [0, 1, 2].map((i) => Math.max(0, hi[i] - lo[i])); }
@@ -189,7 +191,7 @@
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), sf = new Uint8Array(nv * 4), bone = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const m = new T.Matrix4(), eu = new T.Euler(); let o = 0, io = 0;
     for (const [g, [, s, at, rot, , b], [sx, sy, sz]] of list) {
-      if (++turnNo % 24 === 0) yield;
+      if (now() - t0 > 0.8) { yield; t0 = now(); }
       const R = m.makeRotationFromEuler(eu.set(...(rot || [0, 0, 0]))).elements, tx = at ? at[0] : 0, ty = at ? at[1] : 0, tz = at ? at[2] : 0, a = lin(s.c), z = s.c2 ? lin(s.c2) : a, count = g.p.length / 3, turned = sx * sy * sz < 0;
       const metal = (s.m || 0) * 255, rough = (s.r == null ? 0.6 : s.r) * 255, lit = Math.min(1, (s.g || 0) / 4) * 255, worn = (s.w == null ? 0.6 : s.w) * 255;
       for (let k = 0, i = 0, j = o * 3, q = o * 4; k < count; k++, i += 3, j += 3, q += 4) {
