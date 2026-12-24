@@ -151,7 +151,7 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;padding-top:.8rem}
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
-body.touch .card kbd{display:none}.card span,.sheet p,#hint,#banner{text-wrap:balance}
+body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p,#hint,#banner{text-wrap:balance}
 .card kbd{min-width:1.8rem;color:var(--mute)}.card b{font-size:1.12rem;color:var(--gold)}.card span{font-size:.9rem}.card .pips{margin:0}
 #grade{font-size:3.4rem;line-height:1;font-weight:900;color:var(--gold);min-width:4.2rem;text-align:center}
 #result header{justify-content:flex-start}#resultSub{color:var(--mute);font-size:.86rem}

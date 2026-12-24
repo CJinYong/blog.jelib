@@ -12,7 +12,7 @@
   let g = null, paused = false, demo = false, lastStart = {}, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
-  const K = U.controls(S, F), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
+  const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], wellMeshes = [], effects = [], texts = [], hurtDirs = [];
   const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
     .map((t) => t.map((c) => new T.Color(c)));
@@ -649,9 +649,9 @@
     document.querySelectorAll('.wp').forEach((b, i) => { b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !F.unlocked(g, i)); b.lastElementChild.textContent = F.unlocked(g, i) ? F.WEAPONS[i].name.split(' ').pop() : 'Lv.' + F.WEAPONS[i].lv; });
     $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
     $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
-    const pad = F.nearPad(g), bb = $('buildBtn');
-    bb.hidden = !pad || pad.lv >= 3 || p.dead > 0;
-    if (!bb.hidden) { bb.textContent = `${touch ? '' : `[${K.name('build')}] `}${pad.lv ? '포탑 강화 Mk.' + (pad.lv + 1) : '포탑 건설'} · ${F.turretCost(pad)}◆`; bb.classList.toggle('poor', p.credits < F.turretCost(pad)); }
+    const site = F.nearPad(g), bb = $('buildBtn');
+    bb.hidden = !site || site.lv >= 3 || p.dead > 0;
+    if (!bb.hidden) { bb.textContent = `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`; bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
     const shop = $('shop'); shop.hidden = !F.shopOpen(g);
     if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
     const cb = $('combo'); cb.hidden = g.combo < 3;
@@ -680,7 +680,7 @@
   let locked = false, dragLook = null, mouseHeld = false;
   const canvas = $('game');
   function lock() {
-    if (touch || !live() || g.over) return;
+    if (touch || K.usePad || !live() || g.over) return;
     try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 잠금 불가: 끌어서 조준 */ }
   }
   function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
@@ -708,7 +708,8 @@
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !locked && dragLook) { look(e.clientX - dragLook.x, e.clientY - dragLook.y, 0.005); dragLook = { x: e.clientX, y: e.clientY }; } });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   let zoom = false;
-  window.addEventListener('wheel', (e) => { if (!live() || paused || g.choice || g.over) return; const dir = e.deltaY > 0 ? 1 : -1; for (let n = 1; n < F.WEAPONS.length; n++) if (F.switchWeapon(g, (g.p.weapon + dir * n + F.WEAPONS.length * 4) % F.WEAPONS.length)) break; }, { passive: true });
+  function cycle(dir) { for (let n = 1; n < F.WEAPONS.length; n++) if (F.switchWeapon(g, (g.p.weapon + dir * n + F.WEAPONS.length * 4) % F.WEAPONS.length)) break; }
+  window.addEventListener('wheel', (e) => { if (live() && !paused && !g.choice && !g.over) cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   // 누르고 있는 키는 늘 기억한다: 카드를 고른 뒤에도 누르던 방향으로 계속 달린다
   window.addEventListener('keyup', (e) => { K.down.delete(e.code); });
   window.addEventListener('keydown', (e) => {
@@ -724,6 +725,8 @@
   });
   function act(id) {
     if (!id) return;
+    if (id === 'weaponNext' || id === 'weaponPrev') { cycle(id === 'weaponNext' ? 1 : -1); return; }
+    if (id === 'dash') { dashQ = true; return; }
     if (id === 'reload') F.reload(g);
     else if (id === 'nade') F.grenade(g);
     else if (id === 'ult') { if (!F.ultimate(g)) A.play('deny'); }
@@ -732,6 +735,44 @@
     else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, Number(id[1]) - 1);
   }
   window.addEventListener('blur', () => { K.down.clear(); release(); });
+
+  /* 게임패드: 마지막으로 만진 장치에 맞춰 안내를 바꾼다 */
+  const stale = new Set(); // 메뉴에서 누른 단추는 뗄 때까지 전투 동작으로 치지 않는다
+  let ps = null, padRun = false, padAim = false, jolt = 0;
+  const padHeld = (id) => K.usePad && !!ps && ps.held.has(id) && !stale.has(id);
+  function usePad(on) {
+    if (K.usePad === on) return;
+    K.usePad = on; document.body.classList.toggle('pad', on); padRun = false;
+    if (!on && padAim) { padAim = false; zoom = false; }
+    if (on) A.init();
+    keyLabels();
+  }
+  window.addEventListener('keydown', () => usePad(false), true);
+  window.addEventListener('pointerdown', () => usePad(false), true);
+  window.addEventListener('mousemove', (e) => { if (Math.hypot(e.movementX, e.movementY) > 4) usePad(false); });
+  function readPad(dt, running) {
+    const prev = ps; ps = pad.poll();
+    if (prev && prev.connected && !ps.connected) {
+      if (!K.usePad) return;
+      usePad(false); ui.toast('게임패드 연결이 끊겼습니다');
+      if (running) togglePause();
+      return;
+    }
+    if (Object.keys(ps.raw).length || Math.max(Math.hypot(ps.move.x, ps.move.y), Math.hypot(ps.look.x, ps.look.y)) > 0.4) usePad(true);
+    if (!K.usePad || !ps.connected) return;
+    if (ui.padMenu(ps, prev)) { for (const id of ps.held) stale.add(id); return; }
+    for (const id of stale) if (!ps.held.has(id)) stale.delete(id);
+    if (!running) return;
+    look(ps.look.x, ps.look.y * 0.75, 2.8 * dt * (zoom ? 0.5 : 1));
+    if (padAim !== padHeld('aim')) zoom = padAim = !padAim;
+    if (Math.hypot(ps.move.x, ps.move.y) < 0.5) padRun = false; // 달리기는 한 번 누르면 멈출 때까지
+    for (const id of ps.pressed) { if (id === 'sprint') padRun = true; else if (id === 'pause') { togglePause(); return; } else act(id); }
+  }
+  // 화면이 크게 흔들릴 때 손에도 전한다. 흔들림 설정이 0이면 울리지 않는다
+  function rumble() {
+    if (shake > jolt + 0.1 && K.usePad && S.get('shake') > 0) pad.rumble(Math.min(1, 0.25 + shake * 0.6) * S.get('shake'), 90 + 150 * Math.min(1, shake));
+    jolt = shake;
+  }
 
   // 터치
   const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -782,7 +823,7 @@
     return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 
-  // 휴대폰: 조준점 근처의 적에게 부드럽게 끌어당긴다
+  // 휴대폰과 게임패드: 조준점 근처의 적에게 부드럽게 끌어당긴다
   function aimAssist(dt) {
     const p = g.p;
     let best = null, score = 0.13;
@@ -798,15 +839,15 @@
 
   let trigger = false; // 직접 당긴 방아쇠 (자동 사격 제외)
   function readInput() {
-    input.mx = K.held('right') - K.held('left') + stick.x;
-    input.mz = K.held('forward') - K.held('back') - stick.y;
-    input.sprint = K.held('sprint') || stick.y < -0.95;
-    input.jump = K.held('jump') || jumpQ;
+    input.mx = K.held('right') - K.held('left') + stick.x + (K.usePad && ps ? ps.move.x : 0);
+    input.mz = K.held('forward') - K.held('back') - stick.y - (K.usePad && ps ? ps.move.y : 0);
+    input.sprint = K.held('sprint') || stick.y < -0.95 || padRun;
+    input.jump = K.held('jump') || jumpQ || padHeld('jump');
     input.dash = K.held('dash') || dashQ;
     jumpQ = dashQ = false;
     // 중력닻은 장이 살아 있는 동안 자동 사격으로 낭비하지 않는다
     const spent = F.WEAPONS[g.p.weapon].anchor && (g.wells.length || g.shots.some((s) => s.kind === 'anchor'));
-    trigger = mouseHeld || touchFire || K.held('fire');
+    trigger = mouseHeld || touchFire || K.held('fire') || padHeld('fire');
     input.fire = trigger || (S.get('autoFire') && !spent && onTarget());
   }
 
@@ -895,15 +936,15 @@
 
   /* 상황에 맞는 조작 안내: 처음 한 번씩만 */
   const HINTS = [
-    ['aim', () => g.t > 0.5, () => touch ? '왼쪽을 끌어 이동, 오른쪽을 끌어 조준하세요' : `${['forward', 'left', 'back', 'right'].map(K.name).join(' ')} 이동 · 마우스 조준 · 클릭 사격 (머리는 2배 피해)`],
-    ['build', () => g.wave >= 1 && g.p.credits >= 120, () => (touch ? '' : `[${K.name('build')}] `) + '옆의 빛나는 표식 가까이에서 포탑을 지을 수 있습니다'],
-    ['nade', () => g.wave >= 2, () => (touch ? '' : `[${K.name('nade')}] `) + '적이 뭉치면 수류탄을 던지세요'],
-    ['ult', () => g.p.ult >= 100, () => touch ? '궤도 폭격 준비! 노란 버튼을 누르세요' : `[${K.name('ult')}] 궤도 폭격 준비! 바닥을 겨누고 누르세요`],
+    ['aim', () => g.t > 0.5, () => K.hands() ? '왼쪽을 끌어 이동, 오른쪽을 끌어 조준하세요' : K.usePad ? '왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 사격 (머리는 2배 피해)' : `${['forward', 'left', 'back', 'right'].map(K.name).join(' ')} 이동 · 마우스 조준 · 클릭 사격 (머리는 2배 피해)`],
+    ['build', () => g.wave >= 1 && g.p.credits >= 120, () => K.tag('build') + '옆의 빛나는 표식 가까이에서 포탑을 지을 수 있습니다'],
+    ['nade', () => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
+    ['ult', () => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비! 노란 버튼을 누르세요' : `${K.tag('ult')}궤도 폭격 준비! 바닥을 겨누고 누르세요`],
     ['boss', () => g.hazards.some((h) => !h.line), () => '붉은 원에서 벗어나거나 점프하세요'],
     ['laser', () => g.hazards.some((h) => h.line), () => '붉은 띠는 광선 예고입니다. 옆으로 피하세요'],
     ['veil', () => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 밖에서 쏘면 막힙니다. 안으로 파고들거나 안에서 폭발을 일으키세요'],
-    ['anchor', () => F.unlocked(g, 5), () => (touch ? '' : `[${K.name('w6')}] `) + '중력닻: 적을 끌어모으고 장막도 끕니다'],
-    ['charge', () => g.enemies.some((e) => e.wind > 0), () => '노란 선은 돌진 경고입니다. 옆으로 피하세요' + (touch ? '' : ` ([${K.name('dash')}] 대시)`)],
+    ['anchor', () => F.unlocked(g, 5), () => K.tag('w6') + '중력닻: 적을 끌어모으고 장막도 끕니다'],
+    ['charge', () => g.enemies.some((e) => e.wind > 0), () => '노란 선은 돌진 경고입니다. 옆으로 피하세요' + (K.hands() ? '' : ` (${K.tag('dash')}대시)`)],
   ];
   let hintT = 0;
   const seenHints = new Set((store.get('nf_hints') || '').split(','));
@@ -921,12 +962,13 @@
     if (!g || (ui.open && now - last < 30)) return; // 메뉴에서는 초당 30번이면 충분하다
     const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw); last = now;
     countFps(raw);
+    readPad(dt, !demo && !paused && !g.over && !g.choice);
     const running = !demo && !paused && !g.over && !g.choice;
     time += dt;
     if (demo) demoStep(dt * 0.7);
     if (running) {
       acc += dt;
-      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; readInput(); if (touch && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
+      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
       // 느린 기기는 자동으로 화질을 낮춘다
       if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = 0;
@@ -936,6 +978,7 @@
     camera.updateProjectionMatrix();
     sync(running || demo ? dt : 0); paint();
     draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
+    rumble();
     if (demo) { A.setIntensity(0); return; }
     showChoice();
     if (bossIntroT > 0) { bossIntroT -= dt; if (bossIntroT <= 0) $('bossIntro').hidden = true; }
@@ -972,11 +1015,12 @@
   /* ---------------- 설정 ---------------- */
   // 바뀐 키를 화면의 모든 안내에 다시 적는다
   function keyLabels() {
-    const put = (el, id) => { el.firstElementChild.textContent = touch ? '' : K.name(id); };
-    document.querySelectorAll('.wp').forEach((b, i) => put(b, 'w' + (i + 1)));
+    const put = (el, id) => { el.firstElementChild.textContent = K.name(id).replace('오른쪽 스틱', 'RS'); };
+    // 패드에는 무기별 단추가 없으므로 줄의 양 끝에 앞뒤로 넘기는 단추를 적는다
+    document.querySelectorAll('.wp').forEach((b, i, all) => put(b, K.usePad ? (i === 0 ? 'weaponPrev' : i === all.length - 1 ? 'weaponNext' : '') : 'w' + (i + 1)));
     [...$('shop').children].forEach((b, i) => put(b, 'shop' + (i + 1)));
     put($('nade'), 'nade'); put($('ult'), 'ult');
-    $('pauseBtn').title = touch ? '일시정지' : `일시정지 (${K.name('pause')})`;
+    $('pauseBtn').title = K.tag('pause') + '일시정지';
     ui.labels();
   }
   S.on((k, v) => {

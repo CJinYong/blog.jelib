@@ -13,15 +13,20 @@
   }
   // 바꿀 수 없는 보조 키. 같은 키를 다른 동작에 주면 그쪽이 우선이다
   const ALT = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right', KeyJ: 'fire', Escape: 'pause' };
-  function controls(S, F) {
+  // 게임패드 단추 (Xbox 배치). 무기 바꾸기·정조준·사격은 여기서만 쓰는 동작이다
+  const PADS = { a: 'jump', b: 'dash', x: 'reload', y: 'build', rb: 'weaponNext', lb: 'weaponPrev', lt: 'aim', rt: 'fire', rs: 'ult', ls: 'sprint', down: 'nade', start: 'pause', up: 'shop1', left: 'shop2', right: 'shop3', back: 'shop4' };
+  // o: { touch, pad } — 지금 쓰는 장치에 맞는 단추 이름을 알려 준다
+  function controls(S, F, o) {
     S.actions(actions(F));
     const down = new Set(), idOf = (code) => { const a = S.action(code); return a ? a.slice(4) : ALT[code] || null; };
-    return {
-      down, idOf,
+    const k = {
+      down, idOf, usePad: false,
       held(id) { for (const c of down) if (idOf(c) === id) return true; return false; },
-      name: (id) => S.keyName(S.key('fps.' + id)),
-      pad: () => false, label: (id) => '',
+      hands: () => o.touch && !k.usePad, // 화면을 손가락으로 만지는 중
+      name: (id) => k.usePad ? o.pad.label(id) : o.touch ? '' : S.keyName(S.key('fps.' + id)),
+      tag: (id) => { const n = k.name(id); return n ? `[${n}] ` : ''; }, // 안내 문구 앞에 붙이는 단추 이름
     };
+    return k;
   }
 
   /* ---- 방향 소리 ---- */
@@ -117,12 +122,13 @@
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },
     };
 
+    const PAD_ONLY = { fire: '사격', aim: '정조준', weaponPrev: '이전 무기', weaponNext: '다음 무기' }, padName = (id) => PAD_ONLY[id] || actions(F).find((a) => a.id === 'fps.' + id).name;
     /* 조작 안내: 지금 쓰는 장치(터치·키보드·게임패드)에 맞춰 적는다 */
     function labels() {
-      const pad = K.pad();
+      const pad = K.usePad;
       $('how').textContent = touch && !pad ? '왼쪽을 끌면 이동, 오른쪽을 끌면 조준합니다. 사격 버튼은 누른 채 끌어도 조준됩니다. 가로 화면이 편합니다.'
-        : pad ? '왼쪽 스틱 이동 · 오른쪽 스틱 조준' : '마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다';
-      const list = pad ? PAD_LIST.map(([a, name]) => [K.label(a), name]) : touch ? [] : actions(F).map((a) => [S.keyName(S.key(a.id)), a.name]);
+        : pad ? '왼쪽 스틱으로 이동, 오른쪽 스틱으로 조준합니다. 메뉴에서는 A 선택, B 뒤로입니다.' : '마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다';
+      const list = pad ? Object.entries(PADS).map(([b, id]) => [PAD.LABELS[b] + (b === 'ls' || b === 'rs' ? ' 누르기' : ''), padName(id)]) : touch ? [] : actions(F).map((a) => [S.keyName(S.key(a.id)), a.name]);
       $('keys').innerHTML = list.map(([k, name]) => `<div><kbd>${k}</kbd>${name}</div>`).join('');
     }
 
@@ -133,7 +139,7 @@
       list.innerHTML = g.choice.map((k, i) => { const n = g.p.perks[k.id] || 0; return `<button class="card" disabled><kbd>${i + 1}</kbd><b>${k.name}</b><span>${k.desc}</span>${pips(n, k.max)}</button>`; }).join('');
       [...list.children].forEach((b, i) => { b.onclick = () => on.pick(i); });
       const re = $('reroll'); $('rerollRow').hidden = !(g.rerolls > 0 || g.rerolled);
-      re.disabled = true; re.textContent = `다시 뽑기 · ${g.rerolls || 0}회 남음` + (touch ? '' : ' [4]');
+      re.disabled = true; re.innerHTML = `다시 뽑기 · ${g.rerolls || 0}회 남음<kbd>4</kbd>`;
       show('choice');
       // 사격 중 실수로 고르지 않도록 잠깐 뒤에 활성화
       const mine = g.choice; setTimeout(() => { if (g.choice !== mine) return; for (const b of list.children) b.disabled = false; re.disabled = !(g.rerolls > 0); }, 450);
@@ -187,16 +193,17 @@
     });
     root.addEventListener('pointerdown', () => d.body.classList.remove('keys'), true);
     function padMenu(state, prev) {
+      const hit = (b) => state.raw[b] && !(prev && prev.raw[b]);
       if (state.nav || state.raw.a) d.body.classList.add('keys');
       if (settings.isOpen()) { PAD.menu(settings.box, state, prev, settings.close); return true; }
       if (!open) return false;
-      PAD.menu($(open), state, prev, () => { if (!back() && open === 'pause') on.resume(); });
+      if (open === 'pause' && hit('start')) { on.resume(); return true; }
+      PAD.menu($(open), state, prev, () => { if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;
     }
     return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, prof, opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
-  const PAD_LIST = [['fire', '사격'], ['aim', '정조준'], ['jump', '점프'], ['dash', '대시'], ['sprint', '달리기'], ['reload', '장전'], ['weaponPrev', '이전 무기'], ['weaponNext', '다음 무기'], ['nade', '수류탄'], ['ult', '궤도 폭격'], ['build', '포탑 짓기·강화'], ['shop1', '보급 1'], ['shop2', '보급 2'], ['shop3', '보급 3'], ['shop4', '보급 4'], ['pause', '일시정지']];
 
-  const api = { actions, controls, create, hear, FAR };
+  const api = { actions, controls, create, hear, FAR, PADS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_UI = api;
 })(typeof window !== 'undefined' ? window : globalThis);
