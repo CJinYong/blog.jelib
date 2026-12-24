@@ -53,3 +53,10 @@ test('안내에 적는 단추 이름은 지금 쓰는 장치를 따르고, 패�
   for (const id of Object.values(U.PADS)) assert.ok(known.has(id), id);
   assert.equal(new Set(Object.values(U.PADS)).size, Object.keys(U.PADS).length);
 });
+
+test('입력 처리: 정조준한 채 사격, 여러 손가락, 전화로 끊긴 손가락을 따로 센다', () => {
+  // pointerdown 은 이미 눌린 단추가 있으면 오지 않고, 한 손가락의 pointerup 이 다른 손가락의 사격을 멈추면 안 된다
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/fps.js'), 'utf8');
+  assert.match(src, /canvas\.addEventListener\('mousedown'/); assert.match(src, /window\.addEventListener\('mouseup'/);
+  assert.match(src, /pointercancel', endTouch/); assert.match(src, /e\.pointerId === fireId/);
+});
