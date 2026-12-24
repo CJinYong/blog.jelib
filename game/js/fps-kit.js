@@ -169,9 +169,15 @@
   // part: [도형, 표면, 위치, 회전, 크기, 뼈 번호]
   // 표면: { c 색, c2 끝 색(t 방향), k 두 색이 섞이는 치우침(1 넘으면 c 가 길게), m 금속, r 거칠기, g 발광 0~4, w 모서리 닳음, shade 아래쪽 그늘 }
   // e: 허용 오차(m). 이보다 작은 부품은 빼고 둥근 것은 칸을 줄인다
-  function build(parts, radius, e) {
-    const back = E; E = e || 0; let nv = 0, ni = 0; const list = [];
+  // building 은 조금씩(yield 마다 쉬어도 된다), build 는 한 번에 만든다
+  const whole = (it) => { let q; do q = it.next(); while (!q.done); return q.value; }; let ask = null;
+  function build(parts, radius, e) { if (!ask) return whole(building(parts, radius, e)); const g = ask.g; if (g) { ask.g = null; return g; } ask.a = [parts, radius, e]; throw ask; }
+  // 모형을 만드는 함수 f 를 조금씩 실행한다. f 안의 build 를 가로채 재료만 받아 두고, 나누어 만든 다음 f 를 다시 불러 건네준다
+  function* slowly(f) { const q = { a: null, g: null }; ask = q; try { f(); return; } catch (e) { if (e !== q) throw e; } finally { ask = null; } q.g = yield* building(...q.a); ask = q; try { f(); } finally { ask = null; } }
+  function* building(parts, radius, e) {
+    let back = E, turnNo = 0; E = e || 0; let nv = 0, ni = 0; const list = [];
     for (const q of parts) {
+      if (++turnNo % 12 === 0) { E = back; yield; back = E; E = e || 0; }
       const g = made(q[0]), scl = q[4], k3 = scl ? (Array.isArray(scl) ? scl : [scl, scl, scl]) : [1, 1, 1];
       if (E > 0) { // 화면에서 점보다 작을 부품. 빛나는 것은 더 오래 남긴다
         if (!g.size) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let k = 0; k < g.p.length; k++) { const v = g.p[k], i = k % 3; if (v < lo[i]) lo[i] = v; if (v > hi[i]) hi[i] = v; } g.size = [0, 1, 2].map((i) => Math.max(0, hi[i] - lo[i])); }
@@ -183,6 +189,7 @@
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), sf = new Uint8Array(nv * 4), bone = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const m = new T.Matrix4(), eu = new T.Euler(); let o = 0, io = 0;
     for (const [g, [, s, at, rot, , b], [sx, sy, sz]] of list) {
+      if (++turnNo % 24 === 0) yield;
       const R = m.makeRotationFromEuler(eu.set(...(rot || [0, 0, 0]))).elements, tx = at ? at[0] : 0, ty = at ? at[1] : 0, tz = at ? at[2] : 0, a = lin(s.c), z = s.c2 ? lin(s.c2) : a, count = g.p.length / 3, turned = sx * sy * sz < 0;
       const metal = (s.m || 0) * 255, rough = (s.r == null ? 0.6 : s.r) * 255, lit = Math.min(1, (s.g || 0) / 4) * 255, worn = (s.w == null ? 0.6 : s.w) * 255;
       for (let k = 0, i = 0, j = o * 3, q = o * 4; k < count; k++, i += 3, j += 3, q += 4) {
@@ -209,9 +216,10 @@
     return out;
   }
   // 어떤 자리에서도 보이지 않는 삼각형을 뺀다. seen(ax, ay, az, bx, … cz, 첫 꼭짓점 번호) 이 거짓이면 뺀다
-  function trim(g, seen) {
-    const P = g.attributes.position.array, I = g.index.array, keep = []; for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if (seen(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], I[k])) keep.push(I[k], I[k + 1], I[k + 2]); }
-    const map = new Int32Array(P.length / 3).fill(-1); let n = 0; for (const i of keep) if (map[i] < 0) map[i] = n++;
+  const trim = (g, seen) => whole(trimming(g, seen));
+  function* trimming(g, seen) {
+    const P = g.attributes.position.array, I = g.index.array, keep = []; for (let k = 0; k < I.length; k += 3) { if (k % 1200 === 1197) yield; const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if (seen(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], I[k])) keep.push(I[k], I[k + 1], I[k + 2]); }
+    yield; const map = new Int32Array(P.length / 3).fill(-1); let n = 0; for (const i of keep) if (map[i] < 0) map[i] = n++;
     for (const [name, at] of Object.entries(g.attributes)) { const s = at.itemSize, src = at.array, to = new src.constructor(n * s); for (let i = 0; i < map.length; i++) if (map[i] >= 0) for (let k = 0; k < s; k++) to[map[i] * s + k] = src[i * s + k]; g.setAttribute(name, new T.BufferAttribute(to, s, at.normalized)); }
     g.setIndex(new T.BufferAttribute((n > 65535 ? Uint32Array : Uint16Array).from(keep, (i) => map[i]), 1)); return g;
   }
@@ -253,7 +261,15 @@
   const swap = (src, list) => { for (const [a, b] of list) { if (!src.includes(a)) console.warn('셰이더 조각 없음', a); src = src.replace(a, b); } return src; };
 
   // 셰이더 안에는 한글 주석을 넣지 않는다(일부 기기에서 거부). worn: 깎인 모서리의 칠이 벗겨져 금속이 드러나는 정도, hgt: 무늬 높이로 겉면을 울퉁불퉁하게
-  const kit = { high: true, noise: null, slope: null, px: 0.0021 };
+  const kit = { high: true, noise: null, slope: null, px: 0.0021, soft: false };
+  /* 그림자 가장자리를 부드럽게 하려고 점마다 16번 읽지만, 대부분은 빛이나 그늘 한가운데다. 가로·세로 줄마다 하나씩 네 곳을 먼저 읽어 모두 같으면 거기서 끝낸다. 가장자리의 결과는 원래와 똑같다 */
+  { const C = T.ShaderChunk, s = C.shadowmap_pars_fragment, at = s.indexOf('shadow = (', s.indexOf('SHADOWMAP_TYPE_PCF_SOFT')), end = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', at);
+    const list = [[0, -1, 'g.y'], [2, 0, 'f.x'], [-1, 1, 'g.x'], [1, 2, 'f.y']], rest = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0, 'g.x'], [2, 1, 'f.x'], [1, -1, 'g.y'], [0, 2, 'f.y'], [-1, -1, 'g.x * g.y'], [2, -1, 'f.x * g.y'], [-1, 2, 'g.x * f.y'], [2, 2, 'f.x * f.y']], tap = ([x, y]) => `texture2DCompare( shadowMap, uv + vec2( ${x}.0, ${y}.0 ) * texelSize, shadowCoord.z )`;
+    if (at > 0 && end > at) C.shadowmap_pars_fragment = s.slice(0, at) + `vec4 q4 = vec4( ${list.map(tap).join(', ')} ); shadow = dot( q4, vec4( 0.25 ) );
+			if ( shadow > 0.1 && shadow < 0.9 ) { vec2 g = 1.0 - f; shadow = ( dot( q4, vec4( ${list.map((q) => q[2]).join(', ')} ) ) + ${rest.map((q) => tap(q) + (q[2] ? ' * ' + q[2] : '')).join(' + ')} ) * ( 1.0 / 9.0 ); }
+		` + s.slice(end); }
+  /* 주변 반사 그림은 기기가 이웃 점을 섞어 줄 수 없는 형식(RGBE)이라 한 번 비출 때 네 번씩 읽는다. 섞을 수 있는 형식으로 옮겨 두면(NF_WORLD) 한 번만 읽는다 */
+  const ENV = T.ShaderChunk.cube_uv_reflection_fragment, softEnv = () => { const a = ENV.indexOf('vec3 tl ='), b = ENV.indexOf('return mix( tm, bm, f.y );'); return a > 0 && b > a ? ENV.slice(0, a) + 'return texture2D( envMap, uv + f * texelSize ).rgb;' + ENV.slice(b + 26) : ENV; };
   // 모양의 단계마다 허용 오차(m). px 는 1 m 앞에서 화면 한 점의 크기(화질이 낮으면 크게 잡는다). 경계에서 왔다 갔다 하지 않게 조금 버틴다
   const STEPS = [0, 0.016, 0.034, 0.075, 0.16, 0.34, 0.7];
   kit.level = (dist, now, max) => { let n = 0; for (let k = 1; k <= (max || 3); k++) if (dist * kit.px > STEPS[k] * (now >= k ? 0.9 : 1.04)) n = k; return n; };
@@ -340,17 +356,23 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
       sh.vertexShader = 'attribute vec4 surf;\nvarying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\n' + own + (o.many ? MANY : '') + swap(sh.vertexShader, o.many ? [['#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n readBone(); objectNormal = vec3(dot(bx.xyz, objectNormal), dot(by.xyz, objectNormal), dot(bz.xyz, objectNormal));'],
         ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal; vFx = vec4(iB.rgb, iA.y); vFlash = iC; vFx2 = iA.z; ' + PLACE]] : [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
       sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\n' + own + (o.many ? '#define uRim vFx.rgb\n#define uGone vFx.a\n#define uFlash vFlash\n#define uPower vFx2\n' : 'uniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform float uPower;\n') + 'uniform vec3 uEdge;\nuniform vec2 uDetail;\nuniform vec3 uSkyUp;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyLow;\n' + swap(sh.fragmentShader, [
+        ...(kit.soft ? [['#include <cube_uv_reflection_fragment>', softEnv()]] : []),
         ['#include <color_fragment>', `#include <color_fragment>
   float glowK = vSurf.z * 4.0, worn = 0.0, edgeK = 0.0;
   vec4 nz = vec4(0.5);
   #if defined(HQ) || defined(GONE)
-    vec3 kw = pow(abs(vON), vec3(4.0)); kw /= kw.x + kw.y + kw.z + 1e-5;
-    vec3 op = vOP * uDetail.x;
-    nz = texture2D(uNoise, op.zy) * kw.x + texture2D(uNoise, op.xz) * kw.y + texture2D(uNoise, op.xy) * kw.z;
+  #ifndef HQ
+    if (uGone > 0.0) {
+  #else
+    {
   #endif
-  #ifdef GONE
-    float gone = nz.r * 0.8 + nz.g * 0.2;
-    if (uGone > 0.0) { if (gone < uGone * 1.1 - 0.05) discard; edgeK = smoothstep(0.12, 0.0, gone - uGone * 1.1 + 0.05); }
+      vec3 op = vOP * uDetail.x, kq = pow(abs(vON), vec3(4.0)); kq /= kq.x + kq.y + kq.z + 1e-5;
+      nz = texture2D(uNoise, op.zy) * kq.x + texture2D(uNoise, op.xz) * kq.y + texture2D(uNoise, op.xy) * kq.z;
+      #ifdef GONE
+        float gone = nz.r * 0.8 + nz.g * 0.2;
+        if (uGone > 0.0) { if (gone < uGone * 1.1 - 0.05) discard; edgeK = smoothstep(0.12, 0.0, gone - uGone * 1.1 + 0.05); }
+      #endif
+    }
   #endif
   #ifdef HQ
     worn = vSurf.w * (0.30 + 0.70 * smoothstep(0.62, 0.30, nz.r));
@@ -366,6 +388,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   #endif`],
         ['#include <metalnessmap_fragment>', 'float metalnessFactor = max(vSurf.x, worn * 0.8);'],
         ['#include <emissivemap_fragment>', `#ifdef HQ
+    vec3 kw = pow(abs(vON), vec3(4.0)); kw /= kw.x + kw.y + kw.z + 1e-5;
     ${BUMP('vOP', 'kw', 'uDetail')}
   #else
     vec3 eye = normalize(vViewPosition), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; float ry = dot(reflect(-eye, normal), upV), fz = pow(1.0 - saturate(dot(eye, normal)), 4.0);
@@ -432,8 +455,8 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   }
   // 그림자를 그리는 동안에만 그림자용 모양을 켠다
   kit.herdShadow = (on) => { for (const k of herd.kinds.values()) k.slots.forEach((s, i) => { if (i >= 10) s.m.visible = on && s.n > 0; }); };
-  /* 틈틈이 만들어 둘 모양들. 적은 멀리서 나타나므로 먼 모양부터 만든다. all 이 거짓이면 처음 보일 때 쓰는 두 단계만. 남은 것이 없으면 false */
-  kit.todo = [[], [], [], [], []]; kit.shapeNext = (all) => { for (const n of all ? [2, 3, 1, 4, 0] : [2, 3]) if (kit.todo[n].length) { kit.todo[n].shift()(); return true; } return false; };
+  /* 틈틈이 만들어 둘 모양들. 적은 멀리서 나타나므로 먼 모양부터 만든다. all 이 거짓이면 처음 보일 때 쓰는 두 단계만. 부를 때마다 짧게 일한다. 남은 것이 없으면 false */
+  kit.todo = [[], [], [], [], []]; let growing = null; kit.shapeNext = (all) => { if (growing) { if (growing.next().done) growing = null; return true; } for (const n of all ? [2, 3, 1, 4, 0] : [2, 3]) if (kit.todo[n].length) { growing = slowly(kit.todo[n].shift()); return true; } return false; };
   // 자리만 지키는 빈 모양. 정점 색이 있는 척해야 진짜 모양과 같은 셰이더가 된다
   kit.stub = () => { const g = new T.BufferGeometry(); g.setAttribute('color', new T.BufferAttribute(new Float32Array(0), 3)); return g; };
   // 셰이더를 미리 준비할 때 쓰는 본보기: 무리, 무리의 그림자, 보통 그림자
@@ -441,7 +464,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   // 종류를 등록만 하고 싶을 때 만든 모델을 무리에서 뺀다
   kit.forget = (v) => { const i = herd.all.indexOf(v); if (i >= 0) herd.all.splice(i, 1); };
   // 무리로 그릴 장면을 정한다. 할 수 없는 기기(WebGL 1)에서는 하나씩 그린다
-  kit.herd = (renderer, scene) => { herd.scene = scene; herd.on = renderer.capabilities.isWebGL2 && renderer.capabilities.floatVertexTextures; if (herd.on) scene.onBeforeRender = (r, s, camera) => gather(r.shadowMap.enabled, camera); };
+  kit.herd = (renderer, scene) => { herd.scene = scene; herd.on = renderer.capabilities.isWebGL2 && renderer.capabilities.floatVertexTextures; if (herd.on) scene.onBeforeRender = (r, s, camera) => gather(r.shadowMap.enabled && (r.shadowMap.autoUpdate || r.shadowMap.needsUpdate), camera); };
   /* 모델 하나. key 가 같으면 함께 그린다.
      o: { bones: [[이름, 부모, 위치, 회전?], …], shape(단계) → build 결과, look: material 의 opt, max: 가장 간단한 단계(기본 3), radius·mid: 감싸는 공의 반지름과 높이, shadow } */
   function model(key, o) {
@@ -470,6 +493,6 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
       look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
   };
   for (const [k, f] of Object.entries({ box, rib, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
-  Object.assign(kit, { lin, build, trim, facing, tris, material, rig, model, prepare, BUMP, STEPS });
+  Object.assign(kit, { lin, build, building, trim, trimming, whole, facing, tris, material, rig, model, prepare, BUMP, STEPS });
   root.NF_KIT = kit;
 })(window);

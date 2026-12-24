@@ -26,7 +26,7 @@ function inject(opt) {
     const pump = () => { if (!W.auto) return; W.tick(); setTimeout(pump, 0); }; setTimeout(pump, 0);
   }
   /* 셰이더 이름표: 원본에 들어 있는 특징으로 알아본다 */
-  const NAME = [[/uniform float uGone|#define uGone/, 'kit 재질'], [/uniform sampler2D tN;/, '바닥'], [/uniform float uStrata/, '바위'], [/uniform sampler2D mask/, '하늘'], [/uniform float bands/, '행성'], [/float puff\(/, '효과 조각'], [/float hex\(/, '장막'], [/uniform float fill/, '위험 표시'], [/float tick = floor/, '웅덩이'], [/float crust/, '용암'], [/floorLit/, '고층 건물'], [/uniform float k; varying float h/, '산등성이'], [/plume|0\.92 \)/, '연기'], [/uniform vec2 d; varying vec2 v/, '번짐 흐림'], [/uniform float cut/, '번짐 추출'], [/uniform float contrast/, '합성'], [/float vn\(vec2/, '무늬 굽기'], [/packDepthToRGBA\( gl_FragCoord|RGBADepthPacking|DEPTH_PACKING/, '그림자'], [/gl_PointCoord/, '별·먼지']];
+  const NAME = [[/main\(\)\{ gl_FragColor = vec4\(0\.0\); \}/, '총 자리'], [/uniform float uGone|#define uGone/, 'kit 재질'], [/uniform sampler2D tN;/, '바닥'], [/uniform float uStrata/, '바위'], [/uniform sampler2D mask/, '하늘'], [/uniform float bands/, '행성'], [/float puff\(/, '효과 조각'], [/float hex\(/, '장막'], [/uniform float fill/, '위험 표시'], [/float tick = floor/, '웅덩이'], [/float crust/, '용암'], [/floorLit/, '고층 건물'], [/uniform float k; varying float h/, '산등성이'], [/plume|0\.92 \)/, '연기'], [/uniform vec2 d; varying vec2 v/, '번짐 흐림'], [/uniform float cut/, '번짐 추출'], [/uniform float contrast/, '합성'], [/float vn\(vec2/, '무늬 굽기'], [/packDepthToRGBA\( gl_FragCoord|RGBADepthPacking|DEPTH_PACKING/, '그림자'], [/gl_PointCoord/, '별·먼지']];
   const name = (src) => { for (const [re, n] of NAME) if (re.test(src)) return n; const m = /SHADER_NAME (\w+)/.exec(src); return m ? m[1] : '기타'; };
   const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; if (!G) return;
   const O = {}; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'useProgram', 'shaderSource', 'attachShader', 'linkProgram', 'compileShader', 'getProgramParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getShaderParameter', 'getActiveUniform', 'texImage2D', 'generateMipmap', 'deleteTexture', 'bindTexture', 'activeTexture', 'renderbufferStorage', 'renderbufferStorageMultisample', 'deleteRenderbuffer', 'bindRenderbuffer', 'bufferData', 'bindBuffer', 'deleteBuffer', 'blitFramebuffer', 'bindFramebuffer', 'copyTexImage2D']) O[k] = G[k];
@@ -125,8 +125,8 @@ async function count(v) {
   return Object.assign(r, { js: mid(js), js95: mid(js, 0.95), garbage: heap.length ? mid(heap) : 0 });
 }
 async function pixels(v) {
-  const names = await v.page.evaluate(() => [...__perf.by.keys()].filter((n) => !/번짐|합성|그림자|굽기/.test(n))), out = {};
-  await v.page.evaluate(() => { __perf.frozen = performance.now(); });
+  const names = await v.page.evaluate(() => [...__perf.by.keys()].filter((n) => !/번짐|합성|그림자|굽기|총 자리/.test(n))), out = {};
+  await v.page.evaluate(() => { __perf.frozen = performance.now(); const p = WebGL2RenderingContext.prototype, f = p.clearColor; p.clearColor = function (r, g, b, a) { return r === 1 && g === 1 && b === 1 ? f.call(this, r, g, b, a) : f.call(this, 0, 0, 0, 0); }; }); // 지우는 색이 세는 값에 섞이지 않게 한다
   for (const n of names) for (const taps of [false, true]) {
     const [s, w] = await v.page.evaluate(([n, taps]) => { const W = __perf, unit = taps ? 1 / 255 : 8 / 255; W.mark = { name: n, taps, unit }; W.sum = null; W.tick(); const s = W.sum == null ? W.canvasSum() : W.sum; W.mark = null; return [s / (taps ? 1 : 8), document.getElementById('game').width * document.getElementById('game').height]; }, [n, taps]); (out[n] = out[n] || {})[taps ? 'taps' : 'frag'] = Math.round(s); out.화면 = w;
   }
