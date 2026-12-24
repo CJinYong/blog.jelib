@@ -283,13 +283,14 @@
 
   /* ---------------- 겉모습 ----------------
      별을 모으면 고를 수 있다. 능력에는 영향이 없다 */
+  const NEW = (list) => (ICE.OPEN ? list : []);
   const LOOKS = {
     paint: [
       { id: 'plain', name: ko('기본 도장'), need: 0 }, { id: 'ember', name: ko('노을 주황'), need: 3, color: '#b8501e', plate: '#e08a4a' }, { id: 'moss', name: ko('이끼 초록'), need: 8, color: '#3c6b46', plate: '#7fa878' },
       { id: 'ice', name: ko('서리 하늘'), need: 14, color: '#4f86a8', plate: '#b4dcec' }, { id: 'rose', name: ko('새벽 분홍'), need: 21, color: '#a0476a', plate: '#e59ab4' }, { id: 'dawn', name: ko('등대 황금'), need: 30, color: '#b78a22', plate: '#f4dc92' },
-    ],
-    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }],
-    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }],
+    ].concat(NEW([{ id: 'aurora', name: ko('오로라 청록'), need: 39, color: '#17635f', plate: '#8fe6cc' }, { id: 'snow', name: ko('첫눈 하양'), need: 45, color: '#a9bcc6', plate: '#2f6f80' }])),
+    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }].concat(NEW([{ id: 'north', name: ko('북쪽 별'), need: 33 }])),
+    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }].concat(NEW([{ id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }])),
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
   const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => x.need <= all).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다

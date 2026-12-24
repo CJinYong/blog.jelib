@@ -103,6 +103,7 @@
         b.fin.scale.set(0.8 + 0.2 * fin, 0.35 + 0.75 * fin, 0.8 + 0.2 * fin); { const open = lie * (1 - over) + rage * 0.2; b.gill.scale.set(1, 0.45 + open * (1.05 + 0.12 * Math.sin(t * 7)), 0.94 + open * 0.14); } b.belly.scale.setScalar(1 + over * (0.12 + 0.07 * Math.sin(t * 8))); s.mat.uPower.value = 0.4 + lie * 0.7 + over * 0.45 + rage * 0.35 + air * 0.4 + Math.sin(t * 6) * 0.12 * lie + dead * 1.6;
       },
     };
+    for (const k of ['whelk', 'spike', 'ray']) DEF[k].home = 'harbor'; // 다른 전장으로 시작하면 나중에 만든다
   }
 
   /* ---------------- 장치와 작전의 물건 ---------------- */

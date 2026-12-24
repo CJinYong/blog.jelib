@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
+  const ICE = (typeof module !== 'undefined' && module.exports ? require('./fps-harbor.js') : root.NF_FPS_HARBOR).OPEN;
   /* ---------------- 업적 ---------------- */
   // ok(g 이번 판, t 누적, rating) 이면 달성. pay 는 한 번만 주는 성운 파편, at 은 누적 업적의 진행도
   const won = (g) => !!(g.over && g.over.win && !g.op), // 전장 전체를 이긴 것만 센다. 작전 지도의 작전은 별로 따로 센다
@@ -12,6 +13,7 @@
     { id: 'plain', name: ko('평원 개척'), desc: ko('소행성 평원에서 승리'), pay: 15, ok: (g) => g.mapKey === 'field' && won(g) },
     { id: 'canyon', name: ko('용암 정복'), desc: ko('용암 협곡에서 승리'), pay: 15, ok: (g) => g.mapKey === 'canyon' && won(g) },
     { id: 'city', name: ko('도심 수호자'), desc: ko('네온 도심에서 승리'), pay: 15, ok: (g) => g.mapKey === 'city' && won(g) },
+    ...(ICE ? [{ id: 'harbor', name: ko('북쪽 끝까지'), desc: ko('서리 항구에서 승리'), pay: 15, ok: (g) => g.mapKey === 'harbor' && won(g) }] : []),
     { id: 'hero', name: ko('영웅의 길'), desc: ko('영웅 이상 난이도에서 승리'), pay: 40, ok: (g) => won(g) && (g.diffKey === 'hard' || g.diffKey === 'nightmare') },
     { id: 'nightmare', name: ko('악몽을 넘어'), desc: ko('SSS 악몽 난이도에서 승리'), pay: 80, ok: (g) => won(g) && g.diffKey === 'nightmare' },
     { id: 'daily', name: ko('오늘도 출격'), desc: ko('오늘의 작전에서 승리'), pay: 20, ok: (g) => won(g) && !!g.daily },
@@ -33,6 +35,7 @@
     { id: 'task', name: ko('첫 임무'), desc: ko('웨이브 사이 임무 완료'), pay: 10, ok: (g) => g.stats.tasks >= 1 },
     { id: 'moth', name: ko('등불 사냥꾼'), desc: ko('등불 나방 처치'), pay: 20, ok: (g) => g.stats.moths >= 1 },
     { id: 'dark', name: ko('꺼지지 않는 빛'), desc: ko('정전에 맞지 않고 등불 나방 처치'), pay: 25, ok: (g) => g.stats.moths >= 1 && !g.stats.darkHits },
+    ...(ICE ? [{ id: 'ray', name: ko('얼음 밑의 그림자'), desc: ko('빙하 가오리를 뒤집은 뒤 처치'), pay: 20, ok: (g) => g.stats.rays >= 1 && g.stats.flips >= 1 }, { id: 'beam', name: ko('북쪽의 눈'), desc: ko('한 판에 탐조등 빛 속에서 적 60마리 처치'), pay: 25, ok: (g) => g.stats.beam >= 60 }] : []),
     { id: 'gear', name: ko('전장의 주인'), desc: ko('한 판에 장치로 적 30마리 처치'), pay: 20, ok: (g) => g.stats.gear >= 30 },
     { id: 'flank', name: ko('빗장 따기'), desc: ko('한 판에 철문게 8마리를 옆이나 뒤에서 처치'), pay: 20, ok: (g) => g.stats.flanks >= 8 },
     { id: 'spend', name: ko('큰손'), desc: ko('한 판에 보급과 정비로 광석 8000 사용'), pay: 20, ok: (g) => g.stats.spent >= 8000 },

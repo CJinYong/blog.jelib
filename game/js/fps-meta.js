@@ -49,10 +49,11 @@
 
   function hash(text) { let h = 2166136261; for (const c of text) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const FOUR = '2026-12-26'; // 이날부터 서리 항구도 나온다. 앞선 날의 전장은 바뀌지 않는다
   // 같은 날이면 누구나 같은 전장·조건·적 순서
   function daily(day, F) {
     let h = hash('front:' + day); const next = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % n; };
-    const maps = Object.keys(F.MAPS), first = next(MUTATORS.length), second = (first + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
+    const maps = Object.keys(F.MAPS).filter((k) => k !== 'harbor' || day >= FOUR), first = next(MUTATORS.length), second = (first + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
     return { day, seed: next(99999) + 1, map: maps[next(maps.length)], difficulty: ['normal', 'normal', 'hard'][next(3)], mutators: [MUTATORS[first], MUTATORS[second]] };
   }
   // 일반 판은 성장 효과를, 오늘의 작전은 모두 같은 조건을 쓴다

@@ -140,9 +140,37 @@
     function gaze(g) { const o = g.op, ph = o.def.phases[o.n]; if (!ph.beacon) return null; const m = o.marks.find((q) => !q.on), s = g.sites.find((q) => q.held); return m && s && !g.enemies.some((e) => e.hp > 0 && near(e, g.p.x, g.p.z, 9)) ? { x: m.x, y: 1.6, z: m.z, h: 0 } : null; }
     return { ENTER, FLOW, taken, spot, gaze };
   }
+  /* 화면에 적을 것: 지금 할 일 한 줄, 위쪽 두 막대, 가리킬 곳. 다른 작전이면 null */
+  function hud(F) {
+    const foes = (g) => ko`남은 적 ${g.enemies.filter((e) => !e.still).length + g.queue.length}`, ray = (g) => g.enemies.find((e) => e.variant === 'ray' && e.hp > 0), far = (g, x, z) => Math.hypot(g.p.x - x, g.p.z - z);
+    function line(g) {
+      const o = g.op, ph = o.def.phases[o.n]; if (!ph) return null;
+      if (ph.beacon) { const n = o.marks.filter((m) => m.on).length, cur = o.marks.find((m) => m.now); return n >= o.marks.length ? `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${foes(g)}` : `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${cur ? ko`비추는 중 ${pct(cur.k)}%` : g.sites.some((s) => s.held) ? ko('부표를 비추세요') : ko('탐조등 곁에 서세요')}`; }
+      if (ph.rounds) { const head = ko`웨이브 ${Math.max(1, o.k)}/${ph.rounds.length}`; return `${head} · ${o.pillars ? ko`얼음 기둥 ${o.pillars}` : o.wait > 0 && !g.hold ? ko`다음 얼음까지 ${Math.ceil(o.wait)}초` : foes(g)}`; }
+      if (ph.hunt) { const e = ray(g); return o.chase > 0 ? ko`달아난 가오리를 쫓으세요 · ${Math.ceil(o.chase)}초` : e ? `${ko`사냥터 ${o.leg + 1}/${ph.hunt.length}`} · ${foes(g)}` : foes(g); }
+      if (ph.carry) { const n = o.marks.filter((m) => m.on).length, m = o.marks.find((q) => !q.on), head = ko`화톳불 ${n}/${o.marks.length}`; return !o.ember.held ? `${head} · ${ko('떨어진 불씨를 집으세요')}` : m && m.now ? `${head} · ${ko`불 붙이는 중 ${pct(m.k)}%`}` : m && far(g, m.x, m.z) < m.r ? `${head} · ${ko('둘레의 적을 먼저 물리치세요')}` : m ? `${head} · ${ko`다음 화톳불까지 ${Math.round(far(g, m.x, m.z))}m`}` : `${head} · ${foes(g)}`; }
+      if (ph.kindle) { const m = o.marks[o.marks.length - 1]; return m.on ? ko('등대가 켜집니다') : `${ko`등대에 옮긴 불 ${pct(m.k)}%`} · ${!o.ember.held ? ko('떨어진 불씨를 집으세요') : m.now ? ko('버티세요') : ko('불받이 곁으로 가세요')}`; }
+      return null;
+    }
+    function gauges(g) {
+      const o = g.op, ph = o.def.phases[o.n]; if (!ph) return null; const core = [ko('내 코어'), g.core.hp / g.core.max, true];
+      if (ph.beacon) { const s = g.sites.filter((q) => q.kind === 'light').sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0) || far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return [core, [ko('탐조등 온기'), s && s.state !== 'broken' ? s.heat / s.max : 0, true, !s || s.state === 'broken']]; }
+      if (o.ember) return [core, [ko('불씨의 온기'), o.done ? 1 : o.ember.heat, true, !o.ember.held]]; return null;
+    }
+    // 가리킬 곳. away 이면 화면 밖일 때만 알린다
+    function goal(g) {
+      const o = g.op, ph = o.def.phases[o.n], at = (x, z, name, y, away) => ({ x, y: y || 2.4, z, name, away: !!away }); if (!ph) return null;
+      if (ph.beacon) { if (g.sites.some((s) => s.held)) { const m = o.marks.filter((q) => !q.on).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return m ? at(m.x, m.z, ko('부표'), 3) : null; } const s = g.sites.filter((q) => q.kind === 'light' && q.state !== 'broken' && o.marks.some((m) => !m.on && Math.hypot(q.x - m.x, q.z - m.z) < HARBOR.LIGHT.len)).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return s && o.marks.some((m) => !m.on) ? at(s.x, s.z, ko('탐조등'), 3.4) : null; }
+      if (ph.rounds) { const e = g.enemies.filter((q) => q.type === 'spike' && q.hp > 0).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return e ? at(e.x, e.z, ko('얼음 기둥'), 3.2) : at(o.wards[0].x, o.wards[0].z, o.wards[0].name, 4, true); }
+      if (ph.hunt) return o.chase > 0 ? at(0, o.den, ko('가오리의 숨구멍'), 2) : null;
+      if (ph.carry || ph.kindle) { if (o.done) return null; if (!o.ember.held) return at(o.ember.x, o.ember.z, ko('떨어진 불씨'), 1.4); const m = o.marks.find((q) => !q.on); return m && far(g, m.x, m.z) > m.r ? at(m.x, m.z, m.kind === 'altar' ? ko('등대의 불받이') : ko('화톳불'), 2.6) : null; }
+      return null;
+    }
+    return { line, gauges, goal };
+  }
   const kindOf = (ph) => ['beacon', 'rounds', 'hunt', 'carry', 'kindle'].find((k) => ph[k]) || null;
   const waves = (ph) => (ph.rounds ? ph.rounds.length : ph.carry ? ph.waves.length : 0);
 
-  const api = { OPEN: HARBOR.OPEN, OPS, STARS, LOST, HELP, BUOY, SHIP, CHASE, EMBER, LAMPUP, state, make, kindOf, waves };
+  const api = { OPEN: HARBOR.OPEN, OPS, STARS, LOST, HELP, BUOY, SHIP, CHASE, EMBER, LAMPUP, state, make, hud, kindOf, waves };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_HARBOR_OPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
