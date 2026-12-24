@@ -101,7 +101,6 @@ h2{font-size:1.35rem}
 #nav button{position:relative;display:flex;align-items:center;gap:12px;padding:9px 14px;min-height:44px;font-size:1rem;font-weight:700;background:#0d112688;border:1px solid transparent;border-radius:10px;text-align:left}
 #nav button:hover{background:#1b2150}#nav button.on{background:#232a5e;border-color:#6f7bd8}
 #nav .dot::after{content:"";position:absolute;right:14px;width:9px;height:9px;border-radius:50%;background:#ff5d6c}
-#nogl{background:#3a1420;border:1px solid #ff5d6c;border-radius:10px;padding:10px 12px;font-size:.88rem;line-height:1.5}
 #mpage{display:flex;flex-direction:column;min-width:0;min-height:0;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) 0 14px}
 #mpage header{display:flex;align-items:center;gap:12px;padding-bottom:12px}#pback{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #pbody{flex:1;min-height:0;overflow:auto;padding:2px 4px 28px;display:flex;flex-direction:column;gap:10px;max-width:1080px}
@@ -157,7 +156,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (min-width:721px) and (min-height:501px){.act{width:clamp(3.5rem,calc((100vw - 310px)/13),4.5rem)}}
 @media (max-width:400px){#nav button{gap:8px;padding-inline:11px}}
 @media (min-height:501px) and (max-width:900px),(min-width:901px) and (max-height:800px) and (min-height:501px){#nav button:first-child{grid-column:1/-1}}
-@media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
+@media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}#aboutBtn{min-height:28px;padding-block:3px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){.brief{gap:7px;padding:10px 14px}.brief>div:not(.row){gap:5px}.brief .note,.brief .story,.brief .goals,.brief .rules{font-size:.8rem;line-height:1.42}.brief h3.t{font-size:1.05rem!important}}
 @media (max-width:600px){.hordes .maps{grid-template-columns:1fr}.hordes .maps .opt{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.hordes .maps .mapart{grid-row:1/3}.hordes .maps b{align-self:end}.hordes .maps span{align-self:start}}
 @media (max-width:600px){.heroes.full{flex-direction:column}.heroes.full .opt{max-width:none;flex:none}.brief .heroes b{font-size:.88rem}.brief .heroes img{width:2.8rem;height:2.8rem}}
@@ -183,6 +182,22 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (min-width:901px) and (max-width:1200px){.brief .mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:7px 4px}}
 /* 지휘관이 위태로울 때 화면 가장자리 */
 #low{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 42%,#ff143333 72%,#ff1433b3 100%)}#low.on{opacity:1}body:not(.calm) #low.on{animation:low 1.1s ease-in-out infinite}@keyframes low{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#low.on{animation:none!important}}
+/* 여는 화면 */
+#load{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 42%,#18204c,#05070f 62%);text-align:center}#loadBox{display:grid;gap:18px;width:min(280px,70vw)}#loadBox h1{font-size:2.6rem}#loadBar{width:0;transition:width .15s}#loadFail{display:grid;gap:14px;justify-items:center;max-width:460px;line-height:1.6}#loadFail button{min-width:190px;min-height:48px}
+#aboutBtn{align-self:flex-start;justify-self:start;grid-column:1/-1;background:none;border:0;padding:8px 2px;min-height:36px;font-size:.8rem;color:#aab3e8;text-decoration:underline;text-underline-offset:3px}
+.about{max-width:640px}.about p{line-height:1.7;margin:6px 0 14px}.about pre{white-space:pre-wrap;font:400 .78rem/1.6 ui-monospace,Menlo,Consolas,monospace;color:#c4ccf4;background:#0b0f24;border:1px solid #2a3164;border-radius:10px;padding:14px;user-select:text;-webkit-user-select:text}
+/* 대진 화면 */
+#versus{position:fixed;inset:0;z-index:6;overflow:hidden;background:#05070f;display:grid;grid-template-columns:1fr 1fr;--skew:7vw}
+#versus section{position:relative;display:flex;align-items:flex-end;min-width:0;padding:0 5vw max(8vh,86px)}#versus .me{--c:var(--ally,#4ee1ff);justify-content:flex-start}#versus .foe{--c:var(--enemy,#ff5d6c);justify-content:flex-end;text-align:right}
+#versus section::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#05070f 4%,transparent 62%),radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 46%,#0a0e22),#0a0e22 70%)}#versus .me::before{right:calc(var(--skew)*-1);clip-path:polygon(0 0,100% 0,calc(100% - var(--skew)*2) 100%,0 100%)}#versus .foe::before{left:calc(var(--skew)*-1);clip-path:polygon(calc(var(--skew)*2) 0,100% 0,100% 100%,0 100%)}
+#versus section::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#05070f 6%,#05070fd9 24%,transparent 52%)}
+#versus img{position:absolute;left:50%;top:42%;width:min(52vw,88vh);aspect-ratio:1;transform:translate(-50%,-50%);object-fit:contain;filter:drop-shadow(0 18px 24px #000a)}#versus .foe img{transform:translate(-50%,-50%) scaleX(-1)}
+#versus section>div{position:relative;z-index:1;max-width:min(400px,38vw);text-shadow:0 2px 8px #000}#versus section small{display:block;font-size:.95rem;font-weight:700;color:var(--c)}#versus section b{display:block;font-size:2.3rem;font-weight:900;line-height:1.2;color:#fff}#versus section p{margin-top:6px;font-size:.92rem;line-height:1.5;color:#dfe5ff;text-wrap:pretty}
+#versus .mid{position:absolute;z-index:1;left:50%;top:max(4vh,env(safe-area-inset-top));transform:translateX(-50%);width:min(520px,92vw);text-align:center;text-shadow:0 2px 10px #000}#versus .mid small{font-size:.9rem;color:#ffe9b0;font-weight:700}#versus .mid h2{font-size:1.7rem;color:#fff}#versus .mid p{font-size:.88rem;color:#dfe5ff;line-height:1.45;text-wrap:balance}#versus .mid ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}#versus .mid li{font-size:.8rem;padding:3px 10px;border-radius:99px;background:#05070fcc;border:1px solid #ffd24a88;color:#ffe9b0}
+#vsGo{position:absolute;z-index:1;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);min-width:200px;min-height:46px;overflow:hidden;font-weight:700;background:#141a3ce6;border:1px solid #6f7bd8}#vsGo i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ffd24a;transform-origin:left;transform:scaleX(0)}
+@media (prefers-reduced-motion:no-preference){#versus.on .me{animation:vsl .42s cubic-bezier(.2,.8,.2,1)}#versus.on .foe{animation:vsr .42s cubic-bezier(.2,.8,.2,1)}}@keyframes vsl{from{transform:translateX(-60%);opacity:0}}@keyframes vsr{from{transform:translateX(60%);opacity:0}}
+@media (max-height:500px){#versus section{padding-bottom:62px}#versus section b{font-size:1.45rem}#versus section small,#versus section p{font-size:.78rem}#versus section p{margin-top:2px;line-height:1.4}#versus img{top:44%;width:min(46vw,104vh)}#versus .mid{width:36vw;top:8px}#versus .mid h2{font-size:1.15rem}#versus .mid small,#versus .mid p{font-size:.74rem}#versus .mid li{font-size:.7rem;padding:2px 8px}#vsGo{min-height:42px;bottom:max(8px,env(safe-area-inset-bottom))}}
+@media (max-width:600px) and (min-height:501px){#versus{grid-template-columns:none;grid-template-rows:1fr 1fr;--skew:0px}#versus section{padding:0 20px 24px}#versus .me{order:2;padding-bottom:92px}#versus .foe{padding-top:120px}#versus section::before{left:0!important;right:0!important}#versus .foe::before{clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),0 100%);bottom:-26px}#versus .me::before{clip-path:polygon(0 26px,100% 0,100% 100%,0 100%);top:0}#versus img{width:min(88vw,46vh);top:42%;left:60%}#versus .foe img{top:52%;left:38%}#versus .foe{z-index:1}#versus section>div{max-width:74vw}#versus section b{font-size:1.7rem}#versus .mid h2{font-size:1.35rem}}
 /* 연속 막타 */
 #combo{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(var(--top,40px) + 62px);pointer-events:none;text-align:right;text-shadow:0 2px 6px #000,0 0 14px #ff9a2c88;line-height:1}#combo b{display:block;font-size:2.3rem;font-weight:900;font-style:italic;color:#ffd24a}#combo span{font-size:.82rem;font-weight:700;color:#ffe9b0}#combo.hot b{color:#ff8a3c;font-size:2.8rem}#combo.pop{animation:cpop .26s ease-out}@keyframes cpop{0%{transform:scale(1.55)}60%{transform:scale(.94)}}
 @media (max-height:500px){#combo{top:calc(var(--top,34px) + 40px)}#combo b{font-size:1.7rem}#combo.hot b{font-size:2rem}#combo span{font-size:.7rem}}@media (prefers-reduced-motion:reduce){#combo.pop{animation:none}}
@@ -231,6 +246,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <button id="peek" hidden>전술 카드 고르기</button>
 </div>
 <div id="dead" class="screen dim" role="alertdialog" aria-labelledby="deadT" hidden><h2 id="deadT">화면을 되살리지 못했습니다</h2><p>그래픽 장치가 응답하지 않습니다. 다시 열면 싸우던 판을 이어서 할 수 있습니다.</p><button id="reload" class="big">다시 열기</button></div>
+<div id="versus" role="group" aria-label="대진" hidden><section class="me"><img alt=""><div><small></small><b></b><p></p></div></section><section class="foe"><img alt=""><div><small></small><b></b><p></p></div></section><div class="mid"><small></small><h2></h2><p></p><ul></ul></div><button id="vsGo" type="button">바로 시작<i></i></button></div>
 <div id="menu">
   <div id="mhome">
     <h1>성운 전선</h1>
@@ -239,7 +255,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
     <button id="back" type="button" hidden></button>
     <button id="cta" type="button"></button>
     <nav id="nav" aria-label="메뉴"></nav>
-    <p id="nogl" role="alert" hidden>3D 화면을 불러오지 못했습니다. 인터넷 연결과 브라우저의 WebGL 지원을 확인해 주세요.</p>
+    <button id="aboutBtn" type="button">만든 사람과 라이선스</button>
   </div>
   <section id="mpage" aria-labelledby="ptitle" hidden>
     <header><button id="pback" type="button" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2 id="ptitle"></h2></header>
@@ -254,7 +270,27 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
 </div>
 <div id="fps" hidden></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="load"><div id="loadBox"><h1>성운 전선</h1><i class="bar"><i id="loadBar"></i></i></div><div id="loadFail" role="alert" hidden><h2 id="loadT"></h2><p id="loadWhy"></p><button id="loadRetry" type="button" class="big"></button></div></div>
+<script>
+/* 여는 화면: 파일을 받을 때마다 막대를 채우고, 못 열면 까닭과 다시 시도를 보여 준다. 다른 파일이 없어도, 오래된 브라우저에서도 돌아야 한다 */
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, got = 0, bad = [], broke = false, over = false, lang = null;
+  try { lang = JSON.parse(localStorage.getItem('nf_settings')).lang; } catch (e) { lang = null; }
+  if (lang !== 'ko' && lang !== 'en') lang = [].concat(navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : navigator.language || 'ko').some(function (l) { return /^ko/i.test(l); }) ? 'ko' : 'en';
+  var T = lang === 'ko' ? { t: '게임을 열지 못했습니다', again: '다시 시도', file: '받지 못한 파일: {0}. 연결을 확인하고 다시 시도해 주세요.', gl: '이 브라우저에서 3D 화면(WebGL)을 쓸 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나, 크롬·사파리·엣지의 최신판으로 열어 주세요.', code: '게임을 준비하다 문제가 생겼습니다. 다시 시도해도 같으면 브라우저를 최신판으로 올려 주세요. 모아 둔 기록은 그대로 있습니다.' }
+    : { t: 'The game could not start', again: 'Try again', file: 'Could not load: {0}. Check your connection and try again.', gl: 'This browser cannot show 3D (WebGL). Turn on hardware acceleration in your browser settings, or open the game in the latest Chrome, Safari or Edge.', code: 'Something went wrong while getting ready. If it happens again, update your browser to the latest version. Your progress is safe.' };
+  var L = window.NF_LOAD = {
+    done: function () { if (over) return; if (bad.length) { L.fail('file'); return; } over = true; $('load').hidden = true; },
+    fail: function (why) { if (over) return; over = true; $('loadT').textContent = T.t; $('loadRetry').textContent = T.again; $('loadWhy').textContent = (T[bad.length ? 'file' : why] || T.code).replace('{0}', bad.join(', ')); $('loadBox').hidden = true; $('loadFail').hidden = false; $('load').hidden = false; $('loadRetry').focus(); }
+  };
+  $('loadRetry').onclick = function () { location.reload(); };
+  document.addEventListener('load', function (e) { if (e.target.tagName === 'SCRIPT') $('loadBar').style.width = Math.round(100 * (1 - Math.pow(0.87, ++got))) + '%'; }, true);
+  window.addEventListener('error', function (e) { if (over) return; if (e.target && e.target.tagName === 'SCRIPT') bad.push(e.target.getAttribute('src')); else broke = true; }, true);
+  // 모든 파일을 받았는데 게임이 준비됐다고 알리지 않았으면 실패다
+  window.addEventListener('load', function () { setTimeout(function () { L.fail('code'); }, 50); });
+})();
+</script>
+<script src="js/vendor/three.min.js"></script>
 <script>window.NF_LINEAR = true;</script>
 <script src="js/data.js"></script>
 <script src="js/lane-en.js"></script>
