@@ -22,7 +22,7 @@
   const level = (p, id) => p.research[id] || 0;
   const cost = (id, lv) => Math.round(item(id).base * (1 + lv * 0.8) / 10) * 10;
 
-  const ZERO = { games: 0, wins: 0, kills: 0, lastHits: 0, towers: 0, bosses: 0, time: 0, streak: 0, bestStreak: 0, dailies: 0 };
+  const ZERO = { games: 0, wins: 0, kills: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, time: 0, streak: 0, bestStreak: 0, dailies: 0 };
   const bitCount = (n) => (n & 1) + (n >> 1 & 1) + (n >> 2 & 1);
   function load(raw) {
     let o = null; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { /* 깨진 저장값 */ }
@@ -89,13 +89,14 @@
     time: [(v) => ko`${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? ko`잃은 방어탑 ${v}개 이하` : ko('방어탑을 하나도 잃지 않기')), (r, v) => r.lost <= v],
     deaths: [(v) => (v ? ko`지휘관 사망 ${v}번 이하` : ko('지휘관이 쓰러지지 않기')), (r, v) => r.deaths <= v], lastHits: [(v) => ko`막타 ${v}번`, (r, v) => r.lastHits >= v],
     kills: [(v) => ko`적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => ko`고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
+    slain: [() => ko('각성한 적 지휘관 쓰러뜨리기'), (r) => r.slain > 0],
     core: [(v) => ko`본진 체력 ${v}% 이상 지키기`, (r, v) => r.core >= v], calls: [(v) => ko`다음 물결을 ${v}번 일찍 부르기`, (r, v) => r.calls >= v],
     wells: [(v) => ko`거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => ko`${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
   };
   const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
   // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
   function goalState(r, [k, v]) {
-    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: ko('잃은 방어탑'), deaths: ko('지휘관 사망'), lastHits: ko('막타'), kills: ko('처치'), bosses: ko('수호자'), wells: ko('거점'), calls: ko('일찍 부르기') }[k];
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: ko('잃은 방어탑'), deaths: ko('지휘관 사망'), lastHits: ko('막타'), kills: ko('처치'), bosses: ko('수호자'), wells: ko('거점'), calls: ko('일찍 부르기'), slain: ko('각성 지휘관') }[k];
     if (k === 'core') return { state: met ? 'open' : 'fail', text: ko`본진 체력 ${r.core}% (${v}% 이상)` };
     return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
   }
@@ -111,7 +112,7 @@
   const AID = [{ hit: 0.7, rest: 45, most: 10 }, { hit: 0.55, rest: 60, most: 8 }, { hit: 0.4, rest: 75, most: 6 }], aidLevel = (p, id) => Math.min(AID.length, Math.floor((p.fails[id] || 0) / 2));
   function lessonOf(s, aid) { if (!aid) return s.lesson; const b = s.lesson || DIFFICULTY[s.difficulty], a = AID[Math.min(AID.length, +aid) - 1]; return Object.assign({}, s.lesson, { hit: Math.round((b.hit || 1) * a.hit * 100) / 100, rest: Math.max(a.rest, b.rest || 0), most: Math.min(a.most, b.most || a.most) }); }
   const aidText = (n) => ko`${n}단계 지원: 적이 주는 피해가 ${Math.round((1 - AID[n - 1].hit) * 100)}% 줄고, 처음 ${AID[n - 1].rest}초 동안 적이 병력을 사지 않습니다. 별과 보상은 그대로입니다.`;
-  const stageGame = (s, aid) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null, s.lesson || aid ? { lesson: lessonOf(s, aid) } : null) });
+  const stageGame = (s, aid) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null, s.awaken ? { awaken: Object.assign({}, s.awaken) } : null, s.lesson || aid ? { lesson: lessonOf(s, aid) } : null) });
 
   /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
   function daily(day) {
@@ -153,6 +154,7 @@
     { id: 'hits1000', name: ko('광석 사냥꾼'), desc: ko('막타 모두 1,000번'), pay: 200, at: stat('lastHits', 1000) },
     { id: 'kills2000', name: ko('전쟁 기계'), desc: ko('적 모두 2,000명 처치'), pay: 200, at: stat('kills', 2000) },
     { id: 'boss10', name: ko('수호자 사냥꾼'), desc: ko('고대 수호자 10번 처치'), pay: 120, at: stat('bosses', 10) },
+    { id: 'slain5', name: ko('각성을 넘어'), desc: ko('각성한 적 지휘관 5번 쓰러뜨리기'), pay: 150, at: stat('slain', 5) },
     { id: 'daily5', name: ko('매일의 전장'), desc: ko('오늘의 작전 5번 승리'), pay: 150, at: stat('dailies', 5) },
     { id: 'leagueA', name: ko('A 리그의 문'), desc: ko('성운 리그에서 A 리그에 오르기'), pay: 100, at: (p) => [p.league.best, LEAGUE.WIDE * 3] },
     { id: 'leagueS', name: ko('S 리그의 문'), desc: ko('성운 리그에서 S 리그에 오르기'), pay: 200, at: (p) => [p.league.best, LEAGUE.WIDE * 4] },
@@ -170,13 +172,14 @@
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(), gear: [a.gear, b.gear].map((l) => l.map((q) => Object.assign({}, q))),
-      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
   // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
   function advice(r) {
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
+    if (r.awoke && !r.slain) return ko('각성한 적 지휘관을 넘지 못했습니다. 바닥에 예고가 차오르면 비켜서고, 결전 병기와 스킬을 아껴 두었다가 한꺼번에 쏟아부으세요.');
     if (r.deaths >= 3) return ko`지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
     if (!r.eco && min > 3) return ko('채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.');
     if (r.shop && min > 6 && !r.gear[0].length) return ko('지휘관 장비를 하나도 사지 않았습니다. 귀환했을 때 본진에서 장비부터 맞추면 싸움이 한결 쉬워집니다.');
@@ -201,7 +204,7 @@
   function settle(p, r) {
     const st = p.stats, before = rank(p.xp).level, lines = [], pay = (name, n) => { n = Math.round(n); if (n > 0) { lines.push([name, n]); p.shards += n; } }, had = p.shards;
     if (r.mode === 'horde') return settleHorde(p, r, lines, pay, before, had);
-    st.games++; for (const k of ['kills', 'lastHits', 'towers', 'bosses', 'time']) st[k] += r[k];
+    st.games++; for (const k of ['kills', 'lastHits', 'towers', 'bosses', 'time']) st[k] += r[k]; st.slain += r.slain || 0;
     const grade = Math.max(0, GRADES.indexOf(r.grade)), d = DIFF_PAY[r.difficulty] || 1;
     pay(r.win ? ko('승리') : ko('참전'), (r.win ? 50 : 15 + Math.min(15, r.time / 40)) * d);
     if (r.win) pay(ko`${r.grade}등급`, grade * 7 * d);
