@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
+  const { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -21,7 +21,7 @@
   let known = null;
   function prof() { const raw = [store.get('nf_lane_meta'), known, store.get('nf_lane_meta_bak')].find(sound) || null; known = raw; return META.load(raw); }
   function edit(fn) { const p = prof(), r = fn(p); known = JSON.stringify(p); store.set('nf_lane_meta', known); store.set('nf_lane_meta_bak', known); return r; }
-  (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; if (MAPS[p.map]) pick.map = p.map; pick.heroes = {}; for (const k in FACTIONS) { const h = HEROES[p.heroes && p.heroes[k]]; pick.heroes[k] = h && h.faction === k ? h.id : FACTIONS[k].heroes[0].id; } })();
+  (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; else if (!prof().stats.wins) pick.difficulty = 'easy'; if (MAPS[p.map]) pick.map = p.map; pick.heroes = {}; for (const k in FACTIONS) { const h = HEROES[p.heroes && p.heroes[k]]; pick.heroes[k] = h && h.faction === k ? h.id : FACTIONS[k].heroes[0].id; } })();
 
   /* 키: 설정 창에서 바꿀 수 있다 */
   const ACTIONS = [['q', ko('스킬 1'), 'KeyQ'], ['w', ko('스킬 2'), 'KeyW'], ['e', ko('스킬 3'), 'KeyE'], ['r', ko('궁극기'), 'KeyR'], ['recall', ko('귀환'), 'KeyB'], ['stop', ko('멈추기'), 'KeyS'], ['u1', ko('병력 1'), 'Digit1'], ['u2', ko('병력 2'), 'Digit2'], ['u3', ko('병력 3'), 'Digit3'], ['u4', ko('결전 병기'), 'Digit4'], ['eco', ko('채굴 강화'), 'Digit5'], ['weapon', ko('무기 강화'), 'Digit6'], ['path', ko('진군로 바꾸기'), 'KeyT'], ['call', ko('다음 물결 부르기'), 'KeyN'], ['reroll', ko('카드 다시 뽑기'), 'KeyF'], ['follow', ko('지휘관 보기'), 'Space'], ['pause', ko('일시정지'), 'KeyP']];
@@ -85,14 +85,21 @@
     mid.querySelector('ul').innerHTML = (run.rules || []).map((id) => { const m = MUTATORS.find((q) => q.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('');
     v.hidden = false; v.classList.add('on'); $('vsGo').lastChild.style.transform = ''; $('vsGo').focus({ preventScroll: true });
   }
-  function endVersus() { vsT = 0; $('versus').hidden = true; last = performance.now(); }
+  function endVersus() { vsT = 0; $('versus').hidden = true; last = performance.now(); if (g && g.t < 0.1 && !SET.get('flash') && !matchMedia('(prefers-reduced-motion: reduce)').matches && TOUR.due(prof(), Object.assign({ guide: !!guide }, run), g.map.id)) startTour(); }
+  /* ---- 여는 장면: 처음 가는 전장에서 적 본진부터 내 본진까지 ---- */
+  let tour = null;
+  function startTour() { const f = g.sides[1].f; tour = { t: 0, said: '', path: TOUR.create({ from: S.BASE_X[1] - (view.cw < view.ch ? 40 : 160), to: Math.max(330, g.sides[0].hero.x), guide: !!guide, horde: !!g.rules.horde, foe: `${f.name} · ${f.hero.name}` }) }; $('tour').hidden = false; document.body.classList.add('tour'); $('tourGo').focus({ preventScroll: true }); runTour(0); }
+  function runTour(dt) { const q = tour.path.at(tour.t += dt), say = q.say ? q.say.join('|') : ''; view.cam = q.x; view.tilt = q.tilt; view.zoom = q.zoom; if (say !== tour.said) { tour.said = say; const e = $('tour'); e.classList.toggle('on', !!say); if (say) { e.querySelector('b').textContent = q.say[0]; e.querySelector('p').textContent = q.say[1]; } } if (q.end) endTour(); }
+  function endTour() { if (!tour) return; tour = null; view.tilt = 0; view.zoom = 1; view.follow = true; $('tour').hidden = true; document.body.classList.remove('tour'); if (g) { view.cam = Math.max(330, g.sides[0].hero.x); banner(startText(), 4.5); } }
+  const skipTour = (e) => { if (!tour || (e.type === 'keydown' && ['Tab', 'ShiftLeft', 'ShiftRight'].includes(e.code))) return; e.preventDefault(); e.stopPropagation(); endTour(); };
+  $('tourGo').onclick = endTour; window.addEventListener('pointerdown', skipTour, true); window.addEventListener('keydown', skipTour, true);
   $('versus').onclick = () => { if (!opening && vsT) { A.play('click'); endVersus(); } };
   function start(ctx, quick) {
     if (!ok3d || opening) return; if (!quick && ctx && ctx.mode === 'stage' && tellOnce(ctx.stage, 'open', () => start(ctx))) return;
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
     run.title = titleOf(run);
-    if (run.dare) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(run.dare.o))); run.goals = null; run.rules = run.dare.rules; } else if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
+    if (run.dare) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(run.dare.o))); run.goals = null; run.rules = run.dare.rules; } else if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st, run.aid)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') o.rules = { horde: true };
     const mine = pick.heroes[o.faction]; if (!run.dare) o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
     if (!run.dare) o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; run.made = o; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
@@ -101,7 +108,7 @@
     opening = true; A.init(); versus(next); setTimeout(() => { open(); vsT = SHOW; }, 60); // 대진 화면이 먼저 보인 다음에 무거운 준비를 한다
   }
   function enter() { // 새 전투와 이어하는 전투가 함께 쓰는 화면 준비
-    demo = null; endOutro(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
+    demo = null; endOutro(); endTour(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = `${g.sides[1].f.name} · ${DIFFICULTY[g.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
@@ -112,7 +119,7 @@
   function startText() {
     if (g.rules.hold) return ko`${run.title} — 물결 ${g.rules.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없습니다`;
     if (g.rules.horde) return ko('본진을 지키세요! 적 본진은 부술 수 없고, 물결은 끝없이 이어집니다');
-    return run.title ? `${run.title}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : ko('적 방어탑 2개를 부수고 본진을 파괴하세요!');
+    return run.title ? `${run.title}${run.aid ? ' · ' + ko('지원 받음') : ''}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : ko('적 방어탑 2개를 부수고 본진을 파괴하세요!');
   }
 
   /* 싸우던 판 이어하기: 5초마다, 그리고 화면을 떠날 때 전투를 적어 둔다 */
@@ -269,9 +276,9 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, tale && $('story'), !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, tale && $('story'), !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), tour && $('tour'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
   // 창이 열려 있으면 Tab 이 그 창 안에서만 돈다
-  const MODAL = ['story', 'shot', 'versus', 'result', 'pause', 'draft'];
+  const MODAL = ['story', 'shot', 'versus', 'tour', 'result', 'pause', 'draft'];
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Tab') return; const box = screens(); if (!box || !MODAL.includes(box.id)) return; // 설정 창은 스스로 한다
     const l = [...box.querySelectorAll('button,a[href],input,select,summary,[tabindex]')].filter((q) => !q.disabled && q.tabIndex >= 0 && q.getClientRects().length); if (!l.length) return;
@@ -280,7 +287,7 @@
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
     extra: (box) => { if (box === $('draft') && !$('rerollBtn').disabled) reroll(); },
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('story')) turn(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('story')) turn(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('tour')) endTour(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
@@ -295,7 +302,7 @@
     const o = g.sides[0].offer, key = o && o.cards.join();
     if (key === drawn) return; drawn = key;
     $('draft').hidden = !o; $('peek').hidden = true; $('notice').hidden = !!o; if (!o) return;
-    closeBuild(); const box = $('draft'), t = TIERS[o.tier], hand = box.querySelector('.hand'), n = g.sides[0].rerolls, kin = S.kinOf(g.sides[0]);
+    closeBuild(); const box = $('draft'), t = TIERS[o.tier]; box.classList.toggle('first', !prof().stats.games); const hand = box.querySelector('.hand'), n = g.sides[0].rerolls, kin = S.kinOf(g.sides[0]);
     box.style.setProperty('--c', t.color); box.querySelector('h3').innerHTML = ko`<span>${t.name}</span> 전술 카드를 고르세요${guide ? ko('<small>고른 효과는 이 전투가 끝날 때까지 이어집니다. 고르는 동안 시간은 멈춥니다</small>') : ''}`; hand.innerHTML = '';
     o.cards.forEach((id, i) => {
       const c = cardOf(id), b = document.createElement('button'); b.className = 'card';
@@ -455,8 +462,8 @@
     ['siege', () => g.t > 70 && !g.rules.horde, () => ko('적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다')],
     ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? ko('진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다') : ko`${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
-    ['finisher', (s) => S.finisherReady(g, s), () => { const f = g.sides[0].f.finisher; return ko`결전 병기 ${f.name}: 이제 광석 ${f.cost}으로 부를 수 있습니다. 한 번에 하나만 거느립니다`; }],
-    ['boss', () => g.t > 150, () => { const q = GUARDIANS[g.map.guardian]; return ko`전선 위쪽의 ${q.name}: ${q.tip}. 잡으면 거상과 ${q.power}을 얻습니다`; }],
+    ['finisher', (s) => S.finisherReady(g, s), () => { const f = g.sides[0].f.finisher; return ko`결전 병기 ${f.name}: 이제 광석 ${f.cost}(으)로 부를 수 있습니다. 한 번에 하나만 거느립니다`; }],
+    ['boss', () => g.t > 150, () => { const q = GUARDIANS[g.map.guardian]; return ko`전선 위쪽의 ${q.name}: ${q.tip}. 잡으면 거상과 ${q.power}을(를) 얻습니다`; }],
   ];
   /* 첫 전투 길잡이: 할 일을 하나씩 보여 주고, 눌러야 할 버튼과 가야 할 곳을 빛나게 한다 */
   let guide = null, guideKey = '';
@@ -568,14 +575,15 @@
     else $('verdict').textContent = g.over.judged ? (r.win ? ko('판정승! 더 많이 부쉈습니다') : ko('판정패… 적이 더 많이 부쉈습니다')) : r.win ? ko('승리! 적 본진 파괴') : ko('패배… 본진이 무너졌습니다');
     $('rstars').innerHTML = st ? [st.hold ? ko('방어 성공') : ko('승리'), ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = ko`점수 <b>${r.score.toLocaleString()}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
+    const aid = !!st && !r.win && !run.aid && !run.dare && META.aidReady(p, run.stage); $('aid').hidden = !aid; if (aid) $('detail').innerHTML += `<p class="advice aid">${ko('지원을 받으면 적이 주는 피해가 30% 줄고, 적이 병력을 늦게 보냅니다. 별과 보상은 그대로입니다.')}</p>`;
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) || k.startsWith(ko('임무')) || k === ko('오늘의 임무를 모두 마침') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + pay.quests.filter((q) => !q.done).map((q) => `<div class="q"><span>${ko('임무')} · ${q.text}</span><span>${q.now}/${q.need}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
-    const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
+    const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n || aid ? '' : 'big';
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
-    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) }, run.dare ? { dared: 1 } : null)); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); const code = run.made ? DARE.write(run, run.made, r) : ''; $('shotBtn').onclick = () => openShot(f, r, code); }
+    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) }, run.dare ? { dared: 1 } : null)); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); const code = run.made && !run.aid ? DARE.write(run, run.made, r) : ''; $('shotBtn').onclick = () => openShot(f, r, code); }
     { const d = run.dare, e = $('rdare'); e.hidden = !d; if (d) { const v = DARE.judge(d, r), horde = d.mode === 'horde', his = horde ? ko`물결 ${d.wave}` : ko`${d.score.toLocaleString()}점`, mine = horde ? ko`물결 ${r.wave}` : ko`${r.score.toLocaleString()}점`; e.classList.toggle('won', v > 0); e.textContent = (v > 0 ? ko('도전 성공') : v ? ko('도전 실패') : ko('무승부')) + ' · ' + ko`상대 ${his}, 나 ${mine}`; } } $('result').classList.toggle('slim', !$('report').firstChild);
     if (!run.dare && r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
-    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : 'again').focus({ preventScroll: true }));
+    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }));
   }
 
   let padAim = false;
@@ -598,7 +606,8 @@
     if (!g) { runDemo(dt); return; }
     if (seekFilm()) return;
     if (vsT > 0) { if ((vsT -= dt) <= 0) endVersus(); else $('vsGo').lastChild.style.transform = `scaleX(${1 - vsT / SHOW})`; }
-    if (!paused && !g.over && !(film && film.hold) && !(vsT > 0)) {
+    if (tour) runTour(dt);
+    if (!paused && !g.over && !(film && film.hold) && !(vsT > 0) && !tour) {
       const rate = film ? film.speed : speed; if (performance.now() - keptAt > 5000) keepRun();
       crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * rate * crawl;
       const ear = { cam: view.cam, half: view.cw * R.unitsPerPixel(view) / 2 };
@@ -639,10 +648,10 @@
     if (g.over && !film && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
     view.alpha = Math.max(0, Math.min(1, acc * 30)); const hp = R.at(h, view);
-    if (film && !drag && !outro) lookAt(dt * 6); else if (view.follow && !drag && !outro) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
+    if (film && !drag && !outro) lookAt(dt * 6); else if (view.follow && !drag && !outro && !tour) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
     { const eye = !film || film.eye === 0 ? hp : film.eye === 1 ? R.at(g.sides[1].hero, view) : { y: S.LANE_Y }, off = view.follow && !outro ? eye.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
-    clampCam();
-    R.draw(g, view, outro ? dt * 0.85 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
+    if (!tour) clampCam();
+    R.draw(g, view, outro ? dt * 0.85 : tour ? dt * 0.6 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && SET.get('quality') === 'auto' && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) setHigh(false); }
     R.minimap(mctx, g, view, mm.width, mm.height);
@@ -670,7 +679,7 @@
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); clearTimeout(lostT); if (g && !g.over && !paused) togglePause(); keepRun(); lostT = setTimeout(() => { $('dead').hidden = false; $('reload').focus(); }, 6000); });
   cv.addEventListener('webglcontextrestored', () => setTimeout(() => { clearTimeout(lostT); $('dead').hidden = true; R.restore(); resize(); if (g || demo) R.reset(g || demo); }));
   $('reload').onclick = () => location.reload();
-  $('again').onclick = $('retry').onclick = () => start();
+  $('again').onclick = $('retry').onclick = () => start(); $('aid').onclick = () => { run.aid = true; start(); };
   $('toMenu').onclick = $('quit').onclick = () => toMenu();
   $('toLab').onclick = () => toMenu('lab');
   $('resume').onclick = togglePause;

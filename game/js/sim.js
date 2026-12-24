@@ -207,9 +207,10 @@
   const NONE = {};
   function damage(g, src, tgt, amount) {
     if (!living(tgt) || !vulnerable(g, tgt)) return;
-    tgt.hitT = 0;
+    tgt.hitT = 0; if (src && src.team === 1 && tgt.team === 0) amount *= (g.rules.lesson || DIFFICULTY[g.difficulty]).hit || 1; // 쉬운 난이도에서는 적이 덜 아프게 때린다
     if (isBuilding(tgt) && g.t > 480) amount *= 1 + (g.t - 480) / 240;
-    if (tgt.kind === 'tower' || tgt.kind === 'core') amount *= Math.min(1, 0.55 + 0.45 * g.t / ARMOR_T);
+    if (tgt.kind === 'tower' || tgt.kind === 'core') amount *= Math.min(1, 0.3 + 0.7 * g.t / ARMOR_T);
+    if (g.rules.lesson && g.rules.lesson.soft && tgt.team === 1 && isBuilding(tgt)) amount *= g.t < 170 ? 0.35 : 1 + (g.t - 170) / g.rules.lesson.soft; // 첫 전투: 카드와 스킬을 겪기 전에 끝나지 않고, 오래 끌지도 않는다
     if (tgt.recallT > 0) tgt.recallT = 0;
     if (g.rules.frail && !isBuilding(tgt) && tgt.kind !== 'boss') amount *= g.rules.frail;
     const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
@@ -306,7 +307,7 @@
       if (side) {
         side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0)); side.buff = e.type;
         spawnColossus(g, team);
-        g.fx.push({ type: 'banner', t: 3.5, team, text: ko`${side.f.name} — ${GUARDIANS[e.type].name} 처치! ${GUARDIANS[e.type].power}을 얻었습니다` });
+        g.fx.push({ type: 'banner', t: 3.5, team, text: ko`${side.f.name} — ${GUARDIANS[e.type].name} 처치! ${GUARDIANS[e.type].power}을(를) 얻었습니다` });
       }
     } else {
       if (e.kind === 'tower' && side) {
@@ -524,7 +525,9 @@
   const towerCost = (s, def) => Math.round(def.cost * (1 - (s.mods.towerCost || 0)));
   const unitCd = (s, def) => def.cd * (1 - (s.mods.prod || 0));
   const skillCd = (s, sk) => sk.cd * (1 - Math.min(0.4, s.mods.cdr || 0));
-  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + (g.map.fire ? 0 : g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME)) * (s.isAI ? s.diff.income : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
+  // 신병 난이도의 적은 몰리면 수입이 늘고(lift), 앞서면 느슨하다. 0: 가운데거나 이기는 중, 1: 본진 가까이 몰렸다
+  const pressed = (g, s) => clamp(((s.team ? g.line : 1 - g.line) - 0.5) * 4, 0, 1);
+  const incomeRate = (g, s) => ((8 + s.eco * 3 + Math.min(8, g.t / 90)) * (g.rules.income || 1) + (s.mods.income || 0) + (g.map.fire ? 0 : g.wells.filter((w) => w.owner === s.team).length * WELL_INCOME)) * (s.isAI ? s.diff.income + (s.diff.lift || 0) * pressed(g, s) : 1) + (s.mods.interest ? Math.min(s.mods.interest, Math.floor(s.gold / 100)) : 0);
 
   function castSkill(g, team, i, x, y) {
     const s = g.sides[team], h = s.hero, sk = s.f.hero.skills[i];
@@ -689,7 +692,7 @@
     const wantTurrets = Math.min(slots.length, st.towers[0] + Math.floor(g.t / st.towers[1]) + (invaders.length > 5 ? 1 : 0));
     if (g.rules.horde && team) s.push = false; // 무한 방어의 적은 물결로만 오고 지휘관만 생각한다
     else if (s.eco < st.eco[0] && g.t > 20 + s.eco * st.eco[1] && invaders.length < 4) command(g, team, { type: 'eco' });
-    else if (turrets < wantTurrets) {
+    else if (turrets < wantTurrets && !(team && s.diff.lift && turrets && invaders.length > 5)) { // 신병은 몰리면 포탑보다 병력을 먼저 부른다
       const front = slots.filter((sl) => !sl.ent && g.ents.some((t) => t.team === team && t.kind === 'tower' && living(t) && Math.abs(t.x - sl.x) < 320));
       const sl = front[front.length - 1] || slots.find((x) => !x.ent);
       if (sl) command(g, team, { type: 'build', slot: sl.id, i: pickTower(g, team, slots) });
@@ -703,6 +706,7 @@
       if (st.save && s.gold > 150 && (g.stormT > 4 || g.stormWait < 3)) s.push = true; // 눈보라가 치면 탑이 짧아지니 모아 둔 병력을 푼다
       const fin = s.f.finisher; // 결전 병기는 밀리지 않을 때 광석을 모아 뽑는다
       if (finisherReady(g, s) && !(s.unitCd[fin.id] > 0) && invaders.length <= 5) { if (command(g, team, { type: 'unit', i: 3 })) s.want = null; else if (s.gold > unitCost(s, fin) * 0.35) s.push = false; }
+      const ease = team && (g.rules.lesson || s.diff); if (ease && (g.t < (ease.rest || 0) && invaders.length < 4 || (ease.most && mine.filter((e) => e.kind === 'unit' && e.type !== 'drone' && e.type !== 'drone2').length >= ease.most + (invaders.length > 3 ? 4 : 0)))) s.push = false; // 쉬운 난이도: 배울 틈을 준다
       if (s.push) {
         if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
         if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
