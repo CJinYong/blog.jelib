@@ -11,9 +11,11 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } } };
   let g = null, paused = false, demo = false, lastStart = {}, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
+  // 첫 판 안내는 처음 하는 사람에게만 켜 두고, 다 해 보면 저절로 꺼진다
+  S.extend({ guide: { tab: '조작', name: '첫 판 안내', def: !store.get('nf_total') && !store.get('nf_hints'), help: '켜면 이동부터 전진까지 하나씩 다시 알려 줍니다' } });
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
-  const H = window.NF_FPS_HUD.create({ F, K, store });
+  const HUD = window.NF_FPS_HUD.create({ F, K, S, store });
   const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], wellMeshes = [], effects = [], texts = [], hurtDirs = [];
   // 접근성 설정 (설정 모듈이 없으면 기본값): 흔들림 0~1, 번쩍임 줄이기
   const setting = (k, def) => { const v = S && S.get ? S.get(k) : undefined; return v === undefined ? def : v; };
@@ -270,11 +272,11 @@
       else if (e.type === 'hurt') { hurtA = 1; shock = Math.max(shock, 0.6); shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
       else if (e.type === 'pickup') { A.play('pickup'); particles.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#3ddc84' : '#ffd24a', 25, 3, 0.6, -3); }
-      else if (e.type === 'overdrive') { H.notice.push('news', `${e.combo}연속 처치. 과부하로 발사 속도가 오릅니다`); A.play('level'); }
+      else if (e.type === 'overdrive') { HUD.notice.push('news', `${e.combo}연속 처치. 과부하로 발사 속도가 오릅니다`); A.play('level'); }
       else if (e.type === 'enrage') { A.play('roar'); ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
       else if (e.type === 'wind') { beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.7, '#ffd23a', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) particles.burst(Math.random() * 4 - 2, 3, F.CORE_Z - 2.5, '#ff7a2a', 10, 5, 0.6, 6); }
-      else if (e.type === 'banner') { H.notice.push(e.kind || 'wave', e.text); A.play('banner'); }
+      else if (e.type === 'banner') { HUD.notice.push(e.kind || 'wave', e.text); A.play('banner'); }
       else if (e.type === 'level') { A.play('level'); particles.burst(g.p.x, 0.5, g.p.z - 2, '#ffd24a', 60, 5, 1, -3); }
       else if (e.type === 'build') { A.play('build'); ring(e.x, 0.2, e.z, 4, '#4ee1ff', 0.6); }
       else if (e.type === 'reload') A.play('reload');
@@ -310,7 +312,7 @@
       if (!v) {
         v = enemyModel(e.type, e.variant); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
         // 보스 등장 연출: 하늘에서 빛기둥, 충격파, 지진
-        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; src = e; A.play('blast'); A.play('roar'); src = null; H.notice.push('boss', `거대 개체 「${H.bossName(e)}」`); }
+        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; src = e; A.play('blast'); A.play('roar'); src = null; HUD.notice.push('boss', `거대 개체 「${HUD.bossName(e)}」`); }
       }
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
       v.born = Math.min(1, v.born + dt * (e.type === 'boss' ? 0.9 : 3));
@@ -504,10 +506,7 @@
       x.globalAlpha = Math.min(1, t.t * 3); x.font = font(t.size); x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(t.text, s.x, s.y); x.fillStyle = t.color; x.fillText(t.text, s.x, s.y); x.globalAlpha = 1;
     }
     // 적 탑/둥지 방향 표시
-    if (g.tower.open) {
-      const s = project(0, 11, g.tower.z);
-      if (s) { x.fillStyle = '#ffd24a'; x.font = font(15); x.fillText(`▼ 목표 ${Math.round(p.z - g.tower.z)}m`, Math.max(70, Math.min(W - 70, s.x)), Math.max(H.bottom + 24, s.y)); }
-    }
+    goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
       const spread = 6 + F.WEAPONS[p.weapon].spread * 260 + kick * 10;
@@ -531,6 +530,16 @@
   }
 
   /* ---------------- HUD ---------------- */
+  // 가야 할 곳: 화면 밖이면 조준점에서 조금 떨어진 그쪽에 화살표로 알린다
+  function goalMark(x, W, cy, font, ui) {
+    const p = g.p, goal = HUD.goal(g);
+    if (!goal || p.dead) return;
+    const s = project(goal.x, goal.y, goal.z), dx = goal.x - p.x, dz = goal.z - p.z, right = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw) > 0, text = `${goal.name} ${Math.round(Math.hypot(dx, dz))}m`;
+    const off = Math.min(240, W * 0.2), put = (t, px, py) => { x.strokeText(t, px, py); x.fillText(t, px, py); };
+    x.font = font(15); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#ffd24a';
+    if (s && s.x > 60 * ui && s.x < W - 60 * ui) { put('▼ ' + text, s.x, Math.max(HUD.bottom + 24, Math.min(cy + 40, s.y))); return; }
+    x.textAlign = right ? 'right' : 'left'; put(right ? text + ' ▶' : '◀ ' + text, W / 2 + (right ? off : -off), cy - 18); x.textAlign = 'center';
+  }
   let stepX = 0, stepZ = 0, stride = 0, inAir = false;
   let choiceShown = null;
   function showChoice() {
@@ -601,6 +610,8 @@
     if (!id) return;
     if (id === 'weaponNext' || id === 'weaponPrev') { cycle(id === 'weaponNext' ? 1 : -1); return; }
     if (id === 'dash') { dashQ = true; return; }
+    if (id === 'skip') { skip(); return; }
+    if (id === 'shop4' && HUD.guide.view(g) && !F.shopOpen(g)) { skip(); return; } // 패드는 남는 단추가 없어 상점이 닫혔을 때 BACK 을 쓴다
     if (id === 'reload') F.reload(g);
     else if (id === 'nade') F.grenade(g);
     else if (id === 'ult') { if (!F.ultimate(g)) A.play('deny'); }
@@ -608,6 +619,10 @@
     else if (id.startsWith('shop')) { if (!F.buy(g, Number(id[4]) - 1)) A.play('deny'); }
     else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, Number(id[1]) - 1);
   }
+  function skip() { if (live() && HUD.guide.view(g)) { HUD.guide.skip(g); A.play('swap'); guideDone(); } }
+  // 기본 조작을 다 해 봤으면 다음 판부터는 안내하지 않는다
+  function guideDone() { if (S.get('guide') && !HUD.guide.early) S.set('guide', false); }
+  function guideOff() { HUD.guide.end(g); S.set('guide', false); togglePause(); }
   window.addEventListener('blur', () => { K.down.clear(); release(); });
 
   /* 게임패드: 마지막으로 만진 장치에 맞춰 안내를 바꾼다 */
@@ -679,7 +694,7 @@
   window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') touchFire = false; });
   let jumpQ = false, dashQ = false;
   hold('jumpBtn', () => { jumpQ = true; }); hold('dashBtn', () => { dashQ = true; });
-  hold('reloadBtn', () => F.reload(g)); hold('nade', () => F.grenade(g)); hold('ult', () => F.ultimate(g)); hold('buildBtn', () => F.build(g));
+  hold('reloadBtn', () => F.reload(g)); hold('nade', () => F.grenade(g)); hold('ult', () => F.ultimate(g)); hold('buildBtn', () => F.build(g)); hold('skip', skip);
   document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) F.switchWeapon(g, i); }));
 
   F.SHOP.forEach((it, i) => {
@@ -705,8 +720,8 @@
       const dx = e.x - p.x, dz = e.z - p.z, flat = Math.hypot(dx, dz);
       if (flat > 45) continue;
       let dy = Math.atan2(-dx, -dz) - p.yaw; dy = ((dy + Math.PI) % TAU + TAU) % TAU - Math.PI;
-      const dp = Math.atan2(e.y + e.h * 0.55 - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp);
-      if (a < score) { score = a; best = { dy, dp }; }
+      // 몸통과 머리 가운데 조준점에 가까운 쪽으로 당긴다: 머리를 노리면 머리에 붙는다
+      for (const k of [0.55, 0.92]) { const dp = Math.atan2(e.y + e.h * k - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp); if (a < score) { score = a; best = { dy, dp }; } }
     }
     if (best) { const k = Math.min(1, dt * 4); p.yaw += best.dy * k; p.pitch += best.dp * k; }
   }
@@ -737,7 +752,7 @@
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) drop(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;
-    H.reset();
+    HUD.reset();
     for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
     for (const o of pads) { scene.remove(o.marker); o.marker.children.forEach((m) => m.material.dispose()); if (o.turret) scene.remove(o.turret.root); }
@@ -755,8 +770,9 @@
     lastStart = opt || {}; demo = false;
     enter(ui.start(lastStart.daily ? lastStart : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 }));
     ui.show(null); $('hud').hidden = false;
+    if (S.get('guide') && !g.daily) HUD.guide.begin(g); else HUD.guide.end(g); // 오늘의 작전은 모두 같은 조건이어야 한다
     A.init(); lock(); resize();
-    H.notice.push('wave', g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 옵니다. 코어를 지키세요');
+    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 옵니다. 코어를 지키세요');
   }
   /* 첫 화면: 병사와 포탑이 싸우는 전장을 카메라가 천천히 훑는다 */
   function title() {
@@ -824,7 +840,7 @@
       // 느린 기기는 자동으로 화질을 낮춘다
       if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = 0;
-    if (running) cues(dt, trigger);
+    if (running) { cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
     events();
     camera.fov += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
@@ -833,7 +849,7 @@
     rumble();
     if (demo) { A.setIntensity(0); return; }
     showChoice();
-    H.update(g, running ? dt : 0);
+    HUD.update(g, running ? dt : 0);
     if (g.over && shown !== g) finish();
   }
 
@@ -855,7 +871,7 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll,
+      start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
       map: () => title(),
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
@@ -881,6 +897,7 @@
     else if (k === 'uiScale') document.documentElement.style.setProperty('--ui', v.uiScale);
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
     else if (k === 'keys') keyLabels();
+    else if (k === 'guide' && live()) { if (v.guide && !HUD.guide.on && !g.daily) HUD.guide.begin(g); else if (!v.guide && HUD.guide.early) HUD.guide.end(g); }
   });
   keyLabels();
   document.addEventListener('visibilitychange', () => {
@@ -910,5 +927,5 @@
     L.step(1, '준비 끝'); L.done(); ui.show('menu');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return H; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return HUD; } };
 })();

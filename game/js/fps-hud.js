@@ -3,12 +3,12 @@
   'use strict';
   const BOSS = { colossus: '수정 거상' }, bossName = (e) => BOSS[e.variant] || '공허의 모체';
 
-  // ctx: { F, K, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
+  // ctx: { F, K, S, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
   function create(ctx) {
-    const { F, K, store } = ctx, $ = (id) => root.document.getElementById(id);
-    const notice = root.NF_FPS_GUIDE.notices();
+    const { F, K, S, store } = ctx, $ = (id) => root.document.getElementById(id);
+    const G = root.NF_FPS_GUIDE, notice = G.notices(), guide = G.guide(F);
     const slots = [...root.document.querySelectorAll('.wp')], tips = new Set((store.get('nf_hints') || '').split(','));
-    let shown = null, tiles = '', bottom = 0, measured = 0;
+    let shown = null, lesson = '', tiles = '', bottom = 0, measured = 0;
     const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
     const width = (id, k) => { $(id).style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; };
 
@@ -28,10 +28,12 @@
     }
 
     function waveLine(g) {
+      if (!g.wave && g.hold) return '첫 웨이브 대기 중';
       if (!g.wave) return `첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
       const head = g.endless ? `무한 웨이브 ${g.wave}` : `웨이브 ${g.wave}/${F.STAGES.length * F.WAVES_PER_STAGE}`, left = g.enemies.length + g.queue.length;
       if (g.tower.open) return `${head} · ${g.tower.hive ? '적 둥지를' : '방어탑을'} 부수세요`;
       const last = !g.endless && g.wave >= (g.stage + 1) * F.WAVES_PER_STAGE;
+      if (g.hold) return `${head} · 보급 시간`;
       return !last && !g.queue.length && g.enemies.length <= 2 ? `${head} · 다음까지 ${Math.max(0, Math.ceil(g.waveT))}초` : `${head} · 남은 적 ${left}`;
     }
 
@@ -54,18 +56,28 @@
     }
 
     function drawNotice(g, dt) {
-      const now = dt ? notice.tick(dt) : notice.now;
+      const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
+      if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
+        const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('shop4'), key = v.id + say + by;
+        if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', `안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = '건너뛰기' + (by && ` <i>${by}</i>`); }
+        text('noticeCount', v.goal > 1 && v.id !== 'move' ? `${v.have}/${v.goal}` : ''); width('noticeBar', v.have / v.goal); $('notice').hidden = false; shown = v; return;
+      }
       if (now === shown) return;
-      shown = now; const box = $('notice'); box.hidden = !now;
+      shown = now; lesson = ''; const box = $('notice'); box.hidden = !now;
       if (!now) return;
-      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text);
+      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text); text('noticeCount', '');
     }
 
     return {
-      notice, bossName,
+      notice, guide, bossName,
       // 위쪽 묶음이 끝나는 높이: 목표 표시가 알림과 겹치지 않게 한다
       get bottom() { return bottom; },
-      reset() { notice.clear(); tiles = ''; $('dead').hidden = true; },
+      // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리
+      goal(g) {
+        const pad = guide.view(g) && guide.target(g);
+        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : null;
+      },
+      reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
       update(g, dt) {
         const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
@@ -86,7 +98,7 @@
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`);
         drawBoss(g); drawPerks(g);
-        if (dt) tip(g);
+        if (dt && !guide.view(g)) tip(g);
         drawNotice(g, dt);
         if ((measured -= dt) <= 0) { measured = 0.2; bottom = $('stack').getBoundingClientRect().bottom; }
       },

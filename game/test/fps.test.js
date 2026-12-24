@@ -287,3 +287,11 @@ test('중력닻에 붙잡힌 장막충은 장막이 꺼진다', () => {
   run(g, 0.2, {}); assert.equal(F.veiled(g, v, g.p), false);
   run(g, 3, {}); assert.equal(F.veiled(g, v, g.p), true);
 });
+
+test('웨이브를 붙잡아 두면 세지 않다가 풀면 이어지고, 머리 명중·포탑·보급 횟수를 센다', () => {
+  const g = F.createGame({ seed: 7 }); g.hold = true; run(g, 20, {}); assert.equal(g.wave, 0);
+  g.hold = false; run(g, 6, {}); assert.equal(g.wave, 1);
+  const q = quiet(), e = F.spawnEnemy(q, 'ram', 0, -8); face(q, e); q.p.perks.crit = 99; F.fire(q); assert.equal(q.stats.headHits, 0); // 치명타는 머리 명중이 아니다
+  q.p.pitch = Math.atan2(e.h * 0.92 - 1.7, q.p.z - e.z); q.p.cool = 0; F.fire(q); assert.equal(q.stats.headHits, 1);
+  q.enemies = []; q.wave = 1; q.p.credits = 999; assert.ok(F.build(q, q.pads[0])); assert.ok(F.buy(q, 3)); assert.equal(q.stats.built, 1); assert.equal(q.stats.bought, 1);
+});

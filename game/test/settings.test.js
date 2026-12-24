@@ -48,3 +48,11 @@ test('브라우저가 먼저 쓰는 키는 고를 수 없다', () => {
   for (const code of ['Escape', 'ControlLeft', 'MetaRight', 'AltLeft', 'F5', '']) assert.equal(a.bind('up', code), false, code);
   for (const code of ['KeyF', 'ShiftLeft', 'Tab', 'ArrowUp', 'Space']) assert.equal(a.bind('up', code), true, code);
 });
+
+test('게임마다 필요한 설정 항목을 더할 수 있고, 다른 게임이 저장해도 값이 남는다', () => {
+  const S = require('../js/settings.js'), m = new Map(), st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
+  const a = S.create(st), got = []; a.extend({ guide: { tab: '조작', name: '첫 판 안내', def: true } }); a.on((k) => got.push(k));
+  assert.ok(got.includes('guide')); assert.equal(a.get('guide'), true); a.set('guide', false);
+  const other = S.create(st); assert.equal(other.get('guide'), undefined); other.set('fov', 80); // 이 항목을 모르는 게임
+  const again = S.create(st); again.extend({ guide: { tab: '조작', name: '첫 판 안내', def: true } }); assert.equal(again.get('guide'), false); assert.equal(again.get('fov'), 80);
+});

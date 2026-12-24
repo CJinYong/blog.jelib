@@ -83,7 +83,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, deaths: 0, towers: 0, elites: 0, bosses: 0 },
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0 }, hold: false,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: 150, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -379,6 +379,7 @@
         let dmg = w.dmg * dmgMul(g) * (crit ? 2 : 1) * (h.head ? 2 : 1);
         if (w.id === 'shotgun') dmg *= 1 - 0.5 * h.t / w.range;
         if (h.tower) { hitTower(g, dmg); end = h.t; break; }
+        if (h.head) g.stats.headHits++;
         hitEnemy(g, h.e, dmg, h.head || crit, false, p);
         if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1);
         if (pierce-- <= 0) { end = h.t; break; }
@@ -419,7 +420,7 @@
   function build(g, pad) {
     pad = pad || nearPad(g);
     if (!pad || pad.lv >= 3 || !padOpen(g, pad) || g.p.credits < turretCost(pad) || g.over) return false;
-    g.p.credits -= turretCost(pad); pad.lv++;
+    g.p.credits -= turretCost(pad); pad.lv++; g.stats.built++;
     ev(g, 'build', { x: pad.x, z: pad.z });
     return true;
   }
@@ -435,7 +436,7 @@
   function buy(g, i) {
     const item = SHOP[i];
     if (!item || !shopOpen(g) || g.p.credits < item.cost || !item.ok(g)) return false;
-    g.p.credits -= item.cost; item.use(g);
+    g.p.credits -= item.cost; item.use(g); g.stats.bought++;
     ev(g, 'pickup', { kind: item.id === 'ult' ? 'charge' : 'heal' });
     return true;
   }
@@ -504,7 +505,7 @@
         g.spawnT = Math.max(0.2, 0.9 - g.wave * 0.05);
       }
     } else if (!stageDone && g.enemies.length <= 2) {
-      g.waveT -= dt;
+      if (!g.hold) g.waveT -= dt; // 첫 판 안내가 다음 웨이브를 붙잡아 둘 수 있다
       if (g.waveT <= 0) { startWave(g); g.waveT = 6; }
     } else if (stageDone && !g.tower.open && !g.enemies.length) {
       g.tower.open = true;

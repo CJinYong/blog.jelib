@@ -8,7 +8,7 @@
       ['reload', '장전', 'KeyR'], ['nade', '수류탄', 'KeyG'], ['ult', '궤도 폭격', 'KeyQ'], ['build', '포탑 짓기·강화', 'KeyE']];
     F.WEAPONS.forEach((w, i) => list.push(['w' + (i + 1), w.name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), '보급: ' + it.name, 'Key' + 'ZXCV'[i]]));
-    list.push(['pause', '일시정지', 'KeyP']);
+    list.push(['pause', '일시정지', 'KeyP'], ['skip', '안내 건너뛰기', 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));
   }
   // 바꿀 수 없는 보조 키. 같은 키를 다른 동작에 주면 그쪽이 우선이다
@@ -162,6 +162,7 @@
       const perks = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : ''));
       $('pauseInfo').textContent = `${g.daily ? '오늘의 작전 · ' : ''}${place(g.mapKey, g.diffKey)} · ${g.endless ? '무한 ' : ''}웨이브 ${g.wave} · ${clock(g.t)}`;
       $('pausePerks').textContent = (g.daily ? `조건: ${g.daily.mutators.map((m) => `${m.name}(${m.good}, ${m.bad})`).join(' · ')}. ` : '') + (perks.length ? '강화: ' + perks.join(' · ') : '아직 고른 강화가 없습니다.');
+      $('guideOff').hidden = !on.guiding();
       show('pause');
     }
 
@@ -172,7 +173,7 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => on.start({ daily: today() }), again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => on.start({ daily: today() }), again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
     for (const id in press) $(id).onclick = press[id];
     $('quit').onclick = () => { $('quitPay').textContent = `지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
     $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };

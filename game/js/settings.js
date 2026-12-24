@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const PCT = (v) => Math.round(v * 100) + '%';
-  const DEFS = {
+  const COMMON = {
     master: { tab: '소리', name: '전체 음량', def: 1, min: 0, max: 1.5, step: 0.05, show: PCT },
     music: { tab: '소리', name: '음악', def: 0.8, min: 0, max: 1.5, step: 0.05, show: PCT },
     sfx: { tab: '소리', name: '효과음', def: 1, min: 0, max: 1.5, step: 0.05, show: PCT },
@@ -29,6 +29,7 @@
   const keyName = (code) => NAMES[code] || String(code).replace(/^(Key|Digit)/, '').replace('Numpad', '숫자패드 ');
 
   function create(storage) {
+    const DEFS = Object.assign({}, COMMON); // 게임마다 항목을 더할 수 있다 (extend)
     const read = (k) => { try { return JSON.parse(storage.getItem(k)); } catch (e) { return null; } };
     const saved = Object(read('nf_settings')), values = {}, keys = {}, listeners = [], base = {};
     // 사용자가 직접 고른 값만 저장한다: 기본값이 기기마다 달라도 서로 덮어쓰지 않는다
@@ -38,7 +39,7 @@
     for (const k of Object.keys(DEFS)) { base[k] = DEFS[k].def; if (valid(k, saved[k])) { values[k] = saved[k]; chosen.add(k); } else values[k] = base[k]; }
     // 예전 저장값 이어받기 (지금 범위를 넘으면 끝값으로)
     if (!read('nf_settings')) for (const [old, k] of [['nf_sens', 'sens'], ['nf_vol', 'master']]) { const v = read(old); if (Number.isFinite(v)) { values[k] = Math.max(DEFS[k].min, Math.min(DEFS[k].max, v)); chosen.add(k); } }
-    const save = () => { const o = {}; for (const k of chosen) o[k] = values[k]; o.keys = Object.assign({}, saved.keys, keys); try { storage.setItem('nf_settings', JSON.stringify(o)); } catch (e) { /* 저장 불가 환경 */ } };
+    const save = () => { const o = {}; for (const k in saved) if (!(k in DEFS)) o[k] = saved[k]; /* 다른 게임의 항목은 그대로 둔다 */ for (const k of chosen) o[k] = values[k]; o.keys = Object.assign({}, saved.keys, keys); try { storage.setItem('nf_settings', JSON.stringify(o)); } catch (e) { /* 저장 불가 환경 */ } };
     const emit = (k) => { for (const f of listeners) f(k, values); };
     const api = {
       DEFS, PALETTES, keyName, usable, values,
@@ -46,6 +47,8 @@
       set(k, v) { if (!valid(k, v)) return false; values[k] = v; chosen.add(k); save(); emit(k); return true; },
       // 기기에 맞춘 기본값. 사용자가 고른 값은 건드리지 않는다
       defaults(o) { for (const k in o) if (valid(k, o[k])) { base[k] = o[k]; if (!chosen.has(k)) values[k] = o[k]; } },
+      // 이 게임에만 있는 항목을 설정 창에 더한다
+      extend(defs) { for (const k in defs) { DEFS[k] = defs[k]; base[k] = defs[k].def; if (valid(k, saved[k])) { values[k] = saved[k]; chosen.add(k); } else values[k] = base[k]; } },
       on(f) { listeners.push(f); for (const k of Object.keys(values)) f(k, values); },
       colors: () => PALETTES[values.palette],
       // list: [{ id, name, code }] — 게임이 쓰는 동작과 기본 키
