@@ -98,6 +98,27 @@
     },
   };
 
+  // 장막충: 등에 솟은 돛대 끝의 등불로 장막을 펴는 느린 갑각 생물. 장막이 꺼지면 등불이 식는다
+  BUILD.veil = (r) => {
+    const body = part('veil', () => [[G.ball(0.62), '#2c2458', [0, 0, 0], null, [1.3, 0.7, 1.15]], [G.ball(0.3), '#4a3c90', [0.82, -0.1, 0]],
+      [G.ball(0.07, 0), '#c8b8ff', [1.08, -0.04, 0.12], null, null, true], [G.ball(0.07, 0), '#c8b8ff', [1.08, -0.04, -0.12], null, null, true],
+      [G.cyl(0.07, 0.13, 1.25, 6), BONE, [-0.15, 0.85, 0], [0, 0, 0.12]],
+      // 돛대를 감싸 오르는 갈빗대
+      ...[-1, 1].flatMap((s) => [[G.cone(0.1, 1.2, 5), '#8a78d8', [-0.2, 0.75, s * 0.5], [-s * 0.45, 0, 0.1]], [G.cone(0.08, 0.8, 5), '#8a78d8', [-0.6, 0.5, s * 0.45], [-s * 0.6, 0, 0.6]]])]);
+    body.position.y = 0.85; r.add(body);
+    if (!cache.has('veil:lamp')) cache.set('veil:lamp', new T.OctahedronGeometry(0.26));
+    const lamp = new T.Mesh(cache.get('veil:lamp'), new T.MeshBasicMaterial({ color: '#b89aff' })); lamp.userData.own = true; lamp.position.set(-0.23, 1.65, 0); lamp.scale.y = 1.4; body.add(lamp);
+    const halo = part('veil:halo', () => [[G.ring(0.5, 0.035), '#b89aff', [0, 0, 0], [PI / 2, 0, 0], null, true], ...[0, 1, 2].map((i) => [G.ball(0.07, 0), '#e8dcff', [Math.cos(i * 2.09) * 0.5, 0, Math.sin(i * 2.09) * 0.5], null, null, true])], false);
+    halo.position.copy(lamp.position); body.add(halo);
+    const l = legs(r, 'veil', '#4a3c90', 3, [0.45, 0, -0.45], 0.75, 0.42, 0.85, 0.1);
+    return (t, w, moving, e) => {
+      const on = e.veilOff <= 0;
+      walk(l, w, moving, 0.7); body.position.y = 0.85 + Math.abs(Math.sin(w)) * 0.05;
+      halo.visible = on; halo.rotation.y = t * 2; halo.rotation.z = Math.sin(t * 1.3 + e.id) * 0.3;
+      lamp.rotation.y = t * 1.5; lamp.material.color.set(on ? '#b89aff' : '#4a4466');
+    };
+  };
+
   // 수정 거상: 떠 있는 결정체 거인
   BUILD.colossus = (r) => {
     const body = part('colossus', () => [[G.oct(1.4), '#3a3a8a', [0, 0, 0], null, [1, 1.5, 1.2]], [G.oct(0.6), '#8fa8ff', [0.2, 2.5, 0], null, [1, 1.3, 1]],
