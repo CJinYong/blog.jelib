@@ -162,6 +162,9 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 #choice .sheet,#result .sheet{width:min(48rem,100%)}
 #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;padding-top:.8rem}
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
+.fits{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding-top:.6rem}#depotMore{grid-template-columns:repeat(2,1fr)}#depot .sheet{width:min(50rem,100%)}#depot footer{align-items:center}#depot footer .note{color:var(--mute);font-size:.82rem}
+.screen .fit{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.15rem .6rem;text-align:left;padding:.5rem .8rem;font-weight:500}.fit b{color:#fff;font-size:1.02rem}.fit .pips{margin:0 0 0 .5rem}.fit span{font-size:.84rem;color:#c9d0f4;grid-column:1/-1;grid-row:2}.fit b span{color:inherit}.fit em{font-style:normal;font-weight:800;color:var(--gold)}
+body.touch #shop button:nth-child(3),body.touch #shop button:nth-child(4){display:none}#shop .open{border-color:var(--gold)}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
 body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p{text-wrap:balance}
 .card{--tier:#8b96cf}.card.rare{--tier:var(--ally)}.card.combo{--tier:#c39bff}.card.evo{--tier:var(--gold)}
@@ -181,7 +184,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
 .split{grid-template-columns:1fr}
 }
-@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
+@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
@@ -271,7 +274,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.</li><li>전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 적에게도 똑같이 작동합니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
@@ -308,6 +311,11 @@ THE SOFTWARE.</pre>
   <header><h2 id="choiceT">레벨 업</h2><span class="purse">강화 하나를 고르세요</span></header>
   <div class="body"><div id="cards"></div></div>
   <footer id="rerollRow"><span class="gap"></span><button id="reroll"></button></footer>
+</div></section>
+<section class="screen" id="depot" role="dialog" aria-modal="true" aria-labelledby="depotT" hidden tabindex="-1"><div class="sheet">
+  <header><h2 id="depotT">전선 정비소</h2><span class="purse"><span id="depotGun"></span> <b>◆ <span id="depotOre"></span></b></span></header>
+  <div class="body"><div class="fits" id="depotList"></div><div class="fits" id="depotMore"></div></div>
+  <footer><span class="note">여는 동안 전투가 멈춥니다</span><span class="gap"></span><button class="go" id="depotClose" data-focus>전선으로</button></footer>
 </div></section>
 <section class="screen" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseT" hidden><div class="sheet">
   <header><h2 id="pauseT">일시정지</h2></header>
@@ -362,6 +370,7 @@ THE SOFTWARE.</pre>
 <script src="js/fps-props.js"></script>
 <script src="js/fps-foes.js"></script>
 <script src="js/fps-gear.js"></script>
+<script src="js/fps-depot.js"></script>
 <script src="js/fps-boss.js"></script>
 <script src="js/fps-sites.js"></script>
 <script src="js/fps-cards.js"></script>

@@ -9,7 +9,7 @@
     city: { kind: 'coil', at: [[-5.6, -25, 0], [8, -15], [4, -52, 1], [-4, -66, 2], [6.4, -84, 3], [2, -103], [-4, -118]] },
   };
   const BATTERY = { r: 4, fix: 2.6, solid: 1.1, range: 27, rate: 0.42, dmg: 17, full: 34, rest: 14, shell: { r: 2.6, t: 1.5, dmg: 20, every: 3.2, n: 6 } };
-  const VENT = { r: 2.7, idle: 9, warn: 1.9, quick: 0.9, hot: 2, dmg: 24, tick: 9, hit: 70, burn: 26 };
+  const VENT = { r: 2.7, idle: 9, warn: 1.9, quick: 0.9, hot: 2, dmg: 24, tick: 9, hit: 95, burn: 34 };
   const COIL = { r: 5.6, y: 2.1, size: 0.85, solid: 0.5, warn: 1, rest: 15, dmg: 24, hit: 95, stun: 1.9 };
 
   // 새 판의 장치들

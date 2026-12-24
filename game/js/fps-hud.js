@@ -31,6 +31,7 @@
       ['coil', (g) => g.wave && byGear(g, 'coil', (s, d) => d < 24 && s.state === 'ready'), () => '빛나는 변압기를 쏘면 방전해 둘레의 적이 마비됩니다'],
       ['gate', (g) => g.enemies.some((e) => e.type === 'gate' && Math.hypot(e.x - g.p.x, e.z - g.p.z) < 28), () => '철문게는 정면을 막습니다. 옆이나 뒤로 돌아 등불을 쏘세요'],
       ['burrow', (g) => g.enemies.some((e) => e.under), () => '땅 위로 솟은 등가시는 땅거미입니다. 흙이 도는 원에서 솟습니다'],
+      ['depot', (g) => F.shopOpen(g) && g.p.credits >= 600, () => K.tag('depot') + '정비소에서 광석으로 무기와 병사를 강화하세요', (g) => F.shopOpen(g)],
       ['laser', (g) => g.hazards.some((h) => h.line), () => '붉은 띠는 광선이 지나갈 자리입니다'],
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 안으로 들어가서 쏘세요'],
       ['anchor', (g) => F.unlocked(g, 5), () => K.tag('w6') + '중력닻은 적을 모으고 장막을 끕니다'],
@@ -80,7 +81,7 @@
     function drawNotice(g, dt) {
       const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
       if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
-        const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('shop4'), key = v.id + say + by;
+        const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('depot'), key = v.id + say + by;
         if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', `안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = '건너뛰기' + (by && ` <i>${by}</i>`); }
         text('noticeCount', v.goal > 1 && v.id !== 'move' ? `${v.have}/${v.goal}` : ''); width('noticeBar', v.have / v.goal); $('notice').hidden = false; shown = v; return;
       }
@@ -115,7 +116,7 @@
         bb.hidden = !site || site.lv >= 3 || p.dead > 0;
         if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
         const shop = $('shop'); shop.hidden = !F.shopOpen(g);
-        if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
+        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); shop.lastElementChild.classList.toggle('poor', !F.DEPOT.some((d, i) => F.depotCost(g, i) != null && F.depotCost(g, i) <= p.credits)); }
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) { text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }
