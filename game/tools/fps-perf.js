@@ -6,7 +6,7 @@
        --time     한 장면의 CPU 시간. 소프트웨어 렌더러의 모든 스레드를 더해 다른 작업의 영향을 덜 받는다 (리눅스)
        --shader   셰이더를 하나씩 빼 보며 CPU 시간에서 차지하는 몫
        --boot     첫 실행: 단계마다 걸린 시간, 가장 길게 멈춘 시간, 무늬·모델·셰이더 내역
-       --hitch    처음 나타나는 적·무기·효과, 화질과 전장 바꾸기에서 가장 길게 멈춘 시간
+       --hitch    처음 나타나는 적·무기·효과, 화질과 전장 바꾸기에서 가장 길게 멈춘 시간. --hitch=map 은 전장 바꾸기만 잰다(--map=harbor,city 처럼 차례를 고른다)
        --rounds=9 되풀이 수(가운데 값을 쓴다)   --throttle=4 기기를 몇 배 느리게   --json=파일
    소프트웨어 렌더러의 시간은 실제 휴대폰의 시간이 아니다. 앞뒤를 견주는 데만 쓴다 */
 const fs = require('fs'), path = require('path');
@@ -146,7 +146,8 @@ async function boot(o) {
   const first = runs[0], keys = Object.keys(first.spent); return { ready: Math.round(mid(runs.map((r) => r.ready))), longest: mid(runs.map((r) => r.long[0] || 0)), blocked: mid(runs.map((r) => r.long.reduce((a, b) => a + b, 0))), linked: first.linked, spent: keys.map((k) => [k, Math.round(mid(runs.map((r) => r.spent[k] || 0)))]), steps: first.steps, errors: runs.errors };
 }
 // 무엇을 처음 할 때 한 장면이 얼마나 길어지는지. 앞에서부터 차례로 처음 만난다
-async function hitch(o) {
+async function hitch(o, only) {
+  if (only) return swaps(o, only, [], []);
   const v = await open(o); await v.step(260, true); // 메뉴에 잠시 머문 것처럼
   const out = [], act = async (label, fn, arg, n) => { await v.step(6, true); const l0 = await v.page.evaluate(() => __perf.linked || 0), t = await v.page.evaluate(([src, arg, n]) => { const W = __perf, gl = document.getElementById('game').getContext('webgl2'), px = new Uint8Array(4), t0 = W.now(); W.skip = '*'; (0, eval)('(' + src + ')')(arg); let worst = W.now() - t0; for (let i = 0; i < n; i++) { const t = W.now(); W.tick(); worst = Math.max(worst, W.now() - t); } W.skip = null; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return worst; }, [fn.toString(), arg, n || 14]); out.push([label, Math.round(t * 10) / 10, (await v.page.evaluate(() => __perf.linked || 0)) - l0]); };
   await v.scene('field', 'battle', 'high'); await act('평소', () => {});
@@ -156,15 +157,17 @@ async function hitch(o) {
   for (const t of ['crawler', 'ram', 'boss']) await act('적 ' + t, (t) => { NF_FPS.spawnEnemy(NF_DEBUG.game, t, 0, -12); }, t); await act('거상', () => { NF_FPS.spawnEnemy(NF_DEBUG.game, 'boss', 3, -14).variant = 'colossus'; }); await act('적 쓰러짐', () => { for (const e of NF_DEBUG.game.enemies) if (e.type !== 'boss') e.hp = 0; NF_DEBUG.game.enemies = NF_DEBUG.game.enemies.filter((e) => e.hp > 0); }, null, 60);
   await act('위험 표시', () => { const g = NF_DEBUG.game; g.hazards.push({ x: 0, z: -8, r: 3, t: 1, max: 1, dmg: 0 }); }); await act('드론', () => { NF_DEBUG.game.p.drone = 2; }); await act('포탑 1', () => { NF_DEBUG.game.pads[2].lv = 1; }); await act('보급품', () => { NF_DEBUG.game.pickups.push({ x: 1, z: -4, kind: 'heal', t: 20 }, { x: -1, z: -4, kind: 'gem', t: 20 }); }); await act('둥지', () => { const g = NF_DEBUG.game; g.stage = 3; g.tower.hive = true; });
   await act('화질 낮게', () => NF_SETTINGS.set('quality', 'low')); await act('화질 높게', () => NF_SETTINGS.set('quality', 'high'));
-  const e = v.errors; await v.close();
-  // 전장 바꾸기는 실제 시간으로: 출격을 누르고 새 전장이 나올 때까지 화면이 가장 오래 멈춘 시간
+  await v.close(); return swaps(o, ['canyon', 'city', 'harbor', 'field', 'canyon'], out, v.errors);
+}
+// 전장 바꾸기는 실제 시간으로: 출격을 누르고 새 전장이 나올 때까지(막대를 보는 동안)와, 전투가 시작된 뒤 열두 장면에서 화면이 가장 오래 멈춘 시간
+async function swaps(o, maps, out, errors) {
   const w = await open(Object.assign({}, o, { fixed: false })); await w.page.waitForTimeout(3000);
-  for (const m of ['canyon', 'city', 'harbor', 'field', 'canyon']) {
-    const [gap, all, linked] = await w.page.evaluate(async (m) => { const W = __perf, l0 = W.linked || 0, next = () => new Promise((r) => requestAnimationFrame(r)), t0 = performance.now(); let last = t0, worst = 0, n = 0; const see = () => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; }; window.NF_SETTINGS.set('guide', false); NF_DEBUG.ui.picked.map = m; document.getElementById('start').click(); while (n < 6) { await next(); see(); if (NF_DEBUG.game && NF_DEBUG.game.mapKey === m) n++; } return [worst, last - t0, (W.linked || 0) - l0]; }, m);
-    out.push([`전장 ${m}`, +gap.toFixed(1), `${linked}  (모두 ${Math.round(all)}ms)`]); await w.page.waitForTimeout(400); await w.page.evaluate(() => { document.getElementById('pauseBtn').click(); document.getElementById('quit').click(); }); await w.page.waitForTimeout(600);
+  for (const m of maps) {
+    const [load, play, all, linked] = await w.page.evaluate(async (m) => { const W = __perf, l0 = W.linked || 0, next = () => new Promise((r) => requestAnimationFrame(r)), t0 = performance.now(), worst = [0, 0]; let last = t0, n = 0, ready = 0; window.NF_SETTINGS.set('guide', false); NF_DEBUG.ui.picked.map = m; document.getElementById('start').click(); while (n < 12) { await next(); const t = performance.now(), k = n ? 1 : 0; worst[k] = Math.max(worst[k], t - last); last = t; if (NF_DEBUG.game && NF_DEBUG.game.mapKey === m) { if (!n) ready = t - t0; n++; } } return [...worst, ready, (W.linked || 0) - l0]; }, m);
+    out.push([`전장 ${m}`, +Math.max(load, play).toFixed(1), `${linked}  (막대를 보는 동안 ${load.toFixed(0)}ms, 전투가 시작된 뒤 ${play.toFixed(0)}ms, 짓기 모두 ${Math.round(all)}ms)`, [load, play, all]]); await w.page.waitForTimeout(400); await w.page.evaluate(() => { for (const id of ['pauseBtn', 'quit', 'quitYes']) document.getElementById(id).click(); }); await w.page.waitForTimeout(600);
   }
-  e.push(...w.errors); await w.close();
- return { out, errors: e };
+  errors.push(...w.errors); await w.close();
+  return { out, errors };
 }
 
 module.exports = { open, setup, count, pixels, time, shaders, boot, hitch, mid, SCREEN };
@@ -174,7 +177,7 @@ if (require.main === module) (async () => {
   const root = rest[0] || path.join(__dirname, '..'), list = (k, d) => String(opt[k] || d).split(','), rounds = +(opt.rounds || 9), base = { root, screen: opt.screen || (opt.count || opt.boot ? 'pc' : 'small'), throttle: +(opt.throttle || 0), dpr: +(opt.dpr || 1) }, MB = (n) => (n / 1048576).toFixed(1), all = [], say = (...a) => console.log(...a);
   
   if (opt.boot) { const r = await boot(Object.assign({ rounds: Math.min(rounds, 5) }, base)); all.push(['boot', r]); say(`첫 실행  메뉴까지 ${r.ready}ms  가장 길게 멈춤 ${r.longest}ms  멈춘 시간 합 ${r.blocked}ms  셰이더 ${r.linked}개`); say('  내역(겹칠 수 있음)', r.spent.map((x) => x.join(' ')).join('  ')); say('  단계', r.steps.map((x) => `${x[0]}% ${x[1]} ${x[2]}ms`).join(' → ')); if (r.errors.length) say('  콘솔', r.errors); }
-  if (opt.hitch) { const r = await hitch(base); all.push(['hitch', r]); say('가장 긴 장면(ms) / 새 셰이더 수'); for (const x of r.out) say('  ' + x[0].padEnd(12), String(x[1]).padStart(7), x[2]); if (r.errors.length) say('  콘솔', r.errors); }
+  if (opt.hitch) { const r = await hitch(base, opt.hitch === 'map' && list('map', 'canyon,city,harbor,field,canyon')); all.push(['hitch', r]); say('가장 긴 장면(ms) / 새 셰이더 수'); for (const x of r.out) say('  ' + x[0].padEnd(12), String(x[1]).padStart(7), x[2]); if (r.errors.length) say('  콘솔', r.errors); }
   if (opt.count || opt.time || opt.shader || opt.pixel) for (const probe of [false, true]) {
     if (probe ? !opt.pixel : !(opt.count || opt.time || opt.shader)) continue; const v = await open(Object.assign({ probe }, base));
     for (const q of list('quality', 'high,low')) for (const m of list('map', 'field,canyon,city,harbor')) for (const s of list('scene', 'battle')) {

@@ -44,7 +44,17 @@
     if (!quad) { const s = new T.Scene(), m = new T.Mesh(new T.PlaneGeometry(2, 2)); m.frustumCulled = false; s.add(m); quad = { s, m, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }
     const mat = new T.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LIB + body, uniforms: uniforms || {}, depthTest: false, depthWrite: false, toneMapped: false });
     const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: wrap || T.RepeatWrapping, wrapT: wrap || T.RepeatWrapping, anisotropy: 8 });
-    return { rt, mat, paint() { const old = renderer.getRenderTarget(); quad.m.material = mat; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); mat.dispose(); } };
+    // y 줄부터 n 줄만 칠한다. 마지막 띠까지 칠하면 작은 그림들(밉맵)을 만든다
+    return { rt, mat, w, h, paint(y, n) { const old = renderer.getRenderTarget(), last = y + n >= h; quad.m.material = mat; rt.scissorTest = true; rt.scissor.set(0, y, w, n); rt.texture.generateMipmaps = last; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); if (last) mat.dispose(); } };
+  }
+  /* 그림 하나가 수백만 번의 잡음 계산이라 한 번에 칠하면 뒤에서 짓는 동안 첫 화면이 길게 멈춘다. 가로 띠로 나누어 맡기고, 앞 띠가 빨리 끝나면 다음 띠를 두 배로, 오래 걸리면 반으로 한다.
+     막대를 보며 기다리는 동안(run.bar)에는 멈출 화면이 없으므로 한 번에 칠해 빨리 끝낸다 */
+  let band = 131072; // 한 띠의 점 수
+  function* paint(renderer, run, job, k) {
+    for (let y = 0; y < job.h;) {
+      const whole = run.hurry || run.bar, t = performance.now(), n = whole ? job.h - y : Math.min(job.h - y, Math.ceil(band / job.w)); yield* K.heavy(renderer, run, k, () => job.paint(y, n)); y += n; if (whole) continue;
+      while (!run.hurry && !K.idle()) yield -k; const took = performance.now() - t; if (took > 40) band = Math.max(65536, band / 2); else if (took < 20) band = Math.min(1048576, band * 2);
+    }
   }
 
   // 주변 반사 그림. 기기가 섞어 읽을 수 있는 형식으로 옮겨 재질이 읽는 횟수를 4분의 1로 줄인다(NF_KIT.soft)
@@ -354,9 +364,9 @@
         for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다
         for (const o of m.lods) { const k = aim(o), it = making(o, k); let q; while (!(q = it.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.g[k] = q.value; wear(o, k); yield 0.15 + 0.4 * ++n / m.lods.length; }
         for (const w of wait) while (!run.hurry && !w.next().done) yield -0.55;
-        n = 0; for (const q of jobs) yield* K.heavy(renderer, run, 0.6 + 0.15 * ++n / jobs.length, () => q.paint());
+        n = 0; for (const q of jobs) yield* paint(renderer, run, q, 0.6 + 0.15 * ++n / jobs.length);
         // 화면에 내보이기 전에 구석에 몇 점씩 그려, 모양과 무늬를 올리고 셰이더를 마무리하는 시간을 나눈다
-        if (!run.hurry) { m.group.updateMatrixWorld(true); const all = []; m.group.traverse((o) => { if (o.isMesh || o.isPoints) all.push(o); }); for (const k of K.touch(renderer, scene, camera, target(), all, K.high, run)) yield Math.sign(k) * (0.75 + 0.25 * Math.abs(k)); }
+        if (!run.hurry) { m.group.updateMatrixWorld(true); const all = []; m.group.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine) all.push(o); }); for (const k of K.touch(renderer, scene, camera, target(), all, K.high, run)) yield Math.sign(k) * (0.75 + 0.25 * Math.abs(k)); }
         ok = true; return m;
       } finally { if (!ok) drop(m); }
     }
@@ -370,10 +380,10 @@
         if (job && job.key !== g.mapKey) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
         const run = job || { hurry: true }; run.hurry = true; run.it = run.it || build(g, run); let q; do q = run.it.next(); while (!q.done); job = null; if (q.value) show(q.value);
       },
-      // 조금씩 지어서 바꾼다. 다 지을 때까지 yield 로 진행 정도를 알린다. 도중에 setMap 을 부르면 남은 일을 바로 끝낸다
-      *load(g) {
+      // 조금씩 지어서 바꾼다. 다 지을 때까지 yield 로 진행 정도를 알린다. 도중에 setMap 을 부르면 남은 일을 바로 끝낸다. bar: 막대를 보며 기다리는 중(next(켜짐) 으로 도중에 바꿀 수 있다)
+      *load(g, bar) {
         if (job) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
-        const run = job = { key: g.mapKey, hurry: false }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } yield q.value; }
+        const run = job = { key: g.mapKey, hurry: false, bar: !!bar }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } const v = yield q.value; if (v !== undefined) run.bar = v; }
       },
       setQuality(v) { K.high = v; apply(); pickForms(eye); },
       // 저화질로 지은 전장에는 주변 반사가 없다. 고화질로 바꾸기 전에 만든다

@@ -302,20 +302,21 @@
   };
   /* 기기에 오래 걸리는 그리기 fn 을 맡긴다. 밀린 채로 계속 맡기면 화면이 통째로 멈추므로 앞에 맡긴 것이 끝날 때까지 기다렸다가(yield -k) 맡긴다. run.hurry 이면 기다리지 않는다 */
   kit.fence = fence; let doing = () => true; function fence(renderer) { const gl = renderer.getContext(); if (!gl.fenceSync || gl.isContextLost()) return () => true; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let done = false; return () => { if (!done && (gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED)) { done = true; gl.deleteSync(f); } return done; }; }
-  kit.heavy = function* (renderer, run, k, fn) { while (!run.hurry && !doing()) yield -k; const r = fn(); if (!run.hurry) { doing = fence(renderer); yield k; } return r; };
+  kit.idle = () => doing(); kit.heavy = function* (renderer, run, k, fn) { while (!run.hurry && !doing()) yield -k; const r = fn(); if (!run.hurry) { doing = fence(renderer); yield k; } return r; };
   /* 처음 그려 보기. 셰이더는 준비가 끝난 뒤에도 처음 쓰는 순간 기기 안에서 마무리하고 모양과 무늬를 올리느라 길게 멈춘다. 같은 재질끼리 한 번씩, 화면 구석 몇 점에만 그려 두어 그 시간을 나눈다.
      target: 그릴 그림판(없으면 화면). shade 가 켜져 있으면 먼저 그림자만 한 번 그린다 */
   const touched = new WeakSet();
   kit.touch = function* (renderer, scene, camera, target, objects, shade, run) {
     const groups = new Map(), sm = renderer.shadowMap, away = new T.PerspectiveCamera(1, 1, 0.1, 0.2); away.position.y = -1e4; away.updateMatrixWorld(); let n = 0, tiny = null; if (target) { tiny = target.clone(); tiny.setSize(8, 8); } // 같은 형식의 작은 그림판
-    for (const o of objects) { const at = o.geometry && o.geometry.attributes.position; if (touched.has(o) || !at || !at.count || o.userData.shade) continue; touched.add(o); const m = o.material, k = m && (m.type === 'ShaderMaterial' ? m.fragmentShader : m.type + (m.customProgramCacheKey ? m.customProgramCacheKey() : '')) + (o.isInstancedMesh ? 'i' : ''); if (m) groups.has(k) ? groups.get(k).push(o) : groups.set(k, [o]); }
+    for (const o of objects) { const at = o.geometry && o.geometry.attributes.position; if (touched.has(o) || !at || !at.count || o.userData.shade) continue; touched.add(o); const m = o.material, k = m && (m.type === 'ShaderMaterial' ? m.fragmentShader : m.type + (m.customProgramCacheKey ? m.customProgramCacheKey() : '')) + (o.isInstancedMesh ? 'i' : '') + (m && m.map ? 'm' : ''); if (m) groups.has(k) ? groups.get(k).push(o) : groups.set(k, [o]); }
     const draw = (list, cam, shade) => {
       const all = scene.children, hook = scene.onBeforeRender, at = renderer.getRenderTarget(), was = list.map((o) => [o.visible, o.frustumCulled, o.children]), swap = [];
+      const none = list.map((o) => (o.isInstancedMesh ? [o, 'count'] : [o.geometry, 'instanceCount'])).filter(([o, k]) => o && o[k] === 0); for (const [o, k] of none) o[k] = 1; // 아직 하나도 놓이지 않은 무리는 three.js 가 그리지 않아 준비가 안 된다. 잠깐 하나 있는 것으로 친다
       scene.children = [...all.filter((q) => q.isLight), ...list]; if (!shade) for (const o of list) { o.visible = true; o.frustumCulled = false; o.children = swap; } scene.autoUpdate = false; scene.onBeforeRender = () => {}; sm.autoUpdate = !!shade;
       if (!tiny) { renderer.setScissor(0, 0, 8, 8); renderer.setScissorTest(true); }
       try { renderer.setRenderTarget(tiny); renderer.render(scene, cam); } finally {
         if (!tiny) renderer.setScissorTest(false);
-        renderer.setRenderTarget(at); scene.children = all; scene.autoUpdate = true; scene.onBeforeRender = hook; sm.autoUpdate = true; list.forEach((o, i) => { [o.visible, o.frustumCulled, o.children] = was[i]; });
+        renderer.setRenderTarget(at); scene.children = all; scene.autoUpdate = true; scene.onBeforeRender = hook; sm.autoUpdate = true; list.forEach((o, i) => { [o.visible, o.frustumCulled, o.children] = was[i]; }); for (const [o, k] of none) o[k] = 0;
       }
     };
     try {
