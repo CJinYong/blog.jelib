@@ -98,42 +98,41 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .screen button.go small{color:#04121cc9}
 .sheet{width:min(44rem,100%);max-height:100%;display:flex;flex-direction:column;background:#0f1330f7;border:1px solid #3d4687;border-radius:14px;overflow:hidden}
 .sheet>header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 1.2rem;border-bottom:1px solid #262d5e}
-.sheet h2{font-size:1.25rem;line-height:1.3}
+.sheet h2{font-size:1.25rem;line-height:1.3}.sheet>header>h2{flex:none}.sheet>header>h2+*{text-align:right}
 .sheet h3{font-size:.94rem;margin:.9rem 0 .4rem;color:#fff}
 .sheet>.body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:.2rem 1.2rem 1rem;font-size:.94rem}
 .sheet>footer{display:flex;flex-wrap:wrap;gap:.5rem;padding:.7rem 1.2rem;border-top:1px solid #262d5e}
 .sheet>footer .gap{flex:1}
 .sheet p.note{color:var(--mute);font-size:.82rem;margin:.5rem 0}
-.purse{white-space:nowrap;color:var(--mute);font-size:.88rem}.purse b{color:var(--gold);font-size:1.1rem;font-variant-numeric:tabular-nums}
+.purse{color:var(--mute);font-size:.88rem}.purse b{color:var(--gold);font-size:1.1rem;font-variant-numeric:tabular-nums}
 /* 첫 화면과 불러오기 화면: 왼쪽(세로 화면은 아래)에 메뉴, 나머지는 움직이는 전장 */
 #menu,#load{align-items:center;justify-content:flex-start;padding-left:max(12px,6vw);background:linear-gradient(90deg,#060818f5,#060818d9 30%,#06081800 64%)}
 #load{background:#060818}
 .col{width:min(25rem,100%);display:flex;flex-direction:column;gap:.7rem}
-.title{font-weight:900;font-size:clamp(2.5rem,9vmin,4.2rem);line-height:1.05;letter-spacing:-.02em;color:#fff}
+.title{font-weight:900;font-size:clamp(2.5rem,9vmin,4.2rem);line-height:1.05;letter-spacing:-.02em;color:#fff}.title,.lead{text-shadow:0 2px 14px #060818,0 0 4px #060818}
 .title small{display:block;font-size:1rem;font-weight:800;letter-spacing:.32em;color:var(--ally);margin-bottom:.35rem}
 .lead{color:#c9d1f5;font-size:.98rem;margin-bottom:.3rem}
 #start{padding:.6rem 1.2rem;font-size:1.3rem;text-align:left}
 #nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 #nav button{text-align:left;background:#141a42e6;padding:.35rem .8rem}
-#nav small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
 #loadBar{background:var(--ally);width:0;transition:width .2s}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
 /* 고르는 칸 */
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
-#maps{grid-template-columns:repeat(auto-fit,minmax(13.4rem,1fr))}
+#maps{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
 .picks button{text-align:left;padding:.5rem .8rem;height:100%}
 .picks button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}
 @media (min-width:900px){#sortie{justify-content:flex-start;padding-left:4vw;background:linear-gradient(90deg,#060818d9,#06081800 70%)}#sortie .sheet{width:30rem}}
-.rule{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.6rem}
 .rule>div,.lab{background:#161c47;border-radius:10px;padding:.7rem .9rem}
 .rule b{display:block;font-size:1.05rem;margin-bottom:.2rem}.rule span{display:block;font-size:.88rem}
 .good::before,.bad::before{display:inline-block;width:2.3em;font-weight:800;font-size:.86em}.good::before{content:'이득';color:var(--ally)}.bad::before{content:'대가';color:var(--enemy)}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.2rem,1fr));gap:.3rem 1rem;margin:.6rem 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.2rem,42%),1fr));gap:.3rem 1rem;margin:.6rem 0}
 .facts dt{color:var(--mute);font-size:.8rem}.facts dd{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
 .labs{display:grid;gap:.5rem;margin-top:.6rem}
 .lab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.2rem 1rem;padding:.55rem .6rem .55rem .9rem}
-.lab b{font-size:1rem}.lab p{font-size:.84rem;color:#c9d1f5}
+.lab b{font-size:1rem;margin-right:.5rem}.lab .pips{margin:0}.lab p{font-size:.84rem;color:#c9d1f5}
 .lab button{min-width:6.2rem;font-size:.86rem}
 .pips{display:inline-flex;gap:3px;margin-left:.5rem;vertical-align:.1em}.pips i{width:.7rem;height:.32rem;border-radius:2px;background:#39427f}.pips i.on{background:var(--gold)}
 #achList{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.5rem}
@@ -168,7 +167,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 }
 @media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
-.col{width:min(33rem,66vw);gap:.45rem}.title{font-size:2.3rem}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
+.col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.25rem;padding:.4rem}
@@ -337,9 +336,9 @@ THE SOFTWARE.</pre>
 <script src="js/bloom.js"></script>
 <script src="js/fps-kit.js"></script>
 <script src="js/fps-guns.js"></script>
+<script src="js/fps-scenery.js"></script>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
-<script src="js/fps-city.js"></script>
 <script src="js/fps-sim.js"></script>
 <script src="js/fps-meta.js"></script>
 <script src="js/fps-ui.js"></script>

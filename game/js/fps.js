@@ -14,49 +14,15 @@
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], wellMeshes = [], effects = [], texts = [], hurtDirs = [];
-  const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
-    .map((t) => t.map((c) => new T.Color(c)));
-  const CANYON = [['#5a2410', '#2c130c', '#d0601a'], ['#601a10', '#300e0a', '#e04a10'], ['#48102a', '#240a18', '#d02a50'], ['#601408', '#300804', '#ff5a00']]
-    .map((t) => t.map((c) => new T.Color(c)));
-  const CITY = [['#2a1c5a', '#140e30', '#c0308a'], ['#14305e', '#0a1430', '#2090c0'], ['#3a1650', '#180a2a', '#d0486a'], ['#40102e', '#1c0616', '#e02060']]
-    .map((t) => t.map((c) => new T.Color(c)));
-  const themeOf = () => (g.mapKey === 'canyon' ? CANYON : g.mapKey === 'city' ? CITY : THEMES)[g.stage % 4];
   // 접근성 설정 (설정 모듈이 없으면 기본값): 흔들림 0~1, 번쩍임 줄이기
   const setting = (k, def) => { const v = S && S.get ? S.get(k) : undefined; return v === undefined ? def : v; };
   let shock = 0; // 피격·큰 폭발 때 화면 가장자리 색이 잠깐 갈라지는 세기
-  let groundMat, mapGroup = null, nature = null, city = null, world = null;
+  let world = null;
   // 화면에 보이는 색(sRGB)을 셰이더가 쓰는 선형 색으로 바꾼다
   const lin = (hex) => new T.Color(hex).convertSRGBToLinear(), tint = (color, hex) => color.set(hex).convertSRGBToLinear();
-  // 전장에 맞춰 바닥색을 바꾸고 바위와 용암을 배치
-  function applyMap() {
-    if (mapGroup) {
-      scene.remove(mapGroup);
-      mapGroup.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== M.solidMat && o.material !== M.glowMat) o.material.dispose(); });
-    }
-    mapGroup = new T.Group(); scene.add(mapGroup);
-    const isCity = g.mapKey === 'city';
-    world.setMap(g.mapKey);
-    tint(groundMat.color, g.mapKey === 'canyon' ? '#c8988a' : isCity ? '#90929e' : '#b0b0ba');
-    // 도심에서는 소행성 대신 거리 풍경 (처음 고를 때 한 번만 만든다)
-    if (isCity && !city) { city = window.NF_CITY.create(); scene.add(city); }
-    if (city) city.visible = isCity;
-    nature.visible = !isCity;
-    for (const q of g.map.pools) {
-      const [deep, edge, mid] = isCity ? ['#0b3a66', '#3ad8ff', '#8ff0ff'] : ['#a02e08', '#ff7a10', '#ff9a20'];
-      const lava = new T.Mesh(new T.CircleGeometry(q.r, 28), new T.MeshBasicMaterial({ color: lin(deep), toneMapped: false })), rim = new T.Mesh(new T.RingGeometry(q.r * 0.86, q.r * 1.08, 28), additive(edge, 0.45)), core = new T.Mesh(new T.CircleGeometry(q.r * 0.45, 20), additive(mid, 0.2));
-      for (const [m, y] of [[lava, 0.04], [rim, 0.06], [core, 0.07]]) { m.rotation.x = -Math.PI / 2; m.position.set(q.x, y, q.z); mapGroup.add(m); }
-    }
-    for (const [i, rk] of g.map.rocks.entries()) {
-      const k = rk.r;
-      const m = M.merge(isCity ? [ // 석등
-        [M.G.cyl(k * 0.95, k, 0.5, 8), '#6a6c80', [0, 0.25, 0]], [M.G.cyl(k * 0.38, k * 0.5, 1.5, 8), '#80839a', [0, 1.2, 0]], [M.G.cyl(k * 0.75, k * 0.5, 0.35, 8), '#6a6c80', [0, 2.1, 0]],
-        [M.G.box(k * 0.8, 0.65, k * 0.8), '#ffc86a', [0, 2.6, 0], null, null, true], [M.G.cone(k * 1.15, 0.75, 6), '#3a3e56', [0, 3.3, 0]], [M.G.ball(k * 0.18, 0), '#80839a', [0, 3.8, 0]],
-      ] : [[new T.DodecahedronGeometry(1), '#3a2420', [0, 1.3, 0], [i, i * 2, 0], [rk.r, 2, rk.r]], [new T.DodecahedronGeometry(1), '#2a1814', [rk.r * 0.4, 0.5, rk.r * 0.3], [1, i, 2], [rk.r * 0.7, 0.8, rk.r * 0.7]], [M.G.oct(0.3), '#ff8a2a', [0, 3.3, 0], null, [1, 2, 1], true]]);
-      const o = new T.Group(), a = new T.Mesh(m.solid, M.solidMat); a.castShadow = true; o.add(a, new T.Mesh(m.glow, M.glowMat)); o.position.set(rk.x, 0, rk.z); mapGroup.add(o);
-    }
-  }
-  const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
-  let bloom = null, muzzleLight, boomLight, dust;
+  // 전장(바닥·하늘·장식·조명)은 fps-world.js 가 만들고, 같은 전장이면 그대로 다시 쓴다
+  const applyMap = () => world.setMap(g);
+  let bloom = null, muzzleLight, boomLight;
   let pads = [], shotMeshes = [], towerObj = null, towerKey = '', coreObj, drones = [], guns = null, muzzle, flashLight, particles;
   const geo = {};
 
@@ -111,79 +77,7 @@
     };
   }
 
-  function groundTex() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 2048;
-    const x = c.getContext('2d'), px = 512 / 56, pz = 2048 / 180; // 56m x 180m
-    let seed = 9; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    x.fillStyle = '#22233c'; x.fillRect(0, 0, 512, 2048);
-    for (let i = 0; i < 5000; i++) { x.fillStyle = r() < 0.5 ? `rgba(130,135,200,${r() * 0.12})` : `rgba(0,0,0,${r() * 0.3})`; x.fillRect(r() * 512, r() * 2048, 2 + r() * 9, 2 + r() * 9); }
-    x.fillStyle = '#3a3d63'; x.fillRect((28 - F.LANE) * px, 0, F.LANE * 2 * px, 2048);
-    x.strokeStyle = 'rgba(8,9,24,.6)'; x.lineWidth = 2;
-    for (let j = 0; j < 90; j++) for (let i = -6; i < 6; i++) x.strokeRect((28 + i * 2 + (j % 2)) * px, j * 2 * pz, 2 * px, 2 * pz);
-    for (let i = 0; i < 1600; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.25})`; x.fillRect((28 - F.LANE + r() * F.LANE * 2) * px, r() * 2048, 2 + r() * 14, 2); }
-    x.fillStyle = 'rgba(255,201,90,.5)';
-    for (let z = 0; z < 2048; z += 6 * pz) x.fillRect(254, z, 4, 3 * pz);
-    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
-  }
-
   function buildWorld() {
-    let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    groundMat = new T.MeshStandardMaterial({ map: groundTex(), color: lin('#a4a8cc'), roughness: 0.72, metalness: 0.15 });
-    const ground = new T.Mesh(new T.PlaneGeometry(56, 180), groundMat);
-    ground.rotation.x = -Math.PI / 2; ground.position.z = -65; ground.receiveShadow = true; scene.add(ground);
-    nature = new T.Group(); scene.add(nature);
-    const rock = new T.MeshStandardMaterial({ color: lin('#4a4a68'), flatShading: true, roughness: 0.92 });
-    const inst = (gm, mat, n, place) => {
-      const m = new T.InstancedMesh(gm, mat, n), d = new T.Object3D();
-      for (let i = 0; i < n; i++) { place(d, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
-      m.castShadow = true; nature.add(m);
-    };
-    inst(new T.DodecahedronGeometry(1), rock, 260, (d, i) => {
-      const side = i % 2 ? 1 : -1, s = 1.5 + r() * 4;
-      d.position.set(side * (20 + r() * 9), s * 0.3, 24 - (i / 260) * 180 + r() * 3); d.scale.set(s, s * (0.7 + r() * 1.6), s); d.rotation.set(r() * 3, r() * 3, r() * 3);
-    });
-    inst(new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ color: lin('#9fb4ff'), emissive: lin('#4a5cf0'), flatShading: true, roughness: 0.25, metalness: 0.1 }), 90, (d, i) => {
-      const side = i % 2 ? 1 : -1, s = 0.25 + r() * 0.6;
-      d.position.set(side * (16.5 + r() * 3), s * 1.5, 16 - r() * 165); d.scale.set(s, s * 3, s); d.rotation.set(r() * 0.5 - 0.25, r() * 3, r() * 0.5 - 0.25);
-    });
-    for (const s of [-1, 1]) {
-      const strip = new T.Mesh(new T.BoxGeometry(0.18, 0.08, 180), new T.MeshBasicMaterial({ color: lin('#6f7dff'), toneMapped: false })); strip.position.set(s * (F.LANE + 0.3), 0.04, -65); scene.add(strip);
-      for (let z = 8; z > -140; z -= 14) {
-        const post = M.merge([[M.G.box(0.5, 3.4, 0.5), '#2a3050', [0, 1.7, 0]], [M.G.oct(0.3), '#7fe8ff', [0, 3.7, 0], null, [1, 1.6, 1], true]]);
-        const a = new T.Mesh(post.solid, M.solidMat), b = new T.Mesh(post.glow, M.glowMat);
-        for (const m of [a, b]) { m.position.set(s * 15.8, 0, z); scene.add(m); }
-      }
-    }
-    // 하늘
-    const sky = new T.Mesh(new T.SphereGeometry(600, 24, 16), new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
-      vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 low; uniform vec3 glow; varying vec3 p; void main(){ float h = max(p.y, 0.0); vec3 c = mix(low, vec3(0.015,0.02,0.07), pow(h,0.45)); c += glow * pow(max(0.0, 1.0 - abs(p.y - 0.02) * 6.0), 2.0) * max(0.0, -p.z); gl_FragColor = vec4(c, 1.0); }',
-    }));
-    scene.add(sky);
-    const star = new Float32Array(1800 * 3);
-    for (let i = 0; i < 1800; i++) { const a = r() * TAU, y = 0.05 + r() * 0.95, q = Math.sqrt(1 - y * y); star.set([Math.cos(a) * q * 560, y * 560, Math.sin(a) * q * 560], i * 3); }
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(star, 3));
-    scene.add(new T.Points(sg, new T.PointsMaterial({ color: lin('#c8d4ff'), toneMapped: false, size: 1.8, sizeAttenuation: false, fog: false })));
-    const planet = new T.Mesh(new T.IcosahedronGeometry(60, 3), new T.MeshStandardMaterial({ color: lin('#8a5fc0'), emissive: lin('#2a1250'), roughness: 1, flatShading: true, fog: false }));
-    planet.position.set(-150, 130, -460); scene.add(planet);
-    const belt = new T.Mesh(new T.RingGeometry(78, 100, 64), additive('#a88ae8', 0.3)); belt.material.fog = false; belt.position.copy(planet.position); belt.rotation.x = -1.25; scene.add(belt);
-    // 전선을 가로지르는 거대 아치: 전진하는 거리감을 준다
-    for (const [z, col] of [[-18, '#4ee1ff'], [-48, '#9a7bff'], [-82, '#ff7ad0'], [-114, '#ff5d6c']]) {
-      const parts = [];
-      for (let i = 0; i <= 16; i++) {
-        const a = Math.PI * i / 16, px = Math.cos(a) * 19, py = Math.sin(a) * 15;
-        parts.push([M.G.box(4.2, 1.5, 1.8), '#252a48', [px, py, 0], [0, 0, a + Math.PI / 2]], [M.G.box(3.4, 0.18, 0.3), col, [px * 0.955, py * 0.945, 0.9], [0, 0, a + Math.PI / 2], null, true]);
-      }
-      const m = M.merge(parts);
-      for (const [gm, mat] of [[m.solid, M.solidMat], [m.glow, M.glowMat]]) { const o = new T.Mesh(gm, mat); o.position.z = z - 3; scene.add(o); }
-    }
-    // 공중에 떠다니는 빛 입자
-    const dp = new Float32Array(450 * 3);
-    for (let i = 0; i < 450; i++) dp.set([r() * 40 - 20, r() * 10, r() * 40 - 20], i * 3);
-    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dp, 3));
-    dust = new T.Points(dg, new T.PointsMaterial({ color: lin('#8fa8ff'), toneMapped: false, size: 0.09, map: geo.tex, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
-    dust.frustumCulled = false; scene.add(dust);
     // 아군 코어
     coreObj = scaled(M.building('iron', 'core', 'gun', '#4ea1ff', 0).group, 0.075); coreObj.position.set(0, 0, F.CORE_Z); scene.add(coreObj);
   }
@@ -192,14 +86,14 @@
     renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; M.glowMat.toneMapped = false; renderer.autoClear = false; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    scene = new T.Scene(); scene.fog = new T.Fog('#1d1234', 45, 170);
+    scene = new T.Scene(); scene.fog = new T.Fog('#1d1234', 34, 170);
     camera = new T.PerspectiveCamera(75, 1, 0.25, 900); camera.rotation.order = 'YXZ';
     const hemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.5); scene.add(hemi);
     sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
     const coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
-    geo.tex = glowTex(); geo.ball = new T.IcosahedronGeometry(1, 1); geo.beam = new T.CylinderGeometry(1, 1, 1, 8, 1, true); geo.ring = new T.RingGeometry(0.82, 1, 48);
+    geo.tex = glowTex(); geo.ball = new T.IcosahedronGeometry(1, 1); geo.beam = new T.CylinderGeometry(1, 1, 1, 8, 1, true); geo.ring = new T.RingGeometry(0.82, 1, 48); geo.oct = new T.OctahedronGeometry(0.35); geo.disc = new T.CircleGeometry(1, 40); geo.plane = new T.PlaneGeometry(1, 1);
     buildWorld();
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
     muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
@@ -450,7 +344,7 @@
       if (c.t <= 0) { drop(c.v.root); corpses.splice(i, 1); }
     }
     while (hazardMeshes.length < g.hazards.length) {
-      const m = new T.Group(), edge = new T.Mesh(geo.ring, additive('#ff3a5a', 0.55)), fill = new T.Mesh(new T.CircleGeometry(1, 40), additive('#ff3a5a', 0.16));
+      const m = new T.Group(), edge = new T.Mesh(geo.ring, additive('#ff3a5a', 0.55)), fill = new T.Mesh(geo.disc, additive('#ff3a5a', 0.16));
       m.add(edge, fill); m.rotation.x = -Math.PI / 2; m.userData.fill = fill; scene.add(m); hazardMeshes.push(m);
     }
     hazardMeshes.forEach((m, i) => {
@@ -461,7 +355,7 @@
       if (!h) return;
       m.children[0].visible = m.userData.fill.visible = !h.line;
       if (h.line) {
-        if (!strip) { const q = new T.Mesh(new T.PlaneGeometry(1, 1), additive('#ff3a5a', 0.3)); m.add(q); m.userData.strip = q; q.visible = true; }
+        if (!strip) { const q = new T.Mesh(geo.plane, additive('#ff3a5a', 0.3)); m.add(q); m.userData.strip = q; q.visible = true; }
         const len = F.CORE_Z - h.z;
         m.position.set(h.x, 0.12, h.z + len / 2); m.scale.set(1, 1, 1);
         m.userData.strip.scale.set(h.r * 2 * (0.4 + 0.6 * (1 - h.t / h.max)), len, 1);
@@ -498,8 +392,14 @@
 
     const key = g.stage + ':' + g.seed0;
     if (key !== towerKey) buildTower();
-    const theme = themeOf(), k = Math.min(1, dt * 0.6);
-    skyU.low.value.lerp(theme[0], k); skyU.glow.value.lerp(theme[2], k); scene.fog.color.lerp(theme[1], k);
+    world.update(dt, g.stage);
+    // 발밑 그림자: 몸이 땅에 붙어 보이게 한다 (한 번에 모아 그린다)
+    const sd = world.shadows; sd.begin();
+    for (const e of g.enemies) { const b = (enemies.get(e.id) || { born: 1 }).born; sd.put(e.x, e.z, e.r * 1.25 * b, e.r * b, e.dir, e.y); }
+    for (const a of g.allies) sd.put(a.x, a.z, 0.5, 0.5, 0, 0);
+    for (const pad of g.pads) if (pad.lv) sd.put(pad.x, pad.z, 1.3, 1.3, 0, 0);
+    if (g.tower.hp > 0) sd.put(0, g.tower.z, 6, 6, 0, 0);
+    sd.put(0, F.CORE_Z, 4, 4, 0, 0); sd.end();
     // 발소리와 착지음
     const gp = g.p, walked = Math.hypot(gp.x - stepX, gp.z - stepZ);
     stepX = gp.x; stepZ = gp.z;
@@ -533,7 +433,7 @@
       if (u) { m.position.set(u.x, 0.8 + Math.sin(time * 4 + i) * 0.15, u.z); tint(m.material.color, u.kind === 'heal' ? '#3ddc84' : '#ffd24a'); }
     });
     while (drones.length < p.drone) {
-      const m = M.merge([[M.G.oct(0.22), '#8a94c0', [0, 0, 0], null, [1.3, 0.7, 1]], [M.G.ring(0.3, 0.025), '#ffd24a', [0, 0, 0], [Math.PI / 2, 0, 0], null, true]]);
+      const m = geo.drone = geo.drone || M.merge([[M.G.oct(0.22), '#8a94c0', [0, 0, 0], null, [1.3, 0.7, 1]], [M.G.ring(0.3, 0.025), '#ffd24a', [0, 0, 0], [Math.PI / 2, 0, 0], null, true]]);
       const d = new T.Group(); d.add(new T.Mesh(m.solid, M.solidMat), new T.Mesh(m.glow, M.glowMat)); scene.add(d); drones.push(d);
     }
     drones.forEach((d, i) => { d.visible = i < p.drone && !p.dead; const a = time * 2 + i * TAU / Math.max(1, p.drone); d.position.set(p.x + Math.cos(a) * 1.6, p.y + 2.3 + Math.sin(a * 2) * 0.1, p.z + Math.sin(a) * 1.6); d.rotation.y = a; });
@@ -549,7 +449,8 @@
     camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012);
     if (demo) titleCam();
     camera.updateMatrixWorld();
-    sun.position.set(p.x - 20, 34, p.z + 4); sun.target.position.set(p.x, 0, p.z - 14);
+    // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
+    const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
     const w = F.WEAPONS[p.weapon], tier = F.weaponTier(g);
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
@@ -568,7 +469,6 @@
     }
     particles.update(dt);
     muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 64); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 24);
-    dust.position.set(p.x, Math.sin(time * 0.4) * 0.4, p.z - 12); dust.rotation.y = time * 0.02;
     renderer.info.reset();
     if (high && bloom) bloom.render(scene, camera, vScene, vCamera);
     else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vScene, vCamera); }
@@ -866,9 +766,9 @@
     bossIntroT = 0; $('bossIntro').hidden = true;
     for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
-    for (const o of pads) { scene.remove(o.marker); if (o.turret) scene.remove(o.turret.root); }
+    for (const o of pads) { scene.remove(o.marker); o.marker.children.forEach((m) => m.material.dispose()); if (o.turret) scene.remove(o.turret.root); }
     pads = g.pads.map((pad) => {
-      const marker = new T.Group(), a = new T.Mesh(geo.ring, additive('#4ee1ff', 0.8)), b = new T.Mesh(M.G.oct(0.35), additive('#4ee1ff', 0.9));
+      const marker = new T.Group(), a = new T.Mesh(geo.ring, additive('#4ee1ff', 0.8)), b = new T.Mesh(geo.oct, additive('#4ee1ff', 0.9));
       a.rotation.x = -Math.PI / 2; a.scale.set(1.7, 1.7, 1); a.position.y = 0.08; b.position.y = 1.4; b.scale.y = 1.6;
       marker.add(a, b); marker.position.set(pad.x, 0, pad.z); scene.add(marker); return { marker, lv: 0, turret: null };
     });
@@ -892,7 +792,7 @@
     enter(d); $('hud').hidden = true;
     for (let i = 0; i < 60 * 14; i++) demoStep(1 / 60); // 이미 싸우고 있는 장면에서 시작한다
     g.ev.length = 0;
-    skyU.low.value.copy(themeOf()[0]); scene.fog.color.copy(themeOf()[1]); skyU.glow.value.copy(themeOf()[2]);
+    world.snap();
   }
   function demoStep(dt) {
     g.choice = null; g.pendingLevels = 0; g.core.hp = g.core.max; g.p.dead = 1e9;
@@ -1000,7 +900,7 @@
   let fpsN = 0, fpsT = 0;
   function countFps(raw) { fpsN++; fpsT += raw; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; } }
 
-  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
+  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
 
   /* ---------------- 메뉴 연결 ---------------- */
   const ui = U.create({
