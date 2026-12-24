@@ -151,7 +151,7 @@
 
   function kill(g, src, e) {
     e.hp = 0;
-    g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r });
+    g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
     if (e.kind === 'unit') {
@@ -204,7 +204,7 @@
     const buff = g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.2 : 1;
     let amount = e.dmg * buff;
     if (e.kind === 'tower' && tgt.kind === 'hero') { e.ramp = e.rampId === tgt.id ? Math.min(2.2, e.ramp + 0.3) : 1; e.rampId = tgt.id; amount *= e.ramp; }
-    g.fx.push({ type: e.range > 60 ? 'shot' : 'slash', x: e.x, y: e.y, tx: tgt.x, ty: tgt.y, t: 0.14, team: e.team, big: !!e.splash });
+    g.fx.push({ type: e.range > 60 ? 'shot' : 'slash', x: e.x, y: e.y, tx: tgt.x, ty: tgt.y, t: 0.14, team: e.team, big: !!e.splash, id: e.id, tid: tgt.id });
     const hits = e.splash ? g.ents.filter((o) => dist(o, tgt) <= e.splash && canHit(g, e, o)) : [tgt];
     for (const o of hits) {
       if (e.slow_) { o.slowT = 1.4; o.slow = o.kind === 'hero' ? e.slow_ * 0.6 : e.slow_; }
@@ -336,7 +336,7 @@
       }
       g.fx.push({ type: 'beam', x: h.x, y: h.y, tx: h.x + ux * sk.range, ty: h.y + uy * sk.range, w: sk.width, t: 0.25, team });
     } else if (sk.type === 'area') {
-      g.pending.push({ t: sk.delay, team, x: h.x + ux * reach, y: h.y + uy * reach, radius: sk.radius, dmg: power, stun: sk.stun || 0 });
+      g.pending.push({ t: sk.delay, t0: sk.delay, team, x: h.x + ux * reach, y: h.y + uy * reach, radius: sk.radius, dmg: power, stun: sk.stun || 0 });
     } else if (sk.type === 'dash') {
       h.x = clamp(h.x + ux * reach, 20, W - 20); h.y = clamp(h.y + uy * reach, 40, H - 40);
       h.order = null;
