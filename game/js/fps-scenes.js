@@ -25,7 +25,7 @@
   /* ---------------- 시작 장면의 계획 ---------------- */
   // 전장마다 들어오는 쪽과 높이가 다르다. 모르는 전장은 기본값을 쓴다
   const WAY = { field: { side: 1, high: 5.4 }, canyon: { side: -1, high: 3.8 }, city: { side: 1, high: 6.2 }, harbor: { side: -1, high: 4.6 } }, PLAIN = { side: 1, high: 4.8 };
-  const giantOf = (d) => { const m = /boss(?::(\w+))? \d/.exec(JSON.stringify([d.phases, d.kit || 0])); return m ? m[1] || 'boss' : null; };
+  const giantOf = (d) => { if (d.phases.some((p) => p.hunt)) return 'ray'; const m = /boss(?::(\w+))? \d/.exec(JSON.stringify([d.phases, d.kit || 0])); return m ? m[1] || 'boss' : null; };
   // 이 판에서 무엇을 소개할까
   function kind(g) {
     const o = g.op; if (!o) return 'tower'; const d = o.def, ph = d.phases[0] || {}, ward = o.wards && o.wards[0], towers = d.phases.filter((p) => p.tower).length;
@@ -40,21 +40,24 @@
   /* 장면 하나 { t 초, pace, cast 배우, pos·look 점들, fov [처음, 끝] 시야각의 배율, still 멈춘 그림으로 쓸 때의 자리(0~1) } 의 목록을 돌려준다.
      how: full 처음 보는 작전, short 이미 아는 작전(1초), calm 움직이지 않는 그림 */
   function intro(g, how, tall) {
-    const p = g.p, end = eyes(p), w = WAY[g.mapKey] || PLAIN, s = w.side, y = w.high, tz = g.tower ? g.tower.z : p.z - 40, px = p.x, pz = p.z, k = kind(g), ward = g.op && g.op.wards && g.op.wards[0];
+    const s = (WAY[g.mapKey] || PLAIN).side, a = intros(g, how, tall, s), free = (q) => room(q.shots[q.shots.length - 1].pos, g); if (how === 'calm' || free(a) > 0.4) return a;
+    const b = intros(g, how, tall, -s); return free(b) > free(a) ? b : a; // 바위나 포대가 없는 쪽으로 내려온다
+  }
+  function intros(g, how, tall, s) {
+    const p = g.p, end = eyes(p), w = WAY[g.mapKey] || PLAIN, y = w.high, tz = g.tower ? g.tower.z : p.z - 40, px = p.x, pz = p.z, k = kind(g), ward = g.op && g.op.wards && g.op.wards[0];
     if (how === 'short') return { kind: k, how, t: 1, shots: [{ t: 1, pace: 'land', pos: [[px + s * 2.4, 4.4, pz - 6.5], [px + s * 1.4, 3.6, pz - 3], end.pos], look: [[px, 3, pz - 50], end.look], fov: [1.06, 1] }] };
-    const drop = (q) => [[px + q * 4.6, y, pz - 9], [px + q * 3.2, y * 0.8, pz - 4.5], end.pos], e = room(drop(s), g) < 0.4 && room(drop(-s), g) > room(drop(s), g) ? -s : s; // 바위나 포대가 없는 쪽으로 내려온다
-    const down = { t: 2.3, pace: 'land', pos: drop(e), look: [[px * 0.5, 2.4, pz - 46], end.look], fov: [0.96, 1] }, front = lead(g);
+    const down = { t: 2.3, pace: 'land', pos: [[px + s * 4.6, y, pz - 9], [px + s * 3.2, y * 0.8, pz - 4.5], end.pos], look: [[px * 0.5, 2.4, pz - 46], end.look], fov: [0.96, 1] }, front = lead(g);
     let shots;
     if (k === 'cart') { // 불씨를 앞에서 마주 보다가 옆으로 돌아 뒤에 선다
       const x = ward.x, z = ward.z; shots = [{ t: 4.2, pace: 'fly', still: 0.12, pos: [[x - s * 2.3, 1.25, z - 5.2], [x - s * 5.2, 1.9, z - 1.6], [x - s * 4.6, 2.9, z + 4], end.pos], look: [[x, 2, z], [x, 2, z], [x, 2, z - 5], end.look], fov: [0.72, 1] }];
-    } else if (k === 'ship') { const x = ward.x, z = ward.z; shots = [{ t: 4.3, pace: 'fly', still: 0.1, pos: [[x + s * 8, 1.4, z - 8.5], [x + s * 10, 2.6, z + 1], [x + s * 5.5, 3.6, z + 9.5], end.pos], look: [[x, 2.2, z - 1], [x, 2.2, z], [x, 2.2, z], end.look], fov: [0.86, 1] }];
+    } else if (k === 'ship') { const x = ward.x, z = ward.z; shots = [{ t: 4.3, pace: 'fly', still: 0.1, pos: [[x - s * 8, 1.4, z - 8.5], [x - s * 10, 2.6, z + 1], [x - s * 5.5, 3.6, z + 9.5], end.pos], look: [[x, 2.2, z - 1], [x, 2.2, z], [x, 2.2, z], end.look], fov: [0.86, 1] }];
     } else if (k === 'pair') { // 지킬 것 둘을 왼쪽에서 오른쪽으로 훑는다
       const [a, b] = g.op.wards, hi = a.kind === 'lamp' ? 5 : 1.9; shots = [{ t: 4.4, pace: 'fly', still: 0.04, pos: [[a.x + 4.6, 1.3, a.z + 5.4], [-1, 2.6, a.z + 7.4], [b.x - 4.8, 2.4, b.z + 7], end.pos], look: [[a.x, hi, a.z], [0, hi * 0.7, a.z - 9], [b.x, hi, b.z], end.look], fov: [0.8, 1] }];
     } else if (k === 'giant') { shots = [{ t: 2, pace: 'drift', cast: 'giant', still: 0.4, pos: [[s * 3.4, 0.8, front + 10.4], [s * 2.6, 1.25, front + 9.2]], look: [[0, 3.5, front], [0, 4, front]], fov: [0.92, 0.84] }, down];
     } else if (k === 'horde') { const gun = g.sites && g.sites.find((q) => q.kind === 'battery' && q.z < pz + 2); shots = [gun ? { t: 1.9, pace: 'drift', still: 0.3, pos: [[gun.x * 0.45, 1.2, gun.z + 3.4], [gun.x * 0.32, 1.7, gun.z + 4.4]], look: [[gun.x, 1.1, gun.z], [gun.x, 1.2, gun.z]], fov: [0.8, 0.86] } : { t: 2, pace: 'drift', cast: 'horde', still: 0.5, pos: [[s * 2.8, 0.7, front + 3.4], [s * 2.2, 1.25, front + 7.6]], look: [[-s * 0.6, 1.3, front - 8], [0, 1.4, front - 6]], fov: [0.84, 0.88] }, down];
     } else if (k === 'hive') { shots = [{ t: 2.2, pace: 'drift', cast: 'hive', still: 0.5, pos: [[s * 7.4, 1.4, HIVE_Z + 17.5], [s * 4.8, 2.6, HIVE_Z + 21]], look: [[0, 7, HIVE_Z], [0, 7.4, HIVE_Z]], fov: [0.96, 0.88] }, down];
-    } else if (k === 'buoy') { const at = g.op.def.phases[0].beacon, a = at[at.length - 1], b = at[0]; shots = [{ t: 2.3, pace: 'drift', cast: 'op', still: 0, pos: [[a[0] - s * -7, 2.2, a[1] - 7], [0, 3.4, (a[1] + b[1]) / 2 - 4]], look: [[a[0], 1.4, a[1]], [b[0] * 0.6, 1.4, b[1]]], fov: [0.8, 0.9] }, down];
-    } else if (k === 'ember') { const f = g.op.def.phases[0].carry; shots = [{ t: 2.4, pace: 'drift', cast: 'op', still: 0.5, pos: [[f[2][0] + 6, 1.8, f[2][1] - 14], [f[2][0] + 4, 3.6, f[2][1] - 6]], look: [[-20, 30, -232], [-20, 34, -232]], fov: [0.62, 0.7] }, down];
+    } else if (k === 'buoy') { const at = g.op.def.phases[0].beacon, a = at[at.length - 1], b = at[0]; shots = [{ t: 2.2, pace: 'drift', cast: 'op', still: 0, pos: [[a[0] * 0.32, 2.1, a[1] - 4.6], [0, 3.4, (a[1] + b[1]) / 2 - 4]], look: [[a[0], 1.4, a[1]], [b[0] * 0.6, 1.4, b[1]]], fov: [0.8, 0.9] }, down];
+    } else if (k === 'ember') { shots = [{ t: 2.2, pace: 'drift', cast: 'op', still: 0.5, pos: [[-2.4, 1.6, -111], [-1.4, 2.8, -119]], look: [[-20, 36, -232], [-20, 37, -232]], fov: [0.66, 0.56] }, down]; // 켜야 할 큰 등대
     } else {
       const far = Math.abs(tz - pz), back = [[s * 7.4, 2.2, tz + 14], [s * 6, y, tz + 21], [s * 2.4, y * 0.92, mix(tz, pz, 0.72)], end.pos], shot = { t: 3 + far / 70, pace: 'fly', still: 0, pos: back, look: [[0, 5.6, tz], [0, 5.2, tz], [0, 3.6, tz], end.look], fov: [0.8, 1] };
       shots = k === 'first' ? [{ t: 1.9, pace: 'drift', cast: 'home', still: 0.6, pos: [[-4.6, 1.2, 2.2], [-3.2, 1.9, 1.6]], look: [[0, 3.1, CORE_Z], [0, 3.5, CORE_Z]], fov: [0.9, 0.84] }, Object.assign(shot, { t: 2.6 })] : [shot];
@@ -148,12 +151,16 @@
     const at_ = (g) => ({ map: g.mapKey }), pads = (s, g) => { if (g.pads) s.pads.forEach((q, i) => { q.lv = g.pads[i] ? g.pads[i].lv : 0; }); s.stage = g.stage; };
     const CAST = {
       // 작전 그대로, 규칙을 조금 돌려 표시와 구조물이 선 모습
-      op(g) { const s = stage({ op: g.op.id }); s.waveT = 9; for (let i = 0; i < 6; i++) F.step(s, 1 / 60, {}); s.enemies.length = s.queue.length = s.ev.length = 0; return { s }; },
+      op(g) { const s = stage({ op: g.op.id }); s.waveT = 9; for (let i = 0; i < 6; i++) F.step(s, 1 / 60, {}); s.enemies.length = s.queue.length = s.ev.length = 0; if (s.op.ember) s.op.ember = null; return { s }; },
       home(g) { const s = stage(at_(g)); pads(s, g); return { s }; },
       hive(g) { const s = stage(at_(g)); s.stage = 3; s.tower = { x: 0, z: HIVE_Z, hp: 1, max: 1, open: false, cool: 9, hive: true }; for (const [x, z, y] of [[-6, 9, 3], [5, 12, 4.4], [-2, 15, 2.6], [8, 6, 5]]) bug(s, 'wisp', x, HIVE_Z + z, { y }); const home = s.enemies.map((e) => [e.x, e.z, e.y]); return { s, pre: 1, tick(t) { s.enemies.forEach((e, i) => { const a = t * 0.5 + i * 2; e.x = home[i][0] + Math.cos(a) * 1.4; e.z = home[i][1] + Math.sin(a) * 1.4; e.y = home[i][2] + Math.sin(a * 1.7) * 0.3; e.dir = -a - H; }); } }; },
       giant(g) {
-        const s = stage(at_(g)), z = lead(g), v = giantOf(g.op.def); s.stage = g.stage; s.tower = Object.assign({}, g.tower); const e = bug(s, 'ram', 0, z - 1.5, { variant: v, h: 4, r: 2.4, hp: 1e6, max: 1e6 }), ray = v === 'ray', moth = v === 'moth'; if (ray) Object.assign(e, { under: true, mode: 'swim', scare: 0, y: -1.7, z: z - 9 }); if (moth) Object.assign(e, { y: 3.4, mode: 'fly' });
-        let said = false; return { s, pre: v === 'ray' ? 0 : 1.1, tick(t, dt) { if (ray) { e.z += dt * 6.4; e.x = Math.sin(t * 2.1) * 2; e.dir = -H + Math.cos(t * 2.1) * 0.35; } else e.z = Math.min(z, e.z + dt * 0.8); if (!said && t > 0.45) { said = true; ctx.sound(ray ? 'icegroan' : 'roar', { x: 0, z }); ctx.shake(0.5); ctx.fx.one('wave', e.x, 0.12, e.z, v === 'colossus' ? '#4ab8ff' : '#d03af0', { size: 9, life: 1 }); } } };
+        const s = stage(at_(g)), z = lead(g), v = giantOf(g.op.def); s.stage = g.stage; s.tower = Object.assign({}, g.tower); const e = bug(s, 'ram', 0, z - 1.5, { variant: v, h: 4, r: 2.4, hp: 1e6, max: 1e6 }), ray = v === 'ray'; let said = 0;
+        const from = [-8, z - 7], to = [1.4, z - 0.6], splash = (x, q, n) => { ctx.fx.one('wave', x, 0.1, q, '#bfeaf2', { size: 7, life: 0.9 }); ctx.fx.spray('smoke', x, 0.4, q, '#a9c8d0', n, { speed: 3.4, life: 1.1, size: 0.8, drag: 2, up: 2.6, jitter: 1.4 }); ctx.fx.spray('goo', x, 0.4, q, '#9ae0ec', n * 2, { speed: 6, life: 0.9, size: 0.1, grav: 14, up: 5, jitter: 1.6 }); };
+        if (ray) Object.assign(e, { under: true, mode: 'swim', modeT: 1, modeD: 1, scare: 0, slap: 9, y: -1.7, x: from[0], z: from[1], dir: Math.atan2(from[1] - to[1], to[0] - from[0]) }); if (v === 'moth') Object.assign(e, { y: 3.4, mode: 'fly' });
+        // 빙하 가오리는 얼음을 뚫고 솟아 눈앞으로 떨어진다
+        const leap = (t) => { const k = clamp((t - 0.4) / 1.05); if (t < 0.4) return; if (!said) { said = 1; ctx.sound('raybreach', { x: from[0], z: from[1] }); ctx.shake(0.5); splash(from[0], from[1], 14); } e.under = false; e.x = mix(from[0], to[0], k); e.z = mix(from[1], to[1], k); if (k < 1) Object.assign(e, { mode: 'air', modeD: 1, modeT: 1 - k, y: Math.sin(k * Math.PI) * 4.4 - (1 - k) * 0.6 }); else { if (said < 2) { said = 2; ctx.sound('rayslap', { x: to[0], z: to[1] }); ctx.shake(0.8); splash(to[0], to[1], 18); } Object.assign(e, { mode: 'strand', modeD: 9, modeT: 8, y: 0 }); } };
+        return { s, pre: ray ? 0.2 : 1.1, tick(t, dt) { if (ray) { leap(t); return; } e.z = Math.min(z, e.z + dt * 0.8); if (!said && t > 0.45) { said = 1; ctx.sound('roar', { x: 0, z }); ctx.shake(0.5); ctx.fx.one('wave', e.x, 0.12, e.z, v === 'colossus' ? '#4ab8ff' : '#d03af0', { size: 9, life: 1 }); } } };
       },
       horde(g) {
         const s = stage(at_(g)), z = lead(g), list = first(g); s.stage = g.stage; if (g.op && g.op.def.dark) s.op = { def: g.op.def, dark: true, wards: [], marks: [] }; list.forEach((t, i) => { const row = Math.floor(i / 5), x = ((i % 5) - 2) * 2.1 + (row % 2) * 1 + Math.sin(i * 5) * 0.4; bug(s, t, x, z - 3.8 - row * 2.3 - Math.abs(x) * 0.25 + Math.sin(i * 9) * 0.5); });
