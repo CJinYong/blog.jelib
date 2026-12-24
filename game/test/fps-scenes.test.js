@@ -32,6 +32,13 @@ test('시작 장면: 무엇을 보여 줄지는 작전의 목표를 따르고, �
   assert.equal(C.giantOf(O.OPS.find((o) => o.id === 'f4')), 'boss'); assert.equal(C.giantOf(O.OPS.find((o) => o.id === 'c4')), 'colossus'); assert.equal(C.giantOf(O.OPS.find((o) => o.id === 'f1')), null);
 });
 
+test('시작 장면: 배와 불씨 수레와 카메라 사이를 탐조등이나 바위가 가리지 않는다', () => {
+  for (const id of ['h2', 'f3', 'n2']) for (const tall of [false, true]) {
+    const g = begin(id), w = g.op.wards[0], plan = C.intro(g, 'full', tall);
+    for (let t = 0; t < plan.t * 0.6; t += 0.1) { const f = C.at(plan, t), pos = C.dodge(f.pos, g, f.k); for (const o of g.sites.filter((q) => q.kind === 'light')) for (let k = 0; k < 1; k += 0.1) { const d = Math.hypot(pos[0] + (w.x - pos[0]) * k - o.x, pos[2] + (w.z - pos[2]) * k - o.z); assert.ok(d > 1.4, `${id} ${tall ? '세로' : '가로'} ${t.toFixed(1)}초 ${d.toFixed(2)}m`); } }
+  }
+});
+
 test('시작 장면: 이름을 모르는 전장에도 기본 길이 있다', () => {
   const g = begin({ map: 'field' }); g.mapKey = '새 전장'; const plan = C.intro(g, 'full'); assert.ok(plan.t >= 3 && plan.t <= 4.5); assert.ok(near(C.at(plan, plan.t).pos, [g.p.x, 1.7, g.p.z])); assert.equal(C.victory(g, 'full').kind, 'win');
 });

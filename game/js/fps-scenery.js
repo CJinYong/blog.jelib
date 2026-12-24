@@ -297,8 +297,9 @@
     kit.group.add(new T.Mesh(qg, new T.MeshBasicMaterial({ map: signAtlas(), toneMapped: false })));
     // 먼 산과 산 위의 전파탑
     kit.ridge(165, 8, 30, 1.2, '#15132e', 0.85); kit.ridge(115, 0, 17, 4.6, '#1c1838', 0.95);
-    const flat = (color) => new T.MeshBasicMaterial({ color: kit.lin(color), toneMapped: false, fog: false }), tw = (geo, color, y) => { const m = new T.Mesh(geo, flat(color)); m.position.set(-34, y, -236); kit.group.add(m); };
+    const mast = { p: [], c: [], i: [] }, tw = (geo, color, y) => { const P = geo.attributes.position, c = kit.lin(color), o = mast.p.length / 3; for (let k = 0; k < P.count; k++) { mast.p.push(P.getX(k) - 34, P.getY(k) + y, P.getZ(k) - 236); mast.c.push(c.r, c.g, c.b); } if (geo.index) for (const k of geo.index.array) mast.i.push(o + k); else for (let k = 0; k < P.count; k++) mast.i.push(o + k); }; // 여섯 부품을 한 번에 그린다
     tw(new T.CylinderGeometry(1, 2.2, 34, 8), '#54588c', 44); tw(new T.CylinderGeometry(4.6, 3, 4, 12), '#8a8fc8', 62); tw(new T.CylinderGeometry(4.8, 4.8, 0.9, 12), '#ff4ab0', 62.6); tw(new T.CylinderGeometry(3.4, 3.8, 2, 12), '#28c8ff', 65.4); tw(new T.CylinderGeometry(0.3, 0.8, 20, 6), '#7a7fb8', 76); tw(new T.OctahedronGeometry(1.1), '#ff3a4a', 87);
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(mast.p, 3)); tg.setAttribute('color', new T.Float32BufferAttribute(mast.c, 3)); tg.setIndex(mast.i); kit.group.add(new T.Mesh(tg, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false })));
     planet(kit, 26, [120, 190, -420], { a: '#e8e2f0', b: '#b0a4c8', air: '#c8b4ff', sun: [-0.5, 0.5, 0.7] });
     stars(kit, 260, 3, 0.5); rain(kit);
   }

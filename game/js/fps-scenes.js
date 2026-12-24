@@ -50,7 +50,7 @@
     let shots;
     if (k === 'cart') { // 불씨를 앞에서 마주 보다가 옆으로 돌아 뒤에 선다
       const x = ward.x, z = ward.z; shots = [{ t: 4.2, pace: 'fly', still: 0.12, pos: [[x - s * 2.3, 1.25, z - 5.2], [x - s * 5.2, 1.9, z - 1.6], [x - s * 4.6, 2.9, z + 4], end.pos], look: [[x, 2, z], [x, 2, z], [x, 2, z - 5], end.look], fov: [0.72, 1] }];
-    } else if (k === 'ship') { const x = ward.x, z = ward.z; shots = [{ t: 4.3, pace: 'fly', still: 0.1, pos: [[x - s * 8, 1.4, z - 8.5], [x - s * 10, 2.6, z + 1], [x - s * 5.5, 3.6, z + 9.5], end.pos], look: [[x, 2.2, z - 1], [x, 2.2, z], [x, 2.2, z], end.look], fov: [0.86, 1] }];
+    } else if (k === 'ship') { const x = ward.x, z = ward.z; shots = [{ t: 4.3, pace: 'fly', still: 0.1, pos: [[x - s * 8, 1.4, z - 8.5], [x - s * 10, 2.6, z + 1], [x - s * 5.5, 3.6, z + 7], end.pos], look: [[x, 2.2, z - 1], [x, 2.2, z], [x, 2.2, z], end.look], fov: [0.86, 1] }];
     } else if (k === 'pair') { // 지킬 것 둘을 왼쪽에서 오른쪽으로 훑는다
       const [a, b] = g.op.wards, hi = a.kind === 'lamp' ? 5 : 1.9; shots = [{ t: 4.4, pace: 'fly', still: 0.04, pos: [[a.x + 4.6, 1.3, a.z + 5.4], [-1, 2.6, a.z + 7.4], [b.x - 4.8, 2.4, b.z + 7], end.pos], look: [[a.x, hi, a.z], [0, hi * 0.7, a.z - 9], [b.x, hi, b.z], end.look], fov: [0.8, 1] }];
     } else if (k === 'giant') { shots = [{ t: 2, pace: 'drift', cast: 'giant', still: 0.4, pos: [[s * 3.4, 0.8, front + 10.4], [s * 2.6, 1.25, front + 9.2]], look: [[0, 3.5, front], [0, 4, front]], fov: [0.92, 0.84] }, down];
@@ -80,8 +80,9 @@
   // 바위와 구조물 곁을 지날 때 살짝 비켜 간다. 끝으로 갈수록 힘을 빼 1인칭의 자리를 바꾸지 않는다
   function block(g) { const hard = (g.solids || []).map((q) => [q.x, q.z, q.r + 0.8]); if (g.tower && g.tower.hp > 0) hard.push([0, g.tower.z, 6]); for (const w of (g.op && g.op.wards) || []) hard.push([w.x, w.z, (w.r || 1.5) + 0.7]); return hard; }
   const room = (list, g) => { const f = path(list), hard = block(g); let m = 99; for (let k = 0; k < 0.95; k += 0.05) { const q = f(k); for (const [x, z, r] of hard) m = Math.min(m, Math.hypot(q[0] - x, q[2] - z) - r); } return m; };
-  // 보여 줄 것과 카메라 사이를 바위가 가리는가
-  function sight(q, g) { let m = 99; for (let t = 0.05; t < q.t * 0.7; t += q.t / 8) { const f = at({ shots: [q] }, t), a = f.pos, b = f.look; for (const o of g.solids || []) for (let k = 0; k < 0.8; k += 0.1) m = Math.min(m, Math.hypot(mix(a[0], b[0], k) - o.x, mix(a[2], b[2], k) - o.z) - o.r); } return m; }
+  // 보여 줄 것과 카메라 사이를 바위나 탐조등이 가리는가. 보여 줄 것 자신(배, 불씨 수레)은 세지 않는다
+  const hides = (q, g) => (g.solids || []).filter((o) => !q.look.some((a) => Math.hypot(a[0] - o.x, a[2] - o.z) < o.r)).map((o) => ({ x: o.x, z: o.z, r: (g.sites || []).some((l) => l.kind === 'light' && l.x === o.x && l.z === o.z) ? 1.5 : o.r }));
+  function sight(q, g) { const list = hides(q, g); let m = 99; for (let t = 0.05; t < q.t * 0.7; t += q.t / 8) { const f = at({ shots: [q] }, t), a = f.pos, b = f.look; for (const o of list) for (let k = 0; k < 0.8; k += 0.1) m = Math.min(m, Math.hypot(mix(a[0], b[0], k) - o.x, mix(a[2], b[2], k) - o.z) - o.r); } return m; }
   const free = (plan, g) => Math.min(plan.how === 'calm' ? 99 : room(plan.shots[plan.shots.length - 1].pos, g), plan.how === 'short' ? 99 : sight(plan.shots[0], g));
   function dodge(pos, g, k) {
     if (pos[1] > 6) return pos; const hard = block(g);
@@ -255,7 +256,7 @@
 
     /* ---- 글 ---- */
     const word = (id, v) => { const e = $(id); e.textContent = v || ''; e.hidden = !v; };
-    const hint = () => { $('cineSkip').textContent = K.usePad ? ko('아무 단추나 누르면 건너뜁니다') : ctx.touch ? ko('화면을 누르면 건너뜁니다') : ko('아무 키나 누르면 건너뜁니다'); };
+    const hint = () => { $('cineSkip').textContent = K.usePad ? ko('아무 버튼이나 누르면 건너뜁니다') : ctx.touch ? ko('화면을 누르면 건너뜁니다') : ko('아무 키나 누르면 건너뜁니다'); };
     function card(where, name, goal) { word('cineWhere', where); word('cineName', name); word('cineGoal', goal); hint(); }
 
     /* 작전 시작. text: { where, name, goal }, had: 전에 받은 별. 얼마나 길게 보여 줬는지(full·short·calm·none)를 돌려준다 */
