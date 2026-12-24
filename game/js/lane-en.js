@@ -728,6 +728,7 @@
     '처음부터 보기': 'Watch again',
     '재생': 'Play',
     '싸움터': 'Action',
+    '연속 막타': 'Last-hit streak',
   };
   if (typeof module !== 'undefined') module.exports = EN; else root.NF_EN = EN;
 })(typeof window !== 'undefined' ? window : globalThis);
