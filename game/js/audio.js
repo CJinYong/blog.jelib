@@ -4,11 +4,14 @@
   let ac = null, master = null, sfx = null, bgm = null, room = null, dest = null;
   let muted = false, intensity = 0, volume = 1, musicVolume = 1, sfxVolume = 1, pitch = 1, gainMul = 1;
   const last = {};
+  let woke = 0;
+  // 멈춰 있으면 깨운다. 브라우저가 거절해도(조작 전, 통화 중) 다음 조작 때 다시 시도한다
+  function wake() { if (!ac || ac.state === 'running' || (root.document && root.document.hidden)) return; woke = Date.now(); const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
   function init() {
-    if (ac) { ac.resume(); return; }
+    if (ac) { wake(); return; }
     const C = root.AudioContext || root.webkitAudioContext;
     if (!C) return;
-    ac = new C();
+    ac = new C(); woke = Date.now();
     // 효과음·음악 → 전체 음량 → 압축기: 폭발이 겹쳐도 찢어지지 않는다
     const limit = ac.createDynamicsCompressor();
     limit.threshold.value = -14; limit.knee.value = 10; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.18;
@@ -22,6 +25,9 @@
     const wetBgm = ac.createGain(); wetBgm.gain.value = 0.5; bgm.connect(wetBgm); wetBgm.connect(room);
     dest = sfx; apply();
     setInterval(() => pump(), 100);
+    if (!root.document) return;
+    root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden) wake(); else { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } });
+    for (const t of ['pointerup', 'keydown']) root.addEventListener(t, wake);
   }
   function tone(freq, dur, type, vol, slide, delay) {
     if (!ac || muted) return;
@@ -60,6 +66,7 @@
   function play(name, opt) {
     if (!ac || muted) return;
     const now = Date.now();
+    if (ac.state !== 'running' && now - woke > 600) return; // 멈춘 동안 쌓였다가 한꺼번에 터지지 않게
     if (now - (last[name] || 0) < 70) return;
     last[name] = now;
     pitch = STEADY[name] ? 1 : 0.94 + Math.random() * 0.12;
@@ -152,7 +159,7 @@
   }
   // 조금 앞서 예약해 화면이 버벅여도 박자가 흔들리지 않는다
   function pump(until) {
-    if (!ac || (ac.state === 'suspended' && until == null)) return;
+    if (!ac || (ac.state !== 'running' && until == null)) return;
     const end = until == null ? ac.currentTime + 0.35 : until;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < end) { if (!muted) musicStep(nextT); nextT += STEP; }

@@ -118,7 +118,7 @@
       },
       records() {
         const t = F.totals(ctx.totals()), best = bestRun();
-        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['약점 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? `${best.grade} · ${num(best.score)}점` : '없음'], ['모은 파편', num(prof.earned)]]);
+        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['머리 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? `${best.grade} · ${num(best.score)}점` : '없음'], ['모은 파편', num(prof.earned)]]);
         const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
         $('achT').textContent = `업적 ${list.filter(has).length}/${list.length}`;
         $('achList').innerHTML = list.map((a) => {
@@ -169,7 +169,7 @@
       $('grade').textContent = r.grade;
       $('verdict').textContent = r.endless ? `무한 모드 웨이브 ${g.wave}에서 종료` : r.win ? '적 둥지를 파괴했습니다' : '코어가 파괴되었습니다';
       $('resultSub').textContent = (g.daily ? '오늘의 작전 · ' : '') + place(g.mapKey, g.diffKey) + (o.newBest ? ' · 최고 점수 갱신' : '');
-      $('detail').innerHTML = facts([['점수', num(r.score)], ['시간', clock(g.t)], ['웨이브', g.wave], ['레벨', g.p.level], ['처치', num(s.kills)], ['약점 처치', num(s.heads)], ['최대 연속 처치', g.bestCombo], ['쓰러진 횟수', s.deaths]]);
+      $('detail').innerHTML = facts([['점수', num(r.score)], ['시간', clock(g.t)], ['웨이브', g.wave], ['레벨', g.p.level], ['처치', num(s.kills)], ['머리 처치', num(s.heads)], ['최대 연속 처치', g.bestCombo], ['쓰러진 횟수', s.deaths]]);
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = o.fresh.length ? '새 업적: ' + o.fresh.map((a) => a.name).join(', ') : '';
@@ -223,6 +223,9 @@
     return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
 
-  const api = { actions, controls, create, hear, FAR, PADS };
+  /* 화면 갱신 간격(초)을 규칙의 걸음(1/60초)에 맞춘다. 시각이 반올림되어 오므로 그대로 더하면 60Hz 화면에서 0·1·2걸음이 섞여 움직임이 떨린다 */
+  function pace(dt) { for (const n of [1, 2]) if (Math.abs(dt - n / 60) < 0.0007 * n) return n / 60; return dt; }
+
+  const api = { actions, controls, create, hear, pace, FAR, PADS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_UI = api;
 })(typeof window !== 'undefined' ? window : globalThis);
