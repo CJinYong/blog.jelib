@@ -127,6 +127,45 @@
       lake: { x: 1600, y: 380, rx: 300, ry: 76 }, pathY: 126, wells: [{ x: 1600, y: 254 }, { x: 1600, y: 506 }],
     },
   };
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS };
+  /* 특수 규칙: 원정과 오늘의 작전에서 양쪽 모두에게 적용된다 */
+  const MUTATORS = [
+    { id: 'rich', name: '풍부한 광맥', desc: '양쪽 수입이 1.5배', rules: { income: 1.5 } },
+    { id: 'swarm', name: '물량전', desc: '병력 물결마다 근접 병사가 양쪽에 2명씩 더 나온다', rules: { wave: 2 } },
+    { id: 'gale', name: '질풍', desc: '모든 병력과 지휘관이 25% 빨리 움직인다', rules: { speed: 1.25 } },
+    { id: 'glass', name: '유리 전장', desc: '병력과 지휘관이 피해를 40% 더 받는다', rules: { frail: 1.4 } },
+    { id: 'crumble', name: '허술한 요새', desc: '본진과 방어탑 체력이 30% 낮다', rules: { fort: 0.7 } },
+    { id: 'rage', name: '성난 수호자', desc: '고대 수호자가 1분에 깨어나고 쓰러져도 금방 돌아온다', rules: { bossT: 60, bossEvery: 65 } },
+    { id: 'cards', name: '전술 폭풍', desc: '전술 카드를 더 이르게, 두 번 더 고른다', rules: { cardT: [20, 75, 130, 190, 260, 340] } },
+    { id: 'meteor', name: '불의 비', desc: '22초마다 전선에 불덩이가 떨어진다', rules: { ventEvery: 22 } },
+    { id: 'hero', name: '영웅의 시간', desc: '지휘관의 체력과 공격력이 1.4배', rules: { hero: 1.4 } },
+  ];
+
+  /* 원정: 별은 승리와 두 가지 목표로 하나씩. foe 는 적에게만 주는 강화 */
+  const STAGE_LIST = [
+    ['1장 소행성 전선', [
+      ['첫 번째 신호', 'plain', 'spore', 'easy', [], '정찰 기지가 포자 무리에게 끊겼다. 전선을 되찾아라', [['lost', 1], ['lastHits', 10]]],
+      ['막타의 값', 'plain', 'iron', 'easy', ['rich'], '광맥이 터졌다. 마지막 일격으로 광석을 쓸어 담아라', [['lastHits', 30], ['time', 600]]],
+      ['잠에서 깬 것', 'plain', 'crystal', 'easy', ['rage'], '전장 위쪽의 고대 수호자가 눈을 떴다', [['bosses', 1], ['deaths', 2]]],
+      ['벌레 파도', 'plain', 'spore', 'normal', ['swarm'], '끝이 보이지 않는 무리가 밀려온다', [['kills', 90], ['lost', 1]]],
+      ['정예 수비대', 'plain', 'iron', 'normal', [], '소행성의 마지막 요새. 정예 부대가 지킨다', [['time', 780], ['grade', 'S']], { towerHp: 0.05 }],
+    ]],
+    ['2장 불타는 균열', [
+      ['갈라진 길', 'rift', 'spore', 'easy', [], '용암 호수가 길을 둘로 갈랐다. 광맥 거점을 차지하라', [['wells', 2], ['deaths', 2]]],
+      ['수정 행렬', 'rift', 'crystal', 'normal', [], '성좌의 정예가 균열을 건너온다', [['lost', 1], ['lastHits', 35]]],
+      ['불의 비', 'rift', 'iron', 'normal', ['meteor'], '하늘에서도 불이 쏟아진다. 표시된 곳을 피하라', [['deaths', 4], ['time', 780]]],
+      ['유리 다리', 'rift', 'spore', 'normal', ['glass', 'gale'], '빠르고 부서지기 쉬운 전투. 한 번의 실수가 승부를 가른다', [['kills', 90], ['grade', 'S']]],
+      ['균열의 주인', 'rift', 'crystal', 'hard', [], '균열을 다스리는 집정관이 직접 나섰다', [['bosses', 1], ['time', 840]]],
+    ]],
+    ['3장 성운의 심장', [
+      ['전술의 밤', 'plain', 'crystal', 'normal', ['cards'], '쉴 새 없이 바뀌는 전술. 카드를 잘 엮어라', [['time', 600], ['lost', 1]]],
+      ['영웅의 시간', 'plain', 'iron', 'hard', ['hero'], '지휘관끼리의 결투가 전선을 정한다', [['deaths', 4], ['lastHits', 45]]],
+      ['무너지는 성벽', 'rift', 'spore', 'hard', ['crumble', 'swarm'], '요새는 약하고 적은 많다. 먼저 치는 쪽이 이긴다', [['time', 720], ['wells', 2]]],
+      ['심장을 지키는 자', 'plain', 'crystal', 'hard', ['rage'], '수호자를 빼앗기면 거상이 우리를 향한다', [['bosses', 2], ['grade', 'S']], { hp: 0.05, towerHp: 0.05 }],
+      ['성운 전선', 'rift', 'spore', 'nightmare', [], '마지막 전투. 성운의 주인이 정해진다', [['deaths', 5], ['grade', 'SS']]],
+    ]],
+  ];
+  const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null })));
+
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

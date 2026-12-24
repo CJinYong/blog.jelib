@@ -1,0 +1,153 @@
+/* 전략 게임의 판 사이 진행: 연구, 원정, 오늘의 작전, 도전 과제 (화면과 무관) */
+(function (root) {
+  'use strict';
+  const node = typeof module !== 'undefined' && module.exports;
+  const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES } = node ? require('./data.js') : root.NF_DATA;
+  const S = node ? require('./sim.js') : root.NF_SIM;
+  const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+
+  /* 연구: 이긴 만큼 조금씩 강해진다. 다 올려도 난이도 한 단계를 넘지 않는 크기로 둔다 */
+  const RESEARCH = [
+    { id: 'stock', name: '초기 비축', key: 'gold', per: 30, max: 5, base: 50, text: (v) => `시작 광석 +${v}`, icon: 'M12 3l8 6-8 12L4 9zM4 9h16M9 9l3 12 3-12' },
+    { id: 'mine', name: '채굴 효율', key: 'income', per: 0.3, max: 5, base: 60, text: (v) => `수입 +${v.toFixed(1)}/초`, icon: 'M4 20L14 10M9 4c5-1 9 2 11 7M6 8l10 10' },
+    { id: 'train', name: '병사 훈련', key: 'hp', per: 0.02, max: 5, base: 60, text: (v) => `병사 체력 +${Math.round(v * 100)}%`, icon: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 21v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3' },
+    { id: 'plate', name: '지휘관 장갑', key: 'heroHp', per: 0.03, max: 5, base: 50, text: (v) => `지휘관 체력 +${Math.round(v * 100)}%`, icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z' },
+    { id: 'blade', name: '지휘관 무기', key: 'heroDmg', per: 0.03, max: 5, base: 50, text: (v) => `지휘관 공격력 +${Math.round(v * 100)}%`, icon: 'M19 3L9 13M19 3l1 4L12 15M6 12l6 6M8 16l-4 5' },
+    { id: 'wall', name: '방벽 공학', key: 'towerHp', per: 0.03, max: 5, base: 50, text: (v) => `모든 건물 체력 +${Math.round(v * 100)}%`, icon: 'M4 21V8h3V5h3v3h4V5h3v3h3v13zM4 13h16M10 21v-4h4v4' },
+    { id: 'chrono', name: '전투 연산', key: 'cdr', per: 0.02, max: 5, base: 60, text: (v) => `스킬 대기 시간 -${Math.round(v * 100)}%`, icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l4 2' },
+    { id: 'insight', name: '전술 통찰', key: 'rerolls', per: 1, max: 2, base: 300, text: (v) => `카드 다시 뽑기 +${v}`, icon: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5' },
+  ];
+  const item = (id) => RESEARCH.find((r) => r.id === id);
+  const level = (p, id) => p.research[id] || 0;
+  const cost = (id, lv) => Math.round(item(id).base * (1 + lv * 0.8) / 10) * 10;
+
+  const ZERO = { games: 0, wins: 0, kills: 0, lastHits: 0, towers: 0, bosses: 0, time: 0, streak: 0, bestStreak: 0, dailies: 0 };
+  const bitCount = (n) => (n & 1) + (n >> 1 & 1) + (n >> 2 & 1);
+  function load(raw) {
+    let o = null; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { /* 깨진 저장값 */ }
+    o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    const num = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(max || 1e12, Math.floor(v)) : 0), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    const pickNum = (src, ids, max) => { const r = {}; for (const id of ids) { const v = num(obj(src)[id], typeof max === 'function' ? max(id) : max); if (v) r[id] = v; } return r; };
+    const p = { shards: num(o.shards), xp: num(o.xp), stats: {}, best: {}, flags: {} };
+    p.research = pickNum(o.research, RESEARCH.map((r) => r.id), (id) => item(id).max);
+    p.stars = pickNum(o.stars, STAGES.map((s) => s.id), 7);
+    p.done = pickNum(o.done, ACHIEVEMENTS.map((a) => a.id), 1);
+    for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
+    p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
+    p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend'], 1);
+    p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
+    return p;
+  }
+
+  function buy(p, id) {
+    const r = item(id); if (!r) return false;
+    const lv = level(p, id), c = cost(id, lv); if (lv >= r.max || p.shards < c) return false;
+    p.shards -= c; p.research[id] = lv + 1; return true;
+  }
+  const boost = (p) => { const b = {}; for (const r of RESEARCH) if (level(p, r.id)) b[r.key] = r.per * level(p, r.id); return b; };
+
+  /* 계급 */
+  const RANKS = ['훈련병', '정찰병', '분대장', '소대장', '중대장', '대대장', '연대장', '여단장', '사단장', '군단장', '함대 사령관', '성운 원수'];
+  function rank(xp) {
+    let lv = 1, now = xp, need = 200;
+    while (now >= need) { now -= need; lv++; need = 200 + (lv - 1) * 120; }
+    return { level: lv, name: RANKS[Math.min(RANKS.length - 1, Math.floor((lv - 1) / 2))], now, need };
+  }
+
+  /* 원정 목표 */
+  const mmss = (t) => `${Math.floor(t / 60)}분${t % 60 ? ' ' + (t % 60) + '초' : ''}`;
+  const GOAL = {
+    time: [(v) => `${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? `잃은 방어탑 ${v}개 이하` : '방어탑을 하나도 잃지 않기'), (r, v) => r.lost <= v],
+    deaths: [(v) => (v ? `지휘관 사망 ${v}번 이하` : '지휘관이 쓰러지지 않기'), (r, v) => r.deaths <= v], lastHits: [(v) => `막타 ${v}번`, (r, v) => r.lastHits >= v],
+    kills: [(v) => `적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => `고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
+    wells: [(v) => `광맥 거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => `${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
+  };
+  const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
+  // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
+  function goalState(r, [k, v]) {
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '광맥 거점' }[k];
+    return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
+  }
+  const stage = (id) => STAGES.find((s) => s.id === id);
+  const stageBits = (s, r) => (r.win ? 1 | (goalMet(r, s.goals[0]) ? 2 : 0) | (goalMet(r, s.goals[1]) ? 4 : 0) : 0);
+  function unlocked(p, id) { const i = STAGES.findIndex((s) => s.id === id); return i === 0 || (i > 0 && !!((p.stars[STAGES[i - 1].id] || 0) & 1)); }
+  const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
+  const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
+  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, boost: [null, s.foe] }, ruleGame(s.rules));
+
+  /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
+  function daily(day) {
+    let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    const next = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h ^= h >>> 13; h >>>= 0; return h % n; }, of = (o) => Object.keys(o)[next(Object.keys(o).length)];
+    const a = next(MUTATORS.length), b = (a + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
+    return { day, map: of(MAPS), enemy: of(FACTIONS), difficulty: ['normal', 'normal', 'hard'][next(3)], rules: [MUTATORS[a].id, MUTATORS[b].id], seed: next(1e6) };
+  }
+
+  /* 도전 과제: at 은 [지금 값, 목표 값] */
+  const flag = (k) => (p) => [p.flags[k] || 0, 1], stat = (k, n) => (p) => [p.stats[k], n], allWins = (o, src) => (p) => [Object.keys(src).filter((k) => p[o][k]).length, Object.keys(src).length];
+  const ACHIEVEMENTS = [
+    { id: 'first', name: '첫 승전보', desc: '한 번 이기기', pay: 50, at: stat('wins', 1) },
+    { id: 'win10', name: '노련한 지휘관', desc: '10번 이기기', pay: 100, at: stat('wins', 10) },
+    { id: 'win50', name: '전선의 전설', desc: '50번 이기기', pay: 300, at: stat('wins', 50) },
+    { id: 'streak3', name: '연승 가도', desc: '세 판 이어서 이기기', pay: 80, at: stat('bestStreak', 3) },
+    { id: 'streak7', name: '멈출 수 없다', desc: '일곱 판 이어서 이기기', pay: 200, at: stat('bestStreak', 7) },
+    { id: 'threefold', name: '세 갈래 길', desc: '세 종족으로 모두 이기기', pay: 120, at: allWins('factionWins', FACTIONS) },
+    { id: 'traveler', name: '전장 순례', desc: '모든 전장에서 이기기', pay: 80, at: allWins('mapWins', MAPS) },
+    { id: 'hero', name: '영웅의 이름', desc: '영웅 난이도에서 이기기', pay: 120, at: (p) => [(p.diffWins.hard || 0) + (p.diffWins.nightmare || 0), 1] },
+    { id: 'nightmare', name: '악몽을 넘어', desc: 'SSS 악몽 난이도에서 이기기', pay: 250, at: (p) => [p.diffWins.nightmare || 0, 1] },
+    { id: 'gradeS', name: 'S급 지휘', desc: 'S등급 이상 받기', pay: 60, at: (p) => [p.best.grade || 0, 5] },
+    { id: 'gradeSSS', name: 'SSS급 지휘', desc: 'SSS등급 받기', pay: 250, at: (p) => [p.best.grade || 0, 7] },
+    { id: 'fast', name: '번개 공세', desc: '6분 안에 이기기', pay: 100, at: (p) => [p.best.fast && p.best.fast <= 360 ? 1 : 0, 1] },
+    { id: 'perfect', name: '철벽', desc: '방어탑을 하나도 잃지 않고 이기기', pay: 120, at: flag('perfect') },
+    { id: 'nodeath', name: '불사신', desc: '지휘관이 쓰러지지 않고 이기기', pay: 100, at: flag('nodeath') },
+    { id: 'comeback', name: '역전의 명수', desc: '방어탑 2개를 모두 잃고도 이기기', pay: 120, at: flag('comeback') },
+    { id: 'wells', name: '광맥의 주인', desc: '두 거점을 모두 쥔 채 이기기', pay: 60, at: flag('wells') },
+    { id: 'legend', name: '전설을 쥐다', desc: '전설 카드를 고른 판에서 이기기', pay: 60, at: flag('legend') },
+    { id: 'hits60', name: '마지막 한 방', desc: '한 판에서 막타 60번', pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
+    { id: 'hits1000', name: '광석 사냥꾼', desc: '막타 모두 1,000번', pay: 200, at: stat('lastHits', 1000) },
+    { id: 'kills2000', name: '전쟁 기계', desc: '적 모두 2,000명 처치', pay: 200, at: stat('kills', 2000) },
+    { id: 'boss10', name: '수호자 사냥꾼', desc: '고대 수호자 10번 처치', pay: 120, at: stat('bosses', 10) },
+    { id: 'daily5', name: '매일의 전장', desc: '오늘의 작전 5번 승리', pay: 150, at: stat('dailies', 5) },
+    { id: 'stars15', name: '별을 모으는 자', desc: '원정 별 15개', pay: 120, at: (p) => [starCount(p), 15] },
+    { id: 'stars45', name: '성운의 주인', desc: '원정 별 45개 모두 모으기', pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
+  ];
+
+  /* 전투 결과 요약과 정산 */
+  function summary(g, ctx) {
+    const [a, b] = g.sides, r = S.rating(g) || { win: false, score: 0, grade: 'F' };
+    return Object.assign({ mode: 'free' }, ctx, {
+      win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
+      kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(),
+    });
+  }
+  const DIFF_PAY = { easy: 0.7, normal: 1, hard: 1.4, nightmare: 1.9 };
+  function settle(p, r) {
+    const st = p.stats, before = rank(p.xp).level, lines = [], pay = (name, n) => { n = Math.round(n); if (n > 0) { lines.push([name, n]); p.shards += n; } }, had = p.shards;
+    st.games++; for (const k of ['kills', 'lastHits', 'towers', 'bosses', 'time']) st[k] += r[k];
+    const grade = Math.max(0, GRADES.indexOf(r.grade)), d = DIFF_PAY[r.difficulty] || 1;
+    pay(r.win ? '승리' : '참전', (r.win ? 50 : 15 + Math.min(15, r.time / 40)) * d);
+    if (r.win) pay(`${r.grade}등급`, grade * 7 * d);
+    p.best.score = Math.max(p.best.score || 0, r.score); p.best.lastHits = Math.max(p.best.lastHits || 0, r.lastHits); p.best.kills = Math.max(p.best.kills || 0, r.kills); p.best.grade = Math.max(p.best.grade || 0, grade);
+    for (const k in p.best) if (!p.best[k]) delete p.best[k];
+    let newStars = 0;
+    if (r.win) {
+      const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
+      inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
+      p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
+      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
+      for (const k in f) if (f[k]) p.flags[k] = 1;
+      if (r.mode === 'stage' && stage(r.stage)) {
+        const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(`새 별 ${newStars}개`, newStars * 40);
+      }
+      if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay('오늘의 작전 첫 승리', 120); }
+    } else st.streak = 0;
+    const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; });
+    for (const a of fresh) { p.done[a.id] = 1; pay(`도전 과제 「${a.name}」`, a.pay); }
+    const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
+    return { lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
+  }
+
+  const api = { RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle };
+  if (node) module.exports = api; else root.NF_LANE_META = api;
+})(typeof window !== 'undefined' ? window : globalThis);
