@@ -8,7 +8,7 @@
   const FOE = { iron: '#b5403a', spore: '#c0602a', crystal: '#d8407c' }, ALLY = { iron: '#3f86d8', spore: '#6fb53a', crystal: '#a56bf0' };
   const X = (x) => x - S.W / 2, Z = (y) => y - S.LANE_Y;
   const TAU = Math.PI * 2;
-  let renderer, scene, camera, sun, overlay, octx, rec = new Map(), lost = new Map(), fallen = [], game = null, time = 0;
+  let renderer, scene, camera, crowd, sun, overlay, octx, rec = new Map(), lost = new Map(), fallen = [], game = null, time = 0;
   let slotMeshes = [], selRing, selRange, moveMark, telegraphs = [], fx;
   const geo = {};
   let bloom = null, useBloom = true, world = null, blobs = null;
@@ -45,7 +45,7 @@
     scene.add(sun, sun.target);
     for (const t of [0, 1]) { const l = new T.PointLight(C(TEAM[t]), 1.6, 520, 1.6); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); baseLights.push(l); }
     try { bloom = root.NF_BLOOM.create(renderer, { threshold: 0.9, strength: 0.35 }); } catch (e) { bloom = null; console.warn(e); }
-    M.glowMat.toneMapped = false;
+    M.glowMat.toneMapped = false; makeCrowd();
     const dot = W3.softDot();
     blobs = makeBlobs(dot); scene.add(blobs.mesh);
     fx = root.NF_FX.create(scene, dot);
@@ -78,7 +78,7 @@
   }
 
   // 유닛이 사라질 때 그 유닛만 쓰던 재질(방어막·발밑 고리)을 정리
-  function forget(r) { if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } scene.remove(r.group); }
+  function forget(r) { if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } crowd.remove(r.group); }
 
   function reset(g) {
     game = g; time = 0; setWorld(g); fx.clear();
@@ -195,6 +195,7 @@
   flashMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   const ghostMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.26, emissive: C('#7affc4'), emissiveIntensity: 0.25 }); ghostMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   const SKINS = new Set([M.skinMat, flashMat, ghostMat]);
+  function makeCrowd() { crowd = root.NF_CROWD.create(scene, [M.skinMat, flashMat, ghostMat, M.glowMat]); }
   function lit(r, on, ghost) { // 맞은 순간 번쩍이고, 숨으면 흐려진다
     const m = ghost ? ghostMat : on ? flashMat : M.skinMat; if ((r.skin || M.skinMat) === m) return; r.skin = m;
     r.group.traverse((o) => { if (o.isMesh && SKINS.has(o.material)) o.material = m; });
@@ -348,16 +349,17 @@
   /* ---- 매 프레임 ---- */
   const TYPE0 = { iron: 'gun', spore: 'thorn', crystal: 'prism' }, CORE0 = { iron: 'gun', spore: 'pod', crystal: 'prism' };
   const look = (hid) => { const h = window.NF_DATA.HEROES[hid]; return h && window.NF_DATA.FACTIONS[h.faction].heroes[0] !== h ? hid : true; }; // 첫 지휘관은 true
+  let worn = {}; const dress = (o) => { worn = o; }; // 내 지휘관이 입은 겉모습: { 지휘관: { id, color, dye } }
   function born(e, g) {
     const side = g.sides[e.team], color = side && (e.team === 0 ? ALLY[side.key] : foeTint || FOE[side.key]), building = e.armor === 'building', type = e.type || (building ? (e.kind === 'core' ? CORE0 : TYPE0)[side.key] : undefined);
-    const r = e.kind === 'boss' ? M.boss(e.type) : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid));
+    const r = e.kind === 'boss' ? M.boss(e.type) : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid), e.kind === 'hero' && e.team === 0 && worn[e.hid]);
     Object.assign(r, { building, type, key: side ? side.key : 'boss', kind: e.kind, team: e.team, hero: e.kind === 'hero', yaw: e.team === 1 ? Math.PI : 0, px: e.x, py: e.y, walk: Math.random() * 6, speed: 0, aimT: 0, recoil: 0, flash: 0, vital: e.hp + e.sh, scale: r.group.scale.x, born: e.kind === 'unit' || e.kind === 'turret' ? 0 : 1, shots: 0 });
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
     else if (r.hero) { r.mark = ringMesh(25, 28.5, e.team === 0 ? '#ffd24a' : '#ff5a4a', 0.85); r.mark.position.y = 2.6; scene.add(r.mark); }
     else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 초중전차가 지켜 주는 둘레
     else if (e.kind === 'unit' && Math.abs(e.x - S.BASE_X[e.team]) < 160 && e.type !== 'drone' && e.type !== 'drone2') fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 130, Z(e.y)), 8, TEAM[e.team], 0.35);
-    scene.add(r.group); rec.set(e.id, r); return r;
+    if (!building) crowd.add(r.group); else scene.add(r.group); rec.set(e.id, r); return r;
   }
 
   function moveBuilding(r, e, g, dt) {
@@ -496,6 +498,7 @@
       const p = g.pending[i]; m.visible = !!p; if (!p) return;
       const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(p.look ? GUARDIANS[p.look].color : TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
     });
+    crowd.flush(camera);
     if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     drawOverlay(g, view);
   }
@@ -549,8 +552,8 @@
   /* 초상화: 실제 모델을 작은 그림으로 찍어 버튼에 쓴다 */
   const shots = {};
   function portrait(key, type, o) {
-    const team = o && o.team || 0, hero = o && o.hero ? (o.hero === true ? true : look(o.hero)) : false, tower = !!(o && o.tower), N = o && o.size || 144, id = [key, type, team, hero, tower, TEAM[team], N].join(); if (shots[id]) return shots[id];
-    const m = tower ? M.building(key, 'turret', type, team ? foeTint || FOE[key] : ALLY[key], team) : M.mobile(key, type, team ? foeTint || FOE[key] : ALLY[key], team, hero), stage = new T.Scene(), big = N > 200, rt = new (big && renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(N, N, { stencilBuffer: true }), px = new Uint8Array(N * N * 4), box = new T.Box3(), size = new T.Vector3(), mid = new T.Vector3();
+    const team = o && o.team || 0, hero = o && o.hero ? (o.hero === true ? true : look(o.hero)) : false, tower = !!(o && o.tower), N = o && o.size || 144, skin = hero && !team ? (o.skin || worn[o.hero]) : null, id = [key, type, team, hero, tower, TEAM[team], N, skin ? skin.id : ''].join(); if (shots[id]) return shots[id];
+    const m = tower ? M.building(key, 'turret', type, team ? foeTint || FOE[key] : ALLY[key], team) : M.mobile(key, type, team ? foeTint || FOE[key] : ALLY[key], team, hero, skin), stage = new T.Scene(), big = N > 200, rt = new (big && renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(N, N, { stencilBuffer: true }), px = new Uint8Array(N * N * 4), box = new T.Box3(), size = new T.Vector3(), mid = new T.Vector3();
     rt.texture.encoding = T.sRGBEncoding; stage.environment = scene.environment; m.group.rotation.y = -0.62; stage.add(m.group); m.group.updateMatrixWorld(true); box.setFromObject(m.group); box.getSize(size); box.getCenter(mid);
     const key1 = new T.DirectionalLight('#fff2dc', 3), rim = new T.DirectionalLight(C(TEAM[team]), 2.6); key1.position.set(-3, 5, 6); rim.position.set(4, 3, -5); stage.add(key1, rim, new T.HemisphereLight('#aab8ff', '#30283a', 0.7));
     const r = Math.max(size.y, size.x * 0.8) * (big ? 0.6 : hero ? 0.47 : 0.56), cam = new T.OrthographicCamera(-r, r, r, -r, 1, 2000), up = hero && !big ? size.y * 0.1 : 0; cam.position.set(mid.x + 60, mid.y + up + 130, mid.z + 380); cam.lookAt(mid.x, mid.y + up, mid.z);
@@ -580,5 +583,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { FINALE, finale, before, at, number, bounty, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { dress, FINALE, finale, before, at, number, bounty, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

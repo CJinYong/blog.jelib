@@ -128,8 +128,10 @@
   /* ---- 색과 부품 줄임말 ---- */
   const DARK = '#232838', GUN = '#3a4156', METAL = '#8d99b5', BONE = '#d9d2b4', FLESH = '#2c4420', STONE = '#6a5d50', GOLD = '#ffc552', AMBER = '#ffb03a';
   const shade = (hex, l, s) => '#' + new T.Color(hex).offsetHSL(0, s || 0, l).getHexString();
-  const P = (geo, color, fin, pos, rot, scl) => [geo, color, pos, rot, scl, false, FIN[fin]];
-  const L = (geo, color, pos, rot, scl) => [geo, color, pos, rot, scl, true]; // 스스로 빛나는 부품
+  const NAMED = { DARK, GUN, METAL, BONE, FLESH, STONE, GOLD, AMBER }; let dye = null; // 겉모습: 이름 붙은 부품 색을 바꿔 칠한다
+  const tint = (c) => (dye && dye[c]) || c;
+  const P = (geo, color, fin, pos, rot, scl) => [geo, tint(color), pos, rot, scl, false, FIN[fin]];
+  const L = (geo, color, pos, rot, scl) => [geo, tint(color), pos, rot, scl, true]; // 스스로 빛나는 부품
   const both = (fn) => [1, -1].flatMap(fn);
   const around = (n, fn, off) => Array.from({ length: n }, (_, i) => fn(i / n * TAU + (off || 0), i)).flat();
   const ring = (r, t, color, pos, rot, scl) => L(new T.TorusGeometry(r, t, 6, 36), color, pos, rot || [PI / 2, 0, 0], scl);
@@ -137,8 +139,13 @@
   /* ---- 이동 유닛 ----
      { group, body, legs[], arms, spinners[], muzzle[x,y,z], gait, float, attack } */
   const TEAMS = ['#4ee1ff', '#ff4a5e']; // 아군·적 불빛 (색 구분 설정이 바꾼다)
-  function mobile(key, type, color, team, hero) {
-    const teamCol = TEAMS[team === 0 ? 0 : 1], id = `${key}:${hero ? 'hero' + (hero === true ? '' : ':' + hero) : type}:${color}:${teamCol}`; // hero: true 는 첫 지휘관, 이름이면 두 번째 지휘관
+  // skin: 지휘관의 겉모습 { id, color, dye }
+  function mobile(key, type, color, team, hero, skin) {
+    if (!skin || !skin.color) return build(key, type, color, team, hero, '');
+    dye = {}; for (const k in skin.dye) dye[NAMED[k]] = skin.dye[k]; try { return build(key, type, skin.color, team, hero, ':skin' + skin.id); } finally { dye = null; }
+  }
+  function build(key, type, color, team, hero, coat) {
+    const teamCol = TEAMS[team === 0 ? 0 : 1], id = `${key}:${hero ? 'hero' + (hero === true ? '' : ':' + hero) : type}:${color}:${teamCol}${coat}`; // hero: true 는 첫 지휘관, 이름이면 두 번째 지휘관
     const root3 = new T.Group(), body = new T.Group(), u = { group: root3, body, legs: [], arms: null, spinners: [], muzzle: [16, 16, 0], gait: 'walk', float: false, attack: 'gun' };
     const lite = shade(color, 0.1), deep = shade(color, -0.14);
     const part = (name, build, pos, parent) => { const o = mesh(id + name, build, pos); (parent || body).add(o); return o; };
