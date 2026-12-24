@@ -69,6 +69,7 @@
       sound(name, at) { const old = src; src = at; A.play(name); src = old; },
       onBoss(e) { src = e; A.play('blast'); A.play('roar'); src = null; HUD.notice.push('boss', `거대 개체 「${HUD.bossName(e)}」`); },
     });
+    const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); cast.apply(sm, a); battle.shadow(false); };
     octx = $('overlay').getContext('2d');
     resize();
   }
