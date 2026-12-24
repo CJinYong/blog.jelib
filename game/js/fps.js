@@ -651,7 +651,7 @@
   function togglePause() {
     if (cine.hold) cine.clear(); if (!live() || g.over || g.choice || (paused && lost)) return;
     paused = !paused; release();
-    if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); lock(); }
+    if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); fill(); lock(); }
   }
   // 지금까지의 성과를 파편으로 정산한다. 여러 번 불러도 늘어난 만큼만 더한다
   const settle = () => (live() ? ui.edit((prof) => META.reward(F, prof, g)) : { shards: 0, lines: [] });
@@ -832,6 +832,8 @@
     if (!paused && !g.over && !g.choice) togglePause();
     settle(); // 휴대폰은 이대로 닫힐 수 있으므로 미리 정산한다
   });
+  // 뒤로 가기나 Esc 로 전체 화면이 풀리면 멈춘다. 계속하기를 누르면 다시 화면을 다 쓴다
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (fighting() || (live() && cine.hold))) togglePause(); });
   window.addEventListener('pagehide', (e) => { if (!live()) return; settle(); if (!e.persisted && !g.over && g.t > 30) record(); });
   window.addEventListener('resize', resize);
   document.body.classList.toggle('touch', touch);
