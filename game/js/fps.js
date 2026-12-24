@@ -49,7 +49,7 @@
     sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
-    coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
+    coreLight = new T.PointLight(lin('#ffa850'), 2.6, 26, 2); coreLight.position.set(0, 4.2, F.CORE_Z - 3.4); scene.add(coreLight);
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
     muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
@@ -63,6 +63,7 @@
     fx = window.NF_FX.create(scene);
     window.NF_KIT.herd(renderer, scene); // 같은 종류의 적·아군은 모아서 한 번에 그린다
     battle = window.NF_BATTLE.create({
+      hearth(k) { coreLight.intensity = 3 * k; }, // 등대의 불이 사그라지면 둘레도 어두워진다
       scene, world, fx, calm: () => setting('flash', false),
       shake(n, split) { shake = Math.max(shake, n); shock = Math.max(shock, split || 0); if (!demo && split >= 0.12) SND.duck(Math.min(0.65, n * 0.55), 0.12, 0.9); }, // 가까운 폭발 뒤에는 음악이 잠깐 물러난다
       flashAt(x, y, z, color, power) { boomLight.position.set(x, y, z); tint(boomLight.color, color); boomLight.intensity = power; },
@@ -261,14 +262,14 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     // 화면 반동은 보는 방향 그대로 앞뒤로 밀리고 기울 뿐이라, 조준선이 가리키는 곳은 변하지 않는다
     const jolt = p.dead ? 0 : setting('shake', 1); camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012 + feel.cam.roll * jolt); camera.translateZ(feel.cam.push * jolt);
-    if (demo) titleCam();
+    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); }
     camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, g.stage, camera.position.z); VIEW.fall(scene, g, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
     const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
-    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo });
+    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() });
     if (muzzle.visible) {
       const m = muzzle.userData, k = m.t / m.life, size = m.size * (m.pull ? 0.35 + k * 0.9 : 1.25 - k * 0.35); guns.root.updateMatrixWorld(); muzzle.position.set(...guns.pose.tip).applyMatrix4(guns.root.matrixWorld);
       muzzle.scale.set(size * m.wide, size, 1); muzzle.material.opacity = Math.min(1, k * 1.6); flashLight.position.copy(muzzle.position); flashLight.position.y += 0.06; flashLight.position.z += 0.1;
@@ -297,7 +298,7 @@
   const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
-    x.clearRect(0, 0, W, H); x.textAlign = 'center';
+    x.clearRect(0, 0, W, H); x.textAlign = 'center'; $('hud').style.visibility = fading() ? 'hidden' : ''; if (fading()) return;
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
     for (const e of g.enemies) {
@@ -662,11 +663,12 @@
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
-    ui.result({ g, rating: r, pay, fresh, newBest });
+    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, newBest }) }; ending.lost = ending.t > 0; if (!ending.lost) ending.show(); // 코어를 잃었으면 등대의 불이 꺼지는 모습을 보여 준 뒤에 결과를 띄운다
     if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
   let shown = null; // 결과를 이미 보여 준 판
+  let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안
   function goEndless() {
     if (!live() || !F.goEndless(g)) return;
     shown = null; HUD.notice.clear(); ui.show(null); release(); lock();
@@ -694,8 +696,9 @@
     events();
     lens += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - lens) * Math.min(1, dt * 12); camera.fov = lens + (demo ? 0 : feel.cam.fov * setting('shake', 1) * (zoom ? 0.5 : 1));
     camera.updateProjectionMatrix();
-    sync(running || demo ? dt : 0); paint();
-    draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
+    if (fading() && (ending.t -= dt) <= 0) ending.show();
+    sync(running || demo || fading() ? dt : 0); paint();
+    draw(running || demo || g.choice || fading() ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     measure(t0); tune(raw, running); rumble(); prepare(running);
     score(); if (demo) return;
     showChoice();
