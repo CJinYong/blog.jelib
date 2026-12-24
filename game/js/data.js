@@ -6,8 +6,8 @@
       name: '철갑 연합', color: '#4ea1ff', tagline: '단단한 방어선과 긴 사거리의 화력',
       passive: '요새화: 건물 체력 +8%, 타워가 서서히 자가 수리',
       units: [
-        { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 235, dmg: 22, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리' },
-        { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 800, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커' },
+        { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 250, dmg: 23, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리' },
+        { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커' },
         { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리' },
       ],
       towers: [
@@ -52,8 +52,8 @@
       name: '수정 성좌', color: '#c58bff', tagline: '비싸지만 강력한 정예와 재생 보호막',
       passive: '공명 보호막: 전투에서 벗어나면 보호막 재충전',
       units: [
-        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 260, sh: 160, dmg: 34, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사' },
-        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 140, dmg: 30, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함' },
+        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 255, sh: 150, dmg: 33, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사' },
+        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 130, dmg: 27, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함' },
         { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성' },
       ],
       towers: [
@@ -78,6 +78,41 @@
     hard: { name: '영웅', income: 1.2, think: 0.5, skill: 0.9, score: 1.4 },
     nightmare: { name: 'SSS 악몽', income: 1.45, think: 0.3, skill: 1.0, score: 1.9 },
   };
-  const api = { FACTIONS, DIFFICULTY };
+  /* 전술 카드: 전투 중 정해진 때에 세 장 중 하나를 고른다. icon 은 24×24 선 그림 */
+  const TIERS = { 1: { name: '기본', color: '#8fb8d8' }, 2: { name: '정예', color: '#ffd24a' }, 3: { name: '전설', color: '#ff8af0' } };
+  const CARDS = [
+    { id: 'drill', tier: 1, name: '선봉 훈련', desc: '병력 물결마다 근접 병사가 1명 더 나온다', icon: 'M5 20V9l4-4 4 4v11M9 5V2M16 20v-8l3-3 3 3v8', mods: { wave: 1 } },
+    { id: 'plating', tier: 1, name: '강화 장갑', desc: '병사 체력 +12%', icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5zM12 7v9M8 11h8', mods: { hp: 0.12 } },
+    { id: 'scope', tier: 1, name: '조준 교범', desc: '원거리 병사 사거리 +12%, 피해 +6%', icon: 'M12 5a7 7 0 100 14 7 7 0 000-14M12 1v7M12 16v7M1 12h7M16 12h7', mods: { range: 0.12, shot: 0.06 } },
+    { id: 'vein', tier: 1, name: '새 광맥', desc: '즉시 광석 +250, 수입 +2/초', icon: 'M12 2l7 7-7 13L5 9zM5 9h14M12 2v20', mods: { gold: 250, income: 2 } },
+    { id: 'hunter', tier: 1, name: '현상금', desc: '지휘관 막타 광석 +60%', icon: 'M12 7l4 5-4 5-4-5zM3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5', mods: { lastHit: 0.6 } },
+    { id: 'march', tier: 1, name: '강행군', desc: '아군 이동 속도 +10%, 병력 생산 대기 −25%', icon: 'M3 6l6 6-6 6M10 6l6 6-6 6M17 6l5 6-5 6', mods: { spd: 0.1, prod: 0.25 } },
+    { id: 'kit', tier: 1, name: '야전 축성', desc: '방어탑 비용 −25%, 체력 +20%', icon: 'M4 21h16M6 21V10h12v11M4 10V5h3v2h3V5h4v2h3V5h3v5zM10 21v-5h4v5', mods: { towerCost: 0.25, towerHp: 0.2 } },
+    { id: 'focus', tier: 1, name: '전투 집중', desc: '지휘관 스킬 대기 시간 −12%', icon: 'M12 3a9 9 0 109 9M12 7v5l3 3M17 2l4 4-4 4M21 6h-6', mods: { cdr: 0.12 } },
+    { id: 'leech', tier: 1, name: '흡수 무기', desc: '지휘관이 준 피해의 8%만큼 체력 회복', icon: 'M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13M9 15h6M12 12v6', mods: { leech: 0.08 } },
+    { id: 'interest', tier: 2, name: '비축 이자', desc: '수입 +2/초, 가진 광석 100마다 +1/초 더 (최대 +5)', icon: 'M4 20h16M6 20v-6h3v6M11 20V9h3v11M16 20V4h3v16', mods: { income: 2, interest: 5 } },
+    { id: 'siege', tier: 2, name: '공성 교리', desc: '병사와 지휘관이 건물에 주는 피해 +22%', icon: 'M3 21L14 10M12 4l8 8-3 3-8-8zM17 3l4 4', mods: { siege: 0.22 } },
+    { id: 'martyr', tier: 2, name: '최후의 폭발', desc: '병사가 쓰러지면 터져 주변 적에게 피해 35', icon: 'M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 5-2-5-6 3 3-6-6-2 6-2-3-6 6 3z', mods: { burst: 35 } },
+    { id: 'crit', tier: 2, name: '급소 공격', desc: '지휘관의 네 번째 공격마다 피해 2.2배', icon: 'M4 20L18 6M18 6V2M18 6h4M4 20l1-5M4 20l5-1M7 4l2 2M4 9h3M15 17l2 2', mods: { crit: 1.2 } },
+    { id: 'comeback', tier: 2, name: '배수진', desc: '탑을 적보다 많이 잃은 동안 모든 피해 +22%', icon: 'M4 14a8 8 0 1016-2M20 12l3 3M20 12l-3 3M12 8v5l-3 2', mods: { comeback: 0.22 } },
+    { id: 'warden', tier: 2, name: '수호자 사냥꾼', desc: '고대 수호자에게 주는 피해 +70%, 수호자의 힘 1.5배 오래', icon: 'M5 3v6l3 3v5l4 4 4-4v-5l3-3V3l-4 3H9zM9 11h1M14 11h1', mods: { boss: 0.7, bossBuff: 0.5 } },
+    { id: 'phoenix', tier: 2, name: '불굴의 지휘관', desc: '부활 시간 −45%, 부활하면 보호막 300', icon: 'M12 22V9M12 9C12 5 8 3 3 3c0 7 4 10 9 10M12 9c0-4 4-6 9-6 0 7-4 10-9 10M8 22h8', mods: { revive: 0.45, reviveSh: 300 } },
+    { id: 'longgun', tier: 2, name: '장거리 포좌', desc: '지은 방어탑 사거리 +15%, 피해 +12%', icon: 'M3 20h10M5 20l2-7h4l2 7M9 13V9M6 9h15M21 7v4M6 7v4', mods: { towerRange: 0.15, towerDmg: 0.12 } },
+    { id: 'conscript', tier: 2, faction: 'iron', name: '동원령', desc: '소총병을 뽑으면 한 명이 더 온다', icon: 'M8 4a3 3 0 100 6 3 3 0 000-6M2 21v-4a5 5 0 0112 0v4M18 8v8M14 12h8', mods: { extra: 'rifle' } },
+    { id: 'twin', tier: 2, faction: 'iron', name: '이중 장약', desc: '공성포 피해 +15%, 폭발 범위 +40%', icon: 'M3 9h12v2H3zM3 14h12v2H3zM17 6l5 6-5 6', mods: { type: 'cannon', typeDmg: 0.15, typeSplash: 0.4 } },
+    { id: 'brood', tier: 2, faction: 'spore', name: '과잉 번식', desc: '송곳니 무리가 세 마리씩 나온다', icon: 'M7 6a3 4 0 100 8 3 4 0 000-8M17 6a3 4 0 100 8 3 4 0 000-8M12 13a3 4 0 100 8 3 4 0 000-8', mods: { extra: 'fang' } },
+    { id: 'acid', tier: 2, faction: 'spore', name: '산성 피', desc: '쓰러진 병사가 터져 피해 28을 주고 느리게 만든다', icon: 'M9 3c3 4 5 7 5 10a5 5 0 01-10 0c0-3 2-6 5-10M17 11c2 3 3 4 3 6a3 3 0 01-6 0c0-2 1-3 3-6', mods: { burst: 28, burstSlow: 0.4 } },
+    { id: 'overcharge', tier: 2, faction: 'crystal', name: '과충전', desc: '보호막이 남아 있는 아군의 피해 +16%', icon: 'M13 2L5 13h6l-1 9 9-12h-6z', mods: { overcharge: 0.16 } },
+    { id: 'echo', tier: 2, faction: 'crystal', name: '공명 파열', desc: '병사와 지휘관의 보호막이 깨지면 주변 적에게 피해 55', icon: 'M12 9l3 3-3 5-3-5zM5 5a10 10 0 000 14M19 5a10 10 0 010 14M8 8a6 6 0 000 8M16 8a6 6 0 010 8', mods: { echo: 55 } },
+    { id: 'titan', tier: 3, name: '거상 소환', desc: '고대의 거상 2기가 바로 본진에서 출격한다', icon: 'M8 2h8v5H8zM4 8h16v7h-4v7h-3v-5h-2v5H8v-7H4z', mods: { titan: 2 } },
+    { id: 'legion', tier: 3, name: '총동원', desc: '병력 물결마다 근접 1명·원거리 1명이 더 나오고 물결 병사 체력 +20%', icon: 'M4 21V11M4 11l7-3-7-4zM13 21v-8M13 13l7-3-7-4z', mods: { wave: 1, waveR: 1, waveHp: 0.2 } },
+    { id: 'golden', tier: 3, name: '황금 시대', desc: '수입 +4/초, 즉시 광석 +250', icon: 'M3 9l4 4 5-9 5 9 4-4-2 11H5zM5 22h14', mods: { income: 4, gold: 250 } },
+    { id: 'master', tier: 3, name: '전술의 대가', desc: '스킬 대기 시간 −25%, 스킬 피해 +20%', icon: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z', mods: { cdr: 0.25, skill: 0.2 } },
+    { id: 'fortress', tier: 3, name: '철옹성', desc: '방어탑이 2단계로 지어지고, 이미 지은 탑은 한 단계 오른다', icon: 'M3 21h18M5 21V8l3-3 3 3v13M13 21V8l3-3 3 3v13M8 12v2M16 12v2', mods: { towerLv: 1 } },
+    { id: 'drone', tier: 3, faction: 'iron', name: '수리 편대', desc: '모든 건물이 전투 중에도 초당 0.6%씩 수리된다', icon: 'M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5L7 19l-3-3zM4 5l4 4', mods: { repair: 0.006 } },
+    { id: 'swarm', tier: 3, faction: 'spore', name: '끝없는 군체', desc: '병사 재생 3배, 병사 체력 +12%', icon: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', mods: { regen: 2, hp: 0.12 } },
+    { id: 'mirror', tier: 3, faction: 'crystal', name: '무한 반사', desc: '병사와 지휘관 보호막 +45%, 충전이 2초 빨리 시작된다', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l5 3v5l-5 3-5-3v-5z', mods: { shield: 0.45, shDelay: 2 } },
+  ];
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

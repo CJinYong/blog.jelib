@@ -1,7 +1,7 @@
 /* 성운 전선 — 메뉴, HUD, 입력, 게임 루프 */
 (function () {
   'use strict';
-  const { FACTIONS, DIFFICULTY } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -40,7 +40,7 @@
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = FACTIONS[enemy].name + ' · ' + DIFFICULTY[pick.difficulty].name;
     A.init(); buildButtons(); resize(); R.reset(g);
-    hintT = 0; $('hint').hidden = true;
+    hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     banner('적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
   }
 
@@ -60,12 +60,12 @@
     ['skills', 'army'].forEach((id) => { $(id).innerHTML = ''; });
     s.f.hero.skills.forEach((sk, i) => mkBtn($('skills'), sk.key, sk.name, '', () => skill(i, false), () => {
       const h = s.hero, locked = h.level < (sk.minLv || 1);
-      return { text: locked ? `Lv.${sk.minLv} 해금` : h.skillCd[i] > 0 ? Math.ceil(h.skillCd[i]) + '초' : '준비', off: locked || h.skillCd[i] > 0 || !!h.dead, cd: h.skillCd[i] / sk.cd };
+      return { text: locked ? `Lv.${sk.minLv} 해금` : h.skillCd[i] > 0 ? Math.ceil(h.skillCd[i]) + '초' : '준비', off: locked || h.skillCd[i] > 0 || !!h.dead, cd: h.skillCd[i] / S.skillCd(s, sk) };
     }));
     mkBtn($('skills'), 'B', '귀환', '', () => order({ type: 'recall' }), () => ({ text: s.hero.recallT > 0 ? s.hero.recallT.toFixed(1) : '4초', off: !!s.hero.dead }));
     s.f.units.forEach((u, i) => mkBtn($('army'), i + 1, u.name, u.desc, () => order({ type: 'unit', i }, 'build'), () => {
       const cd = s.unitCd[u.id] || 0;
-      return { text: `${u.cost} 광석`, off: s.gold < u.cost || cd > 0, cd: cd / u.cd };
+      return { text: `${u.cost} 광석`, off: s.gold < u.cost || cd > 0, cd: cd / S.unitCd(s, u) };
     }));
     mkBtn($('army'), '4', '채굴 강화', '', () => order({ type: 'eco' }, 'build'), () => ({ text: s.eco >= 4 ? '최대' : `${S.ecoCost(s)} · ${s.eco}/4`, off: s.eco >= 4 || s.gold < S.ecoCost(s) }));
     mkBtn($('army'), '5', '무기 강화', '', () => order({ type: 'weapon' }, 'build'), () => ({ text: s.atkUp >= 3 ? '최대' : `${S.weaponCost(s)} · ${s.atkUp}/3`, off: s.atkUp >= 3 || s.gold < S.weaponCost(s) }));
@@ -73,7 +73,7 @@
   }
 
   function order(c, sound) {
-    if (!g || paused || g.over) return false;
+    if (!g || paused || g.over || g.sides[0].offer) return false;
     const ok = S.command(g, 0, c);
     if (ok && sound) A.play(sound);
     if (!ok && sound) A.play('deny');
@@ -106,6 +106,36 @@
     order({ type: 'skill', i, x, y }, 'beam');
   }
 
+  /* ---- 전술 카드 ---- */
+  const cardOf = (id) => CARDS.find((c) => c.id === id), art = (c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${c.icon}"/></svg>`;
+  let drawn = null, decks = '', tipT = 0;
+  function draft() { // 고를 카드가 생기면 게임을 멈추고 보여 준다
+    const o = g.sides[0].offer, key = o && o.cards.join();
+    if (key === drawn) return; drawn = key;
+    $('draft').hidden = !o; $('peek').hidden = true; $('notice').hidden = !!o; if (!o) return;
+    closeBuild(); const box = $('draft'), t = TIERS[o.tier], hand = box.querySelector('.hand'), n = g.sides[0].rerolls;
+    box.style.setProperty('--c', t.color); box.querySelector('h3').innerHTML = `<span>${t.name}</span> 전술 카드를 고르세요`; hand.innerHTML = '';
+    o.cards.forEach((id, i) => {
+      const c = cardOf(id), b = document.createElement('button'); b.className = 'card';
+      b.innerHTML = `<kbd>${i + 1}</kbd><div class="face">${art(c)}</div><b>${c.name}</b><p>${c.desc}</p><small>${c.faction ? FACTIONS[c.faction].name + ' 전용' : t.name + ' 전술'}</small>`;
+      b.onclick = () => choose(i); hand.appendChild(b);
+    });
+    $('rerollBtn').textContent = touchUi ? `다시 뽑기 (${n}번 남음)` : `다시 뽑기 (F · ${n}번 남음)`; $('rerollBtn').disabled = n <= 0;
+    A.play('unlock');
+  }
+  function choose(i) { if (!paused && S.command(g, 0, { type: 'card', i })) { A.play('level'); draft(); } }
+  function reroll() { if (!paused && S.command(g, 0, { type: 'reroll' })) { A.play('click'); draft(); } }
+  function peek(on) { if (!g || !g.sides[0].offer) return; $('draft').hidden = on; $('peek').hidden = !on; }
+  $('rerollBtn').onclick = reroll; $('peekBtn').onclick = () => peek(true); $('peek').onclick = () => peek(false);
+  function showTip(c, right) { const t = $('tip'); t.style.setProperty('--c', TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
+  function drawDecks() {
+    const now = g.sides.map((s) => s.cards.join()).join('|'); if (now === decks) return; decks = now;
+    ['myCards', 'foeCards'].forEach((id, k) => {
+      $(id).innerHTML = '';
+      g.sides[k].cards.forEach((cid) => { const c = cardOf(cid), b = document.createElement('button'); b.className = 'chip'; b.style.setProperty('--c', TIERS[c.tier].color); b.innerHTML = art(c); b.setAttribute('aria-label', (k ? '적 카드 ' : '내 카드 ') + c.name); b.onclick = b.onmouseenter = () => showTip(c, k === 1); b.onmouseleave = () => { $('tip').hidden = true; }; $(id).appendChild(b); });
+    });
+  }
+
   /* ---- 건설 창 ---- */
   function openBuild(slot) {
     view.selected = slot;
@@ -119,7 +149,7 @@
       b.onclick = () => { fn(); closeBuild(); };
       box.appendChild(b);
     };
-    if (!slot.ent) s.f.towers.forEach((t, i) => add(`<b>${t.name}</b> <small>${t.desc}</small>`, t.cost, () => order({ type: 'build', slot: slot.id, i }, 'build')));
+    if (!slot.ent) s.f.towers.forEach((t, i) => add(`<b>${t.name}</b> <small>${t.desc}</small>`, S.towerCost(s, t), () => order({ type: 'build', slot: slot.id, i }, 'build')));
     else if (slot.ent.lv < 3) add(`<b>강화 Lv.${slot.ent.lv + 1}</b> <small>공격력·체력 증가, 완전 수리</small>`, S.upgradeCost(slot.ent), () => order({ type: 'upgradeTower', slot: slot.id }, 'build'));
     else box.innerHTML = '<p>최대 강화 상태입니다</p>';
     add('닫기', 0, () => {});
@@ -183,6 +213,10 @@
   window.addEventListener('keydown', (e) => {
     if (!g || e.repeat || !$('menu').hidden) return;
     const c = e.code;
+    if (g.sides[0].offer && !paused) {
+      if (/^(Digit|Numpad)[123]$/.test(c)) return choose(Number(c.slice(-1)) - 1);
+      if (c === 'KeyF') return reroll();
+    }
     const q = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(c);
     if (q >= 0) skill(q, true);
     else if (c === 'KeyB') order({ type: 'recall' });
@@ -224,11 +258,12 @@
   function updateHud() {
     const s = g.sides[0], e = g.sides[1], h = s.hero;
     $('gold').textContent = Math.floor(s.gold);
+    if ($('top').offsetHeight !== view.top) resize(); // 글자가 늘어 줄이 바뀌면 자리도 다시 잡는다
     // 건설 창을 열어 둔 동안 광석이 모이면 바로 누를 수 있게
     if (!$('build').hidden) for (const b of $('build').querySelectorAll('button')) b.disabled = Number(b.dataset.cost) > s.gold;
     $('income').textContent = '+' + S.incomeRate(g, s).toFixed(0) + '/초';
     const t = Math.floor(g.t);
-    $('clock').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + (g.t > 480 ? ' 총력전' : '');
+    $('clock').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + (g.t > S.COLLAPSE_T ? ' 붕괴' : g.t > 480 ? ' 총력전' : '');
     for (const [id, team] of [['myBase', 0], ['foeBase', 1]]) {
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
@@ -261,10 +296,11 @@
     if (!g) return;
     if (!paused && !g.over) {
       acc += dt * speed;
-      while (acc >= 1 / 30) {
+      while (acc >= 1 / 30 && !g.sides[0].offer) {
         acc -= 1 / 30; S.step(g, 1 / 30);
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
+          if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
           f.max = f.t; view.fx.push(f);
           const onScreen = Math.abs(f.x - view.cam) < view.cw * R.unitsPerPixel(view) / 2 + 100;
           if (onScreen && (f.type === 'shot' || f.type === 'blast' || ((f.type === 'gold' || f.type === 'level') && f.team === 0))) A.play(f.type);
@@ -272,7 +308,9 @@
         g.fx.length = 0;
         if (g.over) break;
       }
-      for (const f of view.fx) f.t -= dt * speed;
+      if (g.sides[0].offer) acc = 0;
+      draft(); drawDecks(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
+      if (!g.sides[0].offer) for (const f of view.fx) f.t -= dt * speed;
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
@@ -282,7 +320,7 @@
     const h = g.sides[0].hero;
     if (view.follow && !drag) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
     clampCam();
-    R.draw(g, view, paused ? 0 : dt * speed);
+    R.draw(g, view, paused || g.sides[0].offer ? 0 : dt * speed);
     // 느린 기기는 자동으로 화질을 낮춘다
     if (!window.NF_TEST && high && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     R.minimap(mctx, g, view, mm.width, mm.height);

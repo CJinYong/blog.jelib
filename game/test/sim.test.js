@@ -80,3 +80,20 @@ test('광역 기술 예고는 전체 시간을 함께 알려 준다', () => {
   S.command(g, 0, { type: 'skill', i: 0, x: 500, y: 380 });
   assert.equal(g.pending[0].t0, g.pending[0].t); assert.ok(g.pending[0].t0 > 0);
 });
+
+test('초반에는 탑과 본진이 피해를 덜 받고, 5분이 지나면 온전히 받는다', () => {
+  const hit = (t) => { const g = make(); g.t = t; const f = g.forts.find((x) => x.team === 1 && x.tier === 1), was = f.hp + f.sh; S.damage(g, g.sides[0].hero, f, 100); return was - f.hp - f.sh; };
+  assert.ok(hit(0) < 70); assert.ok(hit(150) > hit(0)); assert.ok(Math.abs(hit(301) - 100) < 0.01);
+});
+
+test('일찍 얻은 거상은 약하고 나중에 얻은 거상은 강하다', () => {
+  const titan = (t) => { const g = make(); g.t = t; const b = S.spawnColossus(g, 0); return b; };
+  assert.ok(titan(120).hp < titan(600).hp * 0.6); assert.ok(titan(120).dmg < titan(600).dmg);
+});
+
+test('12분부터 모든 건물이 무너져 내리지만 본진은 공격을 받아야만 부서진다', () => {
+  const g = make(); g.sides[0].gold = 1000; S.command(g, 0, { type: 'build', slot: 0, i: 0 }); const turret = g.slots[0].ent; g.cardN = 9; g.t = S.COLLAPSE_T;
+  run(g, 5); assert.ok(turret.hp < turret.maxHp); assert.equal(S.command(g, 0, { type: 'build', slot: 1, i: 0 }), false);
+  g.waveT = 1e9; g.bossT = 1e9; g.t = S.COLLAPSE_T + 900; run(g, 90);
+  assert.equal(g.slots[0].ent, null); assert.equal(g.over, null); assert.ok(core(g, 0).hp >= 1);
+});
