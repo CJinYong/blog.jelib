@@ -129,3 +129,17 @@ test('승리한 순간 뒤에는 코어가 피해를 받아 패배로 뒤집히�
   const g = quiet(); g.core.hp = 1; g.over = { win: true };
   F.hurtCore(g, 50); assert.equal(g.over.win, true);
 });
+
+test('연쇄 전격포는 주변 적에게 옮겨 붙는다', () => {
+  const g = quiet(); g.p.level = 12; assert.equal(F.switchWeapon(g, 4), true); g.p.cool = 0;
+  const list = [0, 3, -3].map((x) => F.spawnEnemy(g, 'ram', x, -8));
+  face(g, list[0]); F.fire(g);
+  assert.ok(list.every((e) => e.hp < e.max));
+});
+
+test('정예는 더 단단하고 처치 보상이 크다', () => {
+  const g = quiet(), a = F.spawnEnemy(g, 'crawler', 0, -20), b = F.spawnEnemy(g, 'crawler', 4, -20);
+  F.makeElite(g, b, 'armored'); assert.ok(b.max > a.max * 2);
+  const c0 = g.p.credits; F.hitEnemy(g, a, 1e6); const normal = g.p.credits - c0;
+  F.hitEnemy(g, b, 1e6); assert.ok(g.p.credits - c0 - normal >= normal * 2.5); assert.equal(g.stats.elites, 1);
+});

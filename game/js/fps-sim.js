@@ -3,6 +3,12 @@
   'use strict';
   const CORE_Z = 12, HALF = 15, LANE = 11;
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
+  // 정예: 접두사에 따라 강해지고 보상이 크다
+  const ELITES = {
+    swift: { name: '신속', hp: 1.3, spd: 1.55, color: '#4ee1ff' },
+    armored: { name: '중갑', hp: 2.8, spd: 0.85, color: '#ffd24a' },
+    regen: { name: '재생', hp: 1.8, spd: 1, color: '#3ddc84' },
+  };
   const WAVES_PER_STAGE = 4, FINAL_WAVE = 12;
   const PADS = [[-13, -4], [13, -4], [-13, -24], [13, -24], [-13, -58], [13, -58], [-13, -92], [13, -92]];
 
@@ -26,6 +32,7 @@
     { id: 'shotgun', name: '분쇄 산탄총', lv: 3, dmg: 13, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26 },
     { id: 'rail', name: '관통 레일건', lv: 6, dmg: 170, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
     { id: 'rocket', name: '유성 발사기', lv: 9, dmg: 130, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
+    { id: 'arc', name: '연쇄 전격포', lv: 12, dmg: 48, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
   ];
   const PERKS = [
     { id: 'dmg', name: '고폭 탄약', desc: '모든 무기 피해 +18%', max: 8 },
@@ -57,7 +64,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 },
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, deaths: 0, towers: 0 },
+      stats: { kills: 0, heads: 0, deaths: 0, towers: 0, elites: 0, bosses: 0 },
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: 150, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -119,9 +126,15 @@
     const d = ENEMIES[type];
     const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5 };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1 };
+    if (type !== 'boss' && g.wave >= 3 && rand(g) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(g) * 3)]);
     g.enemies.push(e);
     return e;
+  }
+
+  function makeElite(g, e, kind) {
+    const k = ELITES[kind];
+    e.elite = kind; e.spd = k.spd; e.hp = e.max = e.max * k.hp;
   }
 
   function startWave(g) {
@@ -153,17 +166,19 @@
     g.stats.kills++; if (head) g.stats.heads++;
     // 3초 안에 이어서 처치하면 콤보: 광석 보너스, 10콤보마다 과부하
     g.combo++; g.comboT = 3; g.bestCombo = Math.max(g.bestCombo, g.combo);
-    g.p.credits += Math.round(d.cr * (1 + Math.min(1, g.combo * 0.03)));
+    g.p.credits += Math.round(d.cr * (1 + Math.min(1, g.combo * 0.03)) * (e.elite ? 3 : 1));
+    if (e.elite) { g.stats.elites++; g.pickups.push({ x: e.x, z: e.z, t: 14, kind: 'heal' }); }
     if (g.combo % 10 === 0) { g.over_ = 6; ev(g, 'overdrive', { combo: g.combo }); }
     // 가끔 보급품을 떨어뜨린다
     if (e.type === 'boss' || e.type === 'ram' || rand(g) < 0.05) g.pickups.push({ x: e.x, z: e.z, t: 14, kind: rand(g) < 0.6 ? 'heal' : 'charge' });
     if (perk(g, 'leech') && !g.p.dead) g.p.hp = Math.min(g.p.max, g.p.hp + 4 * perk(g, 'leech'));
+    if (e.type === 'boss') g.stats.bosses++;
     ev(g, 'kill', { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: e.r, kind: e.type });
     if (perk(g, 'blast') && !noBlast) {
       ev(g, 'boom', { x: e.x, y: e.y + 1, z: e.z, r: 3 });
       for (const o of g.enemies) if (o.hp > 0 && Math.hypot(o.x - e.x, o.z - e.z) < 3 + o.r) hitEnemy(g, o, 22 * perk(g, 'blast') * dmgMul(g), false, true);
     }
-    gainXp(g, d.xp);
+    gainXp(g, d.xp * (e.elite ? 2 : 1));
   }
   function hitTower(g, dmg) {
     const w = g.tower;
@@ -233,6 +248,21 @@
     return hits.sort((a, b) => a.t - b.t);
   }
 
+  // 맞은 적에서 가까운 적으로 전류가 옮겨 붙는다
+  function chain(g, from, dmg, jumps) {
+    const done = new Set([from.id]), points = [{ x: from.x, y: from.y + from.h * 0.5, z: from.z }];
+    let cur = from;
+    for (let i = 0; i < jumps; i++) {
+      let best = null, bd = 8;
+      for (const e of g.enemies) { const d = Math.hypot(e.x - cur.x, e.z - cur.z); if (e.hp > 0 && !done.has(e.id) && d < bd) { bd = d; best = e; } }
+      if (!best) break;
+      done.add(best.id); cur = best;
+      points.push({ x: best.x, y: best.y + best.h * 0.5, z: best.z });
+      hitEnemy(g, best, dmg, false);
+    }
+    if (points.length > 1) ev(g, 'chain', { points });
+  }
+
   function reload(g) {
     const p = g.p, w = WEAPONS[p.weapon];
     if (p.reloadT > 0 || p.ammo[p.weapon] >= magSize(g, p.weapon)) return false;
@@ -264,6 +294,7 @@
         if (w.range) dmg *= 1 - 0.5 * h.t / max;
         if (h.tower) { hitTower(g, dmg); end = h.t; break; }
         hitEnemy(g, h.e, dmg, h.head || crit);
+        if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1);
         if (pierce-- <= 0) { end = h.t; break; }
       }
       ends.push({ x: o.x + d.x * end, y: o.y + d.y * end, z: o.z + d.z * end });
@@ -393,6 +424,7 @@
       if (e.hp <= 0) continue;
       const d = ENEMIES[e.type];
       e.cool -= dt;
+      if (e.elite === 'regen') e.hp = Math.min(e.max, e.hp + e.max * 0.05 * dt);
       // 돌진: 예비 동작 뒤 정해 둔 방향으로 질주한다 (옆으로 피할 수 있다)
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
       if (e.rush > 0) {
@@ -414,7 +446,7 @@
       }
       const reach = kind === 'core' ? (d.shot ? d.range * 0.8 : d.range + 1.5) : d.range;
       if (dist > reach) {
-        const s = d.spd * (1 + g.wave * 0.012);
+        const s = d.spd * e.spd * (1 + g.wave * 0.012);
         e.x += dx / dist * s * dt; e.z += dz / dist * s * dt;
       } else if (e.cool <= 0) {
         e.cool = d.rate;
@@ -567,7 +599,7 @@
     for (const e of g.enemies) { const d = Math.hypot(e.x - p.x, e.z - p.z) - (e.type === 'bomber' ? 6 : 0); if (d < bd) { bd = d; t = e; } }
     const tower = g.tower.open && (!t || bd > 14);
     const aim = tower ? { x: 0, y: 5, z: g.tower.z, h: 0 } : t;
-    for (let i = 3; i >= 0; i--) if (unlocked(g, i) && (i !== 1 || bd < 10) && (i !== 3 || bd > 7)) { switchWeapon(g, i); break; }
+    for (let i = WEAPONS.length - 1; i >= 0; i--) if (unlocked(g, i) && (i !== 1 || bd < 10) && (i !== 3 || bd > 7)) { switchWeapon(g, i); break; }
     for (const pad of g.pads) if (pad.lv < 2 && padOpen(g, pad)) { build(g, pad); break; }
     let fire = false;
     if (aim) {
@@ -586,6 +618,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
