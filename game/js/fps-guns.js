@@ -42,8 +42,10 @@
     return P;
   }
 
+  let bare = false; // 도감에 세우는 총은 손 없이 만든다
   // 방아쇠를 쥔 오른손: 엄지가 왼쪽으로 넘어오고 팔은 화면 오른쪽 아래로 빠진다
   function hand(add, y, z) {
+    if (bare) return;
     const o = (list) => list.map(([a, b, c]) => [a, b + y, c + z]);
     add(blob(0.044, 0.036, 0.027, 12, 8), 'glove', [0.017, y - 0.05, z + 0.036], [0, 0.2, 1.25]);
     add(blob(0.028, 0.02, 0.024, 10, 6), 'glove', [0.006, y - 0.012, z + 0.036], [0, 0, 0.3]);
@@ -395,5 +397,24 @@
   // 왼손은 총마다 위치가 달라 표면 목록을 따로 만든다
   const surfaces = (tier) => { const C = TIERS[tier]; return { glove: { c: '#30343f', m: 0, r: 0.82, w: 0, shade: 0.55 }, pad: { c: '#181a21', m: 0.1, r: 0.6, w: 0.3 }, sleeve: { c: '#232936', m: 0, r: 0.92, w: 0, shade: 0.5 }, paint: { c: C.paint, m: 0.55, r: 0.4, w: 0.85, shade: 0.35 }, glow: { c: C.glow, g: 1.35, w: 0 }, soft: { c: C.glow, g: 0.6, w: 0 } }; };
 
-  root.NF_GUNS = { create, POSE, KICK, parts };
+  /* 도감에 세우는 총: 손을 빼고 앞뒤가 다 있는 모양을 만들어 본 장면에 크게 띄운다. 도감을 닫으면 모두 지운다 */
+  function display(scene) {
+    const cache = new Map(); let mat = null, now = null, key = '';
+    const drop = () => { if (!now) return; scene.remove(now.root); now.mesh.skeleton.dispose(); now = null; key = ''; };
+    return {
+      // size: 화면에 보일 길이(m). mask: 아직 쓰지 않은 무기는 그림자만
+      show(id, tier, size, mask) {
+        const want = [id, tier, TIERS[tier].paint, K.high ? 1 : 0].join(); if (key !== want) {
+          drop(); mat = mat || K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 }); let g = cache.get(want);
+          if (!g) { bare = true; let list; try { list = parts(id, tier); } finally { bare = false; } g = K.build(list, 3, K.high ? 0.0006 : 0.0025); g.computeBoundingBox(); cache.set(want, g); }
+          const r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? POSE[id].lh : null]), mat, true), b = g.boundingBox; r.root = new T.Group(); r.mesh.frustumCulled = false; r.mesh.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); r.root.add(r.mesh); r.len = b.max.z - b.min.z; scene.add(r.root); now = r; key = want;
+        }
+        now.root.scale.setScalar(size / now.len); if (mask) mat.userData.u.uFlash.value.set(0.05, 0.1, 0.24, 2); else mat.userData.u.uFlash.value.set(1, 1, 1, 0);
+      },
+      place(x, y, z, turn, tip) { if (now) { now.root.position.set(x, y, z); now.root.rotation.set(0, turn, 0); now.root.rotateX(tip || 0); } },
+      hide() { drop(); for (const g of cache.values()) g.dispose(); cache.clear(); },
+    };
+  }
+
+  root.NF_GUNS = { create, display, POSE, KICK, parts };
 })(window);

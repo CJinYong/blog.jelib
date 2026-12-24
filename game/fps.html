@@ -188,7 +188,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 :lang(en) #depotList{grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr))}
 :lang(en) #comboOver{display:block}
 #codex{justify-content:flex-start;padding-left:max(4vw,env(safe-area-inset-left));background:linear-gradient(90deg,#060818e6,#06081866 45%,#06081800 62%)}#codex .sheet{width:min(30rem,46vw);max-height:100%}#codex .body{display:flex;flex-direction:column;gap:.7rem}#foe{flex:none;min-height:12.4rem}#foeHead{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}#foeName{font-size:1.25rem;color:#fff}#foeKills{color:var(--gold);font-weight:800;white-space:nowrap}#foeText{margin-top:.3rem}#foeWeakBox{margin-top:.45rem;padding:.4rem .7rem;border-left:3px solid var(--accent,#4ee1ff);background:#141a42}#foeWeakBox b{color:#4ee1ff}#foeBars{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;margin:.55rem 0 0;font-size:.86rem}#foeBars div{display:flex;align-items:center}#foeBars dt{color:var(--mute)}#foeBars dd{margin:0}
-#foes{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}#foes button{padding:.35rem .4rem;font-size:.88rem;line-height:1.25}#foes button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#foes .big{border-color:#a0486e}#foes .dark{color:var(--mute)}#foeHint{align-self:center;color:var(--mute);font-size:.84rem}
+#foes{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}#foes button{padding:.35rem .4rem;font-size:.88rem;line-height:1.25}#foes button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#foes .big{border-color:#a0486e}#foes .evo{border-color:#8a7434}#foeBars .fact dd{margin-left:.4rem;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}#books{display:flex;gap:.4rem}#books button{padding:.3rem .8rem;min-height:44px}#books b{margin-left:.25em;color:var(--mute);font-size:.86em;font-variant-numeric:tabular-nums}#books button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#books button[aria-pressed=true] b{color:var(--gold)}#foes .dark{color:var(--mute)}#foeHint{align-self:center;color:var(--mute);font-size:.84rem}
 @media (orientation:portrait){#codex{align-items:flex-end;padding-left:12px;background:linear-gradient(0deg,#060818f2,#06081880 50%,#06081800 62%)}#codex .sheet{width:100%;max-height:max(54%,min(23.5rem,68%))}}
 /* 좁은 화면: 이름표를 옆으로 미는 한 줄로 위에 둔다 */
 @media (orientation:landscape) and (max-height:560px){#codex .sheet{width:52vw}#codex .body{gap:.45rem}}
@@ -337,7 +337,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
       <button class="later" data-open="sortie">자유 출격<small id="pickText"></small></button>
       <button class="later" data-open="daily">오늘의 작전<small id="dailyNote"></small></button>
       <button class="later third" data-open="lab">연구소<small id="labNote"></small></button>
-      <button class="later third" data-open="codex">적 도감<small id="codexNote"></small></button>
+      <button class="later third" data-open="codex">도감<small id="codexNote"></small></button>
       <button class="later third" data-open="records">기록 · 업적<small id="best"></small></button>
       <button data-open="settings">설정</button>
       <button data-open="help">조작 방법</button>
@@ -385,8 +385,8 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
 <section class="screen" id="codex" role="dialog" aria-modal="true" aria-labelledby="codexT" hidden><div class="sheet">
-  <header><h2 id="codexT">적 도감</h2><span class="purse"><b id="foeAll"></b></span></header>
-  <div class="body"><div id="foe" aria-live="polite"><p id="foeHead"><b id="foeName"></b><span id="foeKills"></span></p><p id="foeText"></p><p id="foeWeakBox"><b>잡는 법</b> <span id="foeWeak"></span></p><dl id="foeBars"></dl></div><div id="foes"></div></div>
+  <header><h2 id="codexT">도감</h2><div id="books"><button id="bookFoe" aria-pressed="true">만난 적 <b></b></button><button id="bookGun" aria-pressed="false">써 본 무기 <b></b></button></div></header>
+  <div class="body"><div id="foe" aria-live="polite"><p id="foeHead"><b id="foeName"></b><span id="foeKills"></span></p><p id="foeText"></p><p id="foeWeakBox"><b id="foeWeakT">잡는 법</b> <span id="foeWeak"></span></p><dl id="foeBars"></dl></div><div id="foes"></div></div>
   <footer><button data-back>뒤로</button><span class="gap"></span><span class="note" id="foeHint">끌어서 돌려 보기</span></footer>
 </div></section>
 <section class="screen" id="help" role="dialog" aria-modal="true" aria-labelledby="helpT" hidden><div class="sheet">

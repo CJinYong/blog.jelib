@@ -87,7 +87,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0, flanks: 0, spent: 0, moths: 0, rays: 0, flips: 0, shells: 0, dazzles: 0, beam: 0, why: {}, foes: {} }, hold: false, task: null,
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0, flanks: 0, spent: 0, moths: 0, rays: 0, flips: 0, shells: 0, dazzles: 0, beam: 0, why: {}, foes: {}, arms: {} }, tool: null, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: START_CREDITS, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -245,7 +245,7 @@
     charge(g, dmg * 0.021);
     ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head: !!(head || crit), veiled: stopped, src });
     if (e.hp > 0) { FOE.struck(g, e, dmg, head, src); if (mine && !stopped) afflict(g, e); return; }
-    const d = ENEMIES[e.type]; GOALS.tally(g.stats.foes, e);
+    const d = ENEMIES[e.type]; GOALS.tally(g.stats.foes, e); GOALS.credit(g.stats.arms, g.tool);
     g.stats.kills++; if (head) g.stats.heads++; if (src === 'gear') g.stats.gear++; if (e.lit > 0) g.stats.beam++; if (e.type === 'gate' && from && Math.abs(Math.atan2(Math.sin(Math.atan2(e.z - from.z, from.x - e.x) - e.dir), Math.cos(Math.atan2(e.z - from.z, from.x - e.x) - e.dir))) > 1.05) g.stats.flanks++;
     // 3초 안에 이어서 처치하면 콤보: 광석 보너스, 10콤보마다 과부하
     g.combo++; g.comboT = 3; g.bestCombo = Math.max(g.bestCombo, g.combo);
@@ -276,14 +276,14 @@
     if (frost) { if (!cold) ev(g, 'chill', { x: e.x, y: e.y + e.h * 0.5, z: e.z }); e.chillT = 2; e.chill = 0.25 * frost; }
     if (perk(g, 'link')) e.mark = 4;
   }
-  function ignite(g, e, dps, sec) { e.burnD = e.burnT > 0 ? Math.max(e.burnD, dps) : dps; e.burnT = Math.max(e.burnT, sec); }
+  function ignite(g, e, dps, sec) { e.burnBy = g.tool; e.burnD = e.burnT > 0 ? Math.max(e.burnD, dps) : dps; e.burnT = Math.max(e.burnT, sec); }
   function smolder(g, dt) {
     for (const e of g.enemies) {
       if (e.hp <= 0) continue;
       e.chillT -= dt; e.mark -= dt; e.stunCd -= dt; e.shatterCd -= dt; if (e.lit > 0) e.lit -= dt;
       if (e.burnT <= 0) continue;
       e.burnT -= dt; e.burnTick -= dt;
-      if (e.burnTick <= 0) { e.burnTick += 0.5; hitEnemy(g, e, e.burnD * 0.5, false, false, null, 'burn'); }
+      if (e.burnTick <= 0) { e.burnTick += 0.5; g.tool = e.burnBy; hitEnemy(g, e, e.burnD * 0.5, false, false, null, 'burn'); g.tool = null; }
     }
   }
   function stun(g, e, sec) { if (e.stunCd <= 0 && e.type !== 'boss' && e.type !== 'ram' && e.hp > 0) { e.stunCd = 2.5; e.held = Math.max(e.held, sec); } }
@@ -350,13 +350,13 @@
   function openWell(g, x, z, radius, dmg, o) {
     o = Object.assign({ t: 2.6, boom: radius * 0.6, grind: 0 }, o);
     x = clamp(x, -HALF, HALF);
-    g.wells.push({ x, z, r: radius, t: o.t, max: o.t, dmg, boom: o.boom, grind: o.grind, tick: 0.5 });
+    g.wells.push({ x, z, r: radius, t: o.t, max: o.t, dmg, boom: o.boom, grind: o.grind, tick: 0.5, tool: g.tool });
     ev(g, 'well', { x, z, r: radius });
   }
   // 거대 개체는 끄떡없고, 중갑 덩치(ram)는 천천히 끌릴 뿐 멈추지 않는다
   function pullWells(g, dt) {
     for (const w of g.wells) {
-      w.t -= dt; w.tick -= dt;
+      w.t -= dt; w.tick -= dt; g.tool = w.tool;
       const grind = w.grind && w.tick <= 0; if (grind) w.tick += 0.5;
       for (const e of g.enemies) {
         if (e.hp <= 0) continue;
@@ -371,14 +371,16 @@
       }
       if (w.t <= 0) explode(g, w.x, 0.8, w.z, w.boom || w.r * 0.6, w.dmg);
     }
-    g.wells = g.wells.filter((w) => w.t > 0);
+    g.tool = null; g.wells = g.wells.filter((w) => w.t > 0);
   }
 
   // 날아간 것이 닿은 자리: 중력닻은 중력장을 열고, 나머지는 터진다
   function land(g, s, x, y, z) {
+    g.tool = s.tool || null;
     if (s.kind === 'anchor') openWell(g, x, z, s.radius, s.dmg, s.well);
     else if (s.pull) openWell(g, x, z, s.radius + 1.5, s.dmg, { t: 1.1, boom: s.radius });
     else explode(g, x, y, z, s.radius, s.dmg);
+    g.tool = null;
   }
 
   /* ---- 사격 ---- */
@@ -489,11 +491,11 @@
     p.ammo[i]--;
     p.cool = w.rate / (1 + 0.14 * perk(g, 'rate')) / (g.over_ > 0 ? 1.4 : 1);
     const o = eye(p), tier = weaponTier(g), power = dmgMul(g) * DEP.gun(g);
-    const ends = [];
+    const ends = []; g.tool = p.evo[w.id] || w.id; // 이 무기로 쓰러뜨린 수를 센다(도감)
     for (let n = 0; n < w.pellets; n++) {
       const fan = w.fan ? (n - (w.pellets - 1) / 2) * w.fan : 0;
       const d = aimDir(p.yaw - fan + (rand(g) - 0.5) * w.spread * 2, p.pitch + (rand(g) - 0.5) * w.spread * 2);
-      const shot = (kind, v, o2) => g.shots.push(Object.assign({ kind, x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, dmg: w.dmg * power, grav: 0 }, o2));
+      const shot = (kind, v, o2) => g.shots.push(Object.assign({ kind, x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, dmg: w.dmg * power, grav: 0, tool: g.tool }, o2));
       if (w.anchor) { shot('anchor', w.anchor, { life: 1.6, radius: 6.5 + tier * 0.5 + (w.wide || 0), well: w.hold ? { t: w.hold, grind: w.grind } : null }); continue; }
       if (w.rocket) { shot('rocket', w.rocket, { life: 4, radius: (w.radius || 5.5) + tier * 0.5, pull: w.pull }); continue; }
       const max = Math.min(w.range || 110, wallDist(g, o, d));
@@ -515,7 +517,7 @@
       if (n === 0 || n % 3 === 0) GEAR.shot(g, o, d, end);
       ends.push({ x: o.x + d.x * end, y: o.y + d.y * end, z: o.z + d.z * end });
     }
-    ev(g, 'fire', { weapon: w.id, evo: p.evo[w.id], ends });
+    g.tool = null; ev(g, 'fire', { weapon: w.id, evo: p.evo[w.id], ends });
     if (p.ammo[i] <= 0) reload(g);
     return true;
   }

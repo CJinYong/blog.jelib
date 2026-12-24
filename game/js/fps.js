@@ -621,14 +621,14 @@
     F.step(g, dt, {}); g.ev.length = Math.min(g.ev.length, 60);
     for (const a of guard) { if (!g.allies.includes(a)) g.allies.push(a); a.hp = a.max; a.x = a.at[0]; a.z = a.at[1]; }
   }
-  /* 적 도감: 첫 화면의 전장에 고른 적 하나만 세워 둔다. 도감을 닫으면 싸우던 첫 화면으로 돌아간다 */
-  const stage = window.NF_CODEX.stage(F); let showing = null;
+  /* 도감: 첫 화면의 전장에 고른 적이나 무기 하나만 세워 둔다. 도감을 닫으면 싸우던 첫 화면으로 돌아간다 */
+  const stage = window.NF_CODEX.stage(F); let showing = null, rack = null;
   const codex = window.NF_CODEX.create({ $, F, A, num: (n) => Math.round(n).toLocaleString('en-US'), totals: () => F.totals(loadTotal()), scene: (q, mask) => { showing = [q, mask]; if (stage.g) stage.put(q, mask); } });
   function exhibit(dt) {
-    if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); showing = null; title(); } return demoStep(dt * 0.7); }
+    if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); if (rack) rack.hide(); showing = null; title(); } return demoStep(dt * 0.7); }
     if (!stage.g || stage.g !== g) { enter(stage.open(g.mapKey)); $('hud').hidden = true; stage.put(...showing); }
     if (K.usePad && ps) stage.drag += ps.look.x * dt * 0.4;
-    stage.step(dt);
+    stage.step(dt); const q = stage.q; if (q.gun) { rack = rack || window.NF_GUNS.display(scene); rack.show(q.gun, q.evo ? 4 : q.lv < 5 ? 1 : q.lv < 10 ? 2 : 3, q.size, showing[1]); rack.place(...stage.gun()); } else if (rack) rack.hide(); // 처음 손에 들어올 때의 단계로 보여 준다
   }
   { const el = $('codex'); let x = 0; // 목록 밖을 끌면 적이 돈다
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { stage.hold = true; x = e.clientX; el.setPointerCapture(e.pointerId); } });
@@ -651,7 +651,7 @@
   // 누적 기록과 업적을 남기고, 새 업적의 보상을 준다: { fresh, bonus }
   function record() {
     const rec = F.record(loadTotal(), g); store.set('nf_total', JSON.stringify(rec.total)); told.total = rec.total;
-    return { fresh: rec.fresh, met: rec.met, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
+    return { fresh: rec.fresh, met: rec.met, armed: rec.armed, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
   }
   // 작전의 별 조건을 채우거나 놓친 순간을 알린다. 이미 받은 별은 다시 말하지 않는다
   function starNews() {
@@ -675,12 +675,12 @@
   function finish() {
     shown = g; unlock(); hadLock = false; release(); HUD.notice.clear(); // 끝난 판에 「왼쪽을 지키세요」 같은 안내가 남지 않게
     if (g.op && g.op.def.guide && g.over.win) S.set('guide', false); // 첫 작전을 깼으면 조작은 익힌 것이다
-    const r = F.rating(g), pay = settle(), { fresh, met, bonus } = record();
+    const r = F.rating(g), pay = settle(), { fresh, met, armed, bonus } = record();
     if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([ko`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
-    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, met, newBest }) }; ending.lost = ending.t > 0; // 코어를 잃었으면 등대의 불이 꺼지는 모습을, 이겼으면 내 등대의 불이 커지는 모습을 보여 준 뒤에 결과를 띄운다. 둘 다 아무 단추로 넘길 수 있다
+    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, met, armed, newBest }) }; ending.lost = ending.t > 0; // 코어를 잃었으면 등대의 불이 꺼지는 모습을, 이겼으면 내 등대의 불이 커지는 모습을 보여 준 뒤에 결과를 띄운다. 둘 다 아무 단추로 넘길 수 있다
     if (ending.lost) { const e = ending; cine.watch(() => { e.t = 0; e.show(); }); } else if (g.over.win && !(g.op && g.op.def.last)) cine.win(g, { where: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, name: g.op ? ko('작전 성공') : ko('적 둥지를 파괴했습니다') }, ending.show); else ending.show();
     if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다

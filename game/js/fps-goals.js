@@ -51,22 +51,25 @@
     const r = raw && typeof raw === 'object' ? raw : {}, t = { got: Array.isArray(r.got) ? [...new Set(r.got.filter((x) => typeof x === 'string'))] : [] };
     for (const k of ['games', 'wins', 'bestWave'].concat(SUMS)) t[k] = Number.isFinite(r[k]) && r[k] > 0 ? Math.floor(r[k]) : 0;
     t.foes = {}; if (r.foes && typeof r.foes === 'object') for (const k of Object.keys(r.foes).slice(0, 60)) if (/^[a-z]{2,16}$/.test(k) && Number.isFinite(r.foes[k]) && r.foes[k] > 0) t.foes[k] = Math.floor(r.foes[k]);
+    t.arms = {}; if (r.arms && typeof r.arms === 'object') for (const k of Object.keys(r.arms).slice(0, 60)) if (/^[a-z]{2,10}(_[a-z]{2,10})?$/.test(k) && Number.isFinite(r.arms[k]) && r.arms[k] > 0) t.arms[k] = Math.floor(r.arms[k]);
     return t;
   }
   // 처치 하나를 종류별로 센다(적 도감). 정예는 본래 종류와 정예의 이름에 함께 센다
   function tally(box, e) { const k = e.variant || e.type; if (k === 'spike') return; box[k] = (box[k] || 0) + 1; if (e.elite) box[e.elite] = (box[e.elite] || 0) + 1; }
+  // 무기로 쓰러뜨린 수. 진화한 무기(rifle_twin)는 본래 무기(rifle)에도 함께 센다
+  function credit(box, tool) { if (!tool) return; box[tool] = (box[tool] || 0) + 1; const base = tool.split('_')[0]; if (base !== tool) box[base] = (box[base] || 0) + 1; }
   // 판이 끝날 때 호출. 무한 모드로 이어 한 판은 두 번 세지 않는다
   function record(prev, g, rating) {
     const t = totals(prev), before = g.recorded;
     if (!before) t.games++;
     if (!(before && before.won) && won(g)) t.wins++;
     for (const k of SUMS) t[k] += g.stats[k] - (before ? before[k] : 0);
-    t.bestWave = Math.max(t.bestWave, g.wave); const met = []; // met: 도감에 새로 적힌 적
-    for (const [k, n] of Object.entries(g.stats.foes || {})) { const more = n - (before && before.foes[k] || 0); if (more <= 0) continue; if (!t.foes[k]) met.push(k); t.foes[k] = (t.foes[k] || 0) + more; }
-    g.recorded = { won: won(g) || !!(before && before.won), foes: Object.assign({}, g.stats.foes) }; for (const k of SUMS) g.recorded[k] = g.stats[k];
+    t.bestWave = Math.max(t.bestWave, g.wave); // met, armed: 도감에 새로 적힌 적과 무기
+    const add = (box) => { const fresh = []; for (const [k, n] of Object.entries(g.stats[box] || {})) { const more = n - (before && before[box][k] || 0); if (more <= 0) continue; if (!t[box][k]) fresh.push(k); t[box][k] = (t[box][k] || 0) + more; } return fresh; }, met = add('foes'), armed = add('arms').filter((k) => k !== 'rifle'); // 소총은 처음부터 적혀 있다
+    g.recorded = { won: won(g) || !!(before && before.won), foes: Object.assign({}, g.stats.foes), arms: Object.assign({}, g.stats.arms) }; for (const k of SUMS) g.recorded[k] = g.stats[k];
     const fresh = ACHIEVEMENTS.filter((a) => !t.got.includes(a.id) && a.ok(g, t, rating));
     t.got = t.got.concat(fresh.map((a) => a.id));
-    return { total: t, fresh, met };
+    return { total: t, fresh, met, armed };
   }
 
   /* ---------------- 웨이브 사이의 임무 ----------------
@@ -116,6 +119,6 @@
     return { id: t.id, name: TASKS[t.id].name, left: Math.max(0, t.left), max: TASKS[t.id].sec, wait: t.wait, pay: t.pay, goal, have: goal && !t.wait ? Math.min(goal, g.stats.headHits - t.from) : 0 };
   }
 
-  const api = { tally, ACHIEVEMENTS, totals, record, tick, fly, view };
+  const api = { tally, credit, ACHIEVEMENTS, totals, record, tick, fly, view };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_GOALS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
