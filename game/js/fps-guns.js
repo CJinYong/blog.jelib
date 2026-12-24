@@ -6,7 +6,8 @@
   const TIERS = [null,
     { paint: '#3c4a63', trim: '#1c212d', glow: '#08b6ff', metal: '#a9b3c4', plate: '#8090ac' },
     { paint: '#352e52', trim: '#1a1626', glow: '#8c38ff', metal: '#a8a6bd', plate: '#7467a6' },
-    { paint: '#2c2d33', trim: '#17171c', glow: '#ff9a10', metal: '#c4b79a', plate: '#c08a35' }];
+    { paint: '#2c2d33', trim: '#17171c', glow: '#ff9a10', metal: '#c4b79a', plate: '#c08a35' },
+    { paint: '#929db0', trim: '#1b1e28', glow: '#00c078', metal: '#b8c4c8', plate: '#d3dbe6' }]; // 4단계는 진화한 무기
   const BONES = ['body', 'mag', 'bolt', 'lh', 'gauge', 'spin', 'extra', 'trigger'];
 
   function parts(id, tier) {
@@ -217,22 +218,25 @@
 
   function create(scene) {
     const cache = new Map(), mat = K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 });
-    let cur = null, old = null, tierNow = 0, oldT = 0;
+    let cur = null, old = null, oldT = 0;
+    let base = 0;
     const st = { draw: 1, walk: 0, aim: 0, run: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0, yaw: 0, swayX: 0, swayY: 0, bolt: 0, total: 1, last: 0, heat: 0, land: 0, air: false, pump: 0, idle: 0, px: 0, py: 0, py0: 0 };
     function model(id, tier) {
-      if (tier !== tierNow) { for (const g of cache.values()) g.dispose(); cache.clear(); tierNow = tier; }
-      if (!cache.has(id)) { const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide); cache.set(id, K.build(p, 3)); }
-      const pose = POSE[id], r = K.rig(cache.get(id), BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : n === 'trigger' ? null : null]), mat);
-      r.id = id; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false;
+      const key = id + tier;
+      // 지난 단계의 모양은 지운다. 진화한 총(4단계)과 지금 단계의 총은 함께 들고 다닌다
+      if (tier < 4 && tier !== base) { for (const [k, g] of cache) if (k.endsWith(base)) { g.dispose(); cache.delete(k); } base = tier; }
+      if (!cache.has(key)) { const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide); cache.set(key, K.build(p, 3)); }
+      const pose = POSE[id], r = K.rig(cache.get(key), BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : n === 'trigger' ? null : null]), mat);
+      r.id = id; r.tier = tier; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false;
       return r;
     }
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     return {
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
-      has: (id, tier) => !!cur && cur.id === id && tierNow === tier,
+      has: (id, tier) => !!cur && cur.id === id && cur.tier === tier,
       set(id, tier) {
         drop(old); old = null;
-        if (cur && tier === tierNow) { old = cur; oldT = 0.13; } else drop(cur);
+        if (cur && cur.id !== id) { old = cur; oldT = 0.13; } else drop(cur);
         cur = model(id, tier); scene.add(cur.root); st.draw = 1; st.bolt = st.pump = 0; st.last = 0;
         return cur;
       },

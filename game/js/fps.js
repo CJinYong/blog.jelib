@@ -113,7 +113,7 @@
         if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V(b.x, b.y, b.z), 0.07, '#ffe0a0', 0.22);
       } else if (e.type === 'evolve') { HUD.notice.push('news', `무기 진화: ${e.name}`); A.play('unlock'); fx.wave(g.p.x, 0.12, g.p.z, 5, '#ffb82a', 0.9); fx.burst(g.p.x, 1, g.p.z - 1.5, '#ffb82a', 80, 5, 1, -2);
       } else if (e.type === 'chill') { fx.one('flash', e.x, e.y, e.z, '#5ac8ff', { size: 0.9, life: 0.18 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 12, 2.5, 0.6, 2);
-      } else if (e.type === 'shatter') { fx.wave(e.x, 0.12, e.z, e.r, '#5ac8ff', 0.5); fx.one('flash', e.x, e.y, e.z, '#8fe0ff', { size: 2.6, life: 0.16 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); fx.spray('fire', e.x, e.y, e.z, '#ff8a2a', 10, { speed: 6, life: 0.5, size: 0.9, drag: 4 }); A.play('blast');
+      } else if (e.type === 'shatter') { fx.wave(e.x, 0.12, e.z, e.r, '#5ac8ff', 0.5); fx.one('flash', e.x, e.y, e.z, '#8fe0ff', { size: 2.6, life: 0.16 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); fx.shards(e.x, e.y, e.z, '#9adcff', 8, 7, 0.4); fx.spray('fire', e.x, e.y, e.z, '#ff8a2a', 10, { speed: 6, life: 0.5, size: 0.9, drag: 4 }); A.play('blast');
       } else if (e.type === 'nova') { fx.wave(e.x, 0.12, e.z, e.r, '#9a5aff', 0.6); fx.wave(e.x, 1.1, e.z, e.r * 0.8, '#9a5aff', 0.45); fx.burst(e.x, 1, e.z, '#b88aff', 70, 11, 0.5, 2); A.play('blast');
       } else if (e.type === 'chain') {
         for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; battle.zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
@@ -197,7 +197,7 @@
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
-    const w = F.WEAPONS[p.weapon], tier = F.weaponTier(g);
+    const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
     kick = Math.max(0, kick - dt * 6);
     guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo });

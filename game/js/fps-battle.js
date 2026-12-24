@@ -137,7 +137,7 @@
       for (const e of g.enemies) {
         seen.add(e.id); let v = enemies.get(e.id);
         if (!v) {
-          v = MOB.enemy(e.variant || e.type); Object.assign(v, { born: 0, hit: 0, bite: 0, roar: 0, cool: e.cool, px: e.x, pz: e.z, r: e.r, h: e.h, dome: null, tick: 0 }); enemies.set(e.id, v); scene.add(v.root); if (e.type === 'boss') arrive(e); else fx.spray('glow', e.x, e.y + 0.8, e.z, v.def.goo, 7, { speed: 2.4, life: 0.6, size: 0.2, drag: 2, jitter: 0.8 }); if (e.enraged) v.rage(true);
+          v = MOB.enemy(e.variant || e.type); Object.assign(v, { born: 0, hit: 0, bite: 0, roar: 0, cool: e.cool, px: e.x, pz: e.z, r: e.r, h: e.h, dome: null, tick: 0, ice: 0, heat: 0 }); enemies.set(e.id, v); scene.add(v.root); if (e.type === 'boss') arrive(e); else fx.spray('glow', e.x, e.y + 0.8, e.z, v.def.goo, 7, { speed: 2.4, life: 0.6, size: 0.2, drag: 2, jitter: 0.8 }); if (e.enraged) v.rage(true);
         }
         const moved = Math.hypot(e.x - v.px, e.z - v.pz), sp = dt > 0 ? moved / dt : 0, big = v.def.big, s = v.s; v.px = e.x; v.pz = e.z; if (moved < 3) s.w += moved * v.def.stride;
         v.born = Math.min(1, v.born + dt * (big ? 0.72 : 2.4)); v.hit = Math.max(0, v.hit - dt * 5.5); v.roar = Math.max(0, v.roar - dt);
@@ -148,7 +148,12 @@
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
         if (big && v.born < 1) { const k = 1 - ease(v.born); if (v.def.crystal) for (const n of ['head', 'hip', 'sl', 'sr', 'fl', 'fr', 'wl', 'wr']) { const b = v.bones[n]; b.position.multiplyScalar(1 + k * 3); b.rotation.y += k * 4; } else R.position.y -= k * 3.4; }
         if (v.roar > 0 && v.bones.jaw) { const k = Math.sin(Math.min(1, v.roar) * Math.PI); v.bones.n2.rotation.z += k * 0.35; v.bones.head.rotation.z += k * 0.45; v.bones.jaw.rotation.z -= k * 0.6; }
-        const f = v.u.uFlash.value; f.w = v.hit * v.hit * (calm() ? 0.14 : 0.28); if (e.type === 'bomber') { const n = clamp(1 - (s.near - 2) / 8); fx.put('glow', e.x, 0.95, e.z, 0.95 + n * 0.5 + Math.sin(now * (8 + n * 14)) * 0.12, '#7a3a08'); if (n > 0.55 && Math.sin(now * 28) > 0.3) f.w = Math.max(f.w, 0.22); }
+        const f = v.u.uFlash.value; f.set(1, 1, 1, v.hit * v.hit * (calm() ? 0.14 : 0.28));
+        // 언 적은 푸르게 서리가 앉고, 불타는 적은 달아오르며 불티를 흘린다
+        v.ice = Math.max(0, Math.min(1, (v.ice || 0) + (e.chillT > 0 ? dt * 5 : -dt * 3))); v.heat = Math.max(0, Math.min(1, (v.heat || 0) + (e.burnT > 0 ? dt * 5 : -dt * 3)));
+        if (v.ice > 0.01 && f.w < 0.05) f.set(0.12, 0.42, 1, 0.2 * v.ice); else if (v.heat > 0.01 && f.w < 0.05) f.set(1, 0.3, 0.04, (0.1 + Math.sin(now * 17 + e.id) * 0.03) * v.heat);
+        if (e.chillT > 0 && Math.random() < dt * 9) fx.one('glow', e.x + rnd(-1, 1) * e.r, e.y + rnd(0.2, 1) * e.h, e.z + rnd(-1, 1) * e.r, '#9adcff', { v: [0, -0.5, 0], life: 0.7, size: 0.07 });
+        if (e.burnT > 0 && Math.random() < dt * 16) { const w = rnd(-0.8, 0.8) * e.r, q = toward(e.x, e.z); fx.one('fire', e.x + q[0] * e.r * 0.6 + q[2] * w, e.y + rnd(0.3, 0.9) * e.h, e.z + q[2] * e.r * 0.6 - q[0] * w, '#ff6a1a', { v: [0, 1.7, 0], life: 0.45, size: 0.2 + e.r * 0.22 }); } if (e.type === 'bomber') { const n = clamp(1 - (s.near - 2) / 8); fx.put('glow', e.x, 0.95, e.z, 0.95 + n * 0.5 + Math.sin(now * (8 + n * 14)) * 0.12, '#7a3a08'); if (n > 0.55 && Math.sin(now * 28) > 0.3) f.w = Math.max(f.w, 0.22); }
         if (big) { fx.put('glow', e.x, v.def.chest[1], e.z, 4.4, e.enraged ? '#4a0a14' : v.def.crystal ? '#0c2a48' : '#38083c'); v.tick -= dt; if (e.enraged && v.tick < 0) { v.tick = 0.05; const a = rnd(0, TAU); fx.one('glow', e.x + Math.cos(a) * 1.8, rnd(0.6, 4), e.z + Math.sin(a) * 1.8, '#ff4a3a', { v: [Math.cos(a), rnd(1.5, 3.5), Math.sin(a)], life: 0.9, size: 0.13 }); } }
         if (e.rush > 0) { v.tick -= dt; if (v.tick < 0) { v.tick = 0.05; dust(e.x - Math.cos(e.dir) * 0.8, e.z + Math.sin(e.dir) * 0.8, 0.9); } }
         const veil = F.ENEMIES[e.type].veil; if (veil) { if (!v.dome) v.dome = dome(veil, '#7a5aff', 0.72); showDome(v.dome, e.x, 0.02, e.z, e.veilOff <= 0 && v.born > 0.5, dt); if (e.veilOff > 0 && Math.random() < dt * 12) fx.spray('spark', e.x, 2.2, e.z, '#8a7aff', 2, { speed: 3, life: 0.3, size: 0.016, grav: 8 }); }
