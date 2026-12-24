@@ -55,6 +55,7 @@
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
     const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
+    const MOVE = root.NF_FPS_MOVE.create({ $, store, F, num, line, toast: (t) => toast(t), done: () => on.reload() });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
     let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
@@ -137,6 +138,7 @@
       codex() { on.codex.draw(); },
       help() { labels(); },
       ...MAP.draw,
+      ...MOVE.draw,
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },
     };
 
@@ -229,7 +231,7 @@
     const DIR = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
     root.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || DIR[e.code] || e.code === 'Enter') d.body.classList.add('keys');
-      if (!open) return;
+      if (!open || (e.target.tagName === 'TEXTAREA' && e.code !== 'Escape' && e.code !== 'Tab')) return;
       // 카드가 뜰 때 이동하느라 누르고 있던 화살표는 무시한다
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
       else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
@@ -237,7 +239,7 @@
       else if (open === 'tale' && e.code === 'Escape') { e.preventDefault(); MAP.endTale(); }
       else if (e.code === 'Escape' && open !== 'pause') { if (back()) e.preventDefault(); }
       else if (e.code === 'Tab') { // 초점이 가려진 화면으로 빠져나가지 않게 한다
-        const f = [...$(open).querySelectorAll('button,a[href]')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
+        const f = [...$(open).querySelectorAll('button,a[href],textarea')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
         if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
       }
     });
