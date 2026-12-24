@@ -44,7 +44,18 @@
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur);
   }
-  const STEADY = { level: 1, gold: 1, pickup: 1, banner: 1, build: 1 }; // 선율이 있는 소리는 음을 흔들지 않는다
+  // 지나가며 색이 변하는 잡음: 흡입음, 총성의 꼬리, 막힌 탄환
+  function sweep(dur, vol, from, to, kind, delay, attack) {
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = hissBuffer(); s.loop = dur > 0.9; f.type = kind || 'bandpass'; f.frequency.setValueAtTime(from * pitch, t); f.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
+    const v = Math.max(0.0002, vol * gainMul);
+    if (attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); } else g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur);
+  }
+  const STEADY = { win: 1, lose: 1, unlock: 1, shieldup: 1, click: 1, level: 1, gold: 1, pickup: 1, banner: 1, build: 1 }; // 선율이 있는 소리는 음을 흔들지 않는다
+  // 실제로 뽑아 잰 크기를 바탕으로 맞춘 소리별 배율 (배경음에 묻히던 발소리·명중음을 키우고 긴 저음은 낮춘다)
+  const LEVEL = { step: 5, land: 1.3, hit: 5, head: 2.4, kill: 1.7, shot: 2, arc: 4, rifle: 1.9, rocket: 1.5, hurt: 2.4, deflect: 2.2, click: 2.2, empty: 5, swap: 2, dash: 2.4, reload: 1.5, deny: 2, beam: 1.5, blast: 0.75, well: 0.45, lowhp: 0.6, implode: 0.85, win: 0.7 };
   // opt.pan: -1(왼쪽)~1(오른쪽), opt.gain: 거리에 따른 크기 0~1
   function play(name, opt) {
     if (!ac || muted) return;
@@ -52,7 +63,7 @@
     if (now - (last[name] || 0) < 70) return;
     last[name] = now;
     pitch = STEADY[name] ? 1 : 0.94 + Math.random() * 0.12;
-    gainMul = opt && opt.gain != null ? opt.gain : 1;
+    gainMul = (LEVEL[name] || 1) * (opt && opt.gain != null ? opt.gain : 1);
     if (opt && opt.pan && ac.createStereoPanner) { dest = ac.createStereoPanner(); dest.pan.value = Math.max(-1, Math.min(1, opt.pan)); dest.connect(sfx); }
     voice(name);
     pitch = 1; gainMul = 1; dest = sfx;
@@ -63,25 +74,42 @@
     else if (name === 'kill') { noise(0.12, 0.12, 1400); tone(150, 0.12, 'sine', 0.14, 0.35); tone(1319, 0.09, 'sine', 0.06, 0, 0.04); }
     else if (name === 'roar') { tone(95, 1.3, 'sawtooth', 0.2, 0.4); tone(63, 1.5, 'square', 0.12, 0.6, 0.1); noise(1.2, 0.14, 350); }
     else if (name === 'shot') tone(520, 0.06, 'square', 0.025, 0.4);
-    else if (name === 'blast') { tone(130, 0.4, 'sawtooth', 0.18, 0.25); noise(0.45, 0.2, 900); }
+    else if (name === 'blast') { sweep(0.05, 0.2, 3800, 1500, 'highpass'); tone(92, 0.5, 'triangle', 0.42, 0.3); noise(0.4, 0.3, 1100); sweep(0.9, 0.12, 700, 120); }
     else if (name === 'beam') tone(900, 0.25, 'sawtooth', 0.09, 0.2);
     else if (name === 'gold') { tone(988, 0.07, 'sine', 0.1); tone(1319, 0.12, 'sine', 0.1, 0, 0.07); }
     else if (name === 'level') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.12, 0, i * 0.08));
     else if (name === 'build') { tone(220, 0.1, 'square', 0.08, 2); tone(440, 0.12, 'triangle', 0.1, 0, 0.09); }
     else if (name === 'banner') [392, 392, 587].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.07, 0, i * 0.15));
     else if (name === 'deny') tone(120, 0.12, 'square', 0.07);
-    else if (name === 'rifle') { noise(0.06, 0.11, 3200); tone(190, 0.07, 'sawtooth', 0.09, 0.35); tone(900, 0.03, 'square', 0.03, 0.3); }
-    else if (name === 'shotgun') { noise(0.22, 0.24, 2000); tone(110, 0.25, 'sawtooth', 0.22, 0.25); tone(300, 0.08, 'square', 0.08, 0.2); }
-    else if (name === 'rail') { tone(1600, 0.35, 'sawtooth', 0.12, 0.08); tone(80, 0.3, 'square', 0.14, 0.5); }
-    else if (name === 'rocket') tone(160, 0.4, 'sawtooth', 0.16, 2.4);
+    else if (name === 'rifle') { sweep(0.025, 0.2, 5200, 2600, 'highpass'); noise(0.07, 0.17, 2600); tone(165, 0.09, 'triangle', 0.24, 0.32); sweep(0.22, 0.05, 1500, 380); }
+    else if (name === 'shotgun') { sweep(0.04, 0.26, 4200, 1800, 'highpass'); noise(0.2, 0.34, 1700); tone(120, 0.24, 'triangle', 0.4, 0.26); sweep(0.45, 0.1, 1100, 220); tone(260, 0.04, 'square', 0.04, 1.5, 0.3); tone(330, 0.04, 'square', 0.04, 0.6, 0.38); }
+    else if (name === 'rail') { sweep(0.05, 0.22, 6500, 3000, 'highpass'); tone(1800, 0.3, 'sawtooth', 0.09, 0.06); tone(95, 0.4, 'triangle', 0.36, 0.35); sweep(0.7, 0.09, 3200, 300); }
+    else if (name === 'rocket') { tone(110, 0.16, 'triangle', 0.32, 0.45); sweep(0.55, 0.2, 500, 2400); tone(160, 0.4, 'sawtooth', 0.05, 2.2); }
     else if (name === 'hit') tone(1500, 0.035, 'square', 0.035, 0.7);
     else if (name === 'head') tone(2100, 0.09, 'triangle', 0.12, 0.6);
     else if (name === 'hurt') tone(90, 0.18, 'sawtooth', 0.16, 0.6);
-    else if (name === 'reload') { tone(240, 0.05, 'square', 0.06); tone(360, 0.06, 'square', 0.06, 0, 0.18); }
+    else if (name === 'reload') { sweep(0.05, 0.16, 2400, 1200); tone(210, 0.04, 'square', 0.05); sweep(0.06, 0.18, 1500, 2800, null, 0.2); tone(320, 0.05, 'square', 0.05, 0, 0.21); }
     else if (name === 'warn') [620, 620].forEach((f, i) => tone(f, 0.12, 'square', 0.09, 0.8, i * 0.18));
     else if (name === 'pickup') [660, 990, 1320].forEach((f, i) => tone(f, 0.1, 'sine', 0.1, 0, i * 0.05));
     else if (name === 'arc') { tone(1200, 0.12, 'sawtooth', 0.07, 0.3); tone(2400, 0.06, 'square', 0.03, 0.5); }
-    else if (name === 'dash') tone(400, 0.16, 'sine', 0.08, 3);
+    else if (name === 'dash') { sweep(0.24, 0.16, 500, 2600, null, 0, 0.05); tone(260, 0.16, 'sine', 0.05, 2.4); }
+    // 중력닻: 발사 → 빨아들이는 동안 → 터짐
+    else if (name === 'anchor') { tone(70, 0.35, 'triangle', 0.36, 2.2); sweep(0.3, 0.16, 300, 1900, null, 0, 0.08); tone(660, 0.25, 'sine', 0.06, 0.3); }
+    else if (name === 'well') { sweep(2.5, 0.16, 180, 1500, null, 0, 1.6); tone(46, 2.5, 'sine', 0.2, 1.9); tone(92.5, 2.5, 'triangle', 0.07, 2.05); }
+    else if (name === 'implode') { tone(60, 0.7, 'triangle', 0.45, 0.45); sweep(0.8, 0.28, 2600, 90, 'lowpass'); tone(880, 0.3, 'sine', 0.07, 0.12); }
+    // 장막·보호막
+    else if (name === 'deflect') { tone(1250, 0.12, 'sine', 0.07, 1.25); tone(1870, 0.08, 'triangle', 0.035, 0.8); }
+    else if (name === 'shieldbreak') { sweep(0.35, 0.2, 5200, 900, 'highpass'); [1480, 1110, 740].forEach((f, i) => tone(f, 0.16, 'triangle', 0.08, 0.7, i * 0.045)); }
+    else if (name === 'shieldup') [440, 660].forEach((f, i) => tone(f, 0.22, 'sine', 0.06, 0, i * 0.09));
+    else if (name === 'lowhp') { tone(58, 0.14, 'sine', 0.3, 0.7); tone(52, 0.18, 'sine', 0.24, 0.7, 0.2); }
+    // 화면 조작
+    else if (name === 'click') { tone(880, 0.03, 'sine', 0.06); tone(1320, 0.04, 'sine', 0.04, 0, 0.02); }
+    else if (name === 'empty') { sweep(0.03, 0.12, 2600, 1800); tone(180, 0.03, 'square', 0.04); }
+    else if (name === 'swap') { sweep(0.07, 0.1, 900, 2200); tone(280, 0.04, 'square', 0.035, 0, 0.08); }
+    else if (name === 'unlock') [587, 740, 880, 1175].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.09, 0, i * 0.07); tone(f * 2, 0.22, 'sine', 0.03, 0, i * 0.07); });
+    // 결과: 배경음과 같은 라단조 — 승리는 라장조로 밝아지고 패배는 내려앉는다
+    else if (name === 'win') { [[62, 0], [66, 0.18], [69, 0.36], [74, 0.54], [78, 0.9], [81, 0.9], [74, 0.9]].forEach(([n, d]) => tone(hz(n), d < 0.9 ? 0.3 : 1.8, 'triangle', 0.1, 0, d)); tone(hz(38), 1.9, 'sawtooth', 0.09, 0, 0.9); sweep(1.4, 0.06, 5000, 7000, 'highpass', 0.9); }
+    else if (name === 'lose') { [[69, 0], [65, 0.28], [62, 0.56], [57, 0.95]].forEach(([n, d]) => tone(hz(n), d < 0.9 ? 0.45 : 1.8, 'triangle', 0.1, 0, d)); tone(hz(33), 2, 'sawtooth', 0.08, 0.94, 0.95); }
   }
   /* ---- 배경음: 라단조, 분당 96박. 전투 강도에 따라 악기가 층층이 더해진다 ---- */
   const STEP = 60 / 96 / 4;
