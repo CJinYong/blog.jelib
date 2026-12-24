@@ -147,7 +147,138 @@
     b.lamp.rotation.set(Math.sin(cy) * 0.07 * on + Math.sin(t * 0.8) * 0.02, 0, -wz * 0.3 + Math.sin(cy * 2 - 0.6) * 0.06 * on - kick * 0.05 + hurt * 0.2);
   }
 
+  /* ---------------- 포탑과 터 ----------------
+     세 단계 모두 작은 등대다. Mk.1 은 나무 세 다리에 신호등 하나와 포신 하나, Mk.2 는 갑옷 네 다리에 방패와 쌍포와 등롱,
+     Mk.3 은 두 겹 기와 등실에 큰 렌즈와 포신 셋, 부챗살 날개와 도는 놋쇠 고리. 짓고 강화할 때는 다리가 펴지고 기둥이 솟는다 */
+  const TOWN = { floor: S('#24262d', 0, 0.92, 0.2, { shade: 0.2 }), stone: S('#56524f', 0, 0.86, 0.45, { shade: 0.4 }), tile: S('#1b2a44', 0.15, 0.5, 0.35, { shade: 0.35 }), glass: glow('#2ab4ff', 1.15, { c2: '#bdf0ff' }), gold: glow('#ffb43a', 1.25, { c2: '#fff0c0' }) };
+  // 등롱: 여섯 모 유리에 놋쇠 살과 기와 지붕. k 는 크기
+  function lantern(add, bone, k, x, y, z, n, light) {
+    const at = [x, y, z], P = (l) => l.map(([r, h, e]) => (e ? [r * k, h * k, 1] : [r * k, h * k]));
+    add(turn(P([[0.06, -0.1], [0.115, -0.105, 1], [0.12, -0.14], [0.07, -0.155, 1]]), 6, 0.52), M.brass, at, UP, null, bone); add(turn(P([[0.075, 0.13], [0.095, 0.06], [0.097, -0.04], [0.08, -0.105]]), 6, 0.52), light || M.fire, at, UP, null, bone);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, c = Math.cos(a) * k, q = Math.sin(a) * k; if (n < 3) add(tube([[c * 0.09, 0.135 * k, q * 0.09], [c * 0.108, 0.02 * k, q * 0.108], [c * 0.095, -0.115 * k, q * 0.095]], [0.009 * k, 0.009 * k, 0.009 * k], 4, 3), M.brass, at, null, null, bone); }
+    add(turn(P([[0, 0.29], [0.022, 0.27], [0.038, 0.225], [0.095, 0.172], [0.185, 0.142, 1], [0.178, 0.122, 1], [0.05, 0.127]]), 6, 0.52), TOWN.tile, at, UP, null, bone); add(turn(P([[0.184, 0.149], [0.193, 0.14], [0.184, 0.126]]), 6, 0.52), M.brass, at, UP, null, bone); add(turn(P([[0, 0.37], [0.013, 0.355], [0.026, 0.325], [0.012, 0.28]]), 6), M.brass, at, UP, null, bone);
+  }
+  // 포신: 뿌리에서 앞으로. 놋쇠 띠와 구멍 난 총구
+  function barrel(add, bone, y, z, r, L, n) {
+    const at = [0, y, z]; add(turn([[r * 1.5, 0.12], [r * 1.65, 0.05, 1], [r * 1.65, -0.24, 1], [r * 1.15, -0.32], [r, -L + 0.34], [r * 1.05, -L + 0.3, 1], [r * 1.5, -L + 0.27, 1], [r * 1.5, -L + 0.02], [r * 1.25, -L, 1], [r * 0.8, -L], [r * 0.7, -L + 0.12]], 10), M.steel, at, BORE, null, bone);
+    for (const x of [0.42, L * 0.62]) add(turn([[r * 1.28, 0.035], [r * 1.36, 0.02, 1], [r * 1.36, -0.02], [r * 1.28, -0.035, 1]], 10), M.brass, [x, y, z], BORE, null, bone); if (n < 2) for (let i = 0; i < 4; i++) add(box(0.1, r * 0.4, r * 3.06, 0.004), M.dark, [L - 0.14, y, z], [i * PI / 4, 0, 0], null, bone);
+  }
+  const TURRET = [
+    { legs: 3, hip: [0.2, 0.74], head: 1.72, arm: [0.0, 0.36], crown: [-0.42, 0.42, 0], guns: [[-0.27, 0, 0.078, 1.62]], R: 1.15 },
+    { legs: 4, hip: [0.34, 0.8], head: 1.66, arm: [0.1, 0.42], crown: [-0.22, 0.98, 0], guns: [[0, -0.27, 0.088, 1.72], [0, 0.27, 0.088, 1.72]], R: 1.3 },
+    { legs: 4, hip: [0.44, 0.95], head: 1.86, arm: [0.12, 0.5], crown: [-0.1, 1.62, 0], guns: [[-0.36, 0, 0.12, 2.1], [0.05, -0.5, 0.078, 1.7], [0.05, 0.5, 0.078, 1.7]], R: 1.45 },
+  ];
+  function turret(lv) {
+    const D = TURRET[lv - 1], legA = (i) => (i + (D.legs === 3 ? 0.25 : 0.5)) / D.legs * TAU, B = [['base', null, [0, 0, 0]], ...[0, 1, 2, 3].map((i) => [`l${i}`, 'base', [Math.cos(legA(i)) * D.hip[0], D.hip[1], Math.sin(legA(i)) * D.hip[0]], [0, -legA(i), 0]]), ['col', 'base', [0, 0, 0]], ['head', 'col', [0, D.head, 0]], ['arm', 'head', [D.arm[0], D.arm[1], 0]], ['b0', 'arm', [0.18, 0, 0]], ['b1', 'arm', [0.18, 0, 0]], ['b2', 'arm', [0.18, 0, 0]], ['crown', 'head', D.crown], ['wl', 'head', [-0.42, 0.62, -0.46]], ['wr', 'head', [-0.42, 0.62, 0.46]]];
+    const v = make('turret' + lv, B, (add, n) => {
+      const near = n < 2, L = (i) => 'l' + i, hx = D.hip[0], hy = D.hip[1], out = D.R - hx;
+      D.guns.forEach(([y, z, r, len], i) => barrel(add, 'b' + i, y, z, r, len, n));
+      if (lv === 1) {
+        add(turn([[0.12, 0.98, 1], [0.24, 0.92], [0.27, 0.8], [0.27, 0.62], [0.2, 0.52, 1], [0.09, 0.44]], 9), M.blue, null, UP); add(turn([[0.285, 0.79], [0.3, 0.76, 1], [0.3, 0.69], [0.285, 0.66, 1]], 9), M.brass, null, UP);
+        for (let i = 0; i < 3; i++) { add(tube([[-0.02, 0.0, 0], [out * 0.52, -0.3, 0], [out, -hy + 0.05, 0]], [0.082, 0.078, 0.058], 7, 4), M.wood, null, null, null, L(i)); for (const q of [0.24, 0.62]) add(turn([[0.094, 0.03], [0.094, -0.03]], 8), M.brass, [out * q, -hy * q * (q < 0.5 ? 0.76 : 0.86), 0], [0, 0, -0.93], null, L(i)); add(slab([[out - 0.2, -hy], [out + 0.2, -hy], [out + 0.16, -hy + 0.07], [out + 0.03, -hy + 0.17], [out - 0.12, -hy + 0.12]], 0.24, 0.03), M.ivory, null, FWD, null, L(i)); add(slab([[0.06, 0.1], [0.34, -0.1], [0.4, -0.2], [0.33, -0.24], [0.08, -0.06]], 0.2, 0.025), M.ivory, null, FWD, null, L(i)); if (near) add(tube([[-0.1, -0.3, 0], [out * 0.5, -0.34, 0]], [0.025, 0.025], 5, 1), M.steel, null, null, null, L(i)); }
+        add(turn([[0.085, 1.72], [0.1, 1.5], [0.1, 0.8]], 9), M.steel, null, UP, null, 'col'); add(turn([[0.15, 1.42], [0.17, 1.38, 1], [0.17, 1.24], [0.12, 1.16, 1]], 9), M.brass, null, UP, null, 'col'); add(turn([[0.2, 0.05, 1], [0.27, 0], [0.24, -0.1, 1], [0.12, -0.16]], 10), M.dark, null, UP, null, 'head');
+        for (const s of [-1, 1]) { add(slab([[-0.16, -0.05], [0.16, -0.05], [0.13, 0.22], [0.09, 0.46], [-0.09, 0.46], [-0.13, 0.22]], 0.05, 0.014), M.ivory, [0, 0, s * 0.355], FWD, null, 'head'); add(turn([[0.075, 0.03], [0.075, -0.03]], 8), M.brass, [0, 0.36, s * 0.385], null, null, 'head'); } add(box(0.3, 0.07, 0.74, 0.02), M.dark, [0, 0.0, 0], null, null, 'head');
+        // 신호등: 놋쇠 테를 두른 통과 둥근 렌즈, 위에 작은 기와 갓
+        add(turn([[0.1, 0.42, 1], [0.21, 0.36], [0.27, 0.2], [0.28, -0.12], [0.26, -0.14, 1]], 12), M.blue, null, BORE, null, 'arm'); add(turn([[0.29, -0.1], [0.325, -0.12, 1], [0.335, -0.25, 1], [0.27, -0.27], [0.26, -0.2]], 12), M.brass, null, BORE, null, 'arm'); add(blob(0.09, 0.262, 0.262, 12, 7), TOWN.glass, [0.18, 0, 0], null, null, 'arm'); if (near) for (const r of [0.1, 0.18]) add(ring(r, 0.012, 18, 4), M.brass, [r < 0.15 ? 0.268 : 0.246, 0, 0], [0, H, 0], null, 'arm');
+        add(slab([[-0.42, 0.24], [0.4, 0.3], [0.42, 0.335], [0.1, 0.36], [0, 0.44], [-0.12, 0.36], [-0.44, 0.285]], 0.62, 0.03), TOWN.tile, null, FWD, null, 'arm'); add(turn([[0, 0.12], [0.016, 0.1], [0.032, 0.06], [0.016, 0]], 7), M.brass, [-0.01, 0.43, 0], UP, null, 'arm'); add(box(0.86, 0.022, 0.02, 0), M.brass, [-0.01, 0.285, 0.315], [0, 0, 0.07], null, 'arm'); add(box(0.86, 0.022, 0.02, 0), M.brass, [-0.01, 0.285, -0.315], [0, 0, 0.07], null, 'arm');
+        add(slab([[-0.1, -0.2], [0.34, -0.2], [0.34, -0.36], [-0.05, -0.38], [-0.36, -0.32], [-0.36, -0.2]], 0.24, 0.03), M.dark, null, FWD, null, 'arm'); add(box(0.24, 0.22, 0.17, 0.03), M.wood, [-0.05, -0.27, 0.21], null, null, 'arm'); add(box(0.26, 0.03, 0.19, 0.008), M.brass, [-0.05, -0.2, 0.21], null, null, 'arm');
+        add(box(0.018, 0.34, 0.17, 0.005), M.sash, [-0.04, -0.2, 0], null, null, 'crown'); add(box(0.022, 0.03, 0.19, 0.005), M.brass, [-0.04, -0.36, 0], null, null, 'crown');
+      }
+      if (lv === 2) {
+        add(turn([[0.3, 1.12, 1], [0.44, 1.0], [0.48, 0.8], [0.44, 0.6, 1], [0.3, 0.48], [0.22, 0.2]], 8, PI / 8), M.blue, null, UP); add(turn([[0.47, 1.0], [0.5, 0.96, 1], [0.51, 0.88], [0.48, 0.84, 1]], 8, PI / 8), M.brass, null, UP);
+        for (let i = 0; i < 4; i++) { add(slab([[-0.04, 0.14], [0.3, 0.16], [0.66, -0.12], [out + 0.02, -hy + 0.1], [out - 0.16, -hy + 0.04], [0.44, -0.4], [0.05, -0.2]], 0.2, 0.035), M.blue, null, FWD, null, L(i)); add(slab([[0.12, 0.21], [0.34, 0.23], [0.74, -0.1], [0.92, -0.42], [0.82, -0.44], [0.58, -0.12], [0.16, 0.1]], 0.3, 0.035), M.ivory, null, FWD, null, L(i)); add(slab([[out - 0.3, -hy], [out + 0.26, -hy], [out + 0.24, -hy + 0.08], [out + 0.04, -hy + 0.24], [out - 0.18, -hy + 0.18]], 0.36, 0.04), M.ivory, null, FWD, null, L(i)); add(box(0.36, 0.04, 0.38, 0.012), M.brass, [out - 0.02, -hy + 0.1, 0], null, null, L(i)); add(turn([[0.08, 0.13], [0.08, -0.13]], 8), M.brass, [0.62, -0.18, 0], null, null, L(i)); }
+        add(turn([[0.24, 1.66], [0.26, 1.4], [0.3, 1.34, 1], [0.3, 1.2], [0.24, 1.1]], 8, PI / 8), M.dark, null, UP, null, 'col'); add(turn([[0.31, 1.33], [0.31, 1.21]], 8, PI / 8), M.cyan, null, UP, null, 'col'); add(turn([[0.42, 0.06, 1], [0.5, 0], [0.46, -0.1, 1], [0.24, -0.16]], 12), M.steel, null, UP, null, 'head');
+        add(slab([[0.36, 0.04], [0.42, 0.24], [0.28, 0.62], [-0.32, 0.72], [-0.72, 0.52], [-0.76, 0.2], [-0.6, 0.04]], 0.66, 0.06), M.blue, null, FWD, null, 'head'); add(slab([[-0.72, 0.16], [-0.98, 0.22], [-1.0, 0.48], [-0.72, 0.56]], 0.44, 0.04), M.wood, null, FWD, null, 'head'); for (const s of [-1, 1]) add(box(0.05, 0.36, 0.05, 0.012), M.brass, [-0.99, 0.35, s * 0.18], [0, 0, 0.06], null, 'head');
+        // 포방패: 가운데가 접힌 백자 판, 쪽빛 단
+        for (const s of [-1, 1]) { add(slab([[0, -0.42], [0.05, -0.2], [0.05, 0.26], [-0.04, 0.46], [-0.1, 0.46], [-0.03, 0.24], [-0.03, -0.2], [-0.07, -0.42]], 0.56, 0.02), M.ivory, [0.42, 0.02, s * 0.3], [0, H - s * 0.36, 0], null, 'arm'); add(box(0.05, 0.62, 0.05, 0.012), M.brass, [0.32, 0.02, s * 0.57], [0, 0, 0.04], null, 'arm'); add(box(0.03, 0.055, 0.26, 0), M.cyan, [0.475, 0.2, s * 0.31], [0, -s * 0.36, 0], null, 'arm'); }
+        add(gem(0.06, 0.13, 0.1, 6, 0.01), M.brass, [0.49, -0.16, 0], null, [0.6, 1, 1], 'arm'); add(slab([[-0.24, -0.16], [0.4, -0.14], [0.4, 0.14], [-0.24, 0.16]], 0.82, 0.04), M.dark, null, FWD, null, 'arm');
+        for (const s of [-1, 1]) { add(turn([[0.12, 0.17, 1], [0.27, 0.15], [0.29, 0.08, 1], [0.29, -0.08], [0.27, -0.15, 1], [0.12, -0.17]], 12), M.blue, [-0.2, 0.4, s * 0.55], null, null, 'head'); add(turn([[0.3, 0.035], [0.3, -0.035]], 12), M.brass, [-0.2, 0.4, s * 0.55], null, null, 'head'); add(turn([[0.1, 0.03, 1], [0.13, 0]], 8), M.brass, [-0.2, 0.4, s * 0.73], s > 0 ? null : [0, PI, 0], null, 'head'); add(tube([[0.02, 0.52, s * 0.52], [0.2, 0.56, s * 0.42], [0.3, 0.46, s * 0.3]], [0.055, 0.05, 0.045], 6, 4), M.brass, null, null, null, 'head'); }
+        lantern(add, 'crown', 2.3, 0, 0.08, 0, n); for (const s of [-1, 1]) add(tube([[0, -0.42, s * 0.2], [0, -0.3, s * 0.2]], [0.04, 0.04], 6, 1), M.brass, null, null, null, 'crown'); add(turn([[0.2, -0.24, 1], [0.24, -0.3], [0.2, -0.36]], 8), M.dark, null, UP, null, 'crown');
+      }
+      if (lv === 3) {
+        add(turn([[0.42, 1.32, 1], [0.6, 1.2], [0.64, 0.96], [0.56, 0.7, 1], [0.4, 0.5], [0.34, 0.16]], 8, PI / 8), M.blue, null, UP); add(turn([[0.63, 1.2], [0.67, 1.15, 1], [0.68, 1.04], [0.64, 1.0, 1]], 8, PI / 8), M.brass, null, UP); add(turn([[0.41, 0.62], [0.43, 0.5]], 8, PI / 8), M.cyan, null, UP);
+        for (let i = 0; i < 4; i++) { add(slab([[-0.06, 0.2], [0.26, 0.34], [0.62, 0.14], [out + 0.04, -hy + 0.2], [out - 0.2, -hy + 0.06], [0.44, -0.42], [0.08, -0.24]], 0.28, 0.045), M.blue, null, FWD, null, L(i)); add(slab([[0.06, 0.34], [0.28, 0.44], [0.7, 0.2], [0.98, -0.34], [0.86, -0.38], [0.56, 0.1], [0.14, 0.2]], 0.4, 0.045), M.ivory, null, FWD, null, L(i)); add(slab([[0.62, 0.1], [0.72, 0.13], [0.96, -0.32], [0.88, -0.35]], 0.08, 0.01), M.brass, [0.05, 0.04, 0], FWD, null, L(i)); add(slab([[out - 0.36, -hy], [out + 0.36, -hy], [out + 0.32, -hy + 0.1], [out + 0.06, -hy + 0.34], [out - 0.22, -hy + 0.26]], 0.46, 0.05), M.ivory, null, FWD, null, L(i)); add(box(0.44, 0.05, 0.49, 0.014), M.brass, [out, -hy + 0.14, 0], null, null, L(i)); add(turn([[0.1, 0.18], [0.1, -0.18]], 9), M.brass, [0.6, -0.16, 0], null, null, L(i)); add(turn([[0.045, 0.02], [0.045, -0.24]], 6), M.cyan, [0.36, -0.04, 0.0], [0, 0, 0], [1, 1, 1.4], L(i)); }
+        add(turn([[0.34, 1.86], [0.36, 1.6], [0.42, 1.52, 1], [0.42, 1.36], [0.34, 1.24]], 8, PI / 8), M.dark, null, UP, null, 'col'); add(turn([[0.435, 1.5], [0.435, 1.38]], 8, PI / 8), TOWN.gold, null, UP, null, 'col'); add(turn([[0.56, 0.08, 1], [0.66, 0.0], [0.62, -0.1, 1], [0.34, -0.18]], 14), M.brass, null, UP, null, 'head');
+        add(slab([[0.3, 0.06], [0.42, 0.24], [0.4, 0.4], [-0.3, 0.5], [-0.72, 0.42], [-0.8, 0.2], [-0.62, 0.06]], 0.84, 0.07), M.blue, null, FWD, null, 'head'); for (const s of [-1, 1]) { add(slab([[0.34, 0.08], [0.5, 0.3], [0.36, 0.62], [-0.18, 0.66], [-0.3, 0.3], [-0.16, 0.08]], 0.09, 0.03), M.ivory, [0, 0, s * 0.72], FWD, null, 'head'); add(turn([[0.13, 0.04, 1], [0.17, 0]], 9), M.brass, [0.12, 0.5, s * 0.765], s > 0 ? null : [0, PI, 0], null, 'head'); }
+        // 등실: 겹겹의 렌즈 고리 속에 타는 불
+        add(turn([[0.4, 0.62, 1], [0.48, 0.58], [0.48, 0.5], [0.4, 0.44, 1]], 8, PI / 8), M.brass, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0.12, 1.42], [0.26, 1.28], [0.32, 1.02], [0.26, 0.76], [0.12, 0.62]], 10), TOWN.gold, [-0.1, 0, 0], UP, null, 'head'); for (let i = 0; i < (near ? 5 : 3); i++) { const f = near ? i / 4 : i / 2, r = 0.36 + Math.sin(f * PI) * 0.045; add(turn([[r - 0.015, 0.035], [r + 0.025, 0], [r - 0.015, -0.035]], 14), TOWN.glass, [-0.1, 0.76 + f * 0.56, 0], UP, null, 'head'); }
+        for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, c = Math.cos(a), q = Math.sin(a); if (n < 3 || i % 2) add(tube([[c * 0.43 - 0.1, 0.56, q * 0.43], [c * 0.445 - 0.1, 1.0, q * 0.445], [c * 0.42 - 0.1, 1.46, q * 0.42]], [0.024, 0.02, 0.024], 5, 2), M.brass, null, null, null, 'head'); }
+        add(turn([[0.2, 1.8], [0.3, 1.66], [0.72, 1.5, 1], [0.7, 1.42, 1], [0.3, 1.44]], 8, PI / 8), TOWN.tile, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0.715, 1.525], [0.745, 1.49], [0.71, 1.43]], 8, PI / 8), M.brass, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0.22, 1.92], [0.23, 1.74]], 8, PI / 8), TOWN.gold, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0, 2.28], [0.05, 2.2], [0.14, 2.06], [0.45, 1.93, 1], [0.44, 1.87, 1], [0.2, 1.89]], 8, PI / 8), TOWN.tile, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0.45, 1.95], [0.47, 1.92], [0.445, 1.875]], 8, PI / 8), M.brass, [-0.1, 0, 0], UP, null, 'head'); add(turn([[0, 2.56], [0.02, 2.5], [0.06, 2.4], [0.025, 2.33], [0.06, 2.28], [0.08, 2.2]], 8), M.brass, [-0.1, 0, 0], UP, null, 'head');
+        for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, c = Math.cos(a), q = Math.sin(a); if (near) add(tube([[c * 0.27 - 0.1, 1.7, q * 0.27], [c * 0.5 - 0.1, 1.59, q * 0.5], [c * 0.73 - 0.1, 1.53, q * 0.73], [c * 0.8 - 0.1, 1.6, q * 0.8]], [0.026, 0.024, 0.024, 0.008], 5, 4), M.brass, null, null, null, 'head'); }
+        // 포가: 큰 렌즈를 세 포신이 둘러싼다
+        add(turn([[0.3, 0.3], [0.36, 0.24, 1], [0.37, -0.02], [0.41, -0.05, 1], [0.42, -0.16, 1], [0.33, -0.18], [0.31, -0.1]], 14), M.brass, [0.28, 0, 0], BORE, null, 'arm'); add(blob(0.12, 0.325, 0.325, 14, 8), TOWN.gold, [0.37, 0, 0], null, null, 'arm'); if (near) for (const r of [0.12, 0.22]) add(ring(r, 0.014, 20, 4), M.brass, [r < 0.15 ? 0.485 : 0.462, 0, 0], [0, H, 0], null, 'arm');
+        add(slab([[-0.2, -0.22], [0.4, -0.2], [0.48, -0.34], [0.4, -0.54], [-0.12, -0.54]], 0.44, 0.05), M.ivory, null, FWD, null, 'arm'); for (const s of [-1, 1]) { add(slab([[-0.16, -0.14], [0.38, -0.12], [0.46, 0.05], [0.36, 0.2], [-0.16, 0.2]], 0.26, 0.04), M.ivory, [0, 0, s * 0.5], FWD, null, 'arm'); add(box(0.3, 0.035, 0.02, 0), M.cyan, [0.12, 0.05, s * 0.635], null, null, 'arm'); }
+        for (const [s, w] of [[-1, 'wl'], [1, 'wr']]) for (let i = 0; i < 3; i++) { const a = [0, 0, 0.5 + i * 0.42], z = s * (0.07 + i * 0.055); add(slab([[-0.02, -0.06], [0.0, 0.07], [-0.95, 0.17], [-1.16, 0.05], [-1.0, -0.12]], 0.035, 0.012), i % 2 ? M.ivory : M.blue, [0, 0, z], [a[2], H, 0], null, w); add(slab([[-0.3, 0.115], [-0.95, 0.185], [-1.19, 0.05], [-1.16, 0.03], [-0.94, 0.15], [-0.3, 0.08]], 0.05, 0.008), M.brass, [0, 0, z], [a[2], H, 0], null, w); }
+        add(ring(0.92, 0.032, 32, 5), M.brass, null, [H, 0, 0], null, 'crown'); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; add(gem(0.05, 0.12, 0.12, 5, 0.01), i % 2 ? M.white : M.brass, [Math.cos(a) * 0.92, 0, Math.sin(a) * 0.92], null, null, 'crown'); }
+      }
+    }, { radius: lv === 3 ? 3.6 : 2.7, mid: lv === 3 ? 2.1 : 1.5, look: { rim: '#1c4a7a', scale: 1.1, bump: 0.006 } });
+    for (let i = 0; i < 4; i++) v.bones['l' + i].rotation.order = 'YZX'; v.lv = lv; v.def = D; v.kicks = [0, 0, 0]; v.turn = 0; return v;
+  }
+
+  /* k 는 다 지어진 정도 0~1. 다리가 우산처럼 펴져 땅을 딛고, 기둥이 솟고, 머리가 돌아 나오고, 마지막에 불이 켜진다 */
+  function stand(v, now, k, o) {
+    const b = v.bones, D = v.def, leg = clamp(k / 0.42), up = ease(clamp((k - 0.2) / 0.4)), over = Math.sin(clamp((k - 0.5) / 0.35) * PI) * 0.07 * (1 - clamp((k - 0.5) / 0.5)), hd = ease(clamp((k - 0.4) / 0.4)), act = o.aim;
+    for (let i = 0; i < 4; i++) b['l' + i].rotation.z = 1.75 * (1 - leg * leg) + Math.sin(clamp((k - 0.42) / 0.2) * PI) * 0.03; b.base.position.y = -0.35 * (1 - ease(leg)); b.col.position.y = -D.head * 0.72 * (1 - up) + over;
+    b.head.rotation.y = o.yaw + (1 - hd) * 2.6; b.head.scale.setScalar(Math.max(0.05, mix(0.35, 1, hd))); let sum = 0; for (let i = 0; i < 3; i++) { const q = v.kicks[i], e = q > 0.75 ? (1 - q) * 4 : q / 0.75; sum += q * q; b['b' + i].position.x = 0.18 - e * e * 0.34 - (1 - hd) * 0.6; }
+    b.arm.rotation.z = o.pitch * hd + sum * 0.03 - (1 - hd) * 0.6; b.head.rotation.z = sum * 0.018; const w = v.lv === 3 ? mix(0.95, 0.12, act * hd) : 0; b.wl.rotation.set(-w, 0, 0.1 * act); b.wr.rotation.set(w, 0, 0.1 * act);
+    if (v.lv === 3) { b.crown.rotation.set(0.16 * Math.sin(now * 0.9), now * (0.5 + act * 1.6), 0.16 * Math.cos(now * 0.9)); b.crown.scale.setScalar(Math.max(0.05, hd)); } else if (v.lv === 1) b.crown.rotation.set(Math.sin(now * 1.7) * 0.08, 0, -0.14 + Math.sin(now * 2.3) * 0.12 - sum * 0.3); else b.crown.position.y = D.crown[1] - (1 - hd) * 0.5;
+  }
+
+  // 터: 여덟 모 돌 받침과 놋쇠 고리, 귀퉁이의 작은 등. 비어 있으면 위에 「여기에 지으세요」 표지가 뜬다
+  function plinth() {
+    return hot(make('pad', [['base', null, [0, 0, 0]], ['sign', 'base', [0, 1.75, 0]]], (add, n) => {
+      add(turn([[1.5, 0.13, 1], [1.66, 0.1], [1.8, 0]], 8, PI / 8), TOWN.stone, null, UP); add(turn([[0, 0.14], [1.5, 0.132]], 8, PI / 8), TOWN.floor, null, UP); add(turn([[1.02, 0.15], [1.07, 0.168, 1], [1.21, 0.168, 1], [1.26, 0.15]], 24), M.brass, null, UP); add(turn([[0.36, 0.15], [0.42, 0.19, 1], [0.55, 0.19, 1], [0.6, 0.15]], 8, PI / 8), M.brass, null, UP);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, c = Math.cos(a), q = Math.sin(a); add(turn([[0.055, 0.34], [0.075, 0.3, 1], [0.085, 0.06]], 6), TOWN.stone, [c * 1.56, 0, q * 1.56], UP, null, 'base'); add(gem(0.055, 0.1, 0.08, 6, 0.03), M.fire, [c * 1.56, 0.42, q * 1.56]); if (n < 2) { add(turn([[0, 0.12], [0.03, 0.09], [0.1, 0.05, 1], [0.095, 0.035]], 6), TOWN.tile, [c * 1.56, 0.44, q * 1.56], UP); add(box(0.5, 0.02, 0.07, 0.004), M.brass, [c * 0.82, 0.15, q * 0.82], [0, -a, 0]); } }
+      add(box(0.1, 0.58, 0.17, 0.02), M.cyan, null, null, null, 'sign'); for (const s of [-1, 1]) add(box(0.1, 0.17, 0.205, 0.02), M.cyan, [0, 0, s * 0.187], null, null, 'sign'); add(ring(0.43, 0.036, 28, 6), M.brass, null, [0, H, 0], null, 'sign'); add(gem(0.1, 0.02, 0.26, 4, 0.02), M.cyan, [0, -0.52, 0], null, null, 'sign'); add(gem(0.06, 0.13, 0.02, 6, 0.01), M.brass, [0, 0.44, 0], null, null, 'sign');
+    }, { radius: 2.2, mid: 0.8, look: { rim: '#1c4a7a', scale: 0.8, bump: 0.012 } }));
+  }
+
+  /* ---------------- 코어: 등대의 불 ----------------
+     돌 계단 위 화로에서 타는 큰 불. 여덟 살의 놋쇠 우리와 겹겹의 렌즈, 두 겹 기와 지붕이 불을 지킨다.
+     체력이 줄면 불이 작아지고, 75·50·25% 에서 금이 번지며 우리와 지붕이 기운다 */
+  const HEART = { lens: { c: '#1c4a66', c2: '#8fd8f0', m: 0.1, r: 0.12, g: 0.35, w: 0 }, flame: glow('#ff8a1c', 0.95, { c2: '#ffd070' }), tongue: glow('#ff6a10', 0.9, { c2: '#ffb040' }), white: glow('#fff0c0', 1.5) };
+  const HURT = { crack: S('#0b0a0c', 0, 1, 0), ember: glow('#ff6a1a', 1.5) };
+  function core() {
+    const B = [['base', null, [0, 0, 0]], ['r1', 'base', [0, 3.25, 0]], ['r2', 'base', [0, 3.25, 0]], ['fire', 'base', [0, 1.98, 0]], ['f0', 'fire'], ['f1', 'fire', [0.42, 0, 0.2]], ['f2', 'fire', [-0.32, 0, 0.4]], ['f3', 'fire', [-0.08, 0, -0.5]], ...[0, 1, 2, 3].map((i) => { const a = i * H + PI / 4; return ['w' + i, 'base', [Math.cos(a) * 2.3, 0.7, Math.sin(a) * 2.3], [0, -a, 0]]; }), ['roof', 'base', [0, 5.05, 0]], ['orbit', 'roof', [0, 1.35, 0]], ['k1', 'base'], ['k2', 'base'], ['k3', 'base']];
+    const v = make('core', B, (add, n) => {
+      const near = n < 2, O = PI / 8, oct = (r, i) => { const a = i * PI / 4 + O; return [Math.cos(a) * r, Math.sin(a) * r, a]; };
+      /* 계단과 화로 */
+      add(turn([[3.05, 0.24, 1], [3.5, 0.22, 1], [3.6, 0.1], [3.62, 0]], 8, O), TOWN.stone, null, UP); add(turn([[2.5, 0.5, 1], [3.0, 0.48, 1], [3.08, 0.38], [3.1, 0.2]], 8, O), TOWN.stone, null, UP); add(turn([[0, 0.78], [2.42, 0.76, 1], [2.52, 0.66], [2.55, 0.46]], 8, O), TOWN.stone, null, UP); add(turn([[2.05, 0.77], [2.09, 0.795, 1], [2.23, 0.795, 1], [2.27, 0.77]], near ? 28 : 16), M.brass, null, UP); 
+      add(turn([[1.0, 1.94, 1], [1.22, 1.86], [1.2, 1.74, 1], [0.86, 1.56], [0.78, 1.3], [0.9, 1.0], [1.2, 0.86], [1.3, 0.76]], 16), M.blue, null, UP); add(turn([[1.2, 1.9], [1.27, 1.86, 1], [1.27, 1.78], [1.18, 1.72, 1]], 16), M.brass, null, UP); add(turn([[0.8, 1.42], [0.84, 1.38, 1], [0.84, 1.26], [0.79, 1.2, 1]], 16), M.brass, null, UP); add(turn([[0, 1.78], [1.04, 1.9]], 16), HURT.ember, null, UP); if (near) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; add(gem(0.075, 0.16, 0.13, 5, 0.01), i % 2 ? M.ivory : M.brass, [Math.cos(a) * 1.02, 1.62, Math.sin(a) * 1.02], [0, -a, -0.45], [0.5, 1, 1]); }
+      /* 귀퉁이 네 짝의 우리: 백자 기둥과 놋쇠 살. 금이 가면 짝마다 따로 기운다 */
+      for (let j = 0; j < 4; j++) {
+        const w = 'w' + j; for (const q of [-1, 1]) { const y = q * PI / 8, c = Math.cos(y), t = Math.sin(y), P = (r, h) => [r * c - 2.3, h - 0.7, r * t]; add(tube([P(2.42, 0.6), P(2.62, 1.9), P(2.56, 3.4), P(2.16, 4.7), P(1.9, 5.15)], [0.2, 0.16, 0.14, 0.13, 0.14], 6, near ? 6 : 4), M.ivory, null, null, null, w); if (n < 3) add(tube([P(2.27, 0.9), P(2.45, 1.9), P(2.39, 3.4), P(2.02, 4.6)], [0.045, 0.045, 0.04, 0.035], 4, 4), TOWN.gold, null, null, null, w); add(box(0.62, 0.34, 0.5, 0.07), M.blue, [2.42 * c - 2.3, 0.1, 2.42 * t], [0, -y, 0], null, w); add(box(0.66, 0.07, 0.54, 0.02), M.brass, [2.42 * c - 2.3, 0.27, 2.42 * t], [0, -y, 0], null, w); if (n < 2) for (const h of [1.9, 3.4]) add(blob(0.2, 0.13, 0.2, 6, 3), M.brass, P(h < 2 ? 2.62 : 2.56, h), null, null, w); }
+        for (const [r, h] of [[2.62, 1.9], [2.56, 3.4], [2.12, 4.75]]) { const p = []; const m = near ? 4 : 2; for (let i = 0; i <= m; i++) { const a = -PI / 4 + 0.02 + i / m * (H - 0.04); p.push([r * Math.cos(a) - 2.3, h - 0.7, r * Math.sin(a)]); } add(tube(p, p.map(() => 0.05), 4, m), M.brass, null, null, null, w); }
+      }
+      /* 렌즈 고리 둘과 불 */
+      for (const [b, list] of [['r1', [[1.02, 1.3], [1.42, 1.02]]], ['r2', [[-0.98, 1.52], [-0.64, 1.64]]]]) { const seg = n < 1 ? 24 : near ? 18 : 12; for (const [h, r] of list) { add(turn([[r - 0.05, 0.1], [r + 0.06, 0], [r - 0.05, -0.1]], seg), HEART.lens, [0, h, 0], UP, null, b); add(turn([[r - 0.06, 0.13], [r - 0.02, 0.115, 1], [r - 0.02, 0.09], [r - 0.06, 0.08]], seg), M.brass, [0, h, 0], UP, null, b); } const [[h0, r0], [h1, r1]] = list; if (n < 3) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, c = Math.cos(a), q = Math.sin(a); add(tube([[c * r0, h0 - 0.14, q * r0], [c * r1, h1 + 0.16, q * r1]], [0.035, 0.035], 4, 1), M.brass, null, null, null, b); } }
+      add(turn([[0, 2.35], [0.07, 2.0], [0.24, 1.45], [0.46, 0.8], [0.5, 0.36], [0.34, 0.02], [0, -0.12]], 9), HEART.flame, null, UP, null, 'f0'); add(turn([[0, 1.15], [0.12, 0.8], [0.2, 0.4], [0.14, 0.05]], 7), HEART.white, [0, 0.08, 0], UP, null, 'f0'); for (const [f, h, r] of [['f1', 1.5, 0.3], ['f2', 1.25, 0.27], ['f3', 1.65, 0.28]]) add(turn([[0, h], [r * 0.3, h * 0.72], [r, h * 0.3], [r * 0.7, 0.02], [0, -0.08]], 7), HEART.tongue, null, UP, null, f);
+      /* 지붕 */
+      add(turn([[1.35, 0.16, 1], [2.05, 0.12, 1], [2.1, -0.02], [1.9, -0.1, 1], [1.4, -0.08]], 8, O), M.blue, null, UP, null, 'roof'); add(turn([[0.72, 0.98], [1.0, 0.72], [1.6, 0.38], [2.62, 0.14, 1], [2.58, 0.02, 1], [1.4, 0.06]], 8, O), TOWN.tile, null, UP, null, 'roof'); add(turn([[2.6, 0.2], [2.7, 0.12], [2.58, 0.0]], 8, O), M.brass, null, UP, null, 'roof'); add(turn([[0.66, 1.34], [0.7, 0.86]], 8, O), TOWN.gold, null, UP, null, 'roof'); add(turn([[0.1, 2.06], [0.36, 1.78], [0.8, 1.5], [1.32, 1.36, 1], [1.28, 1.26, 1], [0.6, 1.3]], 8, O), TOWN.tile, null, UP, null, 'roof'); add(turn([[1.3, 1.41], [1.38, 1.34], [1.28, 1.24]], 8, O), M.brass, null, UP, null, 'roof'); add(turn([[0, 3.0], [0.04, 2.84], [0.16, 2.62], [0.06, 2.44], [0.17, 2.3], [0.07, 2.16], [0.22, 2.02], [0.24, 1.94]], 9), M.brass, null, UP, null, 'roof');
+      for (let i = 0; i < 8; i++) { const [c, q] = oct(1, i); add(tube([[c * 0.8, 0.95, q * 0.8], [c * 1.62, 0.46, q * 1.62], [c * 2.62, 0.2, q * 2.62], [c * 2.86, 0.42, q * 2.86]], [0.07, 0.07, 0.07, 0.015], 4, near ? 5 : 3), M.brass, null, null, null, 'roof'); if (near) { add(gem(0.05, 0.07, 0.2, 5, 0.01), i % 2 ? M.white : M.brass, [c * 2.66, -0.14, q * 2.66], null, null, 'roof'); add(box(0.045, 0.5, 0.045, 0.01), M.brass, [c * 0.72, 1.1, q * 0.72], null, null, 'roof'); } }
+      add(ring(1.75, 0.05, near ? 36 : 20, 4), M.brass, null, [H, 0, 0], null, 'orbit'); if (n < 3) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; add(gem(0.08, 0.2, 0.2, 5, 0.02), i % 2 ? M.white : M.brass, [Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75], null, null, 'orbit'); }
+      /* 금과 부스러기. 앞쪽(+X)이 먼저 상한다 */
+      const crack = (b, a0, r, pts) => { const m = pts.length - 1, P = pts.map(([a, h, dr]) => [Math.cos(a0 + a) * (r + (dr || 0)), h, Math.sin(a0 + a) * (r + (dr || 0))]), w = (k, i) => (i === 0 || i === m ? k * 0.15 : k * [1, 0.6, 0.85][i % 3]), q = r > 2 ? 0.05 : 0.066; add(tube(P, P.map((_, i) => w(q, i)), 4, m), HURT.crack, null, null, null, b); if (n < 3) add(tube(P.map(([x, y, z]) => [x * 1.012, y + 0.018, z * 1.012]), P.map((_, i) => w(q * 0.6, i)), 3, m), HURT.ember, null, null, null, b); };
+      // 화로의 금은 위에서 아래로, 계단의 금은 안에서 밖으로 번진다
+      const bowl = (b, a) => crack(b, a, 0.86, [[0, 1.74, 0.3], [0.1, 1.6, 0.06], [-0.04, 1.46, -0.03], [0.12, 1.34, -0.05], [0.0, 1.2, -0.06], [0.14, 1.06, 0.0], [0.05, 0.9, 0.2]]), stair = (b, a, k) => crack(b, a, 1.5, [[0, 0.77], [0.09 * k, 0.78, 0.25], [-0.03 * k, 0.77, 0.5], [0.06 * k, 0.76, 0.85], [0.01 * k, 0.56, 0.99], [0.07 * k, 0.49, 1.25], [-0.02 * k, 0.46, 1.5], [0.03 * k, 0.25, 1.56], [-0.02 * k, 0.23, 1.85]]);
+      bowl('k1', 0.15); stair('k1', -0.5, 1); bowl('k2', 0.8); bowl('k2', -0.75); stair('k2', 0.4, -1.2); stair('k2', 1.5, 1); bowl('k3', -0.3); stair('k3', -0.08, 1.4); stair('k3', -1.1, -1); stair('k3', 0.8, 1);
+      for (const [b, a, r, q, h] of [['k2', 0.4, 2.95, 0.3, 0.55], ['k2', 0.52, 3.3, 0.18, 0.3], ['k2', -0.8, 3.2, 0.22, 0.32], ['k3', -0.1, 3.1, 0.4, 0.42], ['k3', 0.12, 3.45, 0.24, 0.2], ['k3', -0.3, 3.5, 0.18, 0.18], ['k3', 1.2, 3.2, 0.3, 0.36]]) add(box(q, q * 0.6, q * 0.85, q * 0.12), a > 0 ? TOWN.stone : TOWN.tile, [Math.cos(a) * r, h, Math.sin(a) * r], [a * 3, a * 7, 0.3 + r], null, b);
+    }, { radius: 7, mid: 3.6, max: 4, look: { rim: '#1c4a7a', scale: 0.55, bump: 0.012 } });
+    v.life = 1; v.fall = 0; return v;
+  }
+  // life 는 보이는 체력 0~1, hurt 는 막 맞은 정도, fall 은 꺼지고 무너진 정도
+  function burn(v, now, hurt, fall) {
+    const b = v.bones, L = v.life, low = 1 - L, big = mix(0.5, 1.18, Math.pow(L, 0.8)) * (1 - fall), duck = 1 - hurt * 0.4, s1 = step(L, 0.78, 0.7), s2 = step(L, 0.53, 0.45), s3 = step(L, 0.28, 0.2), quake = hurt * 0.03;
+    b.fire.scale.set(Math.max(0.02, big), Math.max(0.02, big * duck), Math.max(0.02, big)); const lick = (f, q, k) => { f.scale.set(1 + Math.sin(now * 5.3 + q) * 0.07, 1 + Math.sin(now * 7.1 + q * 2) * 0.13 * k + Math.sin(now * 11.7 + q) * 0.07 * k, 1 + Math.cos(now * 4.7 + q) * 0.07); f.rotation.set(Math.sin(now * 3.1 + q) * 0.09 * k, now * 0.5 + q, Math.sin(now * 3.9 + q * 1.7) * 0.09 * k); }; lick(b.f0, 0, 1); lick(b.f1, 1.7, 1.5); lick(b.f2, 3.9, 1.5); lick(b.f3, 5.2, 1.5);
+    const spin = mix(0.35, 1, L) * (1 - fall); v.spin = (v.spin || 0) + (now - (v.at || now)) * spin; v.at = now; b.r1.rotation.set(Math.sin(now * 31) * quake + s3 * 0.1, v.spin * 0.45, s2 * 0.05); b.r2.rotation.set(-s2 * 0.12, -v.spin * 0.7, Math.sin(now * 27) * quake * 1.4 + s3 * 0.14); b.r1.position.y = 3.25 + Math.sin(now * 1.3) * 0.05 - fall * 0.9; b.r2.position.y = 3.25 - Math.sin(now * 1.1) * 0.06 - fall * 1.1;
+    const lean = [s2 * 0.06 + s3 * 0.05, s3 * 0.09, 0, s1 * 0.025 + s2 * 0.045]; for (let i = 0; i < 4; i++) { b['w' + i].rotation.order = 'YZX'; b['w' + i].rotation.z = -lean[i] - fall * fall * (0.22 + (i % 2) * 0.12) + Math.sin(now * 33 + i) * quake * 0.25; }
+    b.roof.position.y = 5.05 - s3 * 0.1 - fall * fall * 2.9; b.roof.rotation.set(s2 * 0.055 + s3 * 0.06 + fall * 0.24, fall * 0.3, -s2 * 0.03 - s3 * 0.06 + Math.sin(now * 29) * quake * 0.3 - fall * 0.16); b.orbit.rotation.set(0.14 * Math.sin(now * 0.7) + low * 0.16, v.spin * 0.6, 0.14 * Math.cos(now * 0.7)); b.orbit.position.y = 1.35 - fall * 0.4;
+    b.k1.scale.setScalar(Math.max(0.001, s1)); b.k2.scale.setScalar(Math.max(0.001, s2)); b.k3.scale.setScalar(Math.max(0.001, s3));
+  }
+  const step = (v, hi, lo) => ease(clamp((hi - v) / (hi - lo)));
+
   /* ---------------- 장면 ---------------- */
+  const SITE = 'void main(){ vec2 q = u * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard; float a = atan(q.y, q.x), w = fwidth(d) * 1.5; float r = smoothstep(0.86 - w, 0.88, d) * smoothstep(0.96, 0.94 - w, d) * step(0.25, fract(a * 0.95493 + time * 0.12)); float r2 = smoothstep(0.62 - w, 0.63, d) * smoothstep(0.66, 0.65 - w, d) * step(0.4, fract(a * 1.90986 - time * 0.2)); float pl = max(smoothstep(0.09, 0.07, abs(q.x)) * step(abs(q.y), 0.34), smoothstep(0.09, 0.07, abs(q.y)) * step(abs(q.x), 0.34)); float pu = smoothstep(0.12, 0.0, abs(d - fract(time * 0.5))) * (1.0 - fract(time * 0.5)); gl_FragColor = vec4(tone * (r + r2 * 0.7 + pl * (0.7 + 0.3 * sin(time * 4.0)) + pu * 0.5 + 0.05) * k, 1.0); }';
   function create(k) {
     const { scene, fx, calm, ctx, beam, V } = k, men = new Map(), pool = [], fallen = [], at = new T.Vector3(); let fight = false;
     const spot = (v, bone, x, y, z) => at.set(x, y, z).applyMatrix4(v.bones[bone].matrixWorld);
@@ -185,17 +316,80 @@
         if (t >= end) { scene.remove(v.root); v.fall = 0; pool.push(v); fallen.splice(i, 1); }
       }
     }
-    // 병사가 쏜 순간: 총구에서 빛줄기가 나간다. 병사의 것이 아니면 false
+    /* 포탑과 터 */
+    const yard = [], spare = [], stock = [[], [], []]; let ringMat = null;
+    const take = (lv) => { const v = stock[lv - 1].pop() || hot(turret(lv)); v.kicks.fill(0); v.u.uGone.value = v.u.uThin.value = v.u.uFlash.value.w = 0; v.u.uPower.value = 1; v.posed = false; scene.add(v.root); return v; }, drop = (v) => { scene.remove(v.root); stock[v.lv - 1].push(v); };
+    function ground(pad, i) {
+      ringMat = ringMat || k.light(SITE, k.uni('#2ab8ff', 1)); const q = spare.pop() || {}, base = q.base || plinth(), mark = q.mark || new T.Mesh(k.geo.quad, ringMat); base.root.position.set(pad.x, 0, pad.z); base.mesh.castShadow = false; mark.position.set(pad.x, 0.19, pad.z); mark.scale.setScalar(1.75); scene.add(base.root, mark);
+      return { i, base, mark, lv: 0, v: null, old: null, ghost: null, show: 0, t: 0, sign: 0, on: 0.1, yaw: H, aim: 0, pitch: 0, hot: 0, last: pad.aim, next: 0, ty: 1 };
+    }
+    function pads(dt) {
+      const g = k.game(), now = k.now(), p = g.p, rate = (n) => Math.min(1, dt * n);
+      g.pads.forEach((pad, i) => {
+        const o = yard[i] || (yard[i] = ground(pad, i)), far = Math.hypot(pad.x - p.x, pad.z - p.z), open = !pad.lv && F.padOpen(g, pad), rich = p.credits >= F.turretCost(pad), b = o.base, sg = b.bones.sign;
+        // 빈 터: 지을 수 있으면 등과 표지가 켜지고, 다가가면 지어질 포탑의 윤곽이 비친다
+        o.sign += ((open ? (rich ? 1.1 : 0.8) : 0) - o.sign) * rate(6); o.on += ((open ? (rich ? 1.15 : 0.6) : pad.lv ? 1 : 0.06) - o.on) * rate(4); b.u.uPower.value = o.on * (open ? 0.9 + Math.sin(now * 3 + i) * 0.1 : 1); o.mark.visible = open && far < 70; b.detail(far); halo(b, far * 0.6);
+        if (open && b.seen && far > 5 && far < 70) fx.put('glow', pad.x, sg.position.y, pad.z, (0.9 + clamp((far - 9) / 26) * 1.1) * o.sign, rich ? '#0c4a74' : '#0a2436');
+        const near = open && far < 8.5 && !p.dead; o.show += ((near ? 1 : 0) - o.show) * rate(near ? 5 : 8); sg.scale.setScalar(Math.max(0.001, o.sign * (1 + clamp((far - 9) / 26) * 1.1))); sg.position.y = mix(1.55 + clamp((far - 9) / 26) * 0.4, 3.0, o.show) + Math.sin(now * 2 + i) * 0.07; sg.rotation.y = Math.atan2(-(p.z - pad.z), p.x - pad.x);
+        if (o.show > 0.03 && !pad.lv) { if (!o.ghost) { o.ghost = take(1); o.ghost.root.position.set(pad.x, 0.14, pad.z); o.ghost.mesh.castShadow = false; } const q = o.ghost; stand(q, now, 1, { yaw: H, pitch: 0, aim: 0 }); q.detail(far); q.u.uThin.value = 0.7 + Math.sin(now * 2.6) * 0.05; q.u.uGone.value = 1 - clamp(o.show * 1.15); q.u.uPower.value = 0.7; if (rich) q.u.uFlash.value.set(0.12, 0.6, 1, 0.5); else q.u.uFlash.value.set(0.35, 0.36, 0.4, 0.5); } else if (o.ghost) { drop(o.ghost); o.ghost = null; }
+        // 단계가 바뀌면 옛 포탑은 접혀 들어가고 새 포탑이 펴진다
+        if (o.lv !== pad.lv) { if (o.old) drop(o.old); o.old = o.v; o.v = null; o.fold = 0; if (o.old && !pad.lv) { drop(o.old); o.old = null; } if (pad.lv) { o.v = take(pad.lv); o.v.root.position.set(pad.x, 0.14, pad.z); o.t = o.old ? -0.24 : 0; o.next = 0; } o.lv = pad.lv; }
+        if (o.old) { o.fold += dt; const q = o.old, e = clamp(o.fold / 0.24); stand(q, now, 1 - e * 0.75, o); q.u.uFlash.value.set(1, 0.8, 0.45, e * (calm() ? 0.25 : 0.7)); if (e >= 1) { drop(q); o.old = null; } }
+        const v = o.v; if (!v) return;
+        const was = o.t; o.t = Math.min(1, o.t + dt / 1.05); const t = Math.max(0, o.t), a = (y) => rnd(0, TAU); v.root.visible = o.t >= 0;
+        if (t < 1 && far < 60) {
+          if (was < 0.42 && t >= 0.42) { for (let n = 0; n < v.def.legs; n++) { const q = (n + 0.5) / v.def.legs * TAU; k.dust(pad.x + Math.cos(q) * v.def.R, pad.z + Math.sin(q) * v.def.R, 0.8); } ctx.shake(k.near(pad.x, pad.z, 5) * 0.22, 0); fx.wave(pad.x, 0.2, pad.z, 3.4, '#ffb45a', 0.5); }
+          if (was < 0.8 && t >= 0.8) { const y = [2.2, 2.9, 3.0][pad.lv - 1]; fx.one('flash', pad.x, y, pad.z, pad.lv === 3 ? '#ffd88a' : '#8ad8ff', { size: calm() ? 1 : 2.4, life: 0.3 }); fx.spray('glow', pad.x, y, pad.z, '#ffc870', 12, { speed: 2.4, life: 0.9, size: 0.09, up: 1.4 }); fx.wave(pad.x, 0.2, pad.z, 5 + pad.lv, '#ffcf7a', 0.7); }
+          if (t > 0.05 && t < 0.78 && Math.random() < dt * 34) { const q = a(), r = rnd(0.2, 0.9); fx.spray('spark', pad.x + Math.cos(q) * r, rnd(0.5, 0.6 + t * 2.4), pad.z + Math.sin(q) * r, '#ffd08a', 4, { speed: 4, life: 0.4, size: 0.016, grav: 10, up: 1.5 }); }
+        }
+        // 겨눔: 표적이 있으면 재빨리, 없으면 앞을 천천히 살핀다. 쏠 때마다 포신이 번갈아 물러난다
+        if (pad.aim !== o.last) { o.last = pad.aim; o.hot = Math.max(o.hot, 0.9); } o.hot = Math.max(0, o.hot - dt); const live = o.hot > 0; o.aim += ((live ? 1 : 0) - o.aim) * rate(live ? 9 : 2); o.yaw += bend((live ? pad.aim : H + Math.sin(now * 0.34 + i * 1.9) * 0.75) - o.yaw) * rate(live ? 13 : 1.6); o.pitch += ((live ? o.tilt || 0 : Math.sin(now * 0.5 + i) * 0.05) - o.pitch) * rate(8);
+        let heat = 0; for (let n = 0; n < 3; n++) { v.kicks[n] = Math.max(0, v.kicks[n] - dt * (n ? 5 : 4.4)); heat += v.kicks[n]; }
+        v.mesh.castShadow = far < 34; v.detail(far); halo(v, far * 0.7); if (v.seen || far < 24 || !v.posed) stand(v, now, t, o); v.posed = true;
+        const lit = clamp((t - 0.78) / 0.12); v.u.uPower.value = lit ? lit * (1 + heat * 0.35 + Math.sin(now * 6 + i) * 0.04 + (1 - t) * 2.5) : 0.03; v.u.uFlash.value.set(1, 0.85, 0.55, t < 0.95 && o.lv > 1 ? clamp(1 - t * 2.6) * (calm() ? 0.2 : 0.6) : 0);
+        if (v.seen && lit && far < 70) { const w = 0.8 + clamp((far - 8) / 40) * 0.9, y = [2.2, 2.8, 2.9][pad.lv - 1]; if (pad.lv === 1) { const q = spot(v, 'arm', 0.42, 0, 0); fx.put('glow', q.x, q.y, q.z, w, '#0a3a5c'); } else fx.put('glow', pad.x - Math.cos(o.yaw) * 0.15, y + 0.14, pad.z + Math.sin(o.yaw) * 0.15, w * (pad.lv === 3 ? 1.9 : 1.2), '#5a340c'); }
+      });
+    }
+    function turretShot(e) {
+      const g = k.game(), i = g.pads.findIndex((p) => Math.abs(p.x - e.x) < 0.1 && Math.abs(p.z - e.z) < 0.1), o = yard[i], v = o && o.v; if (!v) return e.x === 0 && e.z === F.CORE_Z ? coreShot(e) : false;
+      const n = o.next % v.def.guns.length, [y, z, , len] = v.def.guns[n], big = v.lv === 3 && n === 0, b = V(e.tx, e.ty, e.tz), at0 = Math.atan2(-(e.tz - e.z), e.tx - e.x); o.next++; v.kicks[n] = 1; o.hot = 1.3; o.tilt = Math.max(-0.45, Math.min(0.75, Math.atan2(e.ty - 2.3, Math.max(2, Math.hypot(e.tx - e.x, e.tz - e.z)))));
+      const ok = v.posed && v.seen && o.t >= 1 && Math.abs(bend(at0 - o.yaw)) < 0.5, a = ok ? spot(v, 'b' + n, len + 0.04, y, z).clone() : V(e.x + Math.cos(at0) * 1.7, 2.3, e.z - Math.sin(at0) * 1.7), d = b.clone().sub(a).normalize(), c = v.lv === 3 ? '#ffc86a' : '#5ac8ff';
+      beam(a, b, big ? 0.085 : 0.05, big ? '#ffb24a' : '#3ac0ff', big ? 0.16 : 0.1); fx.one('flash', a.x + d.x * 0.2, a.y + d.y * 0.2, a.z + d.z * 0.2, c, { size: (calm() ? 0.5 : 1) * (big ? 1.2 : 0.75), life: 0.08 }); fx.spray('spark', a.x, a.y, a.z, '#ffd08a', big ? 6 : 3, { speed: 8, life: 0.2, size: 0.015, dir: [d.x, d.y, d.z], cone: 0.35 }); fx.spray('smoke', a.x, a.y, a.z, '#6a7488', 1, { speed: 0.6, life: 0.6, size: 0.3, up: 0.7, drag: 2 }); fx.spray('spark', b.x, b.y, b.z, c, big ? 6 : 3, { speed: 6, life: 0.28, size: 0.016, grav: 8 }); return true;
+    }
+
+    /* 코어 */
+    let heart = null, veil = null, pain = 0;
+    function hearth(dt) {
+      const g = k.game(), now = k.now(), Z = F.CORE_Z, far = Math.hypot(g.p.x, g.p.z - Z), hp = clamp(g.core.hp / g.core.max), rate = (n) => Math.min(1, dt * n);
+      if (!heart) { heart = hot(core()); heart.root.position.set(0, 0, Z); heart.root.rotation.y = H; scene.add(heart.root); heart.life = hp; } const v = heart; if (v.fresh) { v.life = hp; v.fresh = false; }
+      v.life += (hp - v.life) * rate(3); pain = Math.max(0, pain - dt * 2.6); if (hp <= 0 && g.over && !g.over.win) {
+        const was = v.fall; v.fall = Math.min(1, v.fall + dt / 1.7); const past = (t) => was < t && v.fall >= t;
+        if (past(0.02)) { fx.spray('glow', 0, 3, Z, '#ffc25a', 26, { speed: 3, life: 1.8, size: 0.1, up: 2.4, jitter: 1 }); fx.spray('smoke', 0, 3, Z, '#4a4446', 7, { speed: 1, life: 2.4, size: 1.5, up: 2, drag: 1.5 }); fx.wave(0, 0.1, Z, 9, '#ffb45a', 0.9); ctx.shake(0.5, 0); }
+        if (past(0.66)) { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; k.dust(Math.cos(a) * 2.9, Z + Math.sin(a) * 2.9, 1.6); } fx.shards(0, 2.4, Z, '#8a8272', 14, 6, 0.4); fx.shards(0, 3, Z, '#24395c', 8, 6, 0.5); ctx.shake(0.9, 0); if (ctx.sound) ctx.sound('land', { x: 0, z: Z }); }
+      } else v.fall = 0;
+      v.mesh.castShadow = g.p.z > Z - 30; v.detail(Math.max(2.5, far - 3)); if (v.seen || !v.posed) burn(v, now, pain, ease(v.fall)); v.posed = true;
+      const L = v.life * (1 - v.fall), flick = 1 + Math.sin(now * 9.1) * 0.03 + Math.sin(now * 23) * 0.02 - pain * 0.25 - (L < 0.3 ? (calm() ? 0.06 : 0.16) * (Math.sin(now * 13) * Math.sin(now * 5.1) > 0.3 ? 1 : 0) : 0), p = mix(0.22, 1, Math.pow(L, 0.85)) * (v.fall ? 1 - v.fall * 0.95 : 1) * flick; v.u.uPower.value = p; v.u.uFlash.value.set(1, 0.7, 0.35, Math.max(0, pain - 0.5) * (calm() ? 0.08 : 0.22));
+      if (ctx.hearth) ctx.hearth(p, L); if (!veil) veil = k.dome(5.2, '#ffb04a', 0.5); veil.hit = Math.max(veil.hit, pain * 0.8); k.showDome(veil, 0, 0, Z, pain > 0.3 && hp > 0, dt);
+      if (!v.seen) return; const y = 2.35 + 0.85 * L; fx.put('glow', 0, y, Z, (2.6 + 3 * L) * (1 - v.fall), L > 0.4 ? '#4a2206' : '#3a1404'); if (Math.random() < dt * (3 + 7 * L)) fx.one('glow', rnd(-0.4, 0.4), rnd(2.6, 3 + 1.4 * L), Z + rnd(-0.4, 0.4), '#ffb85a', { v: [rnd(-0.4, 0.4), rnd(1.2, 2.4), rnd(-0.4, 0.4)], life: 1.6, size: 0.07 });
+      if (hp < 0.5 && Math.random() < dt * (hp < 0.25 ? 7 : 3)) { const a = rnd(0, TAU); fx.spray('smoke', Math.cos(a) * 1.8, rnd(1, 5), Z + Math.sin(a) * 1.8, '#3a3a44', 1, { speed: 0.5, life: 1.8, size: 0.9, up: 1.8 }); if (hp < 0.25) fx.spray('fire', Math.cos(a) * 2.5, rnd(0.9, 2), Z + Math.sin(a) * 2.5, '#ff7a2a', 1, { speed: 0.4, life: 0.6, size: 0.5, up: 1.2 }); }
+    }
+    function coreHit() {
+      pain = 1; const x = rnd(-2.2, 2.2), Z = F.CORE_Z; fx.spray('spark', x, rnd(1.4, 3.4), Z - 2.7, '#ffb04a', 9, { speed: 8, life: 0.6, size: 0.025, grav: 11, up: 2 }); fx.shards(x, 2.2, Z - 2.6, '#8a8272', 3, 4, 0.16); fx.spray('fire', x, 2, Z - 2.8, '#ff7a2a', 2, { speed: 1, life: 0.4, size: 0.6 }); fx.spray('smoke', x, 1.4, Z - 2.8, '#5a5450', 1, { speed: 0.8, life: 1.2, size: 0.8, up: 1 });
+    }
+    function coreShot(e) { const b = V(e.tx, e.ty, e.tz), a = V(0, 3.3, F.CORE_Z), d = b.clone().sub(a).normalize(); a.addScaledVector(d, 1.7); beam(a, b, 0.07, '#ffb24a', 0.14); fx.one('flash', a.x, a.y, a.z, '#ffd88a', { size: calm() ? 0.6 : 1.3, life: 0.1 }); fx.spray('spark', b.x, b.y, b.z, '#ffc86a', 4, { speed: 6, life: 0.3, size: 0.016, grav: 8 }); return true; }
+
+    // 병사가 쏜 순간: 총구에서 빛줄기가 나간다. 아군의 것이 아니면 false
     function shot(e) {
+      if (e.turret) return turretShot(e);
       let v = null, d = 1.2; for (const m of men.values()) { const q = Math.hypot(m.x - e.x, m.z - e.z); if (q < d) { d = q; v = m; } } if (!v) return false;
       Object.assign(v, { kick: 1, hot: 1.7, tx: e.tx, ty: e.ty, tz: e.tz }); const ok = v.posed && v.seen && v.aim > 0.5, a = ok ? spot(v, 'gun', 0.68, 0.036, 0).clone() : V(e.x + Math.cos(v.yaw) * 0.75, 1.35 - 0.36 * v.kneel, e.z - Math.sin(v.yaw) * 0.75), b = V(e.tx, e.ty, e.tz), n = b.clone().sub(a).normalize();
       beam(a, b, 0.026, '#3ac0ff', 0.1); fx.one('flash', a.x + n.x * 0.1, a.y + n.y * 0.1, a.z + n.z * 0.1, '#7ad8ff', { size: calm() ? 0.2 : 0.36, life: 0.07 }); fx.spray('spark', a.x, a.y, a.z, '#ffd08a', 2, { speed: 5, life: 0.16, size: 0.01, dir: [n.x, n.y, n.z], cone: 0.4 }); fx.spray('spark', b.x, b.y, b.z, '#3ac0ff', 3, { speed: 5, life: 0.25, size: 0.014, grav: 8 }); return true;
     }
     return {
-      sync(dt) { squad(dt); }, shot,
-      reset() { for (const v of [...men.values(), ...fallen]) { scene.remove(v.root); v.fall = 0; v.posed = false; pool.push(v); } men.clear(); fallen.length = 0; fight = false; },
+      samples: () => [k.light(SITE, k.uni('#fff', 1))], shot, coreHit, sync(dt) { squad(dt); pads(dt); hearth(dt); },
+      reset() { for (const v of [...men.values(), ...fallen]) { scene.remove(v.root); v.fall = 0; v.posed = false; pool.push(v); } men.clear(); fallen.length = 0; fight = false; for (const o of yard) { for (const v of [o.v, o.old, o.ghost]) if (v) drop(v); scene.remove(o.base.root, o.mark); spare.push(o); } yard.length = 0; pain = 0; if (heart) { heart.fresh = true; heart.fall = 0; } },
     };
   }
 
-  root.NF_FPS_ALLIES = { M, make, soldier, muster, walk, pose, limb, create, warm() { K.forget(soldier()); } };
+  root.NF_FPS_ALLIES = { M, make, soldier, muster, walk, pose, limb, turret, stand, plinth, core, burn, create, warm() { for (const v of [soldier(), turret(1), turret(2), turret(3), plinth(), core()]) K.forget(v); } };
 })(window);
