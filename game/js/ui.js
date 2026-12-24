@@ -1,7 +1,7 @@
 /* 성운 전선 — 메뉴, HUD, 입력, 게임 루프 */
 (function () {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -19,7 +19,7 @@
   let known = null;
   function prof() { const raw = [store.get('nf_lane_meta'), known, store.get('nf_lane_meta_bak')].find(sound) || null; known = raw; return META.load(raw); }
   function edit(fn) { const p = prof(), r = fn(p); known = JSON.stringify(p); store.set('nf_lane_meta', known); store.set('nf_lane_meta_bak', known); return r; }
-  (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; if (MAPS[p.map]) pick.map = p.map; })();
+  (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; if (MAPS[p.map]) pick.map = p.map; pick.heroes = {}; for (const k in FACTIONS) { const h = HEROES[p.heroes && p.heroes[k]]; pick.heroes[k] = h && h.faction === k ? h.id : FACTIONS[k].heroes[0].id; } })();
 
   /* 키: 설정 창에서 바꿀 수 있다 */
   const ACTIONS = [['q', '스킬 1', 'KeyQ'], ['w', '스킬 2', 'KeyW'], ['e', '스킬 3', 'KeyE'], ['r', '궁극기', 'KeyR'], ['recall', '귀환', 'KeyB'], ['stop', '멈추기', 'KeyS'], ['u1', '병력 1', 'Digit1'], ['u2', '병력 2', 'Digit2'], ['u3', '병력 3', 'Digit3'], ['eco', '채굴 강화', 'Digit4'], ['weapon', '무기 강화', 'Digit5'], ['path', '진군로 바꾸기', 'KeyT'], ['reroll', '카드 다시 뽑기', 'KeyF'], ['follow', '지휘관 보기', 'Space'], ['pause', '일시정지', 'KeyP']];
@@ -30,7 +30,7 @@
   const keysHelp = () => (pad.on ? '왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속'
     : touchUi ? '땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.'
     : `땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
-  const menu = UI.create({ pick, prof, edit, keysHelp, start, savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: () => (store.get('nf_best') ? '최고 기록 ' + store.get('nf_best') : '') });
+  const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: () => (store.get('nf_best') ? '최고 기록 ' + store.get('nf_best') : '') });
 
   /* 타이틀 뒤에서 벌어지는 시범 전투 */
   let demo = null, demoT = 0; const demoView = { cam: 1600, zoom: 1, top: 0, bottom: 0, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, cine: true };
@@ -53,7 +53,8 @@
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
     run.title = '';
-    if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.title = `${st.no} ${st.name}`; run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style] }, META.ruleGame(d.rules)); run.title = '오늘의 작전'; run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
+    if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.title = `${st.no} ${st.name}`; run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.title = '오늘의 작전'; run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
+    const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
     o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; g = S.createGame(o); demo = null;
     paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
@@ -66,7 +67,7 @@
   let scouted = false;
   function scout() { // 30초가 지나면 적의 성향을 알려 준다
     if (scouted || g.t < 30 || hintT > 0) return; scouted = true; const st = STYLES[g.sides[1].style];
-    $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = `<b>적 지휘관은 ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
+    $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = `<b>적 지휘관 ${g.sides[1].f.hero.name}, ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
   }
   function toMenu(page) {
     g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
@@ -81,6 +82,7 @@
   let buttons = [];
   // 스킬과 강화의 선 그림 (24×24)
   const ICONS = {
+    hook: 'M3 6h5M8 6c5 0 5 5 5 5v4a4 4 0 0 0 8 0v-2M18 15l3-3 3 3', sentry: 'M12 13v3M12 16l-6 5M12 16l6 5M7 7h8v6H7zM15 9h6M15 11h6', mode: 'M12 3l4 4-4 4-4-4zM5 13l7 5 7-5M5 17l7 5 7-5', stealth: 'M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7zM4 20L20 4', zone: 'M3 17c3-3 6 2 9 0s6-3 9 0M8 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', guard: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 12h8M13 9l3 3-3 3', storm: 'M12 3l2 5-2 3-2-3zM20 9l-4 4-3-1 2-3zM17 20l-5-2v-3l4 1zM7 20l1-5 3 0-1 4zM4 9l5 0 1 3-3 1z',
     line: 'M3 12h13M12 7l6 5-6 5M4 7h4M4 17h4', area: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', haste: 'M4 6l6 6-6 6M12 6l6 6-6 6', dash: 'M5 19L18 6M10 5h9v9M4 11l3-3M12 19l3-3',
     heal: 'M12 20C4 14 3 10 5 7s6-2 7 1c1-3 5-4 7-1s1 7-7 13zM12 10v5M9.5 12.5h5', shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', summon: 'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 13a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM19 13a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 13v6',
     recall: 'M4 11l8-7 8 7M7 10v9h10v-9M12 13v6', eco: 'M12 3l6 6-6 12L6 9zM6 9h12M12 3v18', weapon: 'M5 19l9-9M14 4l6 6-3 1-4-4zM4 16l4 4', path: 'M4 12h4c3 0 3-6 7-6h4M8 12c3 0 3 6 7 6h4M17 4l3 2-3 2M17 16l3 2-3 2',
@@ -115,7 +117,10 @@
   }
   function skillText(sk) {
     const s = g.sides[0], h = s.hero, power = Math.round(((sk.dmg || 0) + (sk.up || 0) * (h.level - 1)) * (1 + (s.mods.skill || 0)));
-    const what = { line: `일직선 위의 적 모두에게 피해 ${power}`, area: `잠시 뒤 원 안의 적에게 피해 ${power}${sk.stun ? `, ${sk.stun}초 기절` : ''}`, haste: `${sk.dur}초 동안 공격 속도와 이동 속도가 크게 오름`, heal: `체력 ${Math.round((sk.frac || 0) * 100)}% 회복`, dash: power ? `뛰어들어 주변 적에게 피해 ${power}` : '가리킨 쪽으로 재빨리 이동', shield: `주변 아군에게 보호막 ${Math.round((sk.amount || 0) + h.level * 12)}`, summon: `${s.f.units[0].name} ${sk.count}마리를 불러냄` }[sk.type];
+    const lv = h.level - 1, slow = sk.slow ? `, ${Math.round(sk.slow * 100)}% 느려짐` : '';
+    const what = { line: `일직선 위의 적 모두에게 피해 ${power}${slow}${sk.dot ? `, ${sk.dotT}초 동안 독 ${Math.round((sk.dot + sk.dotUp * lv) * sk.dotT)}` : ''}`,
+      hook: `처음 맞은 적을 끌어오고 피해 ${power}, ${sk.stun}초 기절`, sentry: `${sk.life}초 동안 싸우는 포탑 설치 (체력 ${240 + h.level * 45})`, mode: `${sk.dur}초 동안 체력 +${Math.round((sk.hp || 0) * 100)}%, 공격력 +${Math.round((sk.power || 0) * 100)}%, 더 넓게 휘두름`,
+      stealth: `${sk.dur}초 동안 보이지 않고 빨라짐. 첫 공격 피해 +${Math.round((sk.ambush || 0) * 100)}%`, zone: `${sk.dur}초 동안 남는 구역. 초당 피해 ${power}${slow}`, guard: `${sk.dur}초 동안 받는 피해 −${Math.round((sk.cut || 0) * 100)}%, 때린 적에게 ${Math.round((sk.back || 0) * 100)}% 되돌림`, storm: `${sk.dur}초 동안 따라다니며 주변에 초당 피해 ${power}`, area: `잠시 뒤 원 안의 적에게 피해 ${power}${sk.stun ? `, ${sk.stun}초 기절` : ''}`, haste: `${sk.dur}초 동안 공격 속도와 이동 속도가 크게 오름`, heal: `체력 ${Math.round((sk.frac || 0) * 100)}% 회복`, dash: power ? `뛰어들어 주변 적에게 피해 ${power}${sk.reset ? '. 처치하면 바로 다시 사용' : ''}` : '가리킨 쪽으로 재빨리 이동', shield: `주변 아군에게 보호막 ${Math.round((sk.amount || 0) + h.level * 12)}`, summon: `${s.f.units[0].name} ${sk.count}마리를 불러냄` }[sk.type];
     return `<b>${sk.name}</b>${what}<small>대기 ${S.skillCd(s, sk).toFixed(0)}초${sk.minLv ? ` · 레벨 ${sk.minLv}부터` : ''}</small>`;
   }
   const unitText = (u) => `<b>${u.name}</b>${u.desc}<small>체력 ${u.hp}${u.sh ? ` + 보호막 ${u.sh}` : ''} · 공격력 ${u.dmg} · ${u.range > 60 ? '사거리 ' + u.range : '근접'}${u.vsBuilding ? ` · 건물에 ${u.vsBuilding}배` : ''}${u.vsHeavy ? ` · 중장갑에 ${u.vsHeavy}배` : ''}${u.splash ? ' · 범위 공격' : ''}</small>`;
@@ -123,9 +128,9 @@
     buttons = [];
     const s = g.sides[0];
     ['skills', 'army'].forEach((id) => { $(id).innerHTML = ''; });
-    mkBtn($('skills'), '', s.f.hero.name.replace(/ ?(대령|군락모|집정관) ?/, ''), () => `<b>${s.f.hero.name}</b>누르면 화면이 지휘관에게 돌아갑니다.<small>공격력 ${Math.round(s.hero.dmg)} · ${s.hero.range > 100 ? '사거리 ' + s.hero.range : '근접'}</small>`, () => { view.follow = true; }, () => {
+    mkBtn($('skills'), '', s.f.hero.short, () => `<b>${s.f.hero.name}</b>${s.f.hero.trait}<small>누르면 화면이 지휘관에게 돌아갑니다. 공격력 ${Math.round(s.hero.dmg)} · ${s.hero.range > 100 ? '사거리 ' + s.hero.range : '근접'}</small>`, () => { view.follow = true; }, () => {
       const h = s.hero, k = h.hp / h.maxHp; return { key: 'Lv.' + h.level, text: h.dead ? `부활 ${Math.ceil(h.dead)}초` : Math.ceil(h.hp) + '', cd: h.dead ? 1 : 0, hp: h.dead ? 0 : k };
-    }, face('hero', { hero: true }) + '<u class="hp"></u>');
+    }, face('hero', { hero: s.f.hero.id }) + '<u class="hp"></u>');
     buttons[0].b.classList.add('me');
     s.f.hero.skills.forEach((sk, i) => mkBtn($('skills'), tag('qwer'[i]), sk.name, () => skillText(sk), () => skill(i, false), () => {
       const h = s.hero, locked = h.level < (sk.minLv || 1);
@@ -395,10 +400,11 @@
     $('verdict').textContent = g.over.judged ? (r.win ? '판정승! 더 많이 부쉈습니다' : '판정패… 적이 더 많이 부쉈습니다') : r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
     $('rstars').innerHTML = st ? ['승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = `점수 <b>${r.score.toLocaleString('ko-KR')}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${advice(r)}</p>`);
-    $('reward').innerHTML = pay.lines.map(([k, v]) => `<div${k.startsWith('도전') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + `<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ' · 승급!' : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
+    const join = pay.joined && HEROES[pay.joined];
+    $('reward').innerHTML = (join ? `<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith('도전') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + `<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ' · 승급!' : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = `다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
     if (r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', `${r.grade} (${r.score}점, ${DIFFICULTY[g.difficulty].name})`); }
-    A.play(r.win ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
+    A.play(r.win ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
   }
 
   let padAim = false;

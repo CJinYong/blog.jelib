@@ -127,7 +127,7 @@
      { group, body, legs[], arms, spinners[], muzzle[x,y,z], gait, float, attack } */
   const TEAMS = ['#4ee1ff', '#ff4a5e']; // 아군·적 불빛 (색 구분 설정이 바꾼다)
   function mobile(key, type, color, team, hero) {
-    const teamCol = TEAMS[team === 0 ? 0 : 1], id = `${key}:${hero ? 'hero' : type}:${color}:${teamCol}`;
+    const teamCol = TEAMS[team === 0 ? 0 : 1], id = `${key}:${hero ? 'hero' + (hero === true ? '' : ':' + hero) : type}:${color}:${teamCol}`; // hero: true 는 첫 지휘관, 이름이면 두 번째 지휘관
     const root3 = new T.Group(), body = new T.Group(), u = { group: root3, body, legs: [], arms: null, spinners: [], muzzle: [16, 16, 0], gait: 'walk', float: false, attack: 'gun' };
     const lite = shade(color, 0.1), deep = shade(color, -0.14);
     const part = (name, build, pos, parent) => { const o = mesh(id + name, build, pos); (parent || body).add(o); return o; };
@@ -161,7 +161,15 @@
     }
 
     function ironUnit() {
-      if (hero) { // 세라 대령: 긴 전자포를 든 지휘 장갑복과 망토
+      if (hero === 'rowan') { // 공병장 로언: 육중한 공병 장갑복, 충격 망치, 등에 진 기중기
+        u.attack = 'melee'; twoLegs(11.5, 4.8, 1.32, deep);
+        part(':torso', () => [...torso(11.5, 1.22, true), P(cbox(7.4, 6.4, 7.6, { kx: 0.86, kz: 0.84 }), GUN, 'metal', [1, 28.4, 0]), P(cbox(1.4, 5, 6.2), color, 'paint', [4.8, 28.2, 0]), L(cbox(0.7, 1.5, 4.4), AMBER, [5.6, 29, 0]), ...[-1, 0, 1].map((i) => P(cbox(0.6, 1.8, 0.7), DARK, 'dark', [5.6, 26.2, i * 1.5])),
+          ...both((s) => [P(cbox(10.6, 2, 7.6), AMBER, 'paint', [0, 28, s * 10.6], [s * 0.3, 0, 0]), ...[-1, 1].map((i) => P(cbox(2, 2.1, 7.8), DARK, 'dark', [i * 2.8, 28.02, s * 10.6], [s * 0.3, 0.5, 0])), P(new T.CylinderGeometry(2, 2, 9, 12), METAL, 'metal', [-10, 20, s * 4]), L(new T.CylinderGeometry(1.3, 1.3, 0.8, 10), teamCol, [-10, 24.8, s * 4])]),
+          P(limb([-10, 25, 0], [-13, 40, 0], 1.5, 1.2), GUN, 'metal'), P(limb([-13, 40, 0], [-1, 45, 0], 1.3, 0.9), AMBER, 'paint'), P(cbox(3, 3, 3), GUN, 'metal', [-13, 40, 0]), P(limb([-1, 45, 0], [-1, 40, 0], 0.25), METAL, 'metal'), P(new T.TorusGeometry(1.3, 0.4, 6, 12, PI * 1.5), METAL, 'metal', [-1, 38.6, 0])]);
+        arms(() => [P(limb([0, 1, 11], [6, -5, 9], 2.6, 2.4), DARK, 'rubber'), P(limb([6, -5, 9], [12, -2, 4], 2.9, 2.5), color, 'paint'), P(limb([0, 1, -11], [6, -5.4, -9], 2.6, 2.4), DARK, 'rubber'), P(limb([6, -5.4, -9], [13, -6, -3], 2.9, 2.5), color, 'paint'),
+          P(limb([6, -13, -5], [18, 11, 6], 1, 0.9), METAL, 'metal'), P(cbox(9, 9, 17, { c: 1.8 }), GUN, 'metal', [18.6, 13, 6.6], [0.4, 0, -0.45]), ...both((s) => [P(cbox(9.8, 9.8, 2.6, { c: 1.4 }), color, 'paint', [18.6, 13 - s * 2.6, 6.6 + s * 6.4], [0.4, 0, -0.45])]), L(cbox(9.6, 1.5, 9), AMBER, [18.6, 13, 6.6], [0.4, 0, -0.45]), L(cbox(1.4, 9.4, 9), teamCol, [18.6, 13, 6.6], [0.4, 0, -0.45])], [0, 24, 0]);
+        u.muzzle = [22, 20, 0];
+      } else if (hero) { // 세라 대령: 긴 전자포를 든 지휘 장갑복과 망토
         twoLegs(13, 3.8, 1.08, deep);
         part(':torso', () => [...torso(13, 1.08), ...helmet(28.6, 1.05, '#ffe08a'),
           ...both((s) => [P(cbox(5, 1, 5.4), GOLD, 'gold', [0, 27.4, s * 8.8], [s * 0.22, 0, 0]), P(cbox(1, 5.2, 0.8), GOLD, 'gold', [5.6, 21.5, s * 2.6])]),
@@ -183,7 +191,12 @@
         arms(() => [P(limb([0, 1, -9], [6.4, -3, -7], 2, 1.8), DARK, 'rubber'), P(limb([0, 1, 9], [6, -4, 9.6], 2, 1.8), DARK, 'rubber'), P(limb([6, -4, 9.6], [11, 6, 9.6], 0.9), METAL, 'metal'), P(cbox(4, 5.4, 4), GUN, 'metal', [11.8, 7.6, 9.6], [0, 0, -0.45]), L(cbox(1, 3.6, 4.4), AMBER, [13.6, 8.4, 9.6], [0, 0, -0.45]),
           P(cbox(2.4, 23, 9, { kz: 0.9 }), color, 'paint', [11, -2.4, -2.6]), P(cbox(2.2, 20, 6.4, { kz: 0.84 }), lite, 'paint', [9.8, -2.4, 4.4], [0, -0.42, 0]), P(cbox(2.2, 20, 6.4, { kz: 0.84 }), lite, 'paint', [9.8, -2.4, -9.6], [0, 0.42, 0]), L(cbox(0.8, 13, 1.3), teamCol, [12.4, -3, -2.6]), L(cbox(0.8, 1.2, 6), teamCol, [12.4, 5.4, -2.6]), P(cbox(3, 2.4, 10), METAL, 'metal', [11, 8.8, -2.6])], [0, 20, 0]);
       } else if (type === 'colossus') golem();
-      else if (type === 'drone') { // 톱날 보행기
+      else if (type === 'sentry') { // 이동 포탑: 세 발 받침 위의 쌍열포
+        u.gait = 'none';
+        part(':stand', () => [...around(3, (a) => [P(limb([0, 9, 0], [Math.cos(a) * 9, 1, Math.sin(a) * 9], 1.4, 1), METAL, 'metal'), P(cbox(4, 1.4, 4), DARK, 'dark', [Math.cos(a) * 9.4, 0.8, Math.sin(a) * 9.4])], PI / 3), P(new T.CylinderGeometry(3.6, 4.4, 3, 12), GUN, 'metal', [0, 10, 0]), ring(4.4, 0.5, teamCol, [0, 11.8, 0])]);
+        arms(() => [P(cbox(9, 6.4, 8.4, { kx: 0.78, kz: 0.8 }), color, 'paint', [0, 1, 0]), P(cbox(4, 4.4, 9.6), AMBER, 'paint', [-3.4, 0.6, 0]), ...both((s) => [P(limb([3, 1, s * 2.6], [15, 1, s * 2.6], 1.1, 0.9), GUN, 'metal'), P(cbox(2.4, 2.4, 2.4), DARK, 'dark', [14, 1, s * 2.6])]), L(cbox(0.8, 1.5, 3), teamCol, [4.4, 2.6, 0]), P(limb([-3, 4, 2.4], [-4, 10, 2.6], 0.3, 0.15), METAL, 'metal')], [0, 14, 0]);
+        u.muzzle = [16, 15, 2.6];
+      } else if (type === 'drone') { // 톱날 보행기
         u.attack = 'melee'; twoLegs(10, 3.8, 0.8, color);
         part(':pod', () => [P(cbox(11, 8, 10, { kx: 0.7, kz: 0.75 }), color, 'paint', [0, 13.6, 0]), P(cbox(8, 3, 8.6), DARK, 'dark', [0, 9.6, 0]), L(cbox(0.8, 1.6, 4.6), AMBER, [5, 14, 0]), P(cbox(3, 5, 6), GUN, 'metal', [-6, 13, 0]), ...both((s) => [P(limb([2, 11, s * 5], [8, 9.6, s * 3.4], 1.1), METAL, 'metal'), L(cbox(3, 0.6, 0.6), teamCol, [0, 16.4, s * 4])])]);
         const saw = part(':saw', () => [P(new T.CylinderGeometry(4.6, 4.6, 0.8, 12), METAL, 'metal', [0, 0, 0], [PI / 2, 0, 0]), ...around(8, (a) => [P(shard(0.9, 3, 4), METAL, 'metal', [Math.cos(a) * 4.8, Math.sin(a) * 4.8, 0], [0, 0, a - PI / 2 + 0.6])]), L(new T.CylinderGeometry(1.4, 1.4, 1, 8), AMBER, [0, 0, 0], [PI / 2, 0, 0])], [11, 10, 0]); u.spinners.push([saw, 'z', -16]);
@@ -209,7 +222,15 @@
     function eyes(x, y, z, r, col) { return both((s) => [L(G.ball(r, 1), col || '#ffe45c', [x, y, s * z], null, [1, 0.7, 1])]); }
     function sporeUnit() {
       const leg = (x, z, y, r) => (row, s) => { const a = [x[row], y, s * z], k = [x[row] + (row - 1) * 2.4, y + 5 * r, s * (z + 6.4 * r)], f = [x[row] + (row - 1) * 5, 0, s * (z + 9.4 * r)]; return [P(limb(a, k, 1.7 * r, 1.3 * r, 7), FLESH, 'flesh'), P(G.ball(1.6 * r, 1), color, 'shell', k), P(limb(k, f, 1.4 * r, 0.25 * r, 7), BONE, 'bone')]; };
-      if (hero) { // 군락모 베스카: 상체를 세운 여왕 개체
+      if (hero === 'sirak') { // 독술사 시라크: 두건처럼 펼친 목덜미와 머리 위로 휜 독침 꼬리
+        tripod(6, leg([6, -1, -9], 3.6, 9.4, 0.95));
+        part(':caster', () => [P(blob(6.6, 0.05, 3), color, 'shell', [-7, 11.6, 0], [0, 0, -0.15], [1.45, 0.8, 0.95]), P(blob(4.4, 0.04, 5), FLESH, 'flesh', [2, 12, 0], null, [1.2, 0.95, 0.9]), P(limb([2, 12, 0], [5.4, 26, 0], 3.2, 2), FLESH, 'flesh'), ...[0, 1, 2, 3].map((i) => P(cbox(2.2, 2.6, 5.6 - i * 0.7, { kz: 0.86 }), color, 'shell', [4.6 + i * 0.8, 14.6 + i * 3, 0], [0, 0, -0.22])),
+          P(blob(3.1, 0.04, 8), color, 'shell', [7.6, 28.4, 0], [0, 0, -0.35], [1.5, 0.8, 0.95]), ...eyes(10.6, 29, 1.7, 0.8, '#e2ff6a'), ...both((s) => [P(limb([10, 26.8, s * 1], [13, 24.4, s * 0.6], 0.6, 0.08), BONE, 'bone'), ...[0, 1, 2, 3].map((i) => P(limb([5, 26.6 - i * 2, s * 2], [0.4 - i * 0.6, 35 - i * 4.6, s * (7.6 + i * 1.2)], 1.2, 0.12, 6), i % 2 ? BONE : shade(color, -0.1), 'bone')), P(new T.CylinderGeometry(6, 2.4, 11, 3, 1), shade(color, -0.16), 'shell', [2.6, 27, s * 4.6], [s * 0.5, 0.4 * s, 0.25], [0.18, 1, 0.8])]),
+          ...around(6, (a, i) => [L(G.ball(1.5 + (i % 2) * 0.5, 1), i % 2 ? '#c46bff' : '#d6ff3f', [-8 + Math.cos(a) * 7.4, 14 + Math.sin(a * 2) * 1.6, Math.sin(a) * 5.8])]), L(cbox(3, 0.9, 4), teamCol, [4.6, 23, 0]),
+          ...[[-15, 13, -20, 20], [-20, 20, -21, 29], [-21, 29, -16.6, 37], [-16.6, 37, -8.6, 41.4]].map((q, i) => P(limb([q[0], q[1], 0], [q[2], q[3], 0], 3 - i * 0.35, 2.7 - i * 0.35), i % 2 ? color : FLESH, i % 2 ? 'shell' : 'flesh')), ...[[-20, 20], [-21, 29], [-16.6, 37]].map((q) => P(G.ball(3, 1), color, 'shell', [q[0], q[1], 0])), P(blob(3.4, 0.04, 2), color, 'shell', [-7, 41.6, 0], null, [1.3, 0.9, 0.9]), L(G.ball(2, 1), '#c46bff', [-7.4, 43.4, 0]), P(limb([-4, 41, 0], [4.4, 36.4, 0], 1.5, 0.12), BONE, 'bone')]);
+        arms(() => both((s) => [P(limb([0, 0, s * 2.6], [4, -4, s * 6.6], 1.2, 1), FLESH, 'flesh'), P(limb([4, -4, s * 6.6], [11, 0.6, s * 4.6], 1.1, 0.8), color, 'shell'), ...[-1, 0, 1].map((i) => P(limb([11, 0.6, s * 4.6], [14.4, 1.6 + i, s * 4.6 + i * 1.5], 0.5, 0.08), BONE, 'bone')), L(G.ball(1.4, 1), '#c46bff', [13, 2.4, s * 4.6])]), [5, 21, 0]);
+        u.muzzle = [5, 36, 0];
+      } else if (hero) { // 군락모 베스카: 상체를 세운 여왕 개체
         u.attack = 'melee'; tripod(6, leg([8, 0, -9], 4.6, 9, 1.15));
         part(':queen', () => [P(blob(9, 0.06, 2), color, 'shell', [-11, 13, 0], [0, 0, -0.2], [1.5, 0.95, 1.1]), P(blob(5.6, 0.04, 5), FLESH, 'flesh', [0, 12, 0], null, [1.4, 0.9, 1]), P(blob(4.6, 0.05, 7), color, 'shell', [5, 19, 0], [0, 0, -0.3], [0.95, 1.7, 1.05]), P(limb([4, 13, 0], [6.6, 26, 0], 3.4, 2.4), FLESH, 'flesh'),
           P(blob(3.6, 0.04, 9), color, 'shell', [8.6, 29.4, 0], [0, 0, -0.3], [1.35, 0.9, 1]), ...eyes(11.8, 30, 1.9, 0.9, '#ffe45c'), ...both((s) => [P(limb([11, 27.6, s * 1.4], [14.4, 25.6, s * 0.6], 0.8, 0.1), BONE, 'bone')]),
@@ -247,7 +268,14 @@
       u.float = true; u.gait = 'float';
       const base = () => [ring(7.6, 0.55, teamCol, [0, 3.4, 0]), L(shard(1.6, 7, 6, 0.75), teamCol, [0, 7, 0])];
       const pale = shade(color, 0.2, -0.1);
-      if (hero) { // 집정관 네리스: 수정 옷자락과 후광
+      if (hero === 'irion') { // 검무관 이리온: 가면, 쌍검, 등 뒤에 펼친 칼날 날개
+        u.attack = 'melee';
+        part(':dancer', () => [...around(5, (a, i) => [P(shard(1.9, 13 + (i % 2) * 3, 4, 0.76), i % 2 ? pale : color, 'gem', [Math.cos(a) * 3.6 - 0.6, 9, Math.sin(a) * 3.6], [Math.sin(a) * -0.3, 0, Math.cos(a) * 0.3 + 0.12])]), P(shard(3.6, 14, 6, 0.72), color, 'gem', [0, 19.6, 0]), P(cbox(3.2, 5.4, 6.4, { kz: 1.2 }), GOLD, 'gold', [0.6, 22.4, 0]), L(shard(1.3, 5, 5, 0.5), '#ffffff', [3, 22, 0]), P(new T.TorusGeometry(3.6, 0.6, 6, 18), GOLD, 'gold', [0, 15.4, 0], [PI / 2, 0, 0]),
+          ...both((s) => [P(shard(2, 8, 4, 0.4), color, 'gem', [-0.4, 26, s * 5.8], [s * 1, 0, 0])]), P(shard(2.2, 7, 6, 0.5), pale, 'gem', [0.6, 29.6, 0]), P(cbox(1, 5, 3.6, { kz: 0.6 }), '#f6f0ff', 'gold', [2.7, 29.4, 0], [0, 0, 0.08]), L(cbox(0.5, 0.6, 2.8), teamCol, [3.3, 30, 0]), ...both((s) => [P(shard(0.8, 9, 4, 0.2), GOLD, 'gold', [-1.6, 34, s * 1.6], [s * 0.35, 0, 0.55])]), ring(6, 0.5, teamCol, [0, 2.4, 0])]);
+        part(':wings', () => both((s) => [0, 1, 2, 3].map((i) => P(shard(1.5, 21 - i * 2.6, 4, 0.3), i % 2 ? pale : color, 'gem', [-6 - i * 1.4, 27 - i * 3.6, s * (6.6 + i * 1.6)], [s * (0.55 + i * 0.36), 0, 0.42]))).concat(both((s) => [L(shard(0.7, 4, 4, 0.5), teamCol, [-5, 24, s * 4])])));
+        arms(() => both((s) => [P(limb([0, 0, s * 5], [4.4, -5, s * 8], 1.1, 0.9), color, 'gem'), P(limb([4.4, -5, s * 8], [10, -4, s * 6.6], 1, 0.8), pale, 'gem'), P(cbox(1.4, 1.4, 4.6), GOLD, 'gold', [11, -3.8, s * 6.6]), P(shard(1.7, 25, 4, 0.18), '#f3eaff', 'gem', [22.6, 1.8, s * 7.4], [0, s * -0.08, -PI / 2 + 0.42], [1, 1, 0.42]), L(shard(0.5, 19, 4, 0.2), teamCol, [21.6, 2.2, s * 7.4], [0, s * -0.08, -PI / 2 + 0.42])]), [0, 24.6, 0]);
+        u.muzzle = [20, 22, 0];
+      } else if (hero) { // 집정관 네리스: 수정 옷자락과 후광
         part(':archon', () => [...around(7, (a, i) => [P(shard(2.7, 17 + (i % 2) * 3, 5, 0.72), i % 2 ? color : deep, 'gem', [Math.cos(a) * 5.4, 9.6, Math.sin(a) * 5.4], [Math.sin(a) * -0.2, 0, Math.cos(a) * 0.2])]), P(shard(4.8, 15, 7, 0.7), color, 'gem', [0, 20.4, 0]), L(shard(1.9, 6, 6, 0.5), '#ffffff', [3.4, 21.4, 0]), P(new T.TorusGeometry(5, 0.7, 6, 20), GOLD, 'gold', [0, 16, 0], [PI / 2, 0, 0]),
           ...both((s) => [P(shard(3.2, 15, 5, 0.3), color, 'gem', [-1, 28, s * 7.4], [s * 0.7, 0, 0]), P(shard(1.6, 8, 5, 0.3), pale, 'gem', [-1, 25, s * 10.6], [s * 1.2, 0, 0]), P(cbox(3, 1.2, 4.6), GOLD, 'gold', [0, 25, s * 5.4], [s * 0.4, 0, 0])]), P(shard(2.7, 8.4, 6, 0.55), pale, 'gem', [0.6, 31.4, 0]), L(cbox(0.5, 0.9, 2.4), teamCol, [3, 31.8, 0]), ...[-1, 0, 1].map((i) => P(shard(0.9, 7 - Math.abs(i) * 2, 4, 0.2), GOLD, 'gold', [-0.6, 37.4 - Math.abs(i), i * 2.2], [i * 0.4, 0, 0.2])), ring(6.6, 0.45, '#fff3cf', [-3.4, 32, 0], [0, PI / 2 + 0.25, 0]), ring(8.6, 0.6, teamCol, [0, 2.4, 0])]);
         const orbit = part(':orbit', () => around(4, (a) => [P(shard(1.7, 13, 4, 0.7), pale, 'gem', [Math.cos(a) * 15, 0, Math.sin(a) * 15], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25]), L(shard(0.8, 4, 4, 0.5), teamCol, [Math.cos(a) * 15, 8, Math.sin(a) * 15])]), [0, 18, 0]); u.spinners.push([orbit, 'y', 1.3]);
