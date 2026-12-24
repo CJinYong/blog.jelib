@@ -262,14 +262,14 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     // 화면 반동은 보는 방향 그대로 앞뒤로 밀리고 기울 뿐이라, 조준선이 가리키는 곳은 변하지 않는다
     const jolt = p.dead ? 0 : setting('shake', 1); camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012 + feel.cam.roll * jolt); camera.translateZ(feel.cam.push * jolt);
-    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); }
+    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); } else if (rise()) dawnCam();
     camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, g.stage, camera.position.z); VIEW.fall(scene, g, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
     const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
-    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() });
+    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() || rise() });
     if (muzzle.visible) {
       const m = muzzle.userData, k = m.t / m.life, size = m.size * (m.pull ? 0.35 + k * 0.9 : 1.25 - k * 0.35); guns.root.updateMatrixWorld(); muzzle.position.set(...guns.pose.tip).applyMatrix4(guns.root.matrixWorld);
       muzzle.scale.set(size * m.wide, size, 1); muzzle.material.opacity = Math.min(1, k * 1.6); flashLight.position.copy(muzzle.position); flashLight.position.y += 0.06; flashLight.position.z += 0.1;
@@ -298,7 +298,7 @@
   const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
-    x.clearRect(0, 0, W, H); x.textAlign = 'center'; $('hud').style.visibility = fading() ? 'hidden' : ''; if (fading()) return;
+    x.clearRect(0, 0, W, H); x.textAlign = 'center'; $('hud').style.visibility = fading() || rise() ? 'hidden' : ''; if (fading() || rise()) return;
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
     for (const e of g.enemies) {
@@ -406,7 +406,7 @@
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !locked && dragLook) { look(e.clientX - dragLook.x, e.clientY - dragLook.y, 0.005); dragLook = { x: e.clientX, y: e.clientY }; } });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   let zoom = false;
-  function cycle(dir) { for (let n = 1; n < F.WEAPONS.length; n++) if (F.switchWeapon(g, (g.p.weapon + dir * n + F.WEAPONS.length * 4) % F.WEAPONS.length)) break; }
+  function cycle(dir) { const L = F.SLOTS, at = L.indexOf(g.p.weapon); for (let n = 1; n < L.length; n++) if (F.switchWeapon(g, L[(at + dir * n + L.length * 4) % L.length])) break; }
   // 트랙패드와 고해상도 휠은 한 번 굴려도 여러 번 알리므로 한 칸씩만 넘긴다
   let wheelAt = 0;
   window.addEventListener('wheel', (e) => { if (!fighting() || Math.abs(e.deltaY) < 1 || e.timeStamp - wheelAt < 110) return; wheelAt = e.timeStamp; cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
@@ -436,7 +436,7 @@
     else if (id === 'ult') { if (!F.ultimate(g)) A.play('deny'); }
     else if (id === 'build') { if (!F.build(g)) A.play('deny'); }
     else if (id.startsWith('shop')) { if (!F.buy(g, Number(id[4]) - 1)) A.play('deny'); }
-    else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, Number(id[1]) - 1);
+    else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, F.SLOTS[Number(id[1]) - 1]);
   }
   // 정비소: 일시정지처럼 전투를 멈추고 연다
   function openDepot() { if (!fighting() || !F.shopOpen(g)) return; paused = true; release(); unlock(); hadLock = false; ui.depot(g); }
@@ -518,7 +518,7 @@
   let jumpQ = false, dashQ = false, fireQ = false; // 다음 계산 때 한 번 쓰는 입력
   hold('jumpBtn', () => { jumpQ = true; }); hold('dashBtn', () => { dashQ = true; });
   for (const [id, does] of [['reloadBtn', 'reload'], ['nade', 'nade'], ['ult', 'ult'], ['buildBtn', 'build'], ['skip', 'skip']]) hold(id, () => act(does));
-  document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) F.switchWeapon(g, i); }));
+  document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) F.switchWeapon(g, F.SLOTS[i]); }));
 
   F.SHOP.forEach((it, i) => {
     const b = document.createElement('button');
@@ -671,6 +671,12 @@
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
   let shown = null; // 결과를 이미 보여 준 판
+  // 마지막 작전에서 큰 등대가 켜지는 동안: 눈높이에서 떠올라 등대를 올려다본다
+  const rise = () => !!(g.op && g.op.done > 0 && !g.p.dead);
+  function dawnCam() {
+    const t = OPS.DAWN - g.op.done, q = Math.min(1, t / (setting('flash', false) ? 0.01 : 2)), k = q * q * (3 - 2 * q), mix = (a, b) => a + (b - a) * k, c = camera.position, to = [-4 + t * 0.5, 8 + t * 1.1, -132 - t * 2.4];
+    camera.position.set(mix(c.x, to[0]), mix(c.y, to[1]), mix(c.z, to[2])); const x = -20 - camera.position.x, y = 40 - camera.position.y, z = -232 - camera.position.z; camera.rotation.set(mix(g.p.pitch, Math.atan2(y, Math.hypot(x, z)) * 0.9), mix(g.p.yaw, Math.atan2(-x, -z)), 0);
+  }
   let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안
   function goEndless() {
     if (!live() || !F.goEndless(g)) return;

@@ -6,7 +6,7 @@
   const HARBOR = typeof module !== 'undefined' && module.exports ? require('./fps-harbor.js') : root.NF_FPS_HARBOR;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pct = (n) => Math.floor(n * 100 + 1e-6);
   const BUOY = { need: 24, fade: 0.004, r: 1.3, near: 10 }, SHIP = { key: 'ship', r: 2.4, name: [ko('구조선')], crush: 0.0055 }, CHASE = { t: 21, near: 15, heal: 0.09, again: 11 };
-  const EMBER = { cool: 1 / 30, hit: 0.07, warm: 0.3, low: 0.3, light: 7, r: 3.6, foe: 5.5, each: 2 }, LAMPUP = { t: 62, r: 4.6, end: 4.2 };
+  const EMBER = { cool: 1 / 30, hit: 0.07, warm: 0.3, low: 0.3, light: 7, r: 3.6, foe: 5.5, each: 2 }, LAMPUP = { t: 62, r: 4.6, end: 6, look: [-20, -232] };
 
   const STARS = {
     beam: { type: 'up', text: (n) => ko`탐조등 빛 속에서 적 ${n}마리 처치`, have: (g) => g.stats.beam },
@@ -110,7 +110,7 @@
       },
       /* 점등: 불받이 곁에 서 있는 동안 등대에 불이 옮겨 간다. 3분의 1마다 첫 빛이 길을 훑는다 */
       kindle(g, ph, dt) {
-        const o = g.op, p = g.p, m = o.marks[o.marks.length - 1]; if (o.done > 0) { o.done -= dt; p.safe = g.t + 1; o.glow = Math.min(1, o.glow + dt * 0.45); for (const e of g.enemies) { e.held = 1; e.calm = true; } if (o.done <= 0) C.end(g, true); return; }
+        const o = g.op, p = g.p, m = o.marks[o.marks.length - 1]; if (o.done > 0) { o.done -= dt; p.safe = g.t + 1; o.glow = Math.min(1, o.glow + dt * 0.45); if (!p.dead) { const q = Math.min(1, dt * 2.2), to = Math.atan2(p.x - LAMPUP.look[0], p.z - LAMPUP.look[1]) - p.yaw; p.yaw += Math.atan2(Math.sin(to), Math.cos(to)) * q; p.pitch += (0.16 - p.pitch) * q; } /* 켜지는 등대를 함께 올려다본다 */ for (const e of g.enemies) { e.held = 1; e.calm = true; } if (o.done <= 0) C.end(g, true); return; }
         if (warmth(g, dt)) return; if (o.wait > 0) { o.wait -= dt; if (o.wait <= 0) C.muster(g, ph.giant, true); }
         m.now = !p.dead && o.ember.held && near(p, m.x, m.z, m.r); if (m.now) m.k = Math.min(1, m.k + dt / LAMPUP.t); o.glow = m.k * 0.45;
         const step = Math.floor(m.k * 3 + 1e-6); if (step > o.pulse && step < 3) { o.pulse = step; flash(g, m, 26, 0.35); say(g, step === 1 ? ko('등대가 숨을 쉽니다. 첫 빛이 길을 훑습니다') : ko('등대가 깨어납니다. 조금만 더 버티세요'), 'wave'); }
