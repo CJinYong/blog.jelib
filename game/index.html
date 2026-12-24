@@ -29,8 +29,9 @@ button:disabled{opacity:.4}
 #skills .act{border-color:#4ee1ff}
 #minimap{width:200px;height:44px;background:#0d1126;border:1px solid #3d4580;border-radius:6px;touch-action:none}
 #info{width:100%;display:flex;justify-content:center;gap:14px;font-size:12px;color:#aab3e8;flex-wrap:wrap}
-#banner{position:fixed;top:calc(var(--top,40px) + 10px);left:50%;transform:translateX(-50%);background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:14px;max-width:92vw;text-align:center;pointer-events:none}
-#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top,40px) + 54px);background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:13px;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
+#notice{position:fixed;top:calc(var(--top,40px) + 10px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+#banner{background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:14px;max-width:92vw;text-align:center;pointer-events:none}
+#hint{background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:13px;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
 @media (max-height:500px){#hint{font-size:11px;padding:4px 10px}}
 #build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px}
 #build em{color:#ffd24a;font-style:normal;float:right;margin-left:10px}
@@ -70,8 +71,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
     <span id="enemyName"></span>
     <button id="qualityBtn">고화질</button><button id="speedBtn">1배속</button><button id="muteBtn">소리 켬</button><button id="pauseBtn">일시정지</button>
   </div>
-  <div id="banner" hidden></div>
-  <div id="hint" hidden></div>
+  <div id="notice"><div id="banner" hidden></div><div id="hint" hidden></div></div>
   <div id="bottom">
     <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
     <div class="group" id="skills"></div>
@@ -98,10 +98,13 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
 <div class="screen dim" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
 <div class="screen dim" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.NF_LINEAR = true;</script>
 <script src="js/data.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/models.js"></script>
 <script src="js/bloom.js"></script>
+<script src="js/look.js"></script>
+<script src="js/world3d.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>

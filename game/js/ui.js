@@ -284,7 +284,7 @@
     clampCam();
     R.draw(g, view, paused ? 0 : dt * speed);
     // 느린 기기는 자동으로 화질을 낮춘다
-    if (high && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
+    if (!window.NF_TEST && high && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     R.minimap(mctx, g, view, mm.width, mm.height);
     if ((hudT -= dt) <= 0) { hudT = 0.1; updateHud(); }
   }
@@ -304,5 +304,5 @@
   buildMenu();
   if (!ok3d) $('best').textContent = '3D를 불러오지 못했습니다. 인터넷 연결과 WebGL 지원을 확인해 주세요';
   resize(); requestAnimationFrame(frame);
-  window.NF_DEBUG = { get game() { return g; } };
+  window.NF_DEBUG = { get game() { return g; }, view };
 })();
