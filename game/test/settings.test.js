@@ -56,3 +56,17 @@ test('게임마다 필요한 설정 항목을 더할 수 있고, 다른 게임�
   const other = S.create(st); assert.equal(other.get('guide'), undefined); other.set('fov', 80); // 이 항목을 모르는 게임
   const again = S.create(st); again.extend({ guide: { tab: '조작', name: '첫 판 안내', def: true } }); assert.equal(again.get('guide'), false); assert.equal(again.get('fov'), 80);
 });
+
+test('두 창에서 함께 열어도 서로 바꾼 값을 덮어쓰지 않는다', () => {
+  const box = memory({ nf_settings: JSON.stringify({ sens: 1.2 }) }), a = create(box), b = create(box); a.actions(ACTIONS); b.actions([{ id: 'skill', name: '스킬', code: 'KeyQ' }]);
+  b.set('sens', 2); b.bind('skill', 'KeyZ'); a.set('music', 0.3); // a 는 b 가 바꾼 것을 모른다
+  const c = create(box); c.actions(ACTIONS.concat({ id: 'skill', name: '스킬', code: 'KeyQ' }));
+  assert.equal(c.get('sens'), 2); assert.equal(c.get('music'), 0.3); assert.equal(c.key('skill'), 'KeyZ');
+});
+
+test('저장값이 이상한 형식이어도 색과 화질을 잃지 않는다', () => {
+  for (const bad of ['{"palette":"toString","quality":"constructor","keys":5}', '[]', '7', '"글"', '{"keys":{"up":3},"fov":"90"}']) {
+    const a = create(memory({ nf_settings: bad })); a.actions(ACTIONS);
+    assert.match(a.colors().ally, /^#/, bad); assert.equal(a.get('quality'), 'auto', bad); assert.equal(a.key('up'), 'KeyW', bad); assert.equal(a.set('music', 0.5), true);
+  }
+});

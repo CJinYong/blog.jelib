@@ -35,16 +35,22 @@
     // 사용자가 직접 고른 값만 저장한다: 기본값이 기기마다 달라도 서로 덮어쓰지 않는다
     const chosen = new Set();
     let actions = [];
-    const valid = (k, v) => { const d = DEFS[k]; if (!d) return false; if (d.options) return v in d.options; if (typeof d.def === 'boolean') return typeof v === 'boolean'; return Number.isFinite(v) && v >= d.min && v <= d.max; };
+    const valid = (k, v) => { const d = DEFS[k]; if (!d) return false; if (d.options) return Object.keys(d.options).includes(v); if (typeof d.def === 'boolean') return typeof v === 'boolean'; return Number.isFinite(v) && v >= d.min && v <= d.max; };
     for (const k of Object.keys(DEFS)) { base[k] = DEFS[k].def; if (valid(k, saved[k])) { values[k] = saved[k]; chosen.add(k); } else values[k] = base[k]; }
     // 예전 저장값 이어받기 (지금 범위를 넘으면 끝값으로)
     if (!read('nf_settings')) for (const [old, k] of [['nf_sens', 'sens'], ['nf_vol', 'master']]) { const v = read(old); if (Number.isFinite(v)) { values[k] = Math.max(DEFS[k].min, Math.min(DEFS[k].max, v)); chosen.add(k); } }
-    const save = () => { const o = {}; for (const k in saved) if (!(k in DEFS)) o[k] = saved[k]; /* 다른 게임의 항목은 그대로 둔다 */ for (const k of chosen) o[k] = values[k]; o.keys = Object.assign({}, saved.keys, keys); try { storage.setItem('nf_settings', JSON.stringify(o)); } catch (e) { /* 저장 불가 환경 */ } };
+    // 바꾼 것(k)만 지금 저장된 값에 얹는다: 다른 게임의 항목과, 다른 창에서 그사이 바꾼 값을 지우지 않는다. k 가 없으면 이 게임의 항목을 모두 비운다
+    const save = (k) => {
+      const now = read('nf_settings'), o = now && typeof now === 'object' && !Array.isArray(now) ? now : {};
+      for (const n of Object.keys(DEFS)) if (!k) delete o[n]; else if (chosen.has(n) && (n === k || !(n in o))) o[n] = values[n];
+      o.keys = Object.assign({}, typeof o.keys === 'object' ? o.keys : null, k && k !== 'keys' ? null : keys);
+      try { storage.setItem('nf_settings', JSON.stringify(o)); } catch (e) { /* 저장 불가 환경 */ }
+    };
     const emit = (k) => { for (const f of listeners) f(k, values); };
     const api = {
       DEFS, PALETTES, keyName, usable, values,
       get: (k) => values[k],
-      set(k, v) { if (!valid(k, v)) return false; values[k] = v; chosen.add(k); save(); emit(k); return true; },
+      set(k, v) { if (!valid(k, v)) return false; values[k] = v; chosen.add(k); save(k); emit(k); return true; },
       // 기기에 맞춘 기본값. 사용자가 고른 값은 건드리지 않는다
       defaults(o) { for (const k in o) if (valid(k, o[k])) { base[k] = o[k]; if (!chosen.has(k)) values[k] = o[k]; } },
       // 이 게임에만 있는 항목을 설정 창에 더한다
@@ -61,7 +67,7 @@
         if (!(id in keys) || !usable(code)) return false;
         const other = api.action(code);
         if (other && other !== id) keys[other] = keys[id];
-        keys[id] = code; save(); emit('keys'); return true;
+        keys[id] = code; save('keys'); emit('keys'); return true;
       },
       reset() { chosen.clear(); Object.assign(values, base); for (const a of actions) keys[a.id] = a.code; save(); for (const k of Object.keys(DEFS)) emit(k); emit('keys'); },
     };
