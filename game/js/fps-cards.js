@@ -7,13 +7,13 @@
   const PERKS = [
     { id: 'dmg', tag: '화력', tier: 'common', name: '고폭 탄약', desc: '모든 무기 피해 +18%', max: 8 },
     { id: 'rate', tag: '연사', tier: 'common', name: '과열 총열', desc: '발사 속도 +14%', max: 5 },
-    { id: 'mag', tag: '탄창', tier: 'common', name: '확장 탄창', desc: '탄창 +35%, 재장전 -15%', max: 4 },
+    { id: 'mag', tag: '탄창', tier: 'common', name: '확장 탄창', desc: '탄창 +35%, 재장전 시간 -15%', max: 4 },
     { id: 'hp', tag: '장갑', tier: 'common', name: '강화 장갑', desc: '최대 체력 +30, 완전 회복', max: 6 },
     { id: 'shield', tag: '역장', tier: 'common', name: '역장 발생기', desc: '보호막 +30', max: 5 },
     { id: 'leech', tag: '흡수', tier: 'common', name: '흡수 탄두', desc: '처치 시 체력 +4', max: 4 },
     { id: 'turret', tag: '포탑', tier: 'common', name: '포탑 공학', desc: '포탑 피해 +35%, 코어 수리 250', max: 4 },
-    { id: 'speed', tag: '기동', tier: 'common', name: '기동 부츠', desc: '이동 속도 +10%, 대시 대기 -20%', max: 3 },
-    { id: 'nade', tag: '유탄', tier: 'common', name: '유탄 주머니', desc: '수류탄 대기 -25%, 피해 +30%', max: 3 },
+    { id: 'speed', tag: '기동', tier: 'common', name: '기동 부츠', desc: '이동 속도 +10%, 대시 대기 시간 -20%', max: 3 },
+    { id: 'nade', tag: '유탄', tier: 'common', name: '유탄 주머니', desc: '수류탄 대기 시간 -25%, 피해 +30%', max: 3 },
     { id: 'crit', tag: '치명', tier: 'rare', name: '약점 분석', desc: '치명타 확률 +12% (2배 피해)', max: 5 },
     { id: 'drone', tag: '드론', tier: 'rare', name: '호위 드론', desc: '자동 사격 드론 1기 추가', max: 4 },
     { id: 'blast', tag: '폭발', tier: 'rare', name: '폭발 처치', desc: '쓰러진 적이 주변에 폭발 피해', max: 3 },
@@ -22,10 +22,10 @@
     { id: 'exec', tag: '처형', tier: 'rare', name: '처형 회로', desc: '체력이 30% 아래인 적에게 피해 +40%', max: 3 },
     { id: 'vent', tag: '방열', tier: 'rare', name: '방열 탄창', desc: '재장전을 마치면 4초 동안 피해 +25%', max: 2 },
     { id: 'shatter', tag: '열충격', tier: 'combo', name: '열충격', desc: '불타면서 언 적을 맞히면 주변까지 터집니다', max: 2, need: [['burn', 1], ['frost', 1]] },
-    { id: 'link', tag: '공유', tier: 'combo', name: '표적 공유', desc: '내가 맞힌 적을 포탑·드론이 먼저 노리고 피해 +50%', max: 2, need: [['turret', 1], ['drone', 1]], any: true },
+    { id: 'link', tag: '공유', tier: 'combo', name: '표적 공유', desc: '포탑·드론이 내가 맞힌 적을 먼저 노리고, 그 적에게 피해 +50%', max: 2, need: [['turret', 1], ['drone', 1]], any: true },
     { id: 'mine', tag: '지뢰', tier: 'combo', name: '잔상 지뢰', desc: '대시한 자리에 폭탄을 남깁니다', max: 2, need: [['speed', 1]] },
     { id: 'nova', tag: '방출', tier: 'combo', name: '역장 폭발', desc: '보호막이 깨지면 주변 적을 밀어내며 터집니다', max: 2, need: [['shield', 2]] },
-    { id: 'frenzy', tag: '순환', tier: 'combo', name: '과부하 순환', desc: '과부하 +4초, 그동안 수류탄·대시 충전 속도 +100%', max: 2, need: [['leech', 1], ['rate', 1]] },
+    { id: 'frenzy', tag: '순환', tier: 'combo', name: '과부하 순환', desc: '10연속 처치의 과부하 +4초, 그동안 수류탄·대시 충전 속도 +100%', max: 2, need: [['leech', 1], ['rate', 1]] },
   ];
   /* 무기 진화: 무기마다 둘 가운데 하나. set 이 원래 무기 수치를 덮어쓴다
      fan 여러 발의 각도, bounce 튕기는 횟수, burst 꿰뚫은 자리의 폭발 비율, pull 끌어모은 뒤 폭발, stun 굳히는 시간 */

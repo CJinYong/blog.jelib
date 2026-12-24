@@ -135,7 +135,7 @@
         list.appendChild(row);
       }
       if (tab !== '조작' || (opt && opt.touch) || !api.actionList().length) return;
-      list.append(el('h3', '', '키 바꾸기'), el('p', 'note', '단추를 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.'));
+      list.append(el('h3', '', '키 바꾸기'), el('p', 'note', '버튼을 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.'));
       for (const a of api.actionList()) {
         const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : api.keyName(api.key(a.id)));
         b.type = 'button'; b.setAttribute('aria-label', a.name + ' 키 바꾸기'); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
