@@ -117,6 +117,12 @@ body.touch #buildBtn{bottom:calc(15.4*var(--u) + var(--up))}
 body.cover #hud,body.cover #overlay{visibility:hidden}
 :focus{outline:none}
 .keys :focus{outline:3px solid var(--gold);outline-offset:2px}
+#dip,#veil,#cine{position:fixed;inset:0;pointer-events:none}#dip,#veil{background:#04050f}#dip{z-index:6}#cine{z-index:7;color:#fff}#veil{z-index:8}
+#cine:before,#cine:after{content:"";position:absolute;left:0;right:0;height:max(7vh,env(safe-area-inset-top));background:#04050f}#cine:before{top:0}#cine:after{bottom:0}#cine .card{position:absolute;left:0;bottom:7vh;max-width:min(62rem,96%);padding:4.4rem 8rem 1.4rem max(5vw,calc(env(safe-area-inset-left) + 1rem));isolation:isolate;word-break:keep-all;text-wrap:balance;animation:cineIn .5s .12s backwards ease-out}
+#cine .card:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04050fe0,#04050fc7 calc(100% - 7.5rem),#04050f00);-webkit-mask-image:linear-gradient(transparent,#000 4rem);mask-image:linear-gradient(transparent,#000 4rem)}
+#cineWhere{display:block;color:var(--gold);font-weight:700;font-size:1rem}#cineName{font-size:clamp(1.9rem,5.4vw,3.3rem);line-height:1.2;font-weight:900;text-shadow:0 2px 14px #000}#cineGoal{margin-top:.35rem;font-size:clamp(1rem,2vw,1.25rem);font-weight:600;color:#eef1ff;line-height:1.45}#cineSkip{position:absolute;right:max(1rem,env(safe-area-inset-right));bottom:0;height:7vh;display:flex;align-items:center;font-size:.86rem;color:#c9d1f5;z-index:1}
+#cine.win .card{animation-delay:1.05s}#cineName{display:block}#cine.out .card,#cine.out #cineSkip{opacity:0;transition:opacity .35s}#cine.out:before,#cine.out:after{transform:scaleY(0);transition:transform .4s ease-in}#cine:before{transform-origin:top}#cine:after{transform-origin:bottom}@keyframes cineIn{from{opacity:0;transform:translateY(14px)}}#cine.soft .card{animation-name:cineFade}@keyframes cineFade{from{opacity:0}}
+@media (orientation:portrait){#cine .card{right:0;max-width:none;padding:4.4rem 1.2rem 1.5rem;text-align:center}#cine .card:before{background:#04050fd1}#cineSkip{left:0;right:0;justify-content:center}}
 .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:#060818c9;line-height:1.5;word-break:keep-all}
 .screen button{min-height:2.75rem;min-width:2.75rem;touch-action:manipulation;background:#1a2050;border-color:#3d4687;border-radius:8px;padding:.35rem 1rem;font-weight:700;line-height:1.3}
 .screen button.go{background:var(--ally);border-color:transparent;color:#04121c;font-weight:800}
@@ -168,6 +174,9 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #pauseGoal{margin:.2rem 0 .4rem;font-weight:800;color:#fff}#pauseOp{margin-bottom:.5rem}
 .look{grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr))}.look button{display:flex;align-items:center;gap:.7rem}.look i.paint{flex:none;width:2.2rem;height:2.2rem;border-radius:8px;border:1px solid #ffffff55}.look canvas{flex:none;width:2.5rem;height:2.5rem;background:#0a0e26;border-radius:8px}
 #tale{background:radial-gradient(circle at 50% 40%,#3a2a10e6,#060818f5 60%)}#tale .col{width:min(38rem,100%);align-items:center;text-align:center;gap:1.4rem}#taleText{min-height:8.5rem;display:grid;place-items:center;font-size:1.35rem;line-height:1.75;color:#fff;text-wrap:balance}#taleText.in{animation:rise .9s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}#taleDots{display:flex;gap:.5rem}#taleDots i{width:.55rem;height:.55rem;border-radius:50%;background:#39427f}#taleDots .on{background:var(--gold)}.row{display:flex;gap:.6rem}#tale .row button{min-width:min(9rem,38vw)}
+.cine #tale{background:none;padding:0;align-items:flex-end}.cine #tale .col{width:100%;margin-block:auto 0;gap:.8rem;padding:5rem max(1.2rem,env(safe-area-inset-right)) max(1.1rem,env(safe-area-inset-bottom)) max(1.2rem,env(safe-area-inset-left));background:linear-gradient(#04050f00,#04050fd4 4.6rem,#04050ff2)}.cine #taleText{min-height:4.8rem;max-width:44rem;font-size:clamp(1.12rem,2.1vw,1.4rem);line-height:1.65;word-break:keep-all}
+@media (max-height:30rem){.cine #tale .col{gap:.45rem;padding-top:3.4rem;padding-bottom:.7rem;background:linear-gradient(#04050f00,#04050fd4 3.1rem,#04050ff2)}.cine #taleText{min-height:3.7rem;line-height:1.55}}
+.screen>.sheet,.screen>.col{animation:sheetIn .18s ease-out}.opens .screen{animation:cineFade .16s ease-out}@keyframes sheetIn{from{opacity:.25;transform:translateY(7px)}}.calm .screen>.sheet,.calm .screen>.col{animation-name:cineFade}@media (prefers-reduced-motion:reduce){.screen>.sheet,.screen>.col{animation-name:cineFade}}
 @media (prefers-reduced-motion:reduce){#taleText.in,#resultStars .new{animation:none!important}}.calm #taleText.in,.calm #resultStars .new{animation:none}
 /* 고르는 칸 */
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
@@ -443,6 +452,8 @@ THE SOFTWARE.</pre>
   <div class="body split"><div><p id="resultTalkBox" hidden><b>나래</b> <span id="resultTalk"></span></p><ul class="rows" id="resultRows"></ul><dl class="facts" id="detail"></dl></div><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
   <footer><button id="toMenu">첫 화면</button><button id="toMap" hidden>작전 지도</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again">재출격</button><button class="go" id="nextOp" hidden></button></footer>
 </div></section>
+<div id="dip" aria-hidden="true" hidden></div><div id="veil" aria-hidden="true" hidden></div>
+<div id="cine" hidden><div class="card" role="status"><small id="cineWhere"></small><b id="cineName"></b><p id="cineGoal"></p></div><span id="cineSkip"></span></div>
 <div id="toast" role="status" hidden></div>
 <script src="js/vendor/three.min.js"></script>
 <script src="js/audio.js"></script>
@@ -489,6 +500,7 @@ THE SOFTWARE.</pre>
 <script src="js/fps-shots.js"></script>
 <script src="js/fps-feel.js"></script>
 <script src="js/fps-hud.js"></script>
+<script src="js/fps-scenes.js"></script>
 <script src="js/fps.js"></script>
 </body>
 </html>
