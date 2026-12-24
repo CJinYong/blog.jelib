@@ -36,6 +36,7 @@
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
     p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide'], 1);
+    p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
     return p;
   }
@@ -89,6 +90,7 @@
 
   /* 도전 과제: at 은 [지금 값, 목표 값] */
   const flag = (k) => (p) => [p.flags[k] || 0, 1], stat = (k, n) => (p) => [p.stats[k], n], allWins = (o, src) => (p) => [Object.keys(src).filter((k) => p[o][k]).length, Object.keys(src).length];
+  const topWave = (p) => Math.max(0, ...Object.values(p.horde));
   const ACHIEVEMENTS = [
     { id: 'first', name: '첫 승전보', desc: '한 번 이기기', pay: 50, at: stat('wins', 1) },
     { id: 'win10', name: '노련한 지휘관', desc: '10번 이기기', pay: 100, at: stat('wins', 10) },
@@ -112,6 +114,9 @@
     { id: 'kills2000', name: '전쟁 기계', desc: '적 모두 2,000명 처치', pay: 200, at: stat('kills', 2000) },
     { id: 'boss10', name: '수호자 사냥꾼', desc: '고대 수호자 10번 처치', pay: 120, at: stat('bosses', 10) },
     { id: 'daily5', name: '매일의 전장', desc: '오늘의 작전 5번 승리', pay: 150, at: stat('dailies', 5) },
+    { id: 'horde10', name: '굳건한 방벽', desc: '무한 방어에서 10번째 물결까지 버티기', pay: 80, at: (p) => [topWave(p), 10] },
+    { id: 'horde20', name: '무너지지 않는 전선', desc: '무한 방어에서 20번째 물결까지 버티기', pay: 200, at: (p) => [topWave(p), 20] },
+    { id: 'horde30', name: '성운의 방패', desc: '무한 방어에서 30번째 물결까지 버티기', pay: 400, at: (p) => [topWave(p), 30] },
     { id: 'stars15', name: '별을 모으는 자', desc: '원정 별 15개', pay: 120, at: (p) => [starCount(p), 15] },
     { id: 'stars45', name: '성운의 주인', desc: '원정의 별을 모두 모으기', pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
   ];
@@ -122,7 +127,7 @@
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(),
-      eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
@@ -141,8 +146,17 @@
     return r.built < 2 ? '방어탑이 적었습니다. + 자리에 두 개쯤 세우면 지휘관이 자리를 비워도 버팁니다.' : '연구소에서 성운석으로 연구하면 다음 전투가 쉬워집니다.';
   }
   const DIFF_PAY = { easy: 0.7, normal: 1, hard: 1.4, nightmare: 1.9 };
+  // 무한 방어: 버틴 물결만큼 받는다. 승패가 없으므로 연승과 등급 기록은 그대로 둔다
+  function settleHorde(p, r, lines, pay, before, had) {
+    const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
+    pay(`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay('새 기록', (r.wave - old) * 6); }
+    const fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
+    return { joined: null, lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
+  }
+  function grant(p, pay) { const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; }); for (const a of fresh) { p.done[a.id] = 1; pay(`도전 과제 「${a.name}」`, a.pay); } return fresh; }
   function settle(p, r) {
     const st = p.stats, before = rank(p.xp).level, lines = [], pay = (name, n) => { n = Math.round(n); if (n > 0) { lines.push([name, n]); p.shards += n; } }, had = p.shards;
+    if (r.mode === 'horde') return settleHorde(p, r, lines, pay, before, had);
     st.games++; for (const k of ['kills', 'lastHits', 'towers', 'bosses', 'time']) st[k] += r[k];
     const grade = Math.max(0, GRADES.indexOf(r.grade)), d = DIFF_PAY[r.difficulty] || 1;
     pay(r.win ? '승리' : '참전', (r.win ? 50 : 15 + Math.min(15, r.time / 40)) * d);
@@ -161,8 +175,7 @@
       }
       if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay('오늘의 작전 첫 승리', 120); }
     } else st.streak = 0;
-    const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; });
-    for (const a of fresh) { p.done[a.id] = 1; pay(`도전 과제 「${a.name}」`, a.pay); }
+    const fresh = grant(p, pay);
     const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류
     const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
     return { joined, lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
