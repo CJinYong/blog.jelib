@@ -113,6 +113,20 @@
     { id: 'swarm', tier: 3, faction: 'spore', name: '끝없는 군체', desc: '병사 재생 3배, 병사 체력 +12%', icon: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', mods: { regen: 2, hp: 0.12 } },
     { id: 'mirror', tier: 3, faction: 'crystal', name: '무한 반사', desc: '병사와 지휘관 보호막 +45%, 충전이 2초 빨리 시작된다', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l5 3v5l-5 3-5-3v-5z', mods: { shield: 0.45, shDelay: 2 } },
   ];
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS };
+  /* 전장. 좌표는 규칙 좌표(가로 3200, 세로 640, 전선 가운데 y=380) */
+  const MAPS = {
+    plain: {
+      id: 'plain', name: '소행성 평원', theme: 'plain', desc: '한 줄로 곧게 뻗은 전선. 정면 힘겨루기와 수풀 매복',
+      half: 120, towers: [500, 1060], slotX: [380, 500, 790, 930, 1230], slotY: 162, pit: { x: 1600, y: 110 },
+      bushes: [{ x: 1340, y: 235, r: 62 }, { x: 1860, y: 235, r: 62 }, { x: 1600, y: 535, r: 68 }], wells: [],
+    },
+    rift: {
+      id: 'rift', name: '용암 균열', theme: 'rift', desc: '용암 호수가 길을 둘로 가른다. 광맥 거점을 차지해 수입을 늘리고, 솟구치는 용암을 피하라',
+      half: 170, towers: [500, 985], slotX: [380, 500, 790, 930, 1190], slotY: 212, pit: { x: 1600, y: 105 },
+      bushes: [{ x: 1395, y: 236, r: 40 }, { x: 1805, y: 236, r: 40 }, { x: 1395, y: 524, r: 40 }, { x: 1805, y: 524, r: 40 }],
+      lake: { x: 1600, y: 380, rx: 300, ry: 76 }, pathY: 126, wells: [{ x: 1600, y: 254 }, { x: 1600, y: 506 }],
+    },
+  };
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

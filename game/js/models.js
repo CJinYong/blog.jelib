@@ -338,5 +338,15 @@
     return { group, body, legs: [], arms, spinners: [[halo, 'y', 0.7]], muzzle: [20, 42, 0], gait: 'float', float: true, attack: 'melee' };
   }
 
-  root.NF_MODELS = { mobile, building, boss, G, merge, solidMat, glowMat, skinMat, shade };
+  /* 광맥 거점: 가운데 광석과 채굴 팔 */
+  function well() {
+    const group = new T.Group();
+    group.add(mesh('well:base', () => [P(new T.CylinderGeometry(25, 29, 4, 8), '#39404f', 'metal', [0, 2, 0]), P(new T.CylinderGeometry(17, 20, 3, 8), '#1c2130', 'dark', [0, 5, 0]),
+      ...around(4, (a) => [P(limb([Math.cos(a) * 24, 3, Math.sin(a) * 24], [Math.cos(a) * 19, 30, Math.sin(a) * 19], 3, 2, 6), '#596277', 'metal'), P(cbox(9, 5, 6), '#8a5a2c', 'paint', [Math.cos(a) * 24, 5, Math.sin(a) * 24], [0, -a, 0])])]));
+    const ore = mesh('well:ore', () => [P(shard(8, 30, 6, 0.35), GOLD, 'gem', [0, 0, 0]), P(shard(4, 15, 5, 0.3), '#ffe08a', 'gem', [8, -5, 3], [0, 0, -0.5]), P(shard(3.6, 13, 5, 0.3), '#ffb03a', 'gem', [-7, -6, -4], [0.3, 0, 0.5])]);
+    ore.position.y = 24; group.add(ore);
+    return { group, ore };
+  }
+
+  root.NF_MODELS = { well, mobile, building, boss, G, merge, solidMat, glowMat, skinMat, shade };
 })(window);

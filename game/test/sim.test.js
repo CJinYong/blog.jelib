@@ -45,7 +45,7 @@ test('궁극기는 4레벨부터, 사용 후에는 재사용 대기', () => {
 });
 
 test('수풀 속 적은 가까이 가기 전에는 보이지 않는다', () => {
-  const g = make(), e = S.spawnUnit(g, 1, g.sides[1].f.units[0], S.BUSHES[0].x, S.BUSHES[0].y);
+  const g = make(), e = S.spawnUnit(g, 1, g.sides[1].f.units[0], g.map.bushes[0].x, g.map.bushes[0].y);
   assert.equal(S.visibleTo(g, 0, e), false);
   g.sides[0].hero.x = e.x + 50; g.sides[0].hero.y = e.y;
   assert.equal(S.visibleTo(g, 0, e), true);
@@ -94,6 +94,14 @@ test('일찍 얻은 거상은 약하고 나중에 얻은 거상은 강하다', (
 test('12분부터 모든 건물이 무너져 내리지만 본진은 공격을 받아야만 부서진다', () => {
   const g = make(); g.sides[0].gold = 1000; S.command(g, 0, { type: 'build', slot: 0, i: 0 }); const turret = g.slots[0].ent; g.cardN = 9; g.t = S.COLLAPSE_T;
   run(g, 5); assert.ok(turret.hp < turret.maxHp); assert.equal(S.command(g, 0, { type: 'build', slot: 1, i: 0 }), false);
-  g.waveT = 1e9; g.bossT = 1e9; g.t = S.COLLAPSE_T + 900; run(g, 90);
+  g.waveT = 1e9; g.bossT = 1e9; g.t = S.COLLAPSE_T + 250; run(g, 60);
   assert.equal(g.slots[0].ent, null); assert.equal(g.over, null); assert.ok(core(g, 0).hp >= 1);
+});
+
+test('붕괴가 시작되면 건물이 쏘지 않고, 18분에는 부순 탑과 처치 수로 판정한다', () => {
+  const g = make(); g.cardN = 9; g.waveT = 1e9; g.bossT = 1e9; g.t = S.COLLAPSE_T + 1;
+  const e = S.spawnUnit(g, 1, g.sides[1].f.units[2], 700, 380); e.stunT = 9; run(g, 3); assert.ok(e.hp >= e.maxHp * 0.99);
+  g.sides[1].stats.towers = 1; g.sides[0].stats.kills = 50; g.t = S.END_T - 0.1; run(g, 1);
+  assert.equal(g.over.winner, 1); assert.equal(g.over.judged, true);
+  const h = make(); h.sides[0].stats.kills = 5; h.cardN = 9; h.t = S.END_T - 0.1; run(h, 1); assert.equal(h.over.winner, 0);
 });

@@ -1,11 +1,11 @@
 /* 성운 전선 — 메뉴, HUD, 입력, 게임 루프 */
 (function () {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
-  let pick = { faction: 'iron', enemy: 'random', difficulty: 'normal' };
+  let pick = { faction: 'iron', enemy: 'random', difficulty: 'normal', map: 'plain' };
   const view = { cam: 500, zoom: 1, top: 40, bottom: 130, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, follow: true };
   const mouse = { x: 0, y: 0, has: false };
   let ok3d = true, high = true, slow = 0;
@@ -24,7 +24,15 @@
       box.appendChild(b);
     }
   }
+  // 전장 약도: 규칙에 쓰는 좌표를 그대로 그린다
+  function mapArt(m) {
+    const d = (k, x, y, a) => `<${k} ${k === 'rect' ? `x="${x}" y="${y}"` : `cx="${x}" cy="${y}"`} ${a}/>`, side = (x) => (x < 1600 ? '#39d6ff' : '#ff5a66'), lane = S.LANE_Y;
+    const forts = [170, 170 + m.towers[0], 170 + m.towers[1]].flatMap((x, i) => [x, 3200 - x].map((q) => d('rect', q - (i ? 34 : 60), lane - (i ? 34 : 60), `width="${i ? 68 : 120}" height="${i ? 68 : 120}" rx="14" fill="${side(q)}"`)));
+    return `<svg viewBox="0 0 3200 640" aria-hidden="true">${d('rect', 0, lane - m.half, `width="3200" height="${m.half * 2}" fill="#39405f"`)}${m.lake ? d('ellipse', m.lake.x, m.lake.y, `rx="${m.lake.rx}" ry="${m.lake.ry}" fill="#ff5a1a"`) : ''}`
+      + m.bushes.map((b) => d('circle', b.x, b.y, `r="${b.r}" fill="${m.lake ? '#a860e0' : '#2fc9a0'}"`)).join('') + m.wells.map((w) => `<path d="M${w.x} ${w.y - 48}l40 48-40 48-40-48z" fill="#ffd24a"/>`).join('') + d('ellipse', m.pit.x, m.pit.y, 'rx="110" ry="58" fill="none" stroke="#ffb84a" stroke-width="16"') + forts.join('') + '</svg>';
+  }
   function buildMenu() {
+    options($('maps'), Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map');
     options($('factions'), Object.entries(FACTIONS).map(([k, f]) => [k,
       `<b style="color:${f.color}">${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small><small>지휘관: ${f.hero.name}<br>궁극기: ${f.hero.skills[3].name}</small>`]), 'faction');
     options($('enemies'), [['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy');
@@ -35,7 +43,7 @@
   function start() {
     const keys = Object.keys(FACTIONS);
     const enemy = pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy;
-    g = S.createGame({ faction: pick.faction, enemy, difficulty: pick.difficulty, seed: Date.now() % 100000 });
+    g = S.createGame({ faction: pick.faction, enemy, difficulty: pick.difficulty, map: pick.map, seed: Date.now() % 100000 });
     paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; acc = 0;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = FACTIONS[enemy].name + ' · ' + DIFFICULTY[pick.difficulty].name;
@@ -69,6 +77,7 @@
     }));
     mkBtn($('army'), '4', '채굴 강화', '', () => order({ type: 'eco' }, 'build'), () => ({ text: s.eco >= 4 ? '최대' : `${S.ecoCost(s)} · ${s.eco}/4`, off: s.eco >= 4 || s.gold < S.ecoCost(s) }));
     mkBtn($('army'), '5', '무기 강화', '', () => order({ type: 'weapon' }, 'build'), () => ({ text: s.atkUp >= 3 ? '최대' : `${S.weaponCost(s)} · ${s.atkUp}/3`, off: s.atkUp >= 3 || s.gold < S.weaponCost(s) }));
+    if (g.map.lake) mkBtn($('army'), 'T', '진군로', '', march, () => ({ text: ['북쪽 길', '나눠서', '남쪽 길'][s.path + 1] }));
     s.f.units.forEach((u, i) => { $('army').children[i].title = u.desc; });
   }
 
@@ -80,6 +89,7 @@
     return ok;
   }
 
+  const march = () => order({ type: 'path', v: [0, 1, -1][g.sides[0].path + 1] }, 'click'); // 북쪽 → 나눠서 → 남쪽 → 북쪽
   function autoAim(sk) {
     const h = g.sides[0].hero, range = (sk.range || 200) + 40;
     let best = null, score = -1;
@@ -220,6 +230,7 @@
     const q = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(c);
     if (q >= 0) skill(q, true);
     else if (c === 'KeyB') order({ type: 'recall' });
+    else if (c === 'KeyT' && g.map.lake) march();
     else if (c === 'KeyS') { const h = g.sides[0].hero; order({ type: 'move', x: h.x, y: h.y }); }
     else if (/^Digit[123]$/.test(c)) order({ type: 'unit', i: Number(c[5]) - 1 }, 'build');
     else if (c === 'Digit4') order({ type: 'eco' }, 'build');
@@ -243,14 +254,16 @@
     ['lasthit', () => g.t > 28, () => '지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다'],
     ['skill', () => g.t > 45, () => (touchUi ? '스킬 버튼은 가까운 적을 자동으로 겨냥합니다' : 'Q W E R 스킬은 마우스가 가리키는 곳으로 나갑니다')],
     ['siege', () => g.t > 70, () => '적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다'],
+    ['wells', () => g.map.lake && g.t > 20, () => '노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다'],
+    ['path', () => g.map.lake && g.t > 60, () => (touchUi ? '진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다' : 'T 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다')],
     ['boss', () => g.t > 150, () => '전선 위쪽의 고대 수호자를 잡으면 거상과 강화를 얻습니다'],
   ];
   let hintT = 0, hinted = new Set((store.get('nf_lane_hints') || '').split(',').filter(Boolean));
   function hints(dt) {
     const box = $('hint');
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) box.hidden = true; return; }
-    const next = HINTS.find((h) => !hinted.has(h[0]));
-    if (!next || !next[1](g.sides[0])) return;
+    const next = HINTS.find((h) => !hinted.has(h[0]) && h[1](g.sides[0]));
+    if (!next) return;
     hinted.add(next[0]); store.set('nf_lane_hints', [...hinted].join(','));
     box.textContent = next[2](); box.hidden = false; hintT = 6;
   }
@@ -268,7 +281,7 @@
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
-    $('score').textContent = `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`;
+    $('score').textContent = `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}` + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '');
     $('heroInfo').textContent = `${s.f.hero.name} Lv.${h.level} ` + (h.dead ? `부활 ${Math.ceil(h.dead)}초` : `HP ${Math.ceil(h.hp)}/${Math.round(h.maxHp)}`) + (s.buffT > 0 ? ` · 수호자의 힘 ${Math.ceil(s.buffT)}초` : '');
     for (const btn of buttons) {
       const st = btn.state();
@@ -282,7 +295,7 @@
     const r = S.rating(g);
     $('result').hidden = false; closeBuild();
     $('grade').textContent = r.grade;
-    $('verdict').textContent = r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
+    $('verdict').textContent = g.over.judged ? (r.win ? '판정승! 더 많이 부쉈습니다' : '판정패… 적이 더 많이 부쉈습니다') : r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
     const s = g.sides[0].stats;
     $('detail').innerHTML = `점수 <b>${r.score}</b><br>시간 ${Math.floor(g.over.time / 60)}분 ${Math.floor(g.over.time % 60)}초 · 막타 ${s.lastHits} · 파괴한 탑 ${s.towers} · 수호자 ${s.bosses} · 사망 ${s.deaths}`;
     const prev = Number(store.get('nf_score') || 0);
@@ -301,6 +314,8 @@
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
+          if (f.type === 'vent') { if (f.first) banner('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!', 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
+          if (f.type === 'well') { banner(f.team === 0 ? '광맥 거점을 차지했습니다 (수입 +2/초)' : '적이 광맥 거점을 차지했습니다', 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           f.max = f.t; view.fx.push(f);
           const onScreen = Math.abs(f.x - view.cam) < view.cw * R.unitsPerPixel(view) / 2 + 100;
           if (onScreen && (f.type === 'shot' || f.type === 'blast' || ((f.type === 'gold' || f.type === 'level') && f.team === 0))) A.play(f.type);
