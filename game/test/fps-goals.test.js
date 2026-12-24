@@ -9,7 +9,7 @@ const won = (opt, change) => { const g = F.createGame(Object.assign({ seed: 1 },
 
 test('업적: 스물다섯 개 안팎이고, 모두 이름·설명·보상이 있다', () => {
   const list = F.ACHIEVEMENTS;
-  assert.ok(list.length >= 24 && list.length <= 30, String(list.length));
+  assert.ok(list.length >= 24 && list.length <= 32, String(list.length));
   assert.equal(new Set(list.map((a) => a.id)).size, list.length); assert.equal(new Set(list.map((a) => a.name)).size, list.length);
   for (const a of list) { assert.ok(a.name && a.desc && a.pay >= 10 && a.pay <= 100, a.id); assert.ok(a.desc.length <= 26, a.desc); }
   const sum = list.reduce((s, a) => s + a.pay, 0), lab = M.UPGRADES.reduce((s, u) => { for (let i = 1; i <= u.max; i++) s += u.base * i; return s; }, 0);
@@ -103,4 +103,17 @@ test('임무: 무시해도 웨이브와 방어탑이 막히지 않고, 자동 �
   let done = 0;
   for (let s = 1; s <= 6; s++) { const g = F.createGame({ seed: s, difficulty: 'easy' }); for (let i = 0; i < 30 * 60 * 20 && !g.over; i++) { g.ev.length = 0; F.step(g, 1 / 30, F.bot(g, 0.6)); } assert.ok(g.over && g.over.win, `씨앗 ${s}`); done += g.stats.tasks; }
   assert.ok(done >= 12, `임무 ${done}개`);
+});
+
+test('새 보스·장치·적·정비소의 업적은 제 조건에서만 열린다', () => {
+  const g = F.createGame({ map: 'city', seed: 2 }), got = () => F.record(null, Object.assign({}, g)).fresh.map((a) => a.id), hit = (e) => F.hitEnemy(g, e, 1e9, false, false, null, 'gun'); g.wave = 4; for (const id of ['moth', 'dark', 'gear', 'flank', 'spend']) assert.ok(!got().includes(id), id);
+  const e = F.spawnEnemy(g, 'boss', 0, -30); assert.equal(e.variant, 'moth'); g.stats.darkHits = 1; hit(e); assert.ok(got().includes('moth') && !got().includes('dark')); g.stats.darkHits = 0; assert.ok(got().includes('dark'));
+  g.stats.gear = 30; g.stats.spent = 8000; assert.ok(got().includes('gear') && got().includes('spend'));
+  for (let i = 0; i < 8; i++) { const q = F.spawnEnemy(g, 'gate', 0, -10); F.hitEnemy(g, q, 1e9, false, false, { x: 0, z: 9 }, 'gun'); } assert.ok(!got().includes('flank'), '정면으로 뚫은 것은 세지 않는다');
+  for (let i = 0; i < 8; i++) { const q = F.spawnEnemy(g, 'gate', 0, -10); F.hitEnemy(g, q, 1e9, false, false, { x: 0, z: -30 }, 'gun'); } assert.ok(got().includes('flank'));
+});
+
+test('쓰러진 까닭을 모아 두고, 저마다 짧은 이름이 있다', () => {
+  const g = F.createGame({ seed: 2 }); F.hurtPlayer(g, 1e6, 0, 0, 'vent'); assert.deepEqual(g.stats.why, { vent: 1 }); for (const k of Object.keys(F.WHY)) assert.notEqual(F.byName(k), '알 수 없음', k);
+  const old = F.totals({ games: 3, kills: 10, got: ['win'] }); assert.equal(old.gear, 0); assert.deepEqual(old.got, ['win']);
 });

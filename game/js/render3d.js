@@ -8,7 +8,7 @@
   const FOE = { iron: '#b5403a', spore: '#c0602a', crystal: '#d8407c' }, ALLY = { iron: '#3f86d8', spore: '#6fb53a', crystal: '#a56bf0' };
   const X = (x) => x - S.W / 2, Z = (y) => y - S.LANE_Y;
   const TAU = Math.PI * 2;
-  let renderer, scene, camera, sun, overlay, octx, rec = new Map(), lost = new Map(), fallen = [], game = null, time = 0;
+  let renderer, scene, camera, crowd, sun, overlay, octx, rec = new Map(), lost = new Map(), fallen = [], game = null, time = 0;
   let slotMeshes = [], selRing, selRange, moveMark, telegraphs = [], fx;
   const geo = {};
   let bloom = null, useBloom = true, world = null, blobs = null;
@@ -45,7 +45,7 @@
     scene.add(sun, sun.target);
     for (const t of [0, 1]) { const l = new T.PointLight(C(TEAM[t]), 1.6, 520, 1.6); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); baseLights.push(l); }
     try { bloom = root.NF_BLOOM.create(renderer, { threshold: 0.9, strength: 0.35 }); } catch (e) { bloom = null; console.warn(e); }
-    M.glowMat.toneMapped = false;
+    M.glowMat.toneMapped = false; makeCrowd();
     const dot = W3.softDot();
     blobs = makeBlobs(dot); scene.add(blobs.mesh);
     fx = root.NF_FX.create(scene, dot);
@@ -78,7 +78,7 @@
   }
 
   // 유닛이 사라질 때 그 유닛만 쓰던 재질(방어막·발밑 고리)을 정리
-  function forget(r) { if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } scene.remove(r.group); }
+  function forget(r) { if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } crowd.remove(r.group); }
 
   function reset(g) {
     game = g; time = 0; setWorld(g); fx.clear();
@@ -195,6 +195,7 @@
   flashMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   const ghostMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.26, emissive: C('#7affc4'), emissiveIntensity: 0.25 }); ghostMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   const SKINS = new Set([M.skinMat, flashMat, ghostMat]);
+  function makeCrowd() { crowd = root.NF_CROWD.create(scene, [M.skinMat, flashMat, ghostMat, M.glowMat]); }
   function lit(r, on, ghost) { // 맞은 순간 번쩍이고, 숨으면 흐려진다
     const m = ghost ? ghostMat : on ? flashMat : M.skinMat; if ((r.skin || M.skinMat) === m) return; r.skin = m;
     r.group.traverse((o) => { if (o.isMesh && SKINS.has(o.material)) o.material = m; });
@@ -358,7 +359,7 @@
     else if (r.hero) { r.mark = ringMesh(25, 28.5, e.team === 0 ? '#ffd24a' : '#ff5a4a', 0.85); r.mark.position.y = 2.6; scene.add(r.mark); }
     else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 초중전차가 지켜 주는 둘레
     else if (e.kind === 'unit' && Math.abs(e.x - S.BASE_X[e.team]) < 160 && e.type !== 'drone' && e.type !== 'drone2') fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 130, Z(e.y)), 8, TEAM[e.team], 0.35);
-    scene.add(r.group); rec.set(e.id, r); return r;
+    if (!building) crowd.add(r.group); else scene.add(r.group); rec.set(e.id, r); return r;
   }
 
   function moveBuilding(r, e, g, dt) {
@@ -497,6 +498,7 @@
       const p = g.pending[i]; m.visible = !!p; if (!p) return;
       const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(p.look ? GUARDIANS[p.look].color : TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
     });
+    crowd.flush(camera);
     if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     drawOverlay(g, view);
   }

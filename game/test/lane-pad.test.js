@@ -37,6 +37,10 @@ test('방향 단추로 병력을 뽑고, 창이 열려 있으면 전투 조작�
   m.lp.menu = () => {}; let open = true; const n = rig({ box: () => (open ? box : null) }); n.lp.menu = () => {}; n.press('x'); n.lp.tick(0); open = false; n.lp.tick(16); assert.deepEqual(n.log, []);
 });
 
+test('창이 열려 있을 때 X 는 그 창의 두 번째 동작(카드 다시 뽑기)을 한 번만 부른다', () => {
+  const box = {}, seen = [], r = rig({ box: () => box, extra: (b) => seen.push(b) }); r.lp.menu = () => {}; r.press('x'); r.lp.tick(0); r.lp.tick(16); assert.deepEqual(seen, [box]); assert.deepEqual(r.log, []);
+});
+
 test('패드가 없으면 아무것도 하지 않고, 단추 이름을 알려 준다', () => {
   const r = rig(); r.p.connected = false; r.press('x', 'a'); r.lp.tick(0); assert.deepEqual(r.log, []); assert.equal(r.lp.on, false);
   r.p.connected = true; r.press(); r.lp.tick(16); r.lp.tick(32); r.p.connected = false; r.lp.tick(48); assert.deepEqual(r.seen, [true, false], '연결과 끊김은 한 번씩만 알린다');

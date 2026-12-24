@@ -4,7 +4,7 @@
   // 단추 → 동작 (동작 이름은 키 설정의 이름과 같다)
   const MAP = { a: 'hit', x: 'q', y: 'w', b: 'e', rt: 'r', up: 'u1', left: 'u2', right: 'u3', rs: 'u4', down: 'recall', lb: 'eco', rb: 'weapon', lt: 'path', ls: 'follow', start: 'pause', back: 'speed' };
   const EVERY = 90, LEAD = 130; // 이동 명령 간격(ms)과 앞서 찍는 거리
-  // api: hero, box(열린 창 또는 null), onBack(창에서 B), order, skill(번호, 방향), near(가까운 자리나 적), act(이름, 값), focus(패드를 쓰기 시작·그만둠)
+  // api: hero, box(열린 창 또는 null), onBack(창에서 B), extra(창에서 X), order, skill(번호, 방향), near(가까운 자리나 적), act(이름, 값), focus(패드를 쓰기 시작·그만둠)
   function create(pad, api) {
     let moving = false, movedAt = -1e9, last = null;
     const self = {
@@ -14,7 +14,7 @@
         if (s.connected !== self.on) { self.on = s.connected; api.focus(self.on); }
         if (!s.connected) { self.aim = null; moving = false; return; }
         const box = api.box();
-        if (box) { moving = false; self.aim = null; self.menu(box, s, prev, api.onBack(box)); return; }
+        if (box) { moving = false; self.aim = null; self.menu(box, s, prev, api.onBack(box)); if (api.extra && s.pressed.includes('q')) api.extra(box); return; }
         const h = api.hero(); if (!h) return;
         self.aim = s.look.x || s.look.y ? s.look : null;
         if ((s.move.x || s.move.y) && !h.dead) { if (now - movedAt >= EVERY) { movedAt = now; moving = true; api.order({ type: 'move', x: h.x + s.move.x * LEAD, y: h.y + s.move.y * LEAD }); } }

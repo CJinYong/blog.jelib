@@ -258,16 +258,24 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  // 창이 열려 있으면 Tab 이 그 창 안에서만 돈다
+  const MODAL = ['shot', 'versus', 'result', 'pause', 'draft'];
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Tab') return; const box = screens(); if (!box || !MODAL.includes(box.id)) return; // 설정 창은 스스로 한다
+    const l = [...box.querySelectorAll('button,a[href],input,select,summary,[tabindex]')].filter((q) => !q.disabled && q.tabIndex >= 0 && q.getClientRects().length); if (!l.length) return;
+    const i = l.indexOf(document.activeElement), n = i + (e.shiftKey ? -1 : 1); if (i < 0 || n < 0 || n >= l.length) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); }
+  }, true);
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
+    extra: (box) => { if (box === $('draft') && !$('rerollBtn').disabled) reroll(); },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
   pad.menu = window.NF_PAD.menu;
-  const tag = (id) => (pad.on && pad.label(id)) || keyOf(id);
+  const tag = (id) => (pad.on && pad.label(id)) || (touchUi ? '' : keyOf(id)); // 손으로 누르는 화면에는 키 이름이 필요 없다
 
   /* ---- 전술 카드 ---- */
   const cardOf = (id) => CARDS.find((c) => c.id === id), art = (c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${c.icon}"/></svg>`;
@@ -280,10 +288,10 @@
     box.style.setProperty('--c', t.color); box.querySelector('h3').innerHTML = ko`<span>${t.name}</span> 전술 카드를 고르세요${guide ? ko('<small>고른 효과는 이 전투가 끝날 때까지 이어집니다. 고르는 동안 시간은 멈춥니다</small>') : ''}`; hand.innerHTML = '';
     o.cards.forEach((id, i) => {
       const c = cardOf(id), b = document.createElement('button'); b.className = 'card';
-      b.innerHTML = `<kbd>${i + 1}</kbd><div class="face">${art(c)}</div><b>${c.name}</b><p>${c.desc}</p><small>${c.faction ? FACTIONS[c.faction].name + ko(' 전용') : t.name + ko(' 전술')}</small>`;
+      b.innerHTML = `${pad.on ? '' : `<kbd>${i + 1}</kbd>`}<div class="face">${art(c)}</div><b>${c.name}</b><p>${c.desc}</p><small>${c.faction ? FACTIONS[c.faction].name + ko(' 전용') : t.name + ko(' 전술')}</small>`;
       b.onclick = () => choose(i); hand.appendChild(b);
     });
-    $('rerollBtn').textContent = touchUi ? ko`다시 뽑기 (${n}번 남음)` : ko`다시 뽑기 (${keyOf('reroll')} · ${n}번 남음)`; $('rerollBtn').disabled = n <= 0;
+    $('rerollBtn').textContent = !pad.on && touchUi ? ko`다시 뽑기 (${n}번 남음)` : ko`다시 뽑기 (${pad.on ? pad.label('q') : keyOf('reroll')} · ${n}번 남음)`; $('rerollBtn').disabled = n <= 0;
     A.play('unlock');
   }
   function choose(i) { if (!paused && give({ type: 'card', i })) { A.play('level'); draft(); } }
@@ -380,6 +388,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$('shot').hidden) { if (e.code === 'Escape') closeShot(); return; }
     if (!g) { if (e.code === 'Escape') menu.back(); return; }
     if (opening) return; if (vsT > 0) { if (/^(Space|Enter|Escape)$/.test(e.code)) { e.preventDefault(); endVersus(); } return; }
     if (film) { reel.key(e); return; }
@@ -511,6 +520,17 @@
   function mastered(m, p) { // 이 판을 이끈 지휘관의 숙련도
     if (!m) return ''; const q = META.mastery(p, m.id); return ko`<div><span>${HEROES[m.id].short} 숙련 ${q.level}${m.to > m.from ? ko(' · 올랐습니다!') : ''}</span><span>+${m.gain}</span></div>` + `<span class="bar"><i style="width:${q.next ? q.now / q.next * 100 : 100}%"></i></span>` + (m.skin ? ko`<div class="gold"><span>새 겉모습 「${m.skin}」</span><span>지휘관실에서 입기</span></div>` : '');
   }
+  /* 결과 그림: 만들어서 먼저 보여 주고, 저장하거나 보낼 곳은 누른 사람이 고른다 */
+  let shot = null, shotFrom = null;
+  async function openShot(f, r) {
+    shotFrom = document.activeElement; const cv = document.createElement('canvas'), face = new Image(); face.src = R.portrait(r.faction, 'hero', { hero: r.hero, skin: META.skinOf(prof(), r.hero), size: 640 }); try { await face.decode(); } catch (e) { /* 초상화가 없어도 나머지는 그린다 */ }
+    window.NF_LANE_CARD.paint(cv, f, face.naturalWidth ? face : null, getComputedStyle(document.body).fontFamily); const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); if (!blob || $('result').hidden) return;
+    if (shot) URL.revokeObjectURL(shot.url); shot = { url: URL.createObjectURL(blob), name: f.file, file: typeof File === 'function' ? new File([blob], f.file, { type: 'image/png' }) : null };
+    $('shotImg').src = shot.url; $('shotImg').alt = `${f.where}, ${f.verdict}, ${f.grade}, ${f.score}`; $('shotSave').href = shot.url; $('shotSave').download = shot.name; let can = false; try { can = !!(shot.file && navigator.canShare && navigator.canShare({ files: [shot.file] })); } catch (e) { /* 보내기를 막아 둔 곳 */ }
+    $('shotSend').hidden = !can; $('shotNote').textContent = touchUi ? ko('저장이 되지 않으면 그림을 길게 눌러 저장하세요') : ko('저장이 되지 않으면 그림을 오른쪽 클릭해 저장하세요'); $('shot').hidden = false; $(can ? 'shotSend' : 'shotSave').focus({ preventScroll: true });
+  }
+  function closeShot() { $('shot').hidden = true; if (shotFrom && shotFrom.isConnected) shotFrom.focus({ preventScroll: true }); }
+  $('shotClose').onclick = closeShot; $('shotSend').onclick = () => { navigator.share({ files: [shot.file], title: shot.name.replace(/\.png$/, '') }).catch(() => {}); };
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
@@ -525,7 +545,7 @@
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
-    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec);
+    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); $('shotBtn').onclick = () => openShot(f, r); } $('result').classList.toggle('slim', !$('report').firstChild);
     if (r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
     A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
   }

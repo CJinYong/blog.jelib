@@ -16,6 +16,10 @@
     gate: '철문게의 문에 치였습니다. 문이 열리면 물러나거나 옆으로 도세요', digger: '땅거미에게 물렸습니다. 솟은 직후 비틀거릴 때 쏘세요', burrow: '발밑에서 땅거미가 솟았습니다. 흙이 도는 원에서 벗어나세요',
   };
 
+  // 결과 화면에 적는 짧은 이름. 여기 없으면 그 적의 이름
+  const BY = { boss: '거대 개체의 탄막', slam: '지면 강타', laser: '거상의 광선', tower: '적 방어탑', pool: '바닥 웅덩이', ember: '나방의 불씨', fire: '남은 불길', net: '나방의 빛줄', swoop: '나방의 덮치기', dark: '정전', shell: '포대의 포격', vent: '솟은 용암', coil: '변압기 감전', burrow: '솟은 땅거미' };
+  const byName = (why) => BY[why] || NAMES[why] || '알 수 없음';
+
   /* ---------------- 전장마다 다른 거대 개체의 차례 ---------------- */
   const BOSSES = { city: ['moth', 'colossus', null] };
   // 4, 8, 12… 번째 웨이브의 거대 개체. null 은 공허의 모체
@@ -25,7 +29,7 @@
      등불에서 등불로 옮겨 앉는다. 날개를 접고 있을 때는 탄이 거의 튕기고, 등불을 마시느라 날개를 펼 때만 가슴의 심장이 드러난다.
      그동안 심장을 충분히 맞히면 땅에 떨어져 더 크게 다친다
      mode: fly 옮겨 앉기, sit 숨 고르기, cast 공격 예고, dive 덮치기, drink 날개를 펴고 마시기, down 떨어짐 */
-  const MOTH = { h: 4.4, r: 2.1, hp: 0.85, shut: 0.2, air: 0.5, down: 1.5, drink: [4.6, 4.2, 3.8], fall: 3.6, brk: 0.07, stun: 2.6 };
+  const MOTH = { h: 4.4, r: 2.1, hp: 1.05, shut: 0.2, air: 0.5, down: 1.5, drink: [4.6, 4.2, 3.8], fall: 3.6, brk: 0.07, stun: 2.6 };
   const EMBER = { r: 3, t: 1.5, dmg: 24, burn: 3.4 }, NET = { r: 0.8, t: 1.5, dmg: 26 }, SWOOP = { r: 2.3, t: 1.25, dmg: 36, v: 34 }, DARK = { r: 5.5, t: 3.8, dmg: 42 };
   /* ---------------- 철문게와 땅거미 ----------------
      철문게: 앞을 막은 채 느리게 돌아선다. 때리려고 문을 열거나 붙잡혔을 때만 앞이 빈다. mode: walk 걷기, swing 문을 열며 휘두를 준비, rest 문이 열린 채 숨 고르기
@@ -229,6 +233,6 @@
     return { born, guard, weak, struck, died, jolt, knock, unearth, step: (g, e, dt) => { if (e.variant === 'moth') moth(g, e, dt); else if (e.type === 'gate') gate(g, e, dt); else if (e.type === 'digger') return digger(g, e, dt); else return false; return true; }, fires, strike, settle, escape };
   }
 
-  const api = { NAMES, nameOf, WHY, BOSSES, bossOf, MOTH, GATE, DIG, perches, make };
+  const api = { NAMES, nameOf, byName, WHY, BOSSES, bossOf, MOTH, GATE, DIG, perches, make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_FOES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

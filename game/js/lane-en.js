@@ -769,6 +769,16 @@
     '비취 칼날': 'Jade Blade',
     '은의 가면': 'Silver Mask',
     '흑요석': 'Obsidian',
+    '시간': 'Time',
+    '물결': 'Waves',
+    '부순 방어탑': 'Towers razed',
+    '점수': 'Score',
+    '{0} 대 {1}': '{0} vs {1}',
+    '저장이 되지 않으면 그림을 길게 눌러 저장하세요': 'If saving does not work, press and hold the picture',
+    '저장이 되지 않으면 그림을 오른쪽 클릭해 저장하세요': 'If saving does not work, right-click the picture',
+    '결과 그림': 'Result card',
+    '보내기': 'Share',
+    '그림 저장': 'Save picture',
     '연속 막타': 'Last-hit streak',
   };
   if (typeof module !== 'undefined') module.exports = EN; else root.NF_EN = EN;
