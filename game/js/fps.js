@@ -406,7 +406,7 @@
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !locked && dragLook) { look(e.clientX - dragLook.x, e.clientY - dragLook.y, 0.005); dragLook = { x: e.clientX, y: e.clientY }; } });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   let zoom = false;
-  function cycle(dir) { for (let n = 1; n < F.WEAPONS.length; n++) if (F.switchWeapon(g, (g.p.weapon + dir * n + F.WEAPONS.length * 4) % F.WEAPONS.length)) break; }
+  function cycle(dir) { const L = F.SLOTS, at = L.indexOf(g.p.weapon); for (let n = 1; n < L.length; n++) if (F.switchWeapon(g, L[(at + dir * n + L.length * 4) % L.length])) break; }
   // 트랙패드와 고해상도 휠은 한 번 굴려도 여러 번 알리므로 한 칸씩만 넘긴다
   let wheelAt = 0;
   window.addEventListener('wheel', (e) => { if (!fighting() || Math.abs(e.deltaY) < 1 || e.timeStamp - wheelAt < 110) return; wheelAt = e.timeStamp; cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
@@ -436,7 +436,7 @@
     else if (id === 'ult') { if (!F.ultimate(g)) A.play('deny'); }
     else if (id === 'build') { if (!F.build(g)) A.play('deny'); }
     else if (id.startsWith('shop')) { if (!F.buy(g, Number(id[4]) - 1)) A.play('deny'); }
-    else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, Number(id[1]) - 1);
+    else if (/^w[1-6]$/.test(id)) F.switchWeapon(g, F.SLOTS[Number(id[1]) - 1]);
   }
   // 정비소: 일시정지처럼 전투를 멈추고 연다
   function openDepot() { if (!fighting() || !F.shopOpen(g)) return; paused = true; release(); unlock(); hadLock = false; ui.depot(g); }
@@ -518,7 +518,7 @@
   let jumpQ = false, dashQ = false, fireQ = false; // 다음 계산 때 한 번 쓰는 입력
   hold('jumpBtn', () => { jumpQ = true; }); hold('dashBtn', () => { dashQ = true; });
   for (const [id, does] of [['reloadBtn', 'reload'], ['nade', 'nade'], ['ult', 'ult'], ['buildBtn', 'build'], ['skip', 'skip']]) hold(id, () => act(does));
-  document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) F.switchWeapon(g, i); }));
+  document.querySelectorAll('.wp').forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) F.switchWeapon(g, F.SLOTS[i]); }));
 
   F.SHOP.forEach((it, i) => {
     const b = document.createElement('button');

@@ -6,6 +6,7 @@ const run = (g, sec, input) => { for (let i = 0; i < sec * 60 && !g.over; i++) F
 const begin = (id, seed) => { const g = F.createGame({ op: id, seed: seed || 3 }); while (g.choice) F.choose(g, 0); return g; };
 const still = (g) => { g.waveT = 1e9; g.op.rest = 1e9; g.op.t = 1e9; return g; }; // 적이 저절로 오지 않게 한다
 const texts = (g) => g.ev.filter((e) => e.type === 'banner').map((e) => e.text);
+const two = (g) => { for (const p of g.pads.slice(0, 2)) { p.lv = 1; p.own = true; } }; // 직접 세운 포탑 둘
 const slay = (g) => { g.queue = []; for (const e of g.enemies) e.hp = 0; g.enemies = []; };
 
 test('작전 자료: 열둘이 전장마다 넷씩 있고, 이름과 목표가 서로 다르며, 별은 셋이다', () => {
@@ -86,7 +87,7 @@ test('산탄총 하나: 다른 무기로 바꿀 수 없고, 진화할 재료 카
 });
 
 test('별: 지금 값과 놓친 것을 알 수 있고, 깨지 못하면 하나도 받지 못한다', () => {
-  const g = still(begin('f1')); assert.deepEqual([0, 1, 2].map((i) => O.star(g, i).ok), [false, false, true]); g.pads[0].lv = g.pads[1].lv = 1; assert.equal(O.star(g, 1).ok, true); g.core.hp = g.core.max * 0.5; assert.equal(O.star(g, 2).ok, false); assert.equal(O.star(g, 2).lost, false, '코어는 고칠 수 있다'); assert.equal(O.earned(g), 0);
+  const g = still(begin('f1')); assert.deepEqual([0, 1, 2].map((i) => O.star(g, i).ok), [false, false, true]); two(g); assert.equal(O.star(g, 1).ok, true); g.core.hp = g.core.max * 0.5; assert.equal(O.star(g, 2).ok, false); assert.equal(O.star(g, 2).lost, false, '코어는 고칠 수 있다'); assert.equal(O.earned(g), 0);
   g.over = { win: false, time: 9 }; assert.equal(O.earned(g), 0); g.over = { win: true, time: 9 }; assert.equal(O.earned(g), 3); g.core.hp = g.core.max; assert.equal(O.earned(g), 7);
   const d = still(begin('f2')); assert.equal(O.star(d, 2).lost, false); d.stats.deaths = 1; assert.equal(O.star(d, 2).lost, true);
   const h = still(begin('f4')); F.hurtPlayer(h, 5, 0, 0, 'slam'); assert.equal(O.star(h, 1).have, 1); assert.equal(O.star(h, 1).ok, true);
@@ -100,7 +101,7 @@ test('진행: 앞 작전을 깨야 다음이 열리고, 전장에서 이긴 적�
 });
 
 test('보상: 별은 처음 한 번만 파편을 주고, 여러 판에 나누어 모을 수 있다', () => {
-  const s = M.load(null), done = (bits) => { const g = still(begin('f1')); g.over = { win: true, time: 60 }; g.stats.kills = 80; if (bits & 2) g.pads[0].lv = g.pads[1].lv = 1; if (!(bits & 4)) g.core.hp = 1; return g; };
+  const s = M.load(null), done = (bits) => { const g = still(begin('f1')); g.over = { win: true, time: 60 }; g.stats.kills = 80; if (bits & 2) two(g); if (!(bits & 4)) g.core.hp = 1; return g; };
   const a = done(2), r = M.reward(F, s, a); assert.equal(s.ops.f1, 3); assert.equal(r.shards, 10 + O.REWARD.win + 2 * O.REWARD.star); assert.equal(M.reward(F, s, a).shards, 0); assert.equal(r.haul.add, 3);
   const b = done(4), q = M.reward(F, s, b); assert.equal(s.ops.f1, 7); assert.equal(q.shards, 10 + O.REWARD.win + O.REWARD.star); assert.equal(M.reward(F, s, done(6)).shards, 10 + O.REWARD.win);
   const lost = still(begin('f2')); lost.over = { win: false, time: 60, why: 'core' }; lost.stats.kills = 40; assert.equal(M.reward(F, s, lost).shards, 5); assert.equal(s.ops.f2, undefined);
@@ -150,7 +151,7 @@ test('30초 경고는 보호막이 켜져 있을 때 쏘라고 하지 않는다'
 });
 
 test('도중에 화면을 떠났다 와도(미리 정산해도) 이기면 별을 모두 받고, 파편은 두 번 받지 않는다', () => {
-  const s = M.load(null), g = still(begin('f1')); g.stats.kills = 40; const early = M.reward(F, s, g); assert.equal(early.shards, 5); assert.deepEqual(s.ops, {}); g.stats.kills = 80; g.pads[0].lv = g.pads[1].lv = 1; g.over = { win: true, time: 60 };
+  const s = M.load(null), g = still(begin('f1')); g.stats.kills = 40; const early = M.reward(F, s, g); assert.equal(early.shards, 5); assert.deepEqual(s.ops, {}); g.stats.kills = 80; two(g); g.over = { win: true, time: 60 };
   const r = M.reward(F, s, g); assert.equal(s.ops.f1, 7); assert.equal(r.haul.add, 7); assert.equal(early.shards + r.shards, 10 + O.REWARD.win + 3 * O.REWARD.star); assert.equal(r.lines.reduce((n, l) => n + l[1], 0), r.shards, '내역을 더하면 받은 파편과 같다'); assert.equal(s.shards, early.shards + r.shards);
 });
 
@@ -159,4 +160,10 @@ test('시작하는 자리와 다시 투입되는 자리는 웅덩이나 용암 �
     const g = still(begin(o.id)), dry = (at) => assert.ok(g.map.pools.every((q) => Math.hypot(g.p.x - q.x, g.p.z - q.z) >= q.r), `${o.id} ${at} ${g.p.x}, ${g.p.z}`); dry('시작'); const sh = g.p.sh; run(g, 1.5); assert.equal(g.p.sh, sh, `${o.id} 시작하자마자 다친다`);
     for (let k = 0; k < 12; k++) { if (g.op.cart) g.op.cart.z -= 5; else if (k) break; F.hurtPlayer(g, 1e6, 0, 0, 'ram'); g.p.spare = 0; g.p.rise = null; while (g.p.dead) F.step(g, 1 / 60, {}); dry('다시'); }
   }
+});
+
+test('연구로 미리 놓인 포탑은 「포탑을 2곳에 세우기」 별에 세지 않고, 빈 터에 직접 세운 것만 센다', () => {
+  const g = F.createGame({ seed: 3, op: 'f1' }), have = () => O.STARS.built.have(g); g.pads[0].lv = g.pads[1].lv = 1; assert.equal(have(), 0);
+  g.p.credits = 9999; assert.ok(F.build(g, g.pads[0])); assert.equal(have(), 0, '놓여 있던 것을 강화해도 새로 세운 것은 아니다'); const free = g.pads.filter((p) => !p.lv); assert.ok(free.length >= 2, '세울 터가 남아 있다');
+  for (const p of free.slice(0, 2)) { g.p.x = p.x; g.p.z = p.z; assert.ok(F.build(g, p)); assert.ok(F.build(g, p)); } assert.equal(have(), 2);
 });

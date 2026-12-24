@@ -354,3 +354,7 @@ test('궤도 폭격은 스스로를 채우지 않고, 무한 모드에서도 연
   const gain = (wave) => { const q = quiet(); q.wave = wave; const e = F.spawnEnemy(q, 'ram', 0, -8); F.hitEnemy(q, e, 100, false, false, null, 'gun'); return q.p.ult; };
   assert.ok(Math.abs(gain(16) - gain(1)) < 1e-9); assert.ok(gain(50) < gain(16) / 4);
 });
+
+test('무기 칸과 숫자 키는 열리는 레벨 순서이고, 모든 무기가 한 번씩 있다', () => {
+  const lv = F.SLOTS.map((i) => F.WEAPONS[i].lv); assert.deepEqual(lv, lv.slice().sort((a, b) => a - b)); assert.deepEqual(F.SLOTS.slice().sort(), F.WEAPONS.map((w, i) => i));
+});

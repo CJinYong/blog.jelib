@@ -69,6 +69,7 @@
     // 특이점 중력닻: 피해는 작지만 적을 한 점에 모아 붙잡는다 (anchor = 탄속)
     { id: 'anchor', name: ko('특이점 중력닻'), lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
   ];
+  const SLOTS = WEAPONS.map((w, i) => i).sort((a, b) => WEAPONS[a].lv - WEAPONS[b].lv); // 화면의 칸과 숫자 키는 열리는 순서대로 놓는다
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (g) => {
     g.seed = (g.seed + 0x6D2B79F5) >>> 0;
@@ -548,7 +549,7 @@
   function build(g, pad) {
     pad = pad || nearPad(g);
     if (!pad || pad.lv >= 3 || !padOpen(g, pad) || g.p.credits < turretCost(pad) || g.over) return false;
-    g.p.credits -= turretCost(pad); pad.lv++; g.stats.built++;
+    g.p.credits -= turretCost(pad); if (!pad.lv) pad.own = true; pad.lv++; g.stats.built++;
     ev(g, 'build', { x: pad.x, z: pad.z });
     return true;
   }
@@ -937,6 +938,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { OPS: OPS.OPS, ops: OPS, might, weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, byName: FOES.byName, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, depotReady: DEP.ready, depotAdvice: DEP.advice, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { OPS: OPS.OPS, ops: OPS, might, weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, byName: FOES.byName, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, SLOTS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, depotReady: DEP.ready, depotAdvice: DEP.advice, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
