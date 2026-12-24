@@ -65,7 +65,7 @@
     scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
     hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true;
-    if (g.rules.horde) banner('본진을 지키세요! 적 본진은 부술 수 없고, 물결은 끝없이 이어집니다', 4.5); else banner(run.title ? `${run.title}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : '적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
+    if (g.rules.hold) banner(`${run.title} — 물결 ${g.rules.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없습니다`, 4.5); else if (g.rules.horde) banner('본진을 지키세요! 적 본진은 부술 수 없고, 물결은 끝없이 이어집니다', 4.5); else banner(run.title ? `${run.title}${run.rules && run.rules.length ? ' — ' + run.rules.map((id) => MUTATORS.find((m) => m.id === id).name).join(', ') : ''}` : '적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
   }
   let scouted = false;
   function scout() { // 30초가 지나면 적의 성향을 알려 준다
@@ -337,8 +337,8 @@
   function togglePause() {
     if (!g || g.over) return;
     paused = !paused; $('pause').hidden = !paused; closeBuild(); if (!paused) return;
-    $('cash').hidden = !(g.rules.horde && g.waveN);
-    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
+    $('cash').hidden = !(run.mode === 'horde' && g.waveN);
+    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (g.rules.hold ? `<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
@@ -398,14 +398,14 @@
     $('income').textContent = '+' + S.incomeRate(g, s).toFixed(0) + '/초';
     const t = Math.floor(g.t);
     $('clock').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + (g.t > S.COLLAPSE_T ? ' 붕괴' : g.t > 480 ? ' 총력전' : '');
-    if (g.rules.horde) $('clock').textContent = g.waveN ? `물결 ${g.waveN}` : '준비';
+    if (g.rules.horde) $('clock').textContent = g.waveN ? `물결 ${g.waveN}${g.rules.hold ? '/' + g.rules.hold : ''}` : '준비';
     for (const [id, team] of [['myBase', 0], ['foeBase', 1]]) {
-      if (team && g.rules.horde) { $(id).style.width = Math.max(0, Math.min(1, 1 - g.waveT / HORDE.every)) * 100 + '%'; continue; } // 무한 방어: 다음 물결까지 차오른다
+      if (team && g.rules.horde) { $(id).style.width = (S.lastWave(g) ? 1 : Math.max(0, Math.min(1, 1 - g.waveT / HORDE.every))) * 100 + '%'; continue; } // 무한 방어: 다음 물결까지 차오른다
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
     const can = S.callable(g), call = $('call'); if (call.hidden === can) call.hidden = !can; if (can) call.innerHTML = `${pad.on ? `<i>${pad.label('path')}</i>` : touchUi ? '' : `<i>${keyOf('call')}</i>`}다음 물결 부르기 ◆+${S.callGold(g.waveT)}`;
-    $('score').textContent = (g.rules.horde ? `다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초 · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
+    $('score').textContent = (g.rules.horde ? `${S.lastWave(g) ? '마지막 물결: 남은 적을 모두 쓰러뜨리세요' : `다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초`} · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
     $('heroInfo').textContent = s.buffT > 0 ? `${GUARDIANS[s.buff].power} ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
       const st = btn.state();
@@ -439,8 +439,9 @@
     $('result').hidden = false; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = `${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ` · 새 기록! (이전 ${pay.old})` : ' · 첫 기록!') : ` · 최고 ${p.horde[r.map]}번째`}`; }
+    else if (r.hold) $('verdict').textContent = r.win ? `방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : `패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
     else $('verdict').textContent = g.over.judged ? (r.win ? '판정승! 더 많이 부쉈습니다' : '판정패… 적이 더 많이 부쉈습니다') : r.win ? '승리! 적 본진 파괴' : '패배… 본진이 무너졌습니다';
-    $('rstars').innerHTML = st ? ['승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
+    $('rstars').innerHTML = st ? [st.hold ? '방어 성공' : '승리', ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = `점수 <b>${r.score.toLocaleString('ko-KR')}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? `<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith('도전') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + `<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ' · 승급!' : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>`;
@@ -463,7 +464,7 @@
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
-          if (f.type === 'horde') { banner(f.boss ? `${f.n}번째 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : `${f.n}번째 물결: ${f.name}`, f.boss ? 3.5 : 2); A.play(f.boss ? 'warn' : 'banner'); continue; }
+          if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? `${end ? '마지막' : `${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : `${end ? '마지막' : `${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? `${f.name} 출격!` : `적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           if (f.type === 'vent') { if (f.first) banner('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!', 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
           if (f.type === 'storm') { // 눈보라 예고·시작·끝

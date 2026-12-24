@@ -41,3 +41,24 @@ test('인공지능이 대신 싸우면 정예에서 적어도 여섯 물결은 �
   const far = [1, 2, 3, 4].map((n) => { const g = make({ faction: ['iron', 'spore', 'crystal'][n % 3], enemy: ['spore', 'crystal', 'iron'][n % 3], autoplay: true, seed: n * 31, map: ['plain', 'rift', 'frost'][n % 3] }); run(g, 2400); assert.ok(g.over, `${n}: ${g.waveN}번째까지 끝나지 않음`); return g.waveN; });
   assert.ok(far.every((n) => n >= 6 && n <= 60), far.join());
 });
+
+/* 방어전: 정해진 물결을 모두 막으면 이기는 원정 단계 */
+const hold = (n, o) => make(Object.assign({ rules: { horde: true, hold: n } }, o));
+test('정해진 물결을 모두 막으면 이기고, 마지막 물결 뒤에는 더 오지 않는다', () => {
+  const g = hold(3); g.bossT = 9999; next(g); next(g); assert.equal(g.over, null); next(g); assert.equal(g.waveN, 3);
+  g.waveT = 0.01; g.sides[0].offer = null; S.step(g, 1 / 30); S.step(g, 1 / 30); assert.equal(g.waveN, 3, '네 번째는 오지 않는다'); assert.equal(g.over, null, '남은 적이 있으면 아직 끝나지 않는다'); assert.equal(S.callable(g), false);
+  g.ents = g.ents.filter((e) => e.team !== 1 || e.kind !== 'unit'); S.step(g, 1 / 30); assert.equal(g.over && g.over.winner, 0); assert.equal(g.over.held, true); assert.equal(S.rating(g).win, true);
+});
+test('방어전의 등급은 남은 본진 체력과 일찍 부른 물결로 정해지고, 지면 B를 넘지 못한다', () => {
+  const end = (hp, early, winner) => { const g = hold(8); g.ents.find((e) => e.team === 0 && e.kind === 'core').hp *= hp; g.waveN = 8; g.early = early; g.over = { winner, time: 230, held: !winner }; return S.rating(g); };
+  assert.ok(end(1, 0, 0).score > end(0.4, 0, 0).score); assert.ok(end(1, 60, 0).score > end(1, 0, 0).score); assert.ok(['B', 'C', 'D', 'F'].includes(end(1, 90, 1).grade)); assert.equal(end(1, 0, 1).win, false);
+});
+test('물량전 규칙은 방어전의 물결에도 근접 병사를 더한다', () => {
+  const count = (wave) => { const g = hold(8, { rules: { horde: true, hold: 8, wave } }); g.bossT = 9999; return next(g).length; }; assert.equal(count(2) - count(0), 2);
+});
+test('방어전 단계: 본진 체력과 일찍 부르기 목표가 별로 이어지고, 무한 방어 기록과 가장 빠른 승리는 건드리지 않는다', () => {
+  const st = D.STAGES.find((s) => s.hold); assert.ok(st); const o = M.stageGame(st); assert.equal(o.rules.horde, true); assert.equal(o.rules.hold, st.hold);
+  assert.ok(M.goalText(['core', 70]).includes('70%')); assert.ok(M.goalMet({ core: 70 }, ['core', 70]) && !M.goalMet({ core: 69 }, ['core', 70])); assert.ok(M.goalMet({ calls: 3 }, ['calls', 3]) && !M.goalMet({ calls: 2 }, ['calls', 3]));
+  const g = S.createGame(Object.assign({ faction: 'iron', seed: 3 }, o)); g.ents.find((e) => e.team === 0 && e.kind === 'core').hp /= 2; g.calls = 2; g.waveN = st.hold; g.over = { winner: 0, time: 200, held: true };
+  const r = M.summary(g, { mode: 'stage', stage: st.id }); assert.equal(r.core, 50); assert.equal(r.calls, 2); assert.equal(r.win, true); const p = M.load(null), a = M.settle(p, r); assert.ok(p.stars[st.id] & 1); assert.ok(a.newStars >= 1); assert.equal(p.best.fast, undefined); assert.deepEqual(p.horde, {});
+});

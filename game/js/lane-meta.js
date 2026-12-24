@@ -62,12 +62,14 @@
     time: [(v) => `${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? `잃은 방어탑 ${v}개 이하` : '방어탑을 하나도 잃지 않기'), (r, v) => r.lost <= v],
     deaths: [(v) => (v ? `지휘관 사망 ${v}번 이하` : '지휘관이 쓰러지지 않기'), (r, v) => r.deaths <= v], lastHits: [(v) => `막타 ${v}번`, (r, v) => r.lastHits >= v],
     kills: [(v) => `적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => `고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
+    core: [(v) => `본진 체력 ${v}% 이상 지키기`, (r, v) => r.core >= v], calls: [(v) => `다음 물결을 ${v}번 일찍 부르기`, (r, v) => r.calls >= v],
     wells: [(v) => `거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => `${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
   };
   const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
   // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
   function goalState(r, [k, v]) {
-    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '거점' }[k];
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '거점', calls: '일찍 부르기' }[k];
+    if (k === 'core') return { state: met ? 'open' : 'fail', text: `본진 체력 ${r.core}% (${v}% 이상)` };
     return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
   }
   const stage = (id) => STAGES.find((s) => s.id === id);
@@ -77,7 +79,7 @@
   const heroOpen = (p, id) => { const h = HEROES[id]; return !!h && (FACTIONS[h.faction].heroes[0] === h || (p.factionWins[h.faction] || 0) > 0); };
   const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
   const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
-  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, ruleGame(s.rules));
+  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null) });
 
   /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
   function daily(day) {
@@ -123,11 +125,11 @@
 
   /* 전투 결과 요약과 정산 */
   function summary(g, ctx) {
-    const [a, b] = g.sides, r = S.rating(g) || { win: false, score: 0, grade: 'F' };
+    const home = g.forts.find((e) => e.team === 0 && e.kind === 'core'), [a, b] = g.sides, r = S.rating(g) || { win: false, score: 0, grade: 'F' };
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(),
-      wave: g.rules.horde ? g.waveN : 0, eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
@@ -167,7 +169,7 @@
     if (r.win) {
       const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
       inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
-      p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
+      if (!r.hold) p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
       const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
       for (const k in f) if (f[k]) p.flags[k] = 1;
       if (r.mode === 'stage' && stage(r.stage)) {

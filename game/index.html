@@ -7,7 +7,8 @@
 <meta name="claude:search" content="성운 전선은 세 SF 종족 중 하나를 골라 지휘관을 조종하고 병력과 방어탑으로 한 줄 전선을 밀어 적 본진을 부수는 실시간 전략 게임입니다. 라인 공성, 타워 디펜스, AI 대전 장르이며 우주에 떠 있는 소행성 전장을 3D 그래픽으로 보여 줍니다.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{height:100%;overflow:hidden;background:#05070f;color:#e8ecff;font-family:system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+html,body{height:100%;overflow:hidden;background:#05070f;color:#e8ecff;font-family:system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:break-word}
+.story,.note,#verdict,#banner,#hint,.rules li,.opt span{text-wrap:pretty}#verdict,#banner{text-wrap:balance}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;background:#1b2040;border:1px solid #3d4580;border-radius:8px;cursor:pointer;padding:6px 10px}
 button:disabled{opacity:.4}
@@ -159,7 +160,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-width:480px){.mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:8px 4px}.grid{grid-template-columns:1fr}.nodes{grid-template-columns:repeat(3,minmax(0,1fr))}.node{padding:9px;min-height:88px}.node b{font-size:.85rem}}
 @media (max-height:500px){
 #mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{margin:0;align-self:end}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#nav button{padding:6px 10px;font-size:.88rem;gap:8px;background:#141a3ccc}
-#mpage header{padding-bottom:6px}#pback{height:36px;min-height:0}.nodes{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#pbody.two{grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);gap:12px}#pbody.two .brief{position:static}
+#mpage header{padding-bottom:6px}#pback{height:36px;min-height:0}.nodes{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#pbody.two{grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;align-items:stretch;padding-bottom:8px}#pbody.two .chapters,#pbody.two .brief{position:static;min-height:0;overflow:auto;align-self:stretch}#pbody.two .chapters{padding:3px 6px 14px 3px}#pbody.two .chapters>*{flex-shrink:0}#pbody.two .brief>*{flex-shrink:0}#pbody.two .go{bottom:-6px;box-shadow:0 -6px 18px 4px #0d1126,0 9px 0 3px #0d1126}.mini .opt{gap:4px;font-size:.85rem}
 #grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/5;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1/-1;grid-row:5}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
 }
 @media (max-height:500px){
