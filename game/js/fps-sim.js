@@ -32,8 +32,8 @@
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
-    hard: { name: '영웅', hp: 1.65, dmg: 1.55, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', hp: 2.2, dmg: 2.0, score: 2 },
+    hard: { name: '영웅', hp: 1.73, dmg: 1.6, score: 1.4 },
+    nightmare: { name: 'SSS 악몽', hp: 2.13, dmg: 1.95, score: 2 },
   };
   const ENEMIES = {
     crawler: { hp: 42, spd: 4.0, dmg: 8, range: 1.7, rate: 1.0, h: 1.3, r: 0.75, xp: 7, cr: 5 },
@@ -784,7 +784,7 @@
     let score = st.kills * 12 + st.heads * 15 + g.wave * 200 + st.towers * 900 - st.deaths * 400;
     if (g.over.win || g.endless) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
     score = Math.max(0, Math.round(score * g.diff.score));
-    const table = [['SSS', 20000], ['SS', 16000], ['S', 13000], ['A', 10000], ['B', 7000], ['C', 4500], ['D', 2000], ['F', 0]];
+    const table = [['SSS', 27000], ['SS', 23500], ['S', 18000], ['A', 12000], ['B', 8000], ['C', 4500], ['D', 2000], ['F', 0]];
     let grade = table.find((r) => score >= r[1])[0];
     if (!g.over.win && !g.endless && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
     return { grade, score, win: g.over.win, endless: g.endless };

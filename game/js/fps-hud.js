@@ -48,7 +48,8 @@
 
     // 웨이브 사이의 임무: 무엇을, 얼마나, 무엇을 받는지 한 줄로
     function drawTask(g) {
-      const v = F.taskView(g); $('task').hidden = !v || g.p.dead > 0; if (!v) return;
+      const v = F.taskView(g), packed = K.hands() && root.innerHeight < root.innerWidth && !$('shop').hidden && !$('notice').hidden; // 가로 휴대폰에서 상점과 알림이 함께 뜨면 자리를 비켜 준다
+      $('task').hidden = !v || g.p.dead > 0 || packed; if (!v) return;
       text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? '다음 웨이브부터' : Math.ceil(v.left) + '초'); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
     }
 
