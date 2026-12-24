@@ -256,17 +256,20 @@
   kit.sky = (up, mid, low) => { air.uSkyUp.value.copy(lin(up)); air.uSkyMid.value.copy(lin(mid)); air.uSkyLow.value.copy(lin(low)); };
   /* 셰이더 미리 준비하기. roots 아래의 재질을 모두 기기에 맡겨 두기만 하고(yield 0), 끝날 때까지 물어보며 기다린다(yield 'wait'). 기기가 여러 개를 함께 준비하고, 그동안 화면이 멈추지 않는다.
      three.js 는 맡기자마자 결과를 물어 그 자리에서 멈추므로, 그 물음(ACTIVE_UNIFORMS)만 막아 첫 단계에서 빠져나온다. 준비 상태를 알려 주지 않는 기기에서는 맡긴 일을 다 받아 갔는지로 대신한다.
-     userData.flat 이 켜진 물체는 화면이 아니라 그림판(무늬, 그림자)에 그리는 것이다. env 는 장면의 주변 반사 */
+     userData.flat 이 켜진 물체는 화면이 아니라 그림판(무늬, 그림자)에 그리는 것이다. env 는 장면의 주변 반사.
+     swap(켤지) 을 넘기면 지금과 다른 화질의 셰이더를 준비한다. 재질 하나를 맡기는 동안에만 그 화질로 바꾸고, 그리고 있는 장면의 조명 상태는 건드리지 않는다 */
   const WAIT = {}, DONE = 0x91B1; let flat = null;
-  kit.compile = function* (renderer, scene, camera, roots, env) {
+  kit.compile = function* (renderer, stage, camera, roots, env, swap) {
+    const scene = swap ? Object.create(stage) : stage;
     const gl = renderer.getContext(), ask = gl.getProgramParameter, many = gl.getExtension('KHR_parallel_shader_compile'), jobs = new Map(), check = renderer.debug.checkShaderErrors, before = new Set(renderer.info.programs), known = new Set(renderer.info.programs.map((p) => p.program)), own = Object.prototype.hasOwnProperty.call(gl, 'getProgramParameter');
-    for (const r of roots) r.traverse((o) => { const m = o.material, k = m && m.uuid + (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : ''); if (m && !jobs.has(k)) jobs.set(k, o); });
+    for (const r of roots) r.traverse((o) => { const m = o.material, k = m && m.uuid + (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : ''); if (m && !jobs.has(k) && (!swap || m.isMeshStandardMaterial || m.isMeshPhongMaterial || o.userData.sample)) jobs.set(k, o); });
     flat = flat || new T.WebGLRenderTarget(1, 1);
     for (const o of jobs.values()) {
       // 잠깐 이 장면에 이 물체만 있는 것처럼 꾸민다. 장면 자체를 써야 조명 수가 첫 그림자까지 똑같이 맞는다
       const on = !!o.userData.flat, { fog, environment } = scene, at = renderer.getRenderTarget(); scene.traverse = (f) => f(o); if (on) scene.fog = scene.environment = null; else if (env !== undefined) scene.environment = env;
       renderer.setRenderTarget(on ? flat : null); renderer.debug.checkShaderErrors = false; gl.getProgramParameter = (p, q) => { if (q === gl.ACTIVE_UNIFORMS && !known.has(p)) throw WAIT; return ask.call(gl, p, q); };
-      try { renderer.compile(scene, camera); } catch (e) { if (e !== WAIT) throw e; } finally { if (own) gl.getProgramParameter = ask; else delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(at); delete scene.traverse; scene.fog = fog; scene.environment = environment; }
+      if (swap) swap(true);
+      try { renderer.compile(scene, camera); } catch (e) { if (e !== WAIT) throw e; } finally { if (own) gl.getProgramParameter = ask; else delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(at); delete scene.traverse; scene.fog = fog; scene.environment = environment; if (swap) { swap(false); o.material.needsUpdate = true; } }
       yield 0;
     }
     const list = renderer.info.programs.filter((p) => !before.has(p)), taken = list.length ? fence(renderer) : null; kit.keep(renderer);
@@ -274,7 +277,7 @@
     if (check && !gl.isContextLost()) for (const p of list) if (p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('셰이더 오류', p.name, gl.getProgramInfoLog(p.program));
   };
   /* 기기에 오래 걸리는 그리기 fn 을 맡긴다. 밀린 채로 계속 맡기면 화면이 통째로 멈추므로 앞에 맡긴 것이 끝날 때까지 기다렸다가(yield -k) 맡긴다. run.hurry 이면 기다리지 않는다 */
-  let doing = () => true; function fence(renderer) { const gl = renderer.getContext(); if (!gl.fenceSync || gl.isContextLost()) return () => true; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let done = false; return () => { if (!done && (gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED)) { done = true; gl.deleteSync(f); } return done; }; }
+  kit.fence = fence; let doing = () => true; function fence(renderer) { const gl = renderer.getContext(); if (!gl.fenceSync || gl.isContextLost()) return () => true; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let done = false; return () => { if (!done && (gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED)) { done = true; gl.deleteSync(f); } return done; }; }
   kit.heavy = function* (renderer, run, k, fn) { while (!run.hurry && !doing()) yield -k; const r = fn(); if (!run.hurry) { doing = fence(renderer); yield k; } return r; };
   /* 처음 그려 보기. 셰이더는 준비가 끝난 뒤에도 처음 쓰는 순간 기기 안에서 마무리하고 모양과 무늬를 올리느라 길게 멈춘다. 같은 재질끼리 한 번씩, 화면 구석 몇 점에만 그려 두어 그 시간을 나눈다.
      target: 그릴 그림판(없으면 화면). shade 가 켜져 있으면 먼저 그림자만 한 번 그린다 */

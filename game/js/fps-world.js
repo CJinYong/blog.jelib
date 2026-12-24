@@ -323,7 +323,7 @@
       let ok = false;
       try {
         const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null), jobs = [...A, ...B, mask]; mask.rt.texture.wrapT = T.ClampToEdgeWrapping; m.targets.push(...jobs.map((q) => q.rt)); m.mask = mask.rt.texture;
-        if (root.NF_LOOK) m.env = yield* K.heavy(renderer, run, 0.03, () => root.NF_LOOK.environment(renderer, L.env, () => K.keep(renderer)));
+        if (root.NF_LOOK && K.high) m.env = yield* K.heavy(renderer, run, 0.03, () => root.NF_LOOK.environment(renderer, L.env, () => K.keep(renderer)));
         const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
         const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
         kit.lane(road); yield 0.05;
@@ -340,7 +340,7 @@
       } finally { if (!ok) drop(m); }
     }
     function show(m) {
-      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; apply();
+      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; if (K.high) api.reflect(); apply();
     }
     const api = {
       shadows, sky, shared, time, get lods() { return now.lods; }, get key() { return now.key; },
@@ -355,6 +355,8 @@
         const run = job = { key: g.mapKey, hurry: false }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } yield q.value; }
       },
       setQuality(v) { K.high = v; apply(); pickForms(eye); },
+      // 저화질로 지은 전장에는 주변 반사가 없다. 고화질로 바꾸기 전에 만든다
+      reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = root.NF_LOOK.environment(renderer, LOOKS[now.key].env, () => K.keep(renderer)); return now.env && now.env.texture; },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
       shadow(on) { for (const o of now.lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },
