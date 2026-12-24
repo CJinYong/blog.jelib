@@ -24,7 +24,7 @@
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const HUD = window.NF_FPS_HUD.create({ F, K, S, store });
-  const texts = [], hurtDirs = [];
+  const words = window.NF_WORDS.create(), hurtDirs = [];
   // 접근성 설정 (설정 모듈이 없으면 기본값): 흔들림 0~1, 번쩍임 줄이기
   const setting = (k, def) => { const v = S && S.get ? S.get(k) : undefined; return v === undefined ? def : v; };
   let shock = 0; // 피격·큰 폭발 때 화면 가장자리 색이 잠깐 갈라지는 세기
@@ -151,7 +151,7 @@
   function slain(e, h, end) {
     const kind = FEEL.verdict({ end, last: lastT > 0, head: h.head }), k = FEEL.KILL[kind]; feel.kill(kind); A.play(k.snd); if (!kind) return;
     buzz(kind === 'head' ? FEEL.RUMBLE.head : FEEL.RUMBLE.last); fx.one('flash', h.x, h.y, h.z, k.color, { size: setting('flash', false) ? 0.7 : 1.5, life: 0.14 }); fx.spray('spark', h.x, h.y, h.z, k.color, kind === 'head' ? 16 : 28, { speed: 9, life: 0.6, size: 0.018, grav: 9, drag: 1.6, up: 2 }); if (kind !== 'head') fx.wave(e.x, 0.12, e.z, 3.4, k.color, 0.5);
-    if (kind === 'last' && !texts.some((q) => q.once)) texts.push({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17, once: true }); // 한 발에 여럿을 잡아도 글은 하나
+    if (kind === 'last') words.say({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17 }); // 한 발에 여럿을 잡아도 글은 하나
   }
 
   function events() {
@@ -175,8 +175,7 @@
         const other = e.src && e.src !== 'gun' && e.src !== 'boom', fire = e.src === 'burn';
         if (fire) fx.spray('fire', e.x, e.y, e.z, '#ff7a2a', 4, { speed: 1, life: 0.5, size: 0.5, drag: 2, up: 1.8, jitter: 0.4 }); else battle.hit(e, other ? null : FEEL.FEEL[wid].spark);
         tag = other ? null : e; blow = other ? 1 : e.src === 'boom' ? 1.7 : FEEL.FEEL[wid].blow; if (!other) { feel.hit(e.head); A.play(e.veiled ? 'deflect' : e.head ? 'head' : FEEL.FEEL[wid].hit); }
-        texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: e.veiled ? ko`막힘 ${e.dmg}` : String(e.dmg), color: e.veiled ? '#b89aff' : e.head ? '#ffe45c' : fire ? '#ffb27a' : other ? '#b9c4f0' : '#fff', t: 0.7, size: e.veiled || other ? 12 : e.head ? 22 : 15 });
-        if (texts.length > 40) texts.shift();
+        words.hit(e);
       } else if (e.type === 'kill') { if (tag && !demo) slain(e, tag, e === end); else A.play('kill'); tag = null; } // 쓰러지는 장면은 종류마다 다르게 fps-battle.js 가 맡는다
       else if (e.type === 'boom') { if (e.big && e.r > 8) { battle.towerFell(e); SND.cue('push'); } else battle.boom(e.x, e.y, e.z, e.r, '#ff9a3a'); if (!big) A.play('blast'); }
       else if (e.type === 'bolt') { battle.bolt(e); if (e.turret) A.play('shot'); }
@@ -301,31 +300,29 @@
     x.clearRect(0, 0, W, H); x.textAlign = 'center'; const quiet = fading() || rise() || cine.hide; $('hud').style.visibility = quiet ? 'hidden' : ''; if (quiet) return;
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
+    const ink = (t, px, py, tone) => { x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(t, px, py); x.fillStyle = tone; x.fillText(t, px, py); }; // 밝은 불꽃 위에서도 읽히게 테두리를 두른다
+    words.tick(dt); const label = (px, py, sign, name, tone) => { const t = sign + ' ' + name; x.font = font(12); ink(words.tag(px, py, t, 12 * ui) ? t : sign, px, py, tone); }; // 이름표가 겹치면 기호만 남긴다
     for (const e of g.enemies) {
       if (e.under) continue; // 땅속에 있는 적
       // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
-      if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = font(12); x.fillText('◈ ' + F.nameOf(e), n.x, n.y); } }
+      if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) label(n.x, n.y, '◈', F.nameOf(e), '#c8b0ff'); }
       if (e.type === 'boss' || (e.hp >= e.max && !e.elite)) continue; // 거대 개체의 체력은 위쪽 막대에 있다
       const s = project(e.x, e.y + e.h * 1.25, e.z); if (!s) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
       // 불, 냉기, 표식. 색을 가리지 못해도 알 수 있게 모양을 달리한다
       if (d < 45 && (e.burnT > 0 || e.chillT > 0 || e.mark > 0)) { let i = 0; x.font = font(9); for (const [k, tone, sign] of SIGNS) if (e[k] > 0) { x.fillStyle = tone; x.fillText(sign, s.x - bw / 2 + 4 * ui + i++ * 10 * ui, s.y + 5 + 9 * ui); } }
-      if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? ko('정찰체') : F.ELITES[e.elite].name), s.x, s.y - 4); }
+      if (e.elite && d < 45) label(s.x, s.y - 4, '★', e.scout ? ko('정찰체') : F.ELITES[e.elite].name, F.ELITES[e.elite].color);
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
-    for (let i = texts.length - 1; i >= 0; i--) {
-      const t = texts[i]; t.t -= dt; if (t.t <= 0) { texts.splice(i, 1); continue; }
-      const s = project(t.x, t.y + (0.7 - t.t) * 1.4, t.z); if (!s) continue;
-      x.globalAlpha = Math.min(1, t.t * 3); x.font = font(t.size); x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(t.text, s.x, s.y); x.fillStyle = t.color; x.fillText(t.text, s.x, s.y); x.globalAlpha = 1;
-    }
+    for (const t of words.place(project, ui)) { x.globalAlpha = t.alpha; x.font = font(t.px); ink(t.text, t.x, t.y, t.color); } x.globalAlpha = 1;
     VIEW.tags(x, g, project, font, col, ui);
     // 적 탑/둥지 방향 표시
     goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
       const arm = F.arm(g, p.weapon); feel.draw(x, cx, cy, { id: F.WEAPONS[p.weapon].id, gap: 6 + arm.spread * 260, cool: p.cool / F.WEAPONS[p.weapon].rate, reload: p.reloadT > 0 ? was.r : 0, over: g.over_ > 0, accent: col.ally, own: ownSight, still: still || !(setting('shake', 1) > 0) });
-      if (p.reloadT > 0) { x.fillStyle = '#ffd24a'; x.font = font(14, 700); x.fillText(ko('재장전 중'), cx, cy + 36 + 14 * ui); }
+      if (p.reloadT > 0) { x.font = font(14, 700); ink(ko('재장전 중'), cx, cy + 36 + 14 * ui, '#ffd24a'); }
     }
     // 피격 방향 & 비네트
     for (let i = hurtDirs.length - 1; i >= 0; i--) {
@@ -570,7 +567,7 @@
   // 앞 판의 물체를 치우고 새 판의 장면을 준비한다
   function enter(next) {
     cine.clear(); g = next; g.seed0 = ++gameNo; applyMap();
-    paused = false; choiceShown = null; acc = 0; shake = 0; shock = 0; pulseA = 0; feel.reset(); soon = []; lastT = 0; tag = null; texts.length = 0; hurtDirs.length = 0;
+    paused = false; choiceShown = null; acc = 0; shake = 0; shock = 0; pulseA = 0; feel.reset(); soon = []; lastT = 0; tag = null; words.clear(); hurtDirs.length = 0;
     battle.reset(g);
     HUD.reset();
     release();
@@ -662,7 +659,7 @@
     paused = false; unlock(); hadLock = false; title(); ui.show('menu'); cine.curtain();
   }
   function finish() {
-    shown = g; unlock(); hadLock = false; release();
+    shown = g; unlock(); hadLock = false; release(); HUD.notice.clear(); // 끝난 판에 「왼쪽을 지키세요」 같은 안내가 남지 않게
     if (g.op && g.op.def.guide && g.over.win) S.set('guide', false); // 첫 작전을 깼으면 조작은 익힌 것이다
     const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
     if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([ko`업적 보상 ${bonus.count}개`, bonus.shards]); }
@@ -676,9 +673,9 @@
   }
   let shown = null; // 결과를 이미 보여 준 판
   // 마지막 작전에서 큰 등대가 켜지는 동안: 눈높이에서 떠올라 등대를 올려다본다
-  const rise = () => !!(g.op && g.op.done > 0 && !g.p.dead);
+  const rise = () => !!(g.op && g.op.ember && (g.op.done > 0 || g.over && g.over.win)); // 이야기를 읽는 동안에도 켜진 등대가 뒤에 남는다
   function dawnCam() {
-    const t = OPS.DAWN - g.op.done, q = Math.min(1, t / (setting('flash', false) ? 0.01 : 2)), k = q * q * (3 - 2 * q), mix = (a, b) => a + (b - a) * k, c = camera.position, to = [-4 + t * 0.5, 8 + t * 1.1, -132 - t * 2.4];
+    const t = OPS.DAWN - Math.max(0, g.op.done), q = Math.min(1, t / (setting('flash', false) ? 0.01 : 2)), k = q * q * (3 - 2 * q), mix = (a, b) => a + (b - a) * k, c = camera.position, to = [-4 + t * 0.5, 8 + t * 1.1, -132 - t * 2.4];
     camera.position.set(mix(c.x, to[0]), mix(c.y, to[1]), mix(c.z, to[2])); const x = -20 - camera.position.x, y = 40 - camera.position.y, z = -232 - camera.position.z; camera.rotation.set(mix(g.p.pitch, Math.atan2(y, Math.hypot(x, z)) * 0.9), mix(g.p.yaw, Math.atan2(-x, -z)), 0);
   }
   let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안

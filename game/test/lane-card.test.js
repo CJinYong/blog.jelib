@@ -11,3 +11,6 @@ test('자유 전투, 원정, 무한 방어의 결과를 글로 옮긴다', () =>
 });
 test('고른 전술 카드는 이름으로, 많아도 네 장까지 적는다', () => { const r = Object.assign(play({}, { mode: 'free' }, 10), { cards: D.CARDS.slice(0, 7).map((c) => c.id) }), f = C.facts(r, '승리'); assert.equal(f.cards.length, 4); assert.equal(f.cards[0].name, D.CARDS[0].name); assert.equal(f.more, 3); });
 test('그림 파일 이름에는 파일에 쓸 수 없는 글자가 없다', () => { const f = C.facts(play({}, { mode: 'free' }, 5), '패배'); assert.match(f.file, /^[\w.-]+\.png$/); });
+test('성운 리그의 결과에는 새 리그 이름을, 막 올랐으면 승격을 적는다', () => {
+  const r = Object.assign(play({}, { mode: 'league', pts: 1185 }, 20), { win: true, grade: 'S' }), p = M.load({ league: { pts: 1185, n: 4 } }), pay = M.settle(p, r), f = C.facts(r, '승리!', pay); clean(f); assert.equal(f.verdict, 'S 리그로 승격!'); assert.ok(f.where.startsWith('S 리그 3단계')); const again = C.facts(r, '승리!', M.settle(p, r)); assert.equal(again.verdict, '승리!'); clean(C.facts(r, '승리!'));
+});

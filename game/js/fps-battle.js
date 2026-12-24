@@ -42,12 +42,13 @@
     const later = (delay, fn) => effects.push({ t: 0, life: delay, step() {}, end: fn });
     function near(x, z, r) { const d = Math.hypot(x - g.p.x, z - g.p.z); return d < r * 4 ? (1 - d / (r * 4)) * Math.min(1, r / 6) : 0; }
 
+    let heat = 0, heatAt = 0; // 잇달아 터지면 뒤따르는 폭발의 빛과 화염을 줄인다. 겹쳐서 화면이 하얗게 되지 않게
     // 폭발: 섬광 → 화염 → 불꽃 → 연기 → 그을음 (r 은 반경 m)
     function boom(x, y, z, r, color, soft) {
-      const c = color || '#ff8a2a', q = calm() ? 0.45 : 1; ctx.flashAt(x, y + 1, z, c, Math.min(9, 2.5 + r * 0.8) * (calm() ? 0.4 : 1));
-      fx.one('flash', x, y, z, c, { size: r * 0.95 * q, life: 0.16 }); fx.spray('fire', x, y, z, c, Math.round(5 + r * 1.5), { speed: r * 1.5, life: 0.38 + r * 0.03, size: r * 0.36, drag: 4, jitter: r * 0.3 });
+      heat *= Math.exp((heatAt - now) * 3); heatAt = now; const c = color || '#ff8a2a', many = 1 / (1 + heat * 0.45), q = (calm() ? 0.45 : 1) * Math.sqrt(many); heat += Math.min(1.5, r / 4); ctx.flashAt(x, y + 1, z, c, Math.min(9, 2.5 + r * 0.8) * (calm() ? 0.4 : 1) * Math.sqrt(many));
+      fx.one('flash', x, y, z, c, { size: r * 0.95 * q, life: 0.16 }); fx.spray('fire', x, y, z, c, Math.round(2 + (3 + r * 1.5) * many), { speed: r * 1.5, life: 0.38 + r * 0.03, size: r * 0.36, drag: 4, jitter: r * 0.3 });
       fx.spray('spark', x, y, z, '#ffc46a', Math.round(8 + r * 3), { speed: r * 5 + 3, life: 0.6, size: 0.022 + r * 0.003, grav: 14, drag: 1.6, up: r }); fx.wave(x, 0.08, z, r * 1.25, c, 0.5);
-      if (!soft) { fx.spray('smoke', x, y + r * 0.15, z, '#5a5458', Math.round(3 + r * 0.6), { speed: r * 0.8, life: 0.9 + r * 0.07, size: r * 0.34, drag: 2.2, up: 2.4, jitter: r * 0.4, delay: 0.12 }); if (y < r * 1.4) { fx.stain(x, z, r * 0.7, '#0c0a0c', 10); fx.spray('dirt', x, 0.2, z, '#6a5c58', Math.round(3 + r * 1.4), { speed: r * 1.6, life: 1.1, size: 0.05 + r * 0.008, grav: 15, up: 3.5 }); } }
+      if (!soft) { fx.spray('smoke', x, y + r * 0.15, z, '#5a5458', Math.round(1 + (2 + r * 0.6) * many), { speed: r * 0.8, life: 0.9 + r * 0.07, size: r * 0.34, drag: 2.2, up: 2.4, jitter: r * 0.4, delay: 0.12 }); if (y < r * 1.4) { fx.stain(x, z, r * 0.7, '#0c0a0c', 10); fx.spray('dirt', x, 0.2, z, '#6a5c58', Math.round(3 + r * 1.4), { speed: r * 1.6, life: 1.1, size: 0.05 + r * 0.008, grav: 15, up: 3.5 }); } }
       const s = near(x, z, r); if (s > 0) ctx.shake(s, s * 0.6);
     }
     function zap(a, b) {

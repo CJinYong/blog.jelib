@@ -9,14 +9,14 @@ const texts = (g) => g.ev.filter((e) => e.type === 'banner').map((e) => e.text);
 const two = (g) => { for (const p of g.pads.slice(0, 2)) { p.lv = 1; p.own = true; } }; // 직접 세운 포탑 둘
 const slay = (g) => { g.queue = []; for (const e of g.enemies) e.hp = 0; g.enemies = []; };
 
-test('작전 자료: 열둘이 전장마다 넷씩 있고, 이름과 목표가 서로 다르며, 별은 셋이다', () => {
-  assert.equal(O.OPS.length, 12); for (const m of O.MAPS) assert.equal(O.OPS.filter((o) => o.map === m).length, 4, m);
-  assert.equal(new Set(O.OPS.map((o) => o.name)).size, 12); assert.equal(new Set(O.OPS.map((o) => o.goal)).size, 12);
+test('작전 자료: 열여섯이 전장마다 넷씩 있고, 이름과 목표가 서로 다르며, 별은 셋이다', () => {
+  assert.equal(O.OPS.length, 16); for (const m of O.MAPS) assert.equal(O.OPS.filter((o) => o.map === m).length, 4, m);
+  assert.equal(new Set(O.OPS.map((o) => o.name)).size, 16); assert.equal(new Set(O.OPS.map((o) => o.goal)).size, 16);
   for (const o of O.OPS) {
     assert.equal(o.stars.length, 3, o.id); assert.ok(o.stars[0].clear); assert.notEqual(o.stars[1].kind, o.stars[2].kind, o.id); for (const s of o.stars.slice(1)) assert.ok(O.STARS[s.kind], o.id + ' ' + s.kind); assert.ok(o.intro && o.outro && o.teach && o.goal, o.id);
     for (const p of o.phases) for (const w of [].concat(p.hold || [], p.stream || [], p.call || [], ...(p.cart || []).map((l) => l.waves))) for (const q of O.parse(w).list) { assert.ok(F.ENEMIES[q.type], o.id + ' ' + q.type); assert.ok(!q.variant || q.type === 'boss', w); }
   }
-  assert.ok(O.OPS[11].ending.length >= 2, '마지막 작전에는 매듭이 있다'); assert.ok(O.OPS[0].guide);
+  assert.ok(O.OPS.filter((o) => o.last).every((o) => o.ending.length >= 2) && O.OPS[11].last && O.OPS[15].last, '도심과 항구의 끝에는 매듭이 있다'); assert.ok(O.OPS[0].guide);
 });
 
 test('작전을 고르지 않은 판에는 작전 규칙이 끼어들지 않는다', () => {
@@ -96,7 +96,8 @@ test('별: 지금 값과 놓친 것을 알 수 있고, 깨지 못하면 하나�
 test('진행: 앞 작전을 깨야 다음이 열리고, 전장에서 이긴 적이 있으면 그 전장까지 열려 있다', () => {
   const p = O.progress({}, []); assert.equal(p.next.id, 'f1'); assert.ok(p.open(O.OPS[0])); assert.ok(!p.open(O.OPS[1])); assert.ok(p.lock(O.OPS[1]).includes(O.OPS[0].name)); assert.equal(p.lock(O.OPS[0]), '');
   const q = O.progress({ f1: 1 }, []); assert.equal(q.next.id, 'f2'); assert.equal(q.all, 1); assert.ok(q.open(O.OPS[1])); assert.ok(!q.open(O.OPS[2]));
-  const v = O.progress({}, ['plain']); assert.ok(O.OPS.slice(0, 5).every(v.open)); assert.ok(!v.open(O.OPS[5])); assert.equal(v.next.id, 'c1'); const c = O.progress({}, ['canyon']); assert.equal(c.next.id, 'n1'); assert.ok(O.OPS.slice(0, 9).every(c.open)); const n = O.progress({}, ['city', 'plain']); assert.ok(O.OPS.every(n.open)); assert.equal(n.next.id, 'n1');
+  const v = O.progress({}, ['plain']); assert.ok(O.OPS.slice(0, 5).every(v.open)); assert.ok(!v.open(O.OPS[5])); assert.equal(v.next.id, 'c1'); const c = O.progress({}, ['canyon']); assert.equal(c.next.id, 'n1'); assert.ok(O.OPS.slice(0, 9).every(c.open)); const n = O.progress({}, ['city', 'plain']); assert.ok(O.OPS.slice(0, 13).every(n.open)); assert.ok(!n.open(O.OPS[13])); assert.equal(n.next.id, 'h1'); assert.ok(O.OPS.every(O.progress({}, ['harbor']).open));
+  const was = O.progress(Object.fromEntries(O.OPS.slice(0, 12).map((o) => [o.id, 7])), []); assert.equal(was.next.id, 'h1', '세 전장을 다 모은 사람에게는 항구의 첫 작전을 권한다');
   const all = Object.fromEntries(O.OPS.map((o) => [o.id, 1])), d = O.progress(all, []); assert.equal(d.next.id, 'f1', '모두 깨면 별이 남은 작전을 권한다'); assert.equal(O.progress(Object.fromEntries(O.OPS.map((o) => [o.id, 7])), []).next, null);
 });
 
@@ -105,14 +106,14 @@ test('보상: 별은 처음 한 번만 파편을 주고, 여러 판에 나누어
   const a = done(2), r = M.reward(F, s, a); assert.equal(s.ops.f1, 3); assert.equal(r.shards, 10 + O.REWARD.win + 2 * O.REWARD.star); assert.equal(M.reward(F, s, a).shards, 0); assert.equal(r.haul.add, 3);
   const b = done(4), q = M.reward(F, s, b); assert.equal(s.ops.f1, 7); assert.equal(q.shards, 10 + O.REWARD.win + O.REWARD.star); assert.equal(M.reward(F, s, done(6)).shards, 10 + O.REWARD.win);
   const lost = still(begin('f2')); lost.over = { win: false, time: 60, why: 'core' }; lost.stats.kills = 40; assert.equal(M.reward(F, s, lost).shards, 5); assert.equal(s.ops.f2, undefined);
-  const max = O.OPS.length * 3 * O.REWARD.star, lab = M.UPGRADES.reduce((n, u) => n + u.base * u.max * (u.max + 1) / 2, 0); assert.ok(max < lab * 0.3, `별 파편 ${max} 이 연구소 전체 ${lab} 의 30% 를 넘지 않는다`);
+  const max = O.OPS.length * 3 * O.REWARD.star, lab = M.UPGRADES.reduce((n, u) => n + u.base * u.max * (u.max + 1) / 2, 0); assert.ok(max < lab / 3, `별 파편 ${max} 이 연구소 전체 ${lab} 의 3분의 1을 넘지 않는다`);
 });
 
 test('저장: 예전 저장도 그대로 열리고, 망가진 별과 겉모습은 버린다', () => {
   const old = M.load('{"v":1,"shards":120,"earned":400,"up":{"vital":2},"daily":{},"ach":["win"]}'); assert.equal(old.shards, 120); assert.deepEqual(old.ops, {}); assert.deepEqual(old.look, {});
   const s = M.load({ ops: { f1: 7, f2: 6, c1: 99, x: 3, n1: 'a' }, look: { paint: 'ember', sight: 'nope', x: 1 } }); assert.deepEqual(s.ops, { f1: 7, c1: 7 }); assert.deepEqual(s.look, { paint: 'ember' }); assert.deepEqual(M.load(JSON.stringify(s)).ops, s.ops);
   assert.equal(O.look('title', undefined, 17).id, 'hunter', '칭호를 고르지 않았으면 가장 높은 것'); assert.equal(O.look('title', 'scout', 17).id, 'scout'); assert.equal(O.look('paint', undefined, 17).id, 'plain');
-  assert.equal(O.look('paint', 'ember', 0).id, 'plain', '별이 모자라면 기본'); assert.equal(O.look('paint', 'ember', 3).id, 'ember'); for (const k of Object.values(O.LOOKS)) { assert.equal(k[0].need, 0); assert.ok(k.every((x) => x.need <= 36)); }
+  assert.equal(O.look('paint', 'ember', 0).id, 'plain', '별이 모자라면 기본'); assert.equal(O.look('paint', 'ember', 3).id, 'ember'); for (const k of Object.values(O.LOOKS)) { assert.equal(k[0].need, 0); assert.ok(k.every((x) => x.need <= 48)); }
 });
 
 test('작전의 승리는 전장 승리 업적으로 세지 않고, 연구소의 사전 배치는 싸우는 자리에 놓인다', () => {

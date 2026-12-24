@@ -6,11 +6,11 @@
   const STAR = 'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z';
 
   function facts(r, verdict, pay) {
-    const st = r.mode === 'stage' ? STAGES.find((s) => s.id === r.stage) : null, horde = r.mode === 'horde', h = HEROES[r.hero], pad = (n) => String(n).padStart(2, '0');
-    const where = [st ? `${st.no} ${st.name}` : r.dared ? ko('도전장') : horde ? ko('무한 방어') : r.mode === 'daily' ? ko('오늘의 작전') : ko('빠른 전투'), MAPS[r.map].name, horde ? '' : DIFFICULTY[r.difficulty].name].filter(Boolean).join(' · ');
+    const st = r.mode === 'stage' ? STAGES.find((s) => s.id === r.stage) : null, horde = r.mode === 'horde', h = HEROES[r.hero], l = pay && pay.league, pad = (n) => String(n).padStart(2, '0'); // 리그 판은 새 리그 이름을, 막 올랐으면 승격을 자랑한다
+    const where = [st ? `${st.no} ${st.name}` : r.dared ? ko('도전장') : horde ? ko('무한 방어') : r.mode === 'daily' ? ko('오늘의 작전') : l ? l.to.name : r.mode === 'league' ? ko('성운 리그') : ko('빠른 전투'), MAPS[r.map].name, horde ? '' : DIFFICULTY[r.difficulty].name].filter(Boolean).join(' · ');
     const tiles = [[ko('시간'), `${Math.floor(r.time / 60)}:${pad(r.time % 60)}`], horde || r.hold ? [ko('물결'), String(r.wave)] : [ko('부순 방어탑'), String(r.towers)], [ko('막타'), String(r.lastHits)], [ko('처치'), String(r.kills)]];
     const picked = r.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean);
-    const f = { title: TITLE, where, verdict, grade: String(r.grade), win: !!(r.win || horde), hero: h.name, faction: FACTIONS[r.faction].name, foe: FACTIONS[r.enemy].name, color: FACTIONS[r.faction].color, score: r.score.toLocaleString(), tiles,
+    const f = { title: TITLE, where, verdict: l && l.up ? ko`${l.to.id} 리그로 승격!` : verdict, grade: String(r.grade), win: !!(r.win || horde), hero: h.name, faction: FACTIONS[r.faction].name, foe: FACTIONS[r.enemy].name, color: FACTIONS[r.faction].color, score: r.score.toLocaleString(), tiles,
       cards: picked.slice(0, SHOW).map((c) => ({ name: c.name, icon: c.icon, color: TIERS[c.tier].color })), more: Math.max(0, picked.length - SHOW), file: `nebula-front-${r.grade}-${r.score}.png`.replace(/[^\w.-]/g, '') }; // 한글 이름을 못 쓰는 기기가 있어 영문으로
     if (st) f.stars = [0, 1, 2].map((i) => !!(((pay && pay.bits) || 0) & (1 << i)));
     return f;

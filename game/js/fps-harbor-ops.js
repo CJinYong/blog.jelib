@@ -5,8 +5,8 @@
   const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
   const HARBOR = typeof module !== 'undefined' && module.exports ? require('./fps-harbor.js') : root.NF_FPS_HARBOR;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pct = (n) => Math.floor(n * 100 + 1e-6);
-  const BUOY = { need: 24, fade: 0.004, r: 1.3, near: 10 }, SHIP = { key: 'ship', r: 2.4, name: [ko('구조선')], crush: 0.0055 }, CHASE = { t: 21, near: 15, heal: 0.09, again: 11 };
-  const EMBER = { cool: 1 / 30, hit: 0.07, warm: 0.3, low: 0.3, light: 7, r: 3.6, foe: 5.5, each: 2 }, LAMPUP = { t: 62, r: 4.6, end: 6, look: [-20, -232] };
+  const BUOY = { need: 36, fade: 0.004, r: 1.3, near: 10 }, SHIP = { key: 'ship', r: 2.4, name: [ko('구조선')], crush: 0.0048 }, CHASE = { t: 21, near: 15, heal: 0.09, again: 11 };
+  const EMBER = { cool: 1 / 34, hit: 0.055, warm: 0.3, low: 0.3, light: 7, r: 3.6, foe: 5.5, each: 2 }, LAMPUP = { t: 62, r: 4.6, end: 6, look: [-20, -232] };
 
   const STARS = {
     beam: { type: 'up', text: (n) => ko`탐조등 빛 속에서 적 ${n}마리 처치`, have: (g) => g.stats.beam },
@@ -23,12 +23,12 @@
   };
 
   const OPS = [
-    { id: 'h1', map: 'harbor', name: ko('먼 북쪽의 신호'), stage: 2, z: -36, power: [2.1, 1.35], deep: 3, kit: { level: 10, picks: 3, credits: 800 },
+    { id: 'h1', map: 'harbor', name: ko('먼 북쪽의 신호'), stage: 2, z: -36, power: [2.3, 1.05], deep: 3, kit: { level: 10, picks: 3, credits: 800 },
       goal: ko('탐조등으로 얼어붙은 부표 다섯을 비추어 깨우세요'), teach: ko('탐조등 곁에 서면 보는 쪽을 비춥니다. 빛 속의 적은 느려지고 더 크게 다칩니다'),
       intro: ko('도심의 등대가 켜진 지 사흘째 밤, 지도에도 없는 북쪽 끝에서 아주 오래된 신호가 왔습니다. 얼어붙은 항구입니다. 답을 보내려면 잠든 부표들을 빛으로 깨워야 합니다.'), outro: ko('부표들이 함께 깜박였어요. 그러자 저쪽에서도 바로 답이 왔어요. 저 끝에 무언가 아직 깨어 있어요.'),
       phases: [{ beacon: [[9.5, -57], [-11, -64], [-0.5, -73], [-11, -82], [9.2, -100]], waves: ['crawler 14, spitter 4', 'whelk 3, crawler 13', 'crawler 15, charger 4, wisp 3', 'whelk 4, crawler 12, bomber 5', 'veil 1, crawler 14, ram 2', 'crawler 16, whelk 3, spitter 5', 'whelk 5, crawler 14, charger 3', 'crawler 18, bomber 6, ram 3'] }],
-      stars: [['beam', 40], ['deaths', 0]] },
-    { id: 'h2', map: 'harbor', name: ko('얼음에 갇힌 배'), stage: 1, z: -33, power: [2.8, 2.1], deep: 5, wards: { kind: SHIP, hp: 1500, at: [[0, -44]] }, kit: { level: 10, picks: 3, credits: 900 },
+      stars: [['beam', 45], ['deaths', 1]] },
+    { id: 'h2', map: 'harbor', name: ko('얼음에 갇힌 배'), stage: 1, z: -33, power: [2.7, 2.1], deep: 5, wards: { kind: SHIP, hp: 1500, at: [[0, -44]] }, kit: { level: 10, picks: 3, credits: 900 },
       goal: ko('구조선이 부서지기 전에 얼음 기둥을 모두 깨세요'), teach: ko('얼음 기둥에는 총보다 수류탄과 폭발이 잘 듭니다. 탐조등을 비추면 녹습니다'),
       intro: ko('이 항구를 마지막으로 떠나려던 구조선이 부두 앞에 얼어붙어 있습니다. 얼음 기둥이 자라나 배를 조여 옵니다. 부서지기 전에 풀어 주세요.'), outro: ko('배 안에서 항해 일지를 찾았어요. 「가장 오래된 등대가 첫 불을 켰고, 다른 등대는 모두 그 불을 나눠 받았다」고 적혀 있어요.'),
       phases: [{ rounds: [
@@ -36,19 +36,19 @@
         { ice: [[-4.6, -48.8], [4.8, -45], [-2.8, -38]], wave: 'whelk 4, crawler 13, ram 2' }, { ice: [[4.4, -48.4], [3.6, -39], [-3.8, -39.2], [-1.2, -50.8]], wave: 'crawler 16, gate 2, wisp 4, spitter 4' },
         { ice: [[-4.4, -48.6], [4.6, -47.4], [4.2, -39.4], [-3.2, -38.2]], wave: 'whelk 4, crawler 14, charger 4, bomber 5' }, { ice: [[-4.8, -46.6], [4.8, -46.4], [2.4, -50.4], [-2.4, -50.6], [3.6, -38.8]], wave: 'whelk 5, crawler 16, ram 3, gate 2, spitter 5' }] }],
       stars: [['ship', 0.6], ['shells', 12]] },
-    { id: 'h3', map: 'harbor', name: ko('얼음 밑의 사냥'), stage: 2, z: -28, power: [3, 2.6], deep: 6, giant: 1.45, kit: { level: 11, picks: 3, credits: 1000 },
+    { id: 'h3', map: 'harbor', name: ko('얼음 밑의 사냥'), stage: 2, z: -28, power: [3.4, 3.3], deep: 6, giant: 1.06, brk: 0.028, kit: { level: 11, picks: 3, credits: 1000 },
       goal: ko('달아나는 빙하 가오리를 쫓아가 쓰러뜨리세요'), teach: ko('금이 도는 원에서 벗어나세요. 솟은 가오리는 한동안 얼음 위에 얹혀 아가미를 드러냅니다'),
       intro: ko('배를 가둔 것은 추위가 아니었습니다. 얼음 밑을 도는 빙하 가오리가 물길을 얼립니다. 다치면 북쪽으로 달아날 테니, 숨을 고르기 전에 쫓아가세요.'), outro: ko('얼음 밑이 조용해졌어요. 이상해요. 가오리는 다칠 때마다 등대 쪽으로만 갔어요. 저 애도 추웠던 걸까요.'),
       phases: [{ hold: ['crawler 14, spitter 5, whelk 3'] }, { hunt: [-38, -64, -92], say: ko('얼음 밑에서 큰 그림자가 다가옵니다'), stream: ['crawler 9, spitter 2', 'whelk 2, crawler 7', 'crawler 8, charger 3', 'crawler 9, bomber 4', 'whelk 2, crawler 7, wisp 2'], call: ['crawler 13, spitter 4, whelk 2', 'whelk 4, crawler 12, ram 2'] }],
       stars: [['slips', 0], ['flips', 3]] },
-    { id: 'h4', map: 'harbor', name: ko('가장 오래된 등대'), last: true, stage: 2, z: -12, bare: true, power: [2.6, 1.7], deep: 6, giant: 0.9, kit: { level: 12, picks: 3, credits: 1200 },
+    { id: 'h4', map: 'harbor', name: ko('가장 오래된 등대'), last: true, stage: 2, z: -12, bare: true, power: [2.55, 1.05], deep: 6, giant: 0.75, kit: { level: 12, picks: 3, credits: 1200 },
       goal: ko('불씨를 꺼뜨리지 말고 등대까지 데려가 불을 켜세요'), teach: ko('불씨는 들고 있는 동안 식습니다. 화톳불을 켜면 다시 데워지고, 쓰러져도 그곳에서 일어납니다'),
       intro: ko('첫 등대에 되돌린 불씨에서 한 조각을 나눠 왔습니다. 이 불은 본래 이곳에서 태어났습니다. 식기 전에 화톳불을 이어 가며 등대까지 데려가세요.'),
       outro: ko('등대지기의 방에는 아무도 없었습니다. 낡은 태엽만이 혼자 신호를 보내고 있었습니다. 누구든 불을 가져와 달라고, 아주 오래, 한 번도 쉬지 않고.'),
       ending: [ko('가장 오래된 등대가 천천히 눈을 떴습니다. 빛이 얼음 위를 한 바퀴 돌자, 벌레들은 싸움을 멈추고 그 아래에 모여 앉았습니다.'), ko('이제 배들은 북쪽 길로도 다닙니다. 겨울이면 등대 아래에서 벌레들이 몸을 녹입니다.'), ko('나래: 첫불대, 지도에 새 등대를 그려 넣었어요. 이름은 비워 뒀어요. 여러분이 지어 주세요.')],
       phases: [{ carry: [[0, -36], [-2.5, -55], [2.5, -80]], waves: ['crawler 14, spitter 4', 'whelk 3, crawler 12, charger 2', 'crawler 15, gate 2, bomber 5', 'whelk 4, crawler 13, wisp 4', 'veil 1, crawler 15, charger 4, ram 2', 'whelk 4, gate 3, crawler 13, spitter 5', 'crawler 18, ram 3, bomber 6, charger 3', 'whelk 5, crawler 15, gate 3, wisp 4'] },
         { kindle: [0, -98.5], say: ko('등대의 불받이에 닿았습니다. 곁에 서서 불을 옮기세요'), stream: ['crawler 10, spitter 3', 'whelk 3, crawler 8', 'crawler 9, charger 3, wisp 2', 'gate 2, crawler 8, bomber 3'], giant: 'boss:ray 1, crawler 8' }],
-      stars: [['cold', 0], ['deaths', 2]] },
+      stars: [['cold', 0], ['deaths', 3]] },
   ];
 
   // 판의 상태에 더하는 것. marks: 비출 부표와 켤 화톳불, den: 가오리가 숨은 자리, ember: 불씨
@@ -87,7 +87,7 @@
         if (up) { w.hp -= w.max * SHIP.crush * up * dt; o.creak = (o.creak || 0) + dt; if (o.creak > 2.6) { o.creak = 0; ev(g, 'wardHit', { id: w.id, kind: 'ship', x: w.x, y: 1.4, z: w.z, creak: true }); } if (w.hp <= 0) { w.hp = 1; C.hurt(g, w, 1e6); return; } }
         if (o.wait > 0) { if (!g.hold) o.wait -= dt; if (o.wait <= 0) { const r = ph.rounds[o.k++]; grow(g, r.ice); C.muster(g, r.wave, true); say(g, ko('얼음 기둥이 배를 조여 옵니다. 기둥을 깨세요'), 'boss'); } return; }
         if (up || g.queue.length || C.alive(g)) return; if (o.k >= ph.rounds.length) { ev(g, 'opMark', { kind: 'ship', id: 0, x: w.x, z: w.z, r: 8 }); C.next(g); return; }
-        o.wait = 7; w.hp = Math.min(w.max, w.hp + w.max * 0.1); say(g, ko('배가 조금 풀렸습니다. 곧 다시 얼어붙습니다'), 'wave');
+        o.wait = 10; w.hp = Math.min(w.max, w.hp + w.max * 0.1); say(g, ko('배가 조금 풀렸습니다. 곧 다시 얼어붙습니다'), 'wave');
       },
       /* 사냥: 체력이 줄 때마다 가오리가 북쪽 숨구멍으로 달아난다. 늦으면 숨을 고르며 체력을 되찾는다 */
       hunt(g, ph, dt) {
@@ -171,6 +171,6 @@
   const kindOf = (ph) => ['beacon', 'rounds', 'hunt', 'carry', 'kindle'].find((k) => ph[k]) || null;
   const waves = (ph) => (ph.rounds ? ph.rounds.length : ph.carry ? ph.waves.length : 0);
 
-  const api = { OPEN: HARBOR.OPEN, OPS, STARS, LOST, HELP, BUOY, SHIP, CHASE, EMBER, LAMPUP, state, make, hud, kindOf, waves };
+  const api = { OPS, STARS, LOST, HELP, BUOY, SHIP, CHASE, EMBER, LAMPUP, state, make, hud, kindOf, waves };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_HARBOR_OPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

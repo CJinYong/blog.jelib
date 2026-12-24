@@ -8,14 +8,14 @@
   /* ---------------- 전장 ---------------- */
   // 바위 자리에는 뭍으로 끌어 올린 부표, 웅덩이는 깨진 얼음 구멍. burn: 구멍에 빠졌을 때의 까닭
   const MAP = {
-    name: ko('서리 항구'), giant: 1.05, burn: 'icewater',
+    name: ko('서리 항구'), giant: 1.2, tough: 1.15, burn: 'icewater',
     rocks: round([[-5.5, -12, 1.4], [4.5, -31, 1.5], [3, -57, 1.5], [-6, -63, 1.4], [-4.5, -86, 1.5], [6.5, -96, 1.4], [4, -114, 1.5]]),
     pools: round([[-0.5, -20, 2.4], [-8, -27, 2.8], [7.5, -50, 2.8], [-1, -74, 2.5], [8.5, -84, 2.7], [-8, -95, 2.6], [0, -106, 2.4]]),
   };
   /* ---------------- 탐조등 ----------------
      곁에 서면 켜지고 내가 보는 쪽을 비춘다. 떠난 뒤에도 데운 만큼은 그쪽을 계속 비춘다.
      빛줄기 안의 적은 느려지고 더 크게 다치며, 장막과 얼음 껍데기가 녹고 얼음 밑의 것이 떠오른다. 비워 두면 적이 다가와 부순다 */
-  const LIGHT = { r: 3, y: 2.7, solid: 0.7, len: 38, wide: 1.7, flare: 0.045, turn: 3.2, warm: 0.6, fill: 3.4, full: 11, near: 2.4, bite: 2.6, rest: 11, slow: 0.55, hurt: 1.2 };
+  const LIGHT = { r: 3, y: 2.7, solid: 0.7, len: 38, wide: 1.7, flare: 0.045, turn: 3.2, warm: 0.6, fill: 3.4, full: 11, near: 2.4, bite: 2.6, rest: 11, slow: 0.6, hurt: 1.1 };
   const PLACE = { kind: 'light', at: [[7, -13], [-7, -42], [6.5, -72], [-6.5, -102]] };
   const lightAt = (i, x, z) => ({ kind: 'light', id: i, x, y: LIGHT.y, z, state: 'off', t: 0, max: 1, aim: Math.PI / 2, heat: 0, len: 0, bite: 0, held: false, solid: LIGHT.solid, r: LIGHT.r });
   const dirOf = (a) => ({ x: Math.cos(a), y: 0, z: -Math.sin(a) });
@@ -34,7 +34,7 @@
      얼음고둥 mode: slide 껍데기에 숨어 미끄러짐, peek 머리를 내밀고 고드름을 던짐, bare 껍데기를 잃음
      빙하 가오리 mode: swim 얼음 밑, aim 공격 예고, run 지느러미로 가르기, air 뛰어오름, strand 얼음 위에 얹혀 아가미가 드러남, flip 뒤집혀 배를 보임, sink 다시 파고듦 */
   const WHELK = { shut: 0.12, ice: 0.42, boom: 3.2, burn: 2.4, gun: 0.6, melt: 0.95, burst: 3.4, bang: 48, bare: 1.35, regrow: 7, slide: 1.05, peek: 1.9, throwAt: 1.1, fast: 2 };
-  const RAY = { h: 2.1, r: 2.5, hp: 1.7, depth: -1.7, swim: [2.5, 2.2, 1.9], strand: [4.8, 4.3, 3.9], flip: 3.4, brk: 0.075, belly: 1.5, air: 0.95, sink: 0.85, shy: 0.35, fast: 11 };
+  const RAY = { h: 2.1, r: 2.5, hp: 2.05, depth: -1.7, swim: [2.5, 2.2, 1.9], strand: [4.8, 4.3, 3.9], flip: 3.4, brk: 0.062, belly: 1.5, air: 0.95, sink: 0.85, shy: 0.35, fast: 11 };
   const BREACH = { r: 3.4, t: 1.65, dmg: 34 }, FIN = { r: 1.35, t: 1.35, dmg: 28, v: 27 }, LEAP = { r: 3.9, t: 1.75, dmg: 38 }, TAIL = { r: 4.3, t: 1.3, dmg: 24 }, THAW = { t: 2.6, dmg: 14 };
   const PATTERN = [['breach', 'fin'], ['leap', 'fin', 'breach'], ['trio', 'fin', 'leap', 'fin']];
 
@@ -92,7 +92,7 @@
     function struck(g, e, dmg, head, src) {
       if (e.type === 'spike') return;
       if (e.type === 'whelk') { if (e.ice > 0 && e.mode !== 'peek') melt(g, e, dmg / WHELK.shut * (src === 'boom' || src === 'blast' || src === 'gear' ? WHELK.boom : src === 'burn' ? WHELK.burn : WHELK.gun) / (e.max * WHELK.ice)); else if (e.ice > 0 && (src === 'boom' || src === 'blast')) melt(g, e, dmg * WHELK.boom / (e.max * WHELK.ice)); return; }
-      if (e.mode === 'strand' && head && (e.brk += dmg) >= e.max * RAY.brk) { mode(e, 'flip', RAY.flip); e.brk = 0; g.stats.falls++; g.stats.flips++; clean(g, e); ev(g, 'ray', { what: 'flip', x: e.x, y: 1, z: e.z }); }
+      if (e.mode === 'strand' && head && (e.brk += dmg) >= e.max * (g.op && g.op.def.brk || RAY.brk)) { mode(e, 'flip', RAY.flip); e.brk = 0; g.stats.falls++; g.stats.flips++; clean(g, e); ev(g, 'ray', { what: 'flip', x: e.x, y: 1, z: e.z }); }
     }
 
     /* ---------------- 얼음고둥 ---------------- */
@@ -192,7 +192,7 @@
       } else if (e.mode === 'sink') { depth(e, RAY.depth, dt, 2.4); if (e.modeT <= 0) { e.under = true; mode(e, 'swim', RAY.swim[e.phase]); } }
       e.x = clamp(e.x, -HALF, HALF);
       // 얼음 구멍에서 벌레가 기어 나온다
-      e.sum -= dt; if (e.sum <= 0) { e.sum = 13; if (g.enemies.length < 16) for (const q of g.map.pools.slice().sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z)).slice(0, 2)) { R.spawnEnemy(g, 'crawler', q.x, q.z); ev(g, 'ice', { what: 'climb', x: q.x, z: q.z, r: q.r }); } }
+      e.sum -= dt; if (e.sum <= 0) { e.sum = 9; if (g.enemies.length < 16) for (const q of g.map.pools.slice().sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z)).slice(0, 2)) { R.spawnEnemy(g, 'crawler', q.x, q.z); ev(g, 'ice', { what: 'climb', x: q.x, z: q.z, r: q.r }); } }
     }
 
     /* ---------------- 예고가 끝난 공격 ---------------- */
@@ -216,8 +216,6 @@
     return { mine, born, guard, weak, struck, died, melt, dazzle, KINDS, strike, escape, step: (g, e, dt) => (e.type === 'whelk' ? whelk(g, e, dt) : (e.type === 'spike' || ray(g, e, dt), true)) };
   }
 
-  // 다 만들기 전에는 고르는 화면에 나타나지 않는다
-  const OPEN = typeof process !== 'undefined' && process.env ? process.env.NF_HARBOR === '1' : /[?&]harbor/.test(root.location ? root.location.search : '');
-  const api = { OPEN, MAP, LIGHT, PLACE, WHELK, RAY, NAMES, WHY, BY, lightAt, shone, makeLight, makeFoes };
+  const api = { MAP, LIGHT, PLACE, WHELK, RAY, NAMES, WHY, BY, lightAt, shone, makeLight, makeFoes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_HARBOR = api;
 })(typeof window !== 'undefined' ? window : globalThis);

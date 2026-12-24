@@ -149,7 +149,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
 #loadBar{background:var(--ally);width:0;transition:width .2s}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
-/* 작전 지도: 전장 셋을 길 하나로 잇는다 */
+/* 작전 지도: 전장 넷을 길 하나로 잇는다 */
 #ops .sheet{width:min(66rem,100%)}#front{position:relative}#road{position:absolute;inset:0;pointer-events:none;z-index:1}#road path{fill:none;stroke:#8b96cf;stroke-opacity:.45;stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}#road .open{stroke:var(--gold);stroke-opacity:.95;stroke-dasharray:none}
 #lands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding-top:.5rem}#lands.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.n4 .land{min-height:12.5rem}.n4 .city{order:4}.n4 .harbor{order:3}.n4 .city .path,.n4 .harbor .path{direction:rtl}.path .node{direction:ltr}
 .land{position:relative;overflow:hidden;border:1px solid #3d4687;border-radius:12px;min-height:14.5rem;display:flex;flex-direction:column;container-type:inline-size}.land .view{position:absolute;inset:0;width:100%;height:100%}.land.shut .view{filter:grayscale(.45) brightness(.75)}
@@ -242,7 +242,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .land{min-height:min(12.5rem,54vh)}#lands.n4{gap:.35rem .5rem;padding-top:.1rem}.n4 .land{min-height:31vh;--zig:.2rem}.sheet .n4 .land h3{padding:.15rem .5rem}.n4 .path{padding:0 .2rem .15rem}.screen .n4 .node{gap:0;padding:.1rem}.n4 .spot{width:2.35rem;height:2.35rem}.n4 .stars svg{width:.85rem;height:.85rem}.why{padding:.25rem .4rem;font-size:.76rem;line-height:1.3}.spot{width:max(44px,2.6rem);height:max(44px,2.6rem)}.screen .node{font-size:.78rem}[lang=en] .node b{font-size:.7rem;letter-spacing:-.02em}.sheet .land h3{font-size:.9rem;padding:.3rem .5rem}#opsSay{margin-top:.25rem;font-size:.82rem}#ops .body{padding-bottom:.2rem}#lands{padding-top:.3rem}#briefStory{margin-top:.4rem;padding:.4rem .7rem;line-height:1.5}#briefGoal{font-size:1rem}.rows li{padding:.28rem .6rem}#resultStars svg{width:2.2rem;height:2.2rem}#taleText{font-size:1.15rem;min-height:6rem}#tale .col{gap:.8rem;width:min(38rem,92vw)}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}.sheet>footer button{padding-inline:min(1rem,1.6vw);font-size:min(1rem,2.5vw)}.land h3{flex-wrap:wrap;gap:0 .5rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
-#maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
+#maps{grid-template-columns:repeat(2,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
 #pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
 .facts{gap:.05rem .9rem;margin:.35rem 0}.facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 .4rem}.facts dt{font-size:.76rem}.facts dd{font-size:.92rem}#resultTalkBox{margin:.35rem 0;padding:.3rem .7rem;line-height:1.4}#resultRows{margin:.35rem 0}#result .split{gap:0 1.2rem}#result header{flex-wrap:nowrap}#result header p{font-size:min(.78rem,2.1vw)}#resultTalkBox{font-size:min(1rem,2.7vw)}#result .rows li{font-size:min(1rem,2.7vw)}
 }
@@ -381,7 +381,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.</li><li>전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 적에게도 똑같이 작동합니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.</li><li>전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 항구의 탐조등은 곁에 서면 보는 쪽을 비춥니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
@@ -477,6 +477,7 @@ THE SOFTWARE.</pre>
 <script src="js/fps-map.js"></script>
 <script src="js/fps-ui.js"></script>
 <script src="js/fps-guide.js"></script>
+<script src="js/fps-words.js"></script>
 <script src="js/fps-music.js"></script>
 <script src="js/fps-sound.js"></script>
 <script src="js/fps-shots.js"></script>

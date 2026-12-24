@@ -121,7 +121,7 @@
       $('looksAll').textContent = count(p.all);
       for (const kind of Object.keys(OPS.LOOKS)) {
         const cur = OPS.look(kind, mine[kind], p.all).id, box = $('look-' + kind);
-        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = k.need <= p.all; return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
+        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = k.need <= p.all; return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${kind === 'paint' && k.id === cur ? ' data-focus' : ''}${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
         for (const b of box.children) {
           const c = b.querySelector('canvas'); if (c) { const x = c.getContext('2d'); x.scale(2, 2); sight(x, b.dataset.k, 20, 20, 6, ally); }
           b.onclick = () => { ctx.edit((s) => { s.look[kind] = b.dataset.k; }); A.play('build'); looks(); const n = $('look-' + kind).querySelector(`[data-k="${b.dataset.k}"]`); n.focus({ preventScroll: true }); ctx.dress(); };
