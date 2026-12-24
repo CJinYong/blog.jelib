@@ -53,14 +53,25 @@
     boom: { len: 2, v: 0.3, f: (t, n, lo) => Math.tanh(1.6 * (Math.sin(boomP(t)) * X(-t * 2.5) + lo * X(-t * 6) * 1.1)) },
     swell: { len: 1.5, v: 0.08, f: (t, n, lo, hi) => (hi * 0.7 + lo * 0.5) * Math.pow(t / 1.5, 3) * Math.min(1, (1.5 - t) / 0.02) },
   };
-  function* baking(ac, store, wave) { // 한 번에 4096칸씩만 셈한다
-    for (const k in WAVES) { wave(k); yield; }
+  /* 북과 주변 소리의 재료를 미리 셈해 둔다. 소리 장치가 켜지기 전(첫 화면)부터 화면 한 장에 조금씩 나아가므로,
+     첫 전투가 시작될 때는 느린 휴대폰에서도 다 되어 있다. 한 걸음은 2048칸이다 */
+  const RATE = 44100, HISS = 22050, raw = {};
+  function* cooking() {
     for (const k in DRUMS) {
-      const D = DRUMS[k], rate = 44100, len = Math.round(D.len * rate), b = ac.createBuffer(1, len, rate), d = b.getChannelData(0); let seed = 77, lo = 0, lo2 = 0;
-      for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; const n = seed / 1073741823.5 - 1; lo += (n - lo) * 0.09; lo2 += (n - lo2) * 0.55; d[i] = D.f(i / rate, n, lo * 2.2, n - lo2) * Math.min(1, (len - i) / 200); if (i % 4096 === 4095) yield; }
-      store[k] = b; yield;
+      const D = DRUMS[k], len = Math.round(D.len * RATE), d = new Float32Array(len); let seed = 77, lo = 0, lo2 = 0;
+      for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; const n = seed / 1073741823.5 - 1; lo += (n - lo) * 0.09; lo2 += (n - lo2) * 0.55; d[i] = D.f(i / RATE, n, lo * 2.2, n - lo2) * Math.min(1, (len - i) / 200); if (i % 2048 === 2047) yield; }
+      raw[k] = d; yield;
+    }
+    for (const kind of ['pink', 'brown']) { // 되풀이할 잡음. 이음새가 들리지 않게 끝을 처음에 겹친다
+      const len = HISS * 6, over = 4000, d = new Float32Array(len + over); let s = 5, a = 0, c = 0, e = 0;
+      for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741823.5 - 1; if (kind === 'pink') { a = 0.997 * a + n * 0.03; c = 0.963 * c + n * 0.07; e = 0.57 * e + n * 0.3; d[i] = (a + c + e + n * 0.12) * 0.8; } else { a = (a + 0.02 * n) / 1.02; d[i] = a * 3.2; } if (i % 4096 === 4095) yield; }
+      for (let i = 0; i < over; i++) d[i] = d[i] * Math.sqrt(i / over) + d[len + i] * Math.sqrt(1 - i / over);
+      raw[kind] = d.subarray(0, len); yield;
     }
   }
+  const oven = cooking(); let cooked = false;
+  function cook(ms) { if (cooked) return true; const s = clock(); do cooked = !!oven.next().done; while (!cooked && clock() - s < ms); return cooked; }
+  function pour(ac, k, rate) { if (!raw[k]) return null; const b = ac.createBuffer(1, raw[k].length, rate); b.getChannelData(0).set(raw[k]); return b; }
 
   /* ---------------- 지휘: 지금 어떤 곡을 어떤 세기로 ----------------
      게임 상태만 읽어 { song, heat 0~1, shift, rage, hush, place } 를 정한다. o: { demo 첫 화면, open 열린 창, paused } */
@@ -90,8 +101,8 @@
     const panTo = (v, to) => { if (!v || !ac.createStereoPanner) return to; const p = ac.createStereoPanner(); p.pan.value = v; p.connect(to); return p; };
     const wide = gain(0.72); for (const [time, rate, side] of [[0.013, 0.21, -0.75], [0.019, 0.33, 0.75]]) { const d = ac.createDelay(0.1), lfo = ac.createOscillator(), dep = gain(0.0026); d.delayTime.value = time; lfo.frequency.value = rate; lfo.connect(dep); dep.connect(d.delayTime); lfo.start(); wide.connect(d); d.connect(panTo(side, mix)); }
     const waves = {}, waveOf = (k) => { if (!waves[k] && ac.createPeriodicWave) { const a = WAVES[k], im = new Float32Array(a.length + 1); a.forEach((v, i) => { im[i + 1] = v; }); waves[k] = ac.createPeriodicWave(new Float32Array(a.length + 1), im); } return waves[k]; };
-    const wave = (o, k) => { if (o.setPeriodicWave && waveOf(k)) o.setPeriodicWave(waveOf(k)); else o.type = 'triangle'; };
-    const drums = {}, oven = baking(ac, drums, (k) => waveOf(k)); let baked = false;
+    const cold = Object.keys(WAVES), wave = (o, k) => { if (o.setPeriodicWave && waveOf(k)) o.setPeriodicWave(waveOf(k)); else o.type = 'triangle'; };
+    const drums = {}, drumOf = (k) => drums[k] || (drums[k] = pour(ac, k, RATE));
 
     // 곡마다 자리(악기 묶음)를 새로 잡는다. 앞 곡은 제자리에서 사라지고 새 곡은 제 크기로 시작한다
     const ECHO = { arp: 'arp', lead: 'lead', harm: 'harm', cue: '' }; // 메아리로 보내는 자리. 음마다가 아니라 자리마다 한 줄이라 가볍다
@@ -120,7 +131,7 @@
     // 음이 있는 북은 곡의 으뜸음이나 다섯째 음 가운데 가까운 쪽에 맞춘다
     const SKIN = { d: 64, t1: 196, t2: 146, t3: 104, boom: 36 }, skins = {}; let root = 2;
     function pitchOf(k) { const f = SKIN[k]; if (!f) return 1; const id = k + root; if (!skins[id]) { const n = 69 + 12 * Math.log2(f / 440); let best = 99; for (const p of [root, root + 7]) { const d = M.mod(p - n + 6, 12) - 6; if (Math.abs(d) < Math.abs(best)) best = d; } skins[id] = Math.pow(2, best / 12); } return skins[id]; }
-    function hit(k, t, v, part) { const b = drums[k]; if (!b) return; const s = ac.createBufferSource(), g = gain(DRUMS[k].v * v, deck.parts[part || 'drum']); s.buffer = b; if (SKIN[k]) s.playbackRate.value = pitchOf(k); s.connect(g); s.start(t); let len = DRUMS[k].len; if (v < 0.7 && len > 0.4 && len < 1) { g.gain.setValueAtTime(DRUMS[k].v * v, t); set(g.gain, 0, t + 0.12, 0.07); len = 0.4; s.stop(t + 0.5); } ends.push(t + len); } // 약하게 치는 북은 짧게 끊는다
+    function hit(k, t, v, part) { const b = drumOf(k); if (!b) return; const s = ac.createBufferSource(), g = gain(DRUMS[k].v * v, deck.parts[part || 'drum']); s.buffer = b; if (SKIN[k]) s.playbackRate.value = pitchOf(k); s.connect(g); s.start(t); let len = DRUMS[k].len; if (v < 0.7 && len > 0.4 && len < 1) { g.gain.setValueAtTime(DRUMS[k].v * v, t); set(g.gain, 0, t + 0.12, 0.07); len = 0.4; s.stop(t + 0.5); } ends.push(t + len); } // 약하게 치는 북은 짧게 끊는다
     function play(e, t, S, shift, unit) {
       if ((light && e.p === 'harm') || (!room(t) && (LEAN[e.p] || LEAN[e.k]))) return; const late = S.swing && e.s % 2 ? S.swing * unit : 0, at = t + late + ((e.s * 7 + turn * 3) % 5) * 0.0012, v = e.v * (0.93 + ((e.s * 5 + turn * 3 + (e.n || 0)) % 7) * 0.02); // 사람 손처럼 때와 세기를 아주 조금씩 다르게
       if (e.p === 'drum') hit(e.k, at, v); else sing(e.w, e.p, at, e.d * unit, e.n + shift, v, e.r);
@@ -163,9 +174,9 @@
     const amb = ambience(kit, gain, set);
     let over = null, ducked = 0, duckTo = 1;
     live = {
-      get now() { return { song, stage, target, turn, step, shift, rage, tail: !!tail, voices: ends.length, nextT, baked, place: amb.place, cues: cues.slice() }; },
+      get now() { return { song, stage, target, turn, step, shift, rage, tail: !!tail, voices: ends.length, nextT, baked: cooked, place: amb.place, cues: cues.slice() }; },
       pump(until) {
-        const t0 = ac.currentTime, end = until == null ? t0 + AHEAD : until; if (!baked) { const s = clock(); do baked = !!oven.next().done; while (!baked && (until != null || clock() - s < 2)); } amb.pump(t0, until);
+        const t0 = ac.currentTime, end = until == null ? t0 + AHEAD : until; cook(until == null ? 2 : Infinity); if (cold.length) waveOf(cold.pop()); amb.pump(t0, until);
         if (nextT < t0 + 0.02) nextT = t0 + 0.06;
         // 식는 데는 시간이 걸린다: 낮은 단계가 네 초 넘게 이어져야 내려간다
         const to = stageOf(want.heat, target), dt = Math.min(1, Math.max(0, nextT - wasT)); wasT = nextT; if (to >= target) { target = to; calmT = 0; } else if ((calmT += dt) > 4) { target = to; calmT = 0; }
@@ -186,14 +197,6 @@
      효과음 음량을 따르고, 아주 작다. 길게 되풀이하는 잡음 두 장(고운 것과 낮은 것)을 걸러 쓴다 */
   function ambience(kit, gain, set) {
     const { ac, sfx } = kit, out = gain(1, sfx); let cur = null, name = '', level = 1, pinkB = null, brownB = null, nextA = 0, nextB = 0;
-    const rate = 22050, len = rate * 6;
-    const making = (function* () { // 이음새가 들리지 않게 끝을 처음에 겹친다
-      for (const kind of ['pink', 'brown']) {
-        const b = ac.createBuffer(1, len, rate), d = b.getChannelData(0), over = 4000, raw = new Float32Array(len + over); let s = 5, a = 0, c = 0, e = 0;
-        for (let i = 0; i < raw.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741823.5 - 1; if (kind === 'pink') { a = 0.997 * a + n * 0.03; c = 0.963 * c + n * 0.07; e = 0.57 * e + n * 0.3; raw[i] = (a + c + e + n * 0.12) * 0.8; } else { a = (a + 0.02 * n) / 1.02; raw[i] = a * 3.2; } if (i % 8192 === 8191) yield; }
-        for (let i = 0; i < len; i++) { const k = i < over ? i / over : 1; d[i] = raw[i] * Math.sqrt(k) + (i < over ? raw[len + i] * Math.sqrt(1 - k) : 0); } if (kind === 'pink') pinkB = b; else brownB = b; yield;
-      }
-    })(); let ready = false;
     // 걸러 낸 잡음 한 겹. drift: 숨 쉬듯 바뀌는 크기와 색
     function layer(to, buf, type, f, q, v, drift) {
       const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = gain(v, to), made = [s]; s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; if (b.Q) b.Q.value = q; s.connect(b); b.connect(g); s.start();
@@ -213,7 +216,7 @@
       get place() { return name; },
       go(place, v) { if (place !== name) { name = place; const old = cur, t = ac.currentTime; if (old) { set(old.bus.gain, 0, t, 0.5); for (const s of old.made) s.stop(t + 3); } cur = null; } if (v !== level) { level = v; if (cur) set(cur.bus.gain, level, ac.currentTime, 0.4); } },
       pump(t, until) {
-        if (!ready) { const s = clock(); do ready = !!making.next().done; while (!ready && (until != null || clock() - s < 1)); if (!ready) return; }
+        if (!pinkB) pinkB = pour(ac, 'pink', HISS); if (!brownB) brownB = pour(ac, 'brown', HISS); if (!pinkB || !brownB) return;
         if (!cur && name) { const bus = gain(0, out); cur = { bus, made: BEDS[name](bus) }; set(bus.gain, level, t, 0.9); nextA = t + 1; nextB = t + rnd(4, 9); }
         if (!cur) return; const end = until == null ? t + 0.4 : until; if (nextA < t - 1) nextA = t; if (nextB < t - 1) nextB = t + 3;
         const a = NEAR[name], b = FAR[name]; for (let i = 0; a && nextA < end && i < (until == null ? 4 : 1e4); i++) { a[2](Math.max(t, nextA)); nextA += rnd(a[0], a[1]); } while (b && nextB < end) { b[2](Math.max(t, nextB)); nextB += rnd(b[0], b[1]); }
@@ -226,6 +229,6 @@
     open(kit) { const s = open(kit); s.follow(Object.assign({}, want)); return s; }, direct, stageOf, INST: I, MIX, DRUMS, WAVES, PAN, VOICES,
     get live() { return live; }, get want() { return want; },
     get key() { const n = live && live.now, id = n && n.song || want.song; return M.mod((M.KEYS[id] || 2) + (n && n.song ? n.shift : want.shift), 12); }, // 지금 곡의 으뜸음(0~11). 음이 있는 효과음이 여기에 맞춘다
-    setLight(v) { light = !!v; }, follow(w) { if (live) live.follow(w); else want = w; }, cue(n) { if (live) live.cue(n); }, end(k) { if (live) live.end(k); }, silence() { if (live) live.silence(); }, duck(k, hold, rise) { if (live) live.duck(k, hold, rise); },
+    setLight(v) { light = !!v; }, follow(w) { cook(2); if (live) live.follow(w); else want = w; }, cook, get cooked() { return cooked; }, cue(n) { if (live) live.cue(n); }, end(k) { if (live) live.end(k); }, silence() { if (live) live.silence(); }, duck(k, hold, rise) { if (live) live.duck(k, hold, rise); },
   };
 });

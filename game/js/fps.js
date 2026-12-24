@@ -49,7 +49,7 @@
     sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
-    coreLight = new T.PointLight(lin('#4ee1ff'), 2.6, 26, 2); coreLight.position.set(0, 6, F.CORE_Z - 3); scene.add(coreLight);
+    coreLight = new T.PointLight(lin('#ffa850'), 2.6, 26, 2); coreLight.position.set(0, 4.2, F.CORE_Z - 3.4); scene.add(coreLight);
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
     muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
@@ -63,6 +63,7 @@
     fx = window.NF_FX.create(scene);
     window.NF_KIT.herd(renderer, scene); // 같은 종류의 적·아군은 모아서 한 번에 그린다
     battle = window.NF_BATTLE.create({
+      hearth(k) { coreLight.intensity = 3 * k; }, // 등대의 불이 사그라지면 둘레도 어두워진다
       scene, world, fx, calm: () => setting('flash', false),
       shake(n, split) { shake = Math.max(shake, n); shock = Math.max(shock, split || 0); if (!demo && split >= 0.12) SND.duck(Math.min(0.65, n * 0.55), 0.12, 0.9); }, // 가까운 폭발 뒤에는 음악이 잠깐 물러난다
       flashAt(x, y, z, color, power) { boomLight.position.set(x, y, z); tint(boomLight.color, color); boomLight.intensity = power; },
@@ -261,14 +262,14 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     // 화면 반동은 보는 방향 그대로 앞뒤로 밀리고 기울 뿐이라, 조준선이 가리키는 곳은 변하지 않는다
     const jolt = p.dead ? 0 : setting('shake', 1); camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012 + feel.cam.roll * jolt); camera.translateZ(feel.cam.push * jolt);
-    if (demo) titleCam();
+    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); }
     camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, g.stage, camera.position.z); VIEW.fall(scene, g, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
     const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
-    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo });
+    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() });
     if (muzzle.visible) {
       const m = muzzle.userData, k = m.t / m.life, size = m.size * (m.pull ? 0.35 + k * 0.9 : 1.25 - k * 0.35); guns.root.updateMatrixWorld(); muzzle.position.set(...guns.pose.tip).applyMatrix4(guns.root.matrixWorld);
       muzzle.scale.set(size * m.wide, size, 1); muzzle.material.opacity = Math.min(1, k * 1.6); flashLight.position.copy(muzzle.position); flashLight.position.y += 0.06; flashLight.position.z += 0.1;
@@ -297,7 +298,7 @@
   const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
-    x.clearRect(0, 0, W, H); x.textAlign = 'center';
+    x.clearRect(0, 0, W, H); x.textAlign = 'center'; $('hud').style.visibility = fading() ? 'hidden' : ''; if (fading()) return;
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
     for (const e of g.enemies) {
@@ -662,11 +663,12 @@
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
-    ui.result({ g, rating: r, pay, fresh, newBest });
+    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, newBest }) }; ending.lost = ending.t > 0; if (!ending.lost) ending.show(); // 코어를 잃었으면 등대의 불이 꺼지는 모습을 보여 준 뒤에 결과를 띄운다
     if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
   let shown = null; // 결과를 이미 보여 준 판
+  let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안
   function goEndless() {
     if (!live() || !F.goEndless(g)) return;
     shown = null; HUD.notice.clear(); ui.show(null); release(); lock();
@@ -694,8 +696,9 @@
     events();
     lens += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - lens) * Math.min(1, dt * 12); camera.fov = lens + (demo ? 0 : feel.cam.fov * setting('shake', 1) * (zoom ? 0.5 : 1));
     camera.updateProjectionMatrix();
-    sync(running || demo ? dt : 0); paint();
-    draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
+    if (fading() && (ending.t -= dt) <= 0) ending.show();
+    sync(running || demo || fading() ? dt : 0); paint();
+    draw(running || demo || g.choice || fading() ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     measure(t0); tune(raw, running); rumble(); prepare(running);
     score(); if (demo) return;
     showChoice();
@@ -805,7 +808,7 @@
   function prime() { sync(0); titleCam(); camera.updateMatrixWorld(); world.update(0, g.stage, camera.position.z); battle.update(0); scene.updateMatrixWorld(); vScene.updateMatrixWorld(); if (scene.onBeforeRender) scene.onBeforeRender(renderer, scene, camera); }
   // 적·아군·구조물의 먼 모양과 첫 총을 만들고, 전투 중에 처음 나타나는 것까지 셰이더를 미리 준비한다
   function* armory() {
-    const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); VIEW.warm(); guns.dress(ui.MAP.wear('paint')); yield 0.02;
+    const KIT = window.NF_KIT; VIEW.warm(); guns.dress(ui.MAP.wear('paint')); yield 0.02;
     const jobs = [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()]), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()])]; if (bloom) { const w = bloom.warm; jobs.push(KIT.compile(renderer, w.scene, w.cam, w.mats.map((m, i) => { const o = new T.Mesh(muzzle.geometry, m); o.userData.flat = i < 2; return o; }))); } for (const w of jobs) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.05;
     const all = KIT.todo[2].length + KIT.todo[3].length; while (KIT.shapeNext(false)) yield 0.6 - 0.5 * (KIT.todo[2].length + KIT.todo[3].length) / Math.max(1, all);
     guns.set('rifle', 1); yield 0.7;
@@ -816,10 +819,11 @@
     if (to) yield* KIT.heavy(renderer, {}, 1, () => bloom.render(new T.Scene(), camera));
     yield* KIT.heavy(renderer, {}, 1, () => {}); // 맡긴 일이 다 끝난 뒤에 첫 장면을 그린다
   }
+  const gpuName = () => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } };
   async function boot() {
     const L = window.NF_LOAD, KIT = window.NF_KIT, rest = (ms) => new Promise((r) => setTimeout(r, ms || 0)); // 화면을 그릴 틈
-    // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다
-    const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); await rest(q.value < 0 ? 12 : 0); } };
+    // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다. 기기가 끝내기를 기다리는 동안(음수)에는 놀지 않고 적의 모양을 만든다
+    const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); let busy = false; if (q.value < 0) for (const t = performance.now() + 12; performance.now() < t && (busy = KIT.shapeNext(false));); await rest(q.value < 0 && !busy ? 12 : 0); } };
     L.step(0.7, ko('무늬를 만드는 중')); await rest(30);
     if (!L.ok()) return; // 빠진 파일이 있으면 이유를 알리고 멈춘다
     await run(KIT.steps(), 0.7, 0.74);
@@ -827,7 +831,9 @@
       ok3d = false; console.warn(e);
       L.fail(renderer ? '' : ko('이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.')); return;
     }
+    if (window.NF_GRADE.weak(gpuName())) grade.humble();
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
+    window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm();
     const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
     await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다

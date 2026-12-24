@@ -280,7 +280,7 @@
     /* 총이 가릴 자리를 다른 물체보다 먼저 깊이로만 찍는다. 화면의 5분의 1쯤 되는 총 뒤를 바닥 셰이더가 칠하지 않게 된다. 총과 똑같은 식으로 자리를 셈해야 가장자리에 빈 점이 생기지 않는다 */
     const gp = { value: new T.Matrix4() }, gv = { value: new T.Matrix4() }, hole = new T.SkinnedMesh(K.stub(), new T.ShaderMaterial({ skinning: true, colorWrite: false, uniforms: { gp, gv }, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
       vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nuniform mat4 gp; uniform mat4 gv; void main(){ vec4 q = vec4(position, 1.0);\n#ifdef USE_SKINNING\n q = bindMatrixInverse * (getBoneMatrix(skinIndex.x) * q);\n#endif\n gl_Position = gp * (gv * modelMatrix * vec4(q.xyz, 1.0)); gl_Position.z = (gl_Position.z + gl_Position.w) * 0.004 - gl_Position.w; }' }));
-    hole.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); hole.frustumCulled = false; hole.matrixAutoUpdate = false; hole.renderOrder = -100;
+    hole.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); hole.frustumCulled = false; hole.matrixAutoUpdate = false; hole.renderOrder = -100; hole.userData.sample = true; // 다른 화질의 셰이더도 함께 준비한다
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     const api = {
       hole, // 본 장면에 넣어 두고, 그리기 직전에 cover(총 카메라) 를 부른다

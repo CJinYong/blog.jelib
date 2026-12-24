@@ -17,7 +17,7 @@
       // opt.ok(): 아직 맞는 안내인가, opt.done(): 끝까지 보여 줬을 때 한 번
       push(kind, text, opt) {
         if ((now && now.text === text) || wait.some((x) => x.text === text)) return;
-        const item = Object.assign({ kind, text, late: 0, shown: 0 }, KINDS[kind], opt);
+        const item = Object.assign({ kind, text, late: 0, shown: 0 }, KINDS[kind], opt); item.hold = Math.max(item.hold, 0.3 + String(text).length / (/[가-힣]/.test(text) ? 14 : 22)); // 긴 글은 읽을 만큼 더 둔다
         if (now && item.rank > now.rank) { // 끼어들기: 덜 읽힌 알림은 다시 줄을 선다
           if (now.shown < now.hold * 0.6) { now.shown = 0; wait.unshift(now); } else if (now.done) now.done();
           now = null; quiet = 0;
