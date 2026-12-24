@@ -338,7 +338,7 @@
     ['lasthit', () => g.t > 28, () => '지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다'],
     ['skill', () => g.t > 45, () => (pad.on ? '오른쪽 스틱으로 겨누고 X Y B 로 스킬을 씁니다. 스틱을 가만두면 자동으로 겨냥합니다' : touchUi ? '스킬 버튼을 누르면 자동으로 겨냥합니다. 누른 채 끌면 원하는 쪽으로 쏩니다' : `${['q', 'w', 'e', 'r'].map(keyOf).join(' ')} 스킬은 마우스가 가리키는 곳으로 나갑니다`)],
     ['siege', () => g.t > 70, () => '적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다'],
-    ['wells', () => g.map.lake && g.t > 20, () => '노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다'],
+    ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? '화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다' : '노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다'],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? '진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다' : `${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
     ['boss', () => g.t > 150, () => '전선 위쪽의 고대 수호자를 잡으면 거상과 강화를 얻습니다'],
   ];
@@ -371,7 +371,7 @@
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
-    $('score').textContent = `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}` + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '');
+    $('score').textContent = `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}` + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
     $('heroInfo').textContent = s.buffT > 0 ? `수호자의 힘 ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
       const st = btn.state();
@@ -390,6 +390,7 @@
     if (a.eco === 0 && min > 3) return '채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.';
     if (b.stats.bosses > r.bosses) return '적이 고대 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.';
     if (r.lastHits < min * 4) return `막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
+    if (g.map.fire && !r.wells) return '화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.';
     if (g.wells.length && !r.wells) return '광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.';
     return built < 2 ? '방어탑이 적었습니다. + 자리에 두 개쯤 세우면 지휘관이 자리를 비워도 버팁니다.' : '연구소에서 성운석으로 연구하면 다음 전투가 쉬워집니다.';
   }
@@ -421,7 +422,13 @@
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
           if (f.type === 'vent') { if (f.first) banner('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!', 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
-          if (f.type === 'well') { banner(f.team === 0 ? '광맥 거점을 차지했습니다 (수입 +2/초)' : '적이 광맥 거점을 차지했습니다', 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          if (f.type === 'storm') { // 눈보라 예고·시작·끝
+            if (f.phase === 'warn') { banner(f.first ? '곧 눈보라가 몰아칩니다. 탑의 사거리가 짧아지니 밀어붙일 기회입니다' : '곧 눈보라가 몰아칩니다', 3.5); A.play('warn', { gain: 0.6 }); }
+            else banner(f.phase === 'start' ? '눈보라! 탑과 원거리 사거리 −25%, 이동 −20%' : '눈보라가 그쳤습니다', 2.5);
+            continue;
+          }
+          if (f.type === 'well' && g.map.fire) { banner(f.team === 0 ? '화로를 차지했습니다. 곁의 아군은 회복하고 추위를 타지 않습니다' : '적이 화로를 차지했습니다', 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          else if (f.type === 'well') { banner(f.team === 0 ? '광맥 거점을 차지했습니다 (수입 +2/초)' : '적이 광맥 거점을 차지했습니다', 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           f.max = f.t; view.fx.push(f);
           const onScreen = Math.abs(f.x - view.cam) < view.cw * R.unitsPerPixel(view) / 2 + 100;
           if (onScreen && (f.type === 'shot' || f.type === 'blast' || ((f.type === 'gold' || f.type === 'level') && f.team === 0))) A.play(f.type);

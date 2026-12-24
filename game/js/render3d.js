@@ -66,7 +66,7 @@
     if (world && world.key === key) return;
     if (world) world.dispose();
     world = W3.build(scene, renderer, info); world.key = key;
-    sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower;
+    sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower; if (bloom) bloom.grade(world.theme.grade);
   }
   // 영토 경계 = 양쪽에서 가장 앞에 살아 있는 건물의 가운데
   function border(g) {
@@ -100,10 +100,11 @@
   /* 광맥 거점: 주인 색 고리와 차지하는 정도를 보여 주는 호 */
   let wells = [];
   function buildWells(g) {
-    for (const w of wells) { scene.remove(w.grp); w.ring.geometry.dispose(); w.ring.material.dispose(); w.arc.geometry.dispose(); w.arc.material.dispose(); w.beam.geometry.dispose(); w.beam.material.dispose(); }
+    for (const w of wells) { scene.remove(w.grp); w.ring.geometry.dispose(); w.ring.material.dispose(); w.arc.geometry.dispose(); w.arc.material.dispose(); w.beam.geometry.dispose(); w.beam.material.dispose(); if (w.warm) { w.warm.geometry.dispose(); w.warm.material.dispose(); } }
     wells = g.wells.map((w) => {
-      const m = M.well(), grp = new T.Group(), ring = ringMesh(76, 80, '#ffffff', 0.5), arc = ringMesh(66, 73, '#ffffff', 0.95), beam = new T.Mesh(new T.CylinderGeometry(3, 9, 150, 10, 1, true), addMat('#ffffff', 0.16));
-      ring.position.y = 2.4; arc.position.y = 2.6; beam.position.y = 95; grp.add(m.group, ring, arc, beam); grp.position.set(X(w.x), 0, Z(w.y)); scene.add(grp); return { grp, ring, arc, beam, ore: m.ore };
+      const m = M.well(g.map.fire), grp = new T.Group(), ring = ringMesh(76, 80, '#ffffff', 0.5), arc = ringMesh(66, 73, '#ffffff', 0.95), beam = new T.Mesh(new T.CylinderGeometry(3, 9, 150, 10, 1, true), addMat('#ffffff', 0.16));
+      ring.position.y = 2.4; arc.position.y = 2.6; beam.position.y = 95; grp.add(m.group, ring, arc, beam); let warm = null; if (g.map.fire) { warm = ringMesh(S.WARM - 3, S.WARM, '#ffffff', 0.3); warm.position.y = 2.5; grp.add(warm); }
+      grp.position.set(X(w.x), 0, Z(w.y)); scene.add(grp); return { grp, ring, arc, beam, warm, ore: m.ore };
     });
   }
   function drawWells(g) {
@@ -111,6 +112,12 @@
       const o = wells[i], c = w.owner < 0 ? '#ffd24a' : TEAM[w.owner], k = Math.abs(w.hold);
       o.ring.material.color.copy(C(c)); o.beam.material.color.copy(C(c)); o.beam.visible = w.owner >= 0; o.ring.material.opacity = w.busy ? 0.4 + Math.sin(time * 14) * 0.3 : 0.5;
       o.arc.visible = k > 0.01 && k < 1; o.arc.material.color.copy(C(TEAM[w.hold < 0 ? 0 : 1])); o.arc.geometry.setDrawRange(0, Math.round(48 * k) * 6);
+      if (g.map.fire) { // 불꽃: 주인이 없으면 불씨만 남는다
+        const n = w.owner >= 0 ? 0.95 : 0.25, hot = g.stormT > 0 ? 1.35 : 1;
+        for (let q = 0; q < 2; q++) if (Math.random() < n) { const a = Math.random() * TAU, d = Math.random() * 13; fx.spark.emit({ x: X(w.x) + Math.cos(a) * d, y: 27, z: Z(w.y) + Math.sin(a) * d, vx: g.stormT > 0 ? 40 : 0, vy: 50 + Math.random() * 50 * hot, life: 0.55 + Math.random() * 0.3, size: (13 + Math.random() * 9) * hot, color: Math.random() < 0.5 ? '#ff7a2a' : '#ffc05a', power: 1.4 }); }
+        if (w.owner >= 0) { o.warm.visible = true; o.warm.material.color.copy(C(TEAM[w.owner])); o.warm.material.opacity = g.stormT > 0 ? 0.55 + Math.sin(time * 4) * 0.12 : 0.22; } else o.warm.visible = false;
+        o.ore.rotation.y = time * 0.1; return;
+      }
       o.ore.rotation.y = time * 0.8; o.ore.position.y = 26 + Math.sin(time * 1.6 + i) * 3;
       if (w.owner >= 0 && Math.random() < 0.12) fx.spark.emit({ x: X(w.x) + Math.random() * 24 - 12, y: 14, z: Z(w.y) + Math.random() * 24 - 12, vy: 46, life: 1.1, size: 7, color: '#ffd24a', power: 1.4 });
     });
@@ -376,7 +383,7 @@
     if (g !== game) reset(g);
     time += dt;
     aimCamera(view);
-    world.update(time); world.setBorder(border(g));
+    world.update(time, { cx: camera.position.x, storm: g.stormT > 0 ? 1 : 0, scale: view.ch * view.dpr / (2 * Math.tan(camera.fov * Math.PI / 360)) }); world.setBorder(border(g));
     sync(g, view, dt); drawWells(g); drawZones(g, dt); drawAim(g, view);
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f); }
     fx.update(dt);
@@ -384,7 +391,7 @@
     g.slots.forEach((sl, i) => { slotMeshes[i].visible = !sl.ent && !view.cine; });
     const sel = view.selected && (view.selected.ent || view.selected);
     selRing.visible = !!sel; selRange.visible = !!(sel && sel.range);
-    if (sel) { selRing.position.set(X(sel.x), 3, Z(sel.y)); selRange.position.set(X(sel.x), 3, Z(sel.y)); if (sel.range) selRange.scale.set(sel.range, sel.range, 1); }
+    if (sel) { selRing.position.set(X(sel.x), 3, Z(sel.y)); selRange.position.set(X(sel.x), 3, Z(sel.y)); if (sel.range) { const q = sel.kind ? S.reach(sel) : sel.range; selRange.scale.set(q, q, 1); } }
     const o = g.sides[0].hero.order;
     moveMark.visible = !!(o && o.type === 'move');
     if (moveMark.visible) { moveMark.position.set(X(o.x), 3, Z(o.y)); moveMark.scale.setScalar(1 + (time * 2) % 0.6); }
@@ -443,9 +450,10 @@
   function minimap(ctx, g, view, w, h) {
     ctx.clearRect(0, 0, w, h);
     const sx = w / S.W, sy = h / S.H;
-const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) * sy, w, m.half * 2 * sy);
+    const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) * sy, w, m.half * 2 * sy);
     if (m.lake) { ctx.fillStyle = '#d2491a'; ctx.beginPath(); ctx.ellipse(m.lake.x * sx, m.lake.y * sy, m.lake.rx * sx, m.lake.ry * sy, 0, 0, TAU); ctx.fill(); }
-    for (const q of g.wells) { ctx.fillStyle = q.owner < 0 ? '#ffd24a' : TEAM[q.owner]; ctx.strokeStyle = '#0b0f22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x * sx, q.y * sy - 11); ctx.lineTo(q.x * sx + 9, q.y * sy); ctx.lineTo(q.x * sx, q.y * sy + 11); ctx.lineTo(q.x * sx - 9, q.y * sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const q of m.rocks || []) { ctx.fillStyle = '#a9cbe8'; ctx.beginPath(); ctx.ellipse(q.x * sx, q.y * sy, q.rx * sx, q.ry * sy, 0, 0, TAU); ctx.fill(); }
+    for (const q of g.wells) { ctx.fillStyle = q.owner < 0 ? (m.fire ? '#ff9a3c' : '#ffd24a') : TEAM[q.owner]; ctx.strokeStyle = '#0b0f22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x * sx, q.y * sy - 11); ctx.lineTo(q.x * sx + 9, q.y * sy); ctx.lineTo(q.x * sx, q.y * sy + 11); ctx.lineTo(q.x * sx - 9, q.y * sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     for (const p of g.pending) if (p.team > 1) { ctx.fillStyle = '#ffb84a88'; ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, p.radius * sx * 1.6, 0, TAU); ctx.fill(); }
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e)) continue;

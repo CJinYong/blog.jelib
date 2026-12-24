@@ -61,12 +61,12 @@
     time: [(v) => `${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? `잃은 방어탑 ${v}개 이하` : '방어탑을 하나도 잃지 않기'), (r, v) => r.lost <= v],
     deaths: [(v) => (v ? `지휘관 사망 ${v}번 이하` : '지휘관이 쓰러지지 않기'), (r, v) => r.deaths <= v], lastHits: [(v) => `막타 ${v}번`, (r, v) => r.lastHits >= v],
     kills: [(v) => `적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => `고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
-    wells: [(v) => `광맥 거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => `${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
+    wells: [(v) => `거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => `${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
   };
   const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
   // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
   function goalState(r, [k, v]) {
-    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '광맥 거점' }[k];
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '거점' }[k];
     return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
   }
   const stage = (id) => STAGES.find((s) => s.id === id);
@@ -105,7 +105,7 @@
     { id: 'perfect', name: '철벽', desc: '방어탑을 하나도 잃지 않고 이기기', pay: 120, at: flag('perfect') },
     { id: 'nodeath', name: '불사신', desc: '지휘관이 쓰러지지 않고 이기기', pay: 100, at: flag('nodeath') },
     { id: 'comeback', name: '역전의 명수', desc: '방어탑 2개를 모두 잃고도 이기기', pay: 120, at: flag('comeback') },
-    { id: 'wells', name: '광맥의 주인', desc: '두 거점을 모두 쥔 채 이기기', pay: 60, at: flag('wells') },
+    { id: 'wells', name: '거점의 주인', desc: '두 거점을 모두 쥔 채 이기기', pay: 60, at: flag('wells') },
     { id: 'legend', name: '전설을 쥐다', desc: '전설 카드를 고른 판에서 이기기', pay: 60, at: flag('legend') },
     { id: 'hits60', name: '마지막 한 방', desc: '한 판에서 막타 60번', pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
     { id: 'hits1000', name: '광석 사냥꾼', desc: '막타 모두 1,000번', pay: 200, at: stat('lastHits', 1000) },
@@ -113,7 +113,7 @@
     { id: 'boss10', name: '수호자 사냥꾼', desc: '고대 수호자 10번 처치', pay: 120, at: stat('bosses', 10) },
     { id: 'daily5', name: '매일의 전장', desc: '오늘의 작전 5번 승리', pay: 150, at: stat('dailies', 5) },
     { id: 'stars15', name: '별을 모으는 자', desc: '원정 별 15개', pay: 120, at: (p) => [starCount(p), 15] },
-    { id: 'stars45', name: '성운의 주인', desc: '원정 별 45개 모두 모으기', pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
+    { id: 'stars45', name: '성운의 주인', desc: '원정의 별을 모두 모으기', pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
   ];
 
   /* 전투 결과 요약과 정산 */

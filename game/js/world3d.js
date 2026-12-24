@@ -15,12 +15,21 @@
       sun: '#ffdcb0', sunPower: 2.5, hemiTop: '#8fb0ff', hemiLow: '#2c2140', hemiPower: 0.4, exposure: 1.08,
       rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954',
       crystal: '#3f5cf0', crystalGlow: '#2a48ff', grass: ['#06302c', '#2fc9a0'], nebula: ['#0a0c20', '#3a2470', '#0f4a6a'], planet: ['#2b1c52', '#8a63b8', '#e0a878'],
+      grade: { contrast: 0.2, sat: 1.1, shade: '#dfe4ff', light: '#fff8ee' },
     },
     rift: {
       fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
       sun: '#ffe0c0', sunPower: 2.2, hemiTop: '#c9a6b4', hemiLow: '#481a10', hemiPower: 0.42, exposure: 1.06,
       rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', veins: '#ff5a1a',
       crystal: '#4a2a9a', crystalGlow: '#6a34ff', grass: ['#1d0c2e', '#b45af0'], nebula: ['#14060c', '#5c1c1c', '#5a2c10'], planet: ['#3a1410', '#a8481e', '#ffb468'],
+      grade: { contrast: 0.22, sat: 1.08, shade: '#ffe2d8', light: '#fff2e0' }, weather: { n: 240, color: '#ff9a5a', size: 5, fall: 0.05, wind: 34, alpha: 0.55, add: true },
+    },
+    frost: {
+      fog: '#1c2a42', sky: '#2c4a78', horizon: '#9fc4ea', under: '#2a3854', key: '#fff1de', rim: '#a8c8ff',
+      sun: '#ffe6c8', sunPower: 2.3, hemiTop: '#8fb4f0', hemiLow: '#2c3a60', hemiPower: 0.34, exposure: 1.0,
+      rock: ['#1c2740', '#4a5d80', '#8d9fbd'], lane: '#53617c', laneDark: '#28334a', prop: '#4a5a78', snow: '#94a4bf', ice: '#246a8c',
+      crystal: '#8f9ff0', crystalGlow: '#3a4ad0', grass: ['#16384a', '#c9f0ff'], nebula: ['#0c1424', '#1f4a78', '#2f6a72'], planet: ['#24405e', '#7fa8c8', '#eef6ff'],
+      grade: { contrast: 0.2, sat: 1.04, shade: '#d8e4ff', light: '#fdfcff' }, weather: { n: 1500, color: '#f2f7ff', size: 6, fall: 0.11, wind: 46, alpha: 0.75 },
     },
   };
 
@@ -220,6 +229,25 @@
       em.frustumCulled = false; group.add(em);
     }
 
+    /* 빙벽: 눈 덮인 얼음 기둥 무더기. 앞쪽 벽은 길목을 가리지 않게 안쪽이 낮다 */
+    const rocks = mapInfo.rocks || [];
+    if (rocks.length) {
+      const PN = 74, iceMat = std({ color: C(theme.ice), emissive: C('#083a70'), emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, envMapIntensity: 1.25 }), snowMat = std({ color: C(theme.snow), roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.55 });
+      const prism = new T.CylinderGeometry(0.72, 1, 1, 6), capGeo = new T.CylinderGeometry(0.55, 0.78, 1, 6), at = []; prism.translate(0, 0.5, 0); capGeo.translate(0, 0.5, 0);
+      for (const L of rocks) {
+        const lx = X(L.x), lz = Z(L.y), front = lz > 0;
+        for (let i = 0; i < PN; i++) {
+          const a = i * 2.39996, k = Math.sqrt((i + 0.5) / PN), x = Math.cos(a) * k, z = Math.sin(a) * k, inner = (front ? z + 1 : 1 - z) * L.ry, w = 9 + r() * r() * 25;
+          at.push({ x: lx + x * (L.rx - 9), z: lz + z * (L.ry - 9), w, h: Math.min((front ? 9 : 22) + inner * (front ? 0.62 : 0.75), (16 + r() * r() * 105) * (1.15 - k * 0.6)), ry: r() * 6, rx: x * -0.12 + (r() - 0.5) * 0.16, rz: (r() - 0.5) * 0.16 });
+        }
+        const base = add(new T.SphereGeometry(1, 40, 10, 0, TAU, 0, Math.PI / 2), snowMat); base.position.set(lx, -1, lz); base.scale.set(L.rx + 5, 17, L.ry + 5);
+      }
+      const place = (d, q) => { d.position.set(q.x, -2, q.z); d.rotation.set(q.rx, q.ry, q.rz); };
+      instanced(prism, iceMat, at.length, (d, i, c) => { const q = at[i]; place(d, q); d.scale.set(q.w, q.h, q.w); const m = 0.55 + r() * r() * 1.1; c.setRGB(m * (0.85 + r() * 0.3), m, m); }, { tint: true });
+      const topped = at.filter((q, i) => i % 5 < 2 && q.h < 60); // 눈을 이지 않은 기둥은 푸른 얼음이 드러난다
+      instanced(capGeo, snowMat, topped.length, (d, i, c) => { const q = topped[i]; place(d, q); d.translateY(q.h - 1); d.scale.set(q.w * 1.02, 2.5 + q.w * 0.14, q.w * 1.02); c.setScalar(0.85 + r() * 0.25); }, { tint: true });
+    }
+
     /* 전선 가장자리: 턱과 영토 색 불빛 (탑이 무너지면 경계가 밀린다) */
     const SEG = 60, segs = Math.floor(3180 / SEG), curb = std({ color: C(theme.laneDark), roughness: 0.5, metalness: 0.7 });
     const curbGeo = new T.BoxGeometry(SEG - 3, 8, 11);
@@ -253,6 +281,10 @@
     const rockMat = std({ color: C(theme.prop), roughness: 0.9, metalness: 0.05, flatShading: true, envMapIntensity: 0.5 });
     const rock = (n, lo, hi, zMin, zMax) => instanced(rockGeo, rockMat, n, (d, i, c) => { const s = lo + r() * r() * (hi - lo), [x, z] = spot(s, zMin, zMax); d.position.set(x, height(x, z) + s * 0.25, z); d.scale.set(s * (0.8 + r() * 0.6), s * (0.6 + r() * 0.7), s * (0.8 + r() * 0.6)); d.rotation.set(r() * 6, r() * 6, r() * 6); c.setScalar(0.65 + r() * 0.6); }, { tint: true });
     rock(70, 12, 46, -350, -175); rock(150, 3, 10, -340, 250); rock(40, 10, 34, 195, 290); rock(50, 30, 90, -470, -375);
+    if (theme.snow) { // 길가와 절벽 아래에 쌓인 눈
+      const drift = new T.SphereGeometry(1, 14, 6, 0, TAU, 0, Math.PI / 2);
+      instanced(drift, std({ color: C(theme.snow), roughness: 0.96, metalness: 0, envMapIntensity: 0.55 }), 190, (d, i, c) => { const s = 14 + r() * r() * 58, [x, z] = i % 3 ? spot(s * 0.5, -350, 255) : [-1560 + r() * 3120, (r() < 0.5 ? -1 : 1) * (HALF + 14 + r() * 14)], k = i % 3 ? s : 10 + r() * 14; d.position.set(x, height(x, z) - 1.5, z); d.scale.set(k * (1.2 + r()), 3 + k * 0.2, k * 0.8); d.rotation.y = (r() - 0.5) * 0.8; c.setScalar(0.8 + r() * 0.25); }, { tint: true, cast: false });
+    }
     const cg = new T.CylinderGeometry(0.55, 1, 2.4, 6); cg.translate(0, 1.2, 0);
     const tipGeo = new T.ConeGeometry(0.55, 0.9, 6); tipGeo.translate(0, 2.85, 0);
     const crystalGeo = (() => { const g = new T.BufferGeometry(), a = cg.toNonIndexed(), b = tipGeo.toNonIndexed(); for (const k of ['position', 'normal']) { const u = a.attributes[k].array, w = b.attributes[k].array, o = new Float32Array(u.length + w.length); o.set(u); o.set(w, u.length); g.setAttribute(k, new T.BufferAttribute(o, 3)); } return g; })();
@@ -331,6 +363,29 @@
     const dm = new T.PointsMaterial({ size: 5, map: dot, color: C(theme.key), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
     const motes = new T.Points(dg, dm); motes.frustumCulled = false; group.add(motes);
 
+    /* 날씨: 화면을 따라다니는 눈송이나 재. 눈보라 때는 옆으로 빠르게 흩날린다 */
+    const wx = theme.weather, air = { drift: { value: 0 }, sink: { value: 0 }, cx: { value: 0 }, storm: { value: 0 }, scale: { value: 700 } }; let sheet = null;
+    if (wx) {
+      const n = wx.n * (mapInfo.storm ? 2 : 1), seed = new Float32Array(n * 4), wg = new T.BufferGeometry(); for (let i = 0; i < seed.length; i++) seed[i] = r();
+      wg.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); wg.setAttribute('seed', new T.BufferAttribute(seed, 4));
+      const flakes = new T.Points(wg, new T.ShaderMaterial({ uniforms: Object.assign({ time: uniforms.time, map: { value: dot }, color: { value: C(wx.color) }, size: { value: wx.size }, alpha: { value: wx.alpha }, base: { value: mapInfo.storm ? 0.5 : 1 } }, air), transparent: true, depthWrite: false, blending: wx.add ? T.AdditiveBlending : T.NormalBlending,
+        vertexShader: 'attribute vec4 seed; uniform float time, drift, sink, cx, storm, size, scale, base; varying float k; void main(){ float W = 1900.0, y = fract(seed.y - sink * (0.6 + seed.w * 0.8)); vec3 p = vec3(mod(seed.x * W + drift * (0.7 + seed.w * 0.6) - cx, W) - W * 0.5 + cx, 4.0 + y * 420.0, -430.0 + seed.z * 760.0); p.x += sin(time * (0.6 + seed.w) + seed.z * 60.0) * 14.0; p.z += cos(time * (0.5 + seed.w) + seed.x * 60.0) * 10.0; k = (seed.w * 0.999 < base + storm * (1.0 - base) ? 1.0 : 0.0) * min(1.0, y * 14.0) * (0.55 + 0.45 * seed.x); vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = size * (0.6 + seed.x * 0.9) * (1.0 + storm * 2.4) * scale / -v.z; gl_Position = projectionMatrix * v; }',
+        fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float alpha, storm; varying float k; void main(){ if (k < 0.01) discard; vec2 c = gl_PointCoord - 0.5; c.y = (c.y + c.x * 0.16 * storm) * (1.0 + storm * 3.4); gl_FragColor = vec4(color, max(c.y * c.y, c.x * c.x) > 0.25 ? 0.0 : texture2D(map, c + 0.5).a * alpha * k);\n#include <encodings_fragment>\n}' }));
+      flakes.frustumCulled = false; flakes.renderOrder = 6; group.add(flakes);
+    }
+    if (mapInfo.storm) { // 바닥을 훑고 가는 눈안개
+      sheet = add(new T.PlaneGeometry(3300, 900), new T.ShaderMaterial({ uniforms: Object.assign({ time: uniforms.time, color: { value: C('#dce8f6') } }, air), transparent: true, depthWrite: false,
+        vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float drift, storm, time; uniform vec3 color; varying vec2 p;
+          float h(vec2 a){ return fract(sin(dot(a, vec2(127.1, 311.7))) * 43758.5453); }
+          float n(vec2 a){ vec2 i = floor(a), f = fract(a); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
+          void main(){ vec2 q = vec2((p.x - drift * 0.8) * 0.0035, p.y * 0.011 + sin(p.x * 0.004 + time * 0.4) * 0.25); float k = n(q) * 0.6 + n(q * 2.3 + 4.0) * 0.28 + n(q * 5.1) * 0.12; gl_FragColor = vec4(color, smoothstep(0.36, 0.8, k) * storm * 0.62);
+          #include <encodings_fragment>
+          }` }), false, false);
+      sheet.rotation.x = -Math.PI / 2; sheet.position.set(0, 58, -40); sheet.renderOrder = 5;
+    }
+    let storm = 0, last = 0; const fogCalm = C(theme.fog), fogStorm = C('#8fa9c6');
+
     /* 조명과 반사 */
     scene.fog = new T.Fog(C(theme.fog), 1300, 3400); scene.background = C(theme.fog);
     const hemi = new T.HemisphereLight(C(theme.hemiTop), C(theme.hemiLow), theme.hemiPower); group.add(hemi);
@@ -340,7 +395,14 @@
 
     return {
       theme, height, setBorder,
-      update(time) { uniforms.time.value = time; motes.position.y = Math.sin(time * 0.35) * 9; motes.position.x = Math.sin(time * 0.11) * 40; planet.rotation.y = time * 0.01; },
+      // o: { cx 화면 가운데(세계 좌표), storm 0|1, scale 점 크기 기준(세로 픽셀) }
+      update(time, o) {
+        const dt = Math.max(0, Math.min(0.1, time - last)); last = time; uniforms.time.value = time;
+        if (o && wx) {
+          storm += Math.max(-dt * 0.7, Math.min(dt * 0.7, o.storm - storm)); air.storm.value = storm; air.cx.value = o.cx; air.scale.value = o.scale; air.drift.value += dt * wx.wind * (1 + storm * 17); air.sink.value += dt * wx.fall * (1 + storm * 1.6);
+          if (sheet) { sheet.visible = storm > 0.01; scene.fog.color.copy(fogCalm).lerp(fogStorm, storm * 0.7); scene.fog.near = 1300 - storm * 700; scene.fog.far = 3400 - storm * 1300; }
+        } motes.position.y = Math.sin(time * 0.35) * 9; motes.position.x = Math.sin(time * 0.11) * 40; planet.rotation.y = time * 0.01;
+      },
       dispose() {
         scene.remove(group); env.dispose(); scene.environment = null;
         const seen = new Set();
