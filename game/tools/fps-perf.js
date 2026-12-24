@@ -6,7 +6,7 @@
        --time     한 장면의 CPU 시간. 소프트웨어 렌더러의 모든 스레드를 더해 다른 작업의 영향을 덜 받는다 (리눅스)
        --shader   셰이더를 하나씩 빼 보며 CPU 시간에서 차지하는 몫
        --boot     첫 실행: 단계마다 걸린 시간, 가장 길게 멈춘 시간, 무늬·모델·셰이더 내역
-       --hitch    처음 나타나는 적·무기·효과, 화질과 전장 바꾸기에서 가장 길게 멈춘 시간. --hitch=map 은 전장 바꾸기만 잰다(--map=harbor,city 처럼 차례를 고른다)
+       --hitch    처음 나타나는 적·무기·효과, 화질과 전장 바꾸기에서 가장 길게 멈춘 시간. --hitch=map 은 전장 바꾸기만 잰다(--map=harbor,city 처럼 차례를 고른다. h1 처럼 적으면 그 작전으로 출격한다)
        --rounds=9 되풀이 수(가운데 값을 쓴다)   --throttle=4 기기를 몇 배 느리게   --json=파일
    소프트웨어 렌더러의 시간은 실제 휴대폰의 시간이 아니다. 앞뒤를 견주는 데만 쓴다 */
 const fs = require('fs'), path = require('path');
@@ -104,6 +104,7 @@ async function open(o) {
   const { chromium } = require('playwright'), server = await chromium.launchServer({ args: ARGS }), pid = server.process().pid, browser = await chromium.connect(server.wsEndpoint()), phone = o.screen === 'phone';
   const page = await (await browser.newContext({ viewport: SCREEN[o.screen || 'pc'], hasTouch: phone, isMobile: phone, deviceScaleFactor: o.dpr || 1 })).newPage(), errors = [];
   page.on('pageerror', (e) => errors.push('오류 ' + e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader|software WebGL/i.test(m.text())) errors.push(m.text().slice(0, 900)); });
+  if (o.store) await page.addInitScript((q) => { for (const k in q) if (!localStorage.getItem(k)) localStorage.setItem(k, q[k]); }, o.store);
   await page.addInitScript(inject, { fixed: o.fixed !== false, probe: !!o.probe });
   if (o.throttle) { const c = await page.context().newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: o.throttle }); }
   await page.goto('file://' + path.resolve(o.root, 'fps.html') + (o.query || '')); await page.waitForFunction(() => window.NF_DEBUG && NF_DEBUG.ui && NF_DEBUG.ui.open === 'menu', null, { timeout: 110000, polling: 100 });
@@ -159,12 +160,21 @@ async function hitch(o, only) {
   await act('화질 낮게', () => NF_SETTINGS.set('quality', 'low')); await act('화질 높게', () => NF_SETTINGS.set('quality', 'high'));
   await v.close(); return swaps(o, ['canyon', 'city', 'harbor', 'field', 'canyon'], out, v.errors);
 }
-// 전장 바꾸기는 실제 시간으로: 출격을 누르고 새 전장이 나올 때까지(막대를 보는 동안)와, 전투가 시작된 뒤 열두 장면에서 화면이 가장 오래 멈춘 시간
+/* 전장 바꾸기는 실제 시간으로 잰다. 화면이 가장 오래 멈춘 시간을 셋으로 나눈다: 출격을 누르고 새 전장이 나올 때까지(막대를 보는 동안), 카메라가 전장을 훑는 시작 장면의 첫 열두 장, 장면을 건너뛰고 1인칭으로 싸우는 열두 장.
+   새 저장에서는 전장과 작전이 잠겨 있으므로 모두 열린 저장을 넣는다 */
+const PROFILE = { nf_meta: JSON.stringify({ won: ['plain', 'canyon', 'city', 'harbor'], ops: Object.fromEntries(['f', 'c', 'n', 'h'].flatMap((k) => [1, 2, 3, 4].map((i) => [k + i, 7]))) }) };
 async function swaps(o, maps, out, errors) {
-  const w = await open(Object.assign({}, o, { fixed: false })); await w.page.waitForTimeout(3000);
+  const w = await open(Object.assign({}, o, { fixed: false, store: PROFILE })); await w.page.waitForTimeout(3000);
   for (const m of maps) {
-    const [load, play, all, linked] = await w.page.evaluate(async (m) => { const W = __perf, l0 = W.linked || 0, next = () => new Promise((r) => requestAnimationFrame(r)), t0 = performance.now(), worst = [0, 0]; let last = t0, n = 0, ready = 0; window.NF_SETTINGS.set('guide', false); NF_DEBUG.ui.picked.map = m; document.getElementById('start').click(); while (n < 12) { await next(); const t = performance.now(), k = n ? 1 : 0; worst[k] = Math.max(worst[k], t - last); last = t; if (NF_DEBUG.game && NF_DEBUG.game.mapKey === m) { if (!n) ready = t - t0; n++; } } return [...worst, ready, (W.linked || 0) - l0]; }, m);
-    out.push([`전장 ${m}`, +Math.max(load, play).toFixed(1), `${linked}  (막대를 보는 동안 ${load.toFixed(0)}ms, 전투가 시작된 뒤 ${play.toFixed(0)}ms, 짓기 모두 ${Math.round(all)}ms)`, [load, play, all]]); await w.page.waitForTimeout(400); await w.page.evaluate(() => { for (const id of ['pauseBtn', 'quit', 'quitYes']) document.getElementById(id).click(); }); await w.page.waitForTimeout(600);
+    const [load, film, play, all, linked] = await w.page.evaluate(async (m) => {
+      const W = __perf, D = NF_DEBUG, l0 = W.linked || 0, next = () => new Promise((r) => requestAnimationFrame(r)), press = (id) => document.getElementById(id).click(), t0 = performance.now(), worst = [0, 0, 0], had = D.game; let last = t0, ready = 0;
+      const step = async (k) => { await next(); const t = performance.now(); worst[k] = Math.max(worst[k], t - last); last = t; };
+      window.NF_SETTINGS.set('guide', false); if (/\d/.test(m)) { D.ui.MAP.state.op = m; press('briefGo'); } else { D.ui.picked.map = m; press('start'); }
+      while (!D.game || D.game === had) await step(0); ready = performance.now() - t0;
+      if (D.cine && D.cine.hold) { for (let i = 0; i < 12 && D.cine.hold; i++) await step(1); D.cine.clear(); } for (let i = 0; i < 12; i++) await step(2);
+      return [...worst, ready, (W.linked || 0) - l0];
+    }, m);
+    out.push([`${/\d/.test(m) ? '작전' : '전장'} ${m}`, +Math.max(load, film, play).toFixed(1), `${linked}  (막대를 보는 동안 ${load.toFixed(0)}ms, 시작 장면 ${film.toFixed(0)}ms, 싸움 ${play.toFixed(0)}ms, 짓기 모두 ${Math.round(all)}ms)`, [load, film, play, all]]); await w.page.waitForTimeout(400); await w.page.evaluate(() => { for (const id of ['pauseBtn', 'quit', 'quitYes']) document.getElementById(id).click(); }); await w.page.waitForTimeout(600);
   }
   errors.push(...w.errors); await w.close();
   return { out, errors };
