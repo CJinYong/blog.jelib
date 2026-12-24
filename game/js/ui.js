@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
+  const { FACTIONS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -90,8 +90,13 @@
   /* ---- 여는 장면: 처음 가는 전장에서 적 본진부터 내 본진까지 ---- */
   let tour = null;
   function startTour() { const f = g.sides[1].f; tour = { t: 0, said: '', path: TOUR.create({ from: S.BASE_X[1] - (view.cw < view.ch ? 40 : 160), to: Math.max(330, g.sides[0].hero.x), guide: !!guide, horde: !!g.rules.horde, foe: `${f.name} · ${f.hero.name}` }) }; $('tour').hidden = false; document.body.classList.add('tour'); $('tourGo').focus({ preventScroll: true }); runTour(0); }
-  function runTour(dt) { const q = tour.path.at(tour.t += dt), say = q.say ? q.say.join('|') : ''; view.cam = q.x; view.tilt = q.tilt; view.zoom = q.zoom; if (say !== tour.said) { tour.said = say; const e = $('tour'); e.classList.toggle('on', !!say); if (say) { e.querySelector('b').textContent = q.say[0]; e.querySelector('p').textContent = q.say[1]; } } if (q.end) endTour(); }
-  function endTour() { if (!tour) return; tour = null; view.tilt = 0; view.zoom = 1; view.follow = true; $('tour').hidden = true; document.body.classList.remove('tour'); if (g) { view.cam = Math.max(330, g.sides[0].hero.x); banner(startText(), 4.5); } }
+  function runTour(dt) { if (tour.wake) { if (tour.t + dt >= tour.path.cue) burstWake(); for (const f of view.fx) f.t -= dt; view.fx = view.fx.filter((f) => f.t > 0); } const q = tour.path.at(tour.t += dt), say = q.say ? q.say.join('|') : ''; view.cam = q.x; view.tilt = q.tilt; view.zoom = q.zoom; if (say !== tour.said) { tour.said = say; const e = $('tour'); e.classList.toggle('on', !!say); if (say) { e.querySelector('b').textContent = q.say[0]; e.querySelector('p').textContent = q.say[1]; } } if (q.end) endTour(); }
+  const heroName = (id) => HEROES[id].short;
+  // 적 지휘관이 각성하는 순간: 싸움을 멈추고 화면이 잠깐 다녀온다. 누르면 건너뛴다
+  function startWake(f) { const h = heroName(f.hero), path = TOUR.wake({ from: view.cam, x: Math.min(f.x, S.BASE_X[1] - 60), name: h, blow: AWAKEN[f.hero].name, hold: !!g.rules.horde }); acc = 0; view.aim = null; closeBuild(); tour = { t: 0, said: '', path, wake: f, follow: view.follow, cam: view.cam }; $('tour').hidden = false; document.body.classList.add('tour'); A.play('warn'); runTour(0); }
+  function burstWake() { const f = tour.wake; if (!f || tour.shown) return; tour.shown = true; f.max = f.t; view.fx.push(f); NOISE.play('giant'); }
+  function endWake() { burstWake(); const q = tour; tour = null; view.tilt = 0; view.zoom = 1; view.cam = q.cam; view.follow = q.follow; $('tour').hidden = true; document.body.classList.remove('tour'); banner(ko`${heroName(q.wake.hero)}의 '${AWAKEN[q.wake.hero].name}'을(를) 조심하세요!`, 3.5); }
+  function endTour() { if (!tour) return; if (tour.wake) return endWake(); tour = null; view.tilt = 0; view.zoom = 1; view.follow = true; $('tour').hidden = true; document.body.classList.remove('tour'); if (g) { view.cam = Math.max(330, g.sides[0].hero.x); banner(startText(), 4.5); } }
   const skipTour = (e) => { if (!tour || (e.type === 'keydown' && ['Tab', 'ShiftLeft', 'ShiftRight'].includes(e.code))) return; e.preventDefault(); e.stopPropagation(); endTour(); };
   $('tourGo').onclick = endTour; window.addEventListener('pointerdown', skipTour, true); window.addEventListener('keydown', skipTour, true);
   $('versus').onclick = () => { if (!opening && vsT) { A.play('click'); endVersus(); } };
@@ -536,11 +541,18 @@
 
   let heat = 0;
   function mood() { // 화면 근처의 싸움, 수호자, 붕괴에 따라 음악의 세기를 정한다
-    const near = (t) => g.ents.filter((e) => e.team === t && e.hp > 0 && !e.dead && e.armor !== 'building' && Math.abs(e.x - view.cam) < 620).length, a = near(0), b = near(1), want = g.t > S.COLLAPSE_T || g.ents.some((e) => e.kind === 'core' && e.hp < e.maxHp * 0.4) ? 1 : a && b ? Math.min(0.9, 0.3 + (a + b) * 0.035) : 0.12;
+    const boss = g.sides[1].hero, near = (t) => g.ents.filter((e) => e.team === t && e.hp > 0 && !e.dead && e.armor !== 'building' && Math.abs(e.x - view.cam) < 620).length, a = near(0), b = near(1), want = g.t > S.COLLAPSE_T || (boss.wake && !boss.dead) || g.ents.some((e) => e.kind === 'core' && e.hp < e.maxHp * 0.4) ? 1 : a && b ? Math.min(0.9, 0.3 + (a + b) * 0.035) : 0.12;
     heat += (want - heat) * 0.08; A.setIntensity(g.over ? 0 : heat > 0.94 ? 1 : heat);
   }
+  let wakeFace = '';
+  // 각성한 적 지휘관의 체력
+  function drawWake() {
+    const h = g.sides[1].hero, e = $('wake'), on = !!h.wake && !h.dead; if (e.hidden === on) e.hidden = !on; if (!on) return;
+    if (wakeFace !== h.hid) { wakeFace = h.hid; e.querySelector('img').src = R.portrait(g.sides[1].key, 'hero', { team: 1, hero: h.hid }); e.querySelector('b').textContent = ko`각성한 ${heroName(h.hid)}`; }
+    e.querySelector('i').style.transform = `scaleX(${Math.max(0, h.hp / h.maxHp)})`;
+  }
   function updateHud() {
-    drawGoals(); mood(); reel.draw();
+    drawGoals(); drawWake(); mood(); reel.draw();
     const s = g.sides[0], e = g.sides[1], h = s.hero;
     $('gold').textContent = Math.floor(s.gold);
     if ($('top').offsetHeight !== view.top || $('bottom').offsetHeight !== view.bottom) resize(); // 글자가 늘어 줄이 바뀌면 자리도 다시 잡는다
@@ -663,6 +675,8 @@
           if (f.type === 'gear' && f.team === 1 && g.sides[1].gear.some((o) => o.id === f.id && o.lv === 1)) banner(ko`적 지휘관이 '${gearOf(f.id).name}' 장비를 갖췄습니다`, 2.5); else if (f.type === 'gear' && film) banner(ko`'${gearOf(f.id).name}' 장비를 샀습니다`, 2.5);
           if (f.type === 'horde') { const end = f.n === g.rules.hold; banner(f.boss ? ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: 결전 병기 ${f.name}이(가) 이끕니다!` : ko`${end ? ko('마지막') : ko`${f.n}번째`} 물결: ${f.name}`, f.boss || end ? 3.5 : 2); A.play(f.boss || end ? 'warn' : 'banner'); continue; }
           if (f.type === 'finisher' && !f.quiet) { banner(f.team === 0 ? ko`${f.name} 출격!` : ko`적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          if (f.type === 'awaken') { if (!film) { startWake(f); continue; } banner(ko`${heroName(f.hero)} 각성!`, 3.5); }
+          if (f.type === 'slain') { banner(g.rules.horde ? ko`각성한 ${heroName(f.hero)} 격파! 남은 적만 쓰러뜨리면 끝입니다 (광석 +500)` : ko`각성한 ${heroName(f.hero)} 격파! 이제 적 본진을 무너뜨리세요 (광석 +500)`, 4); A.play('unlock'); stopT = 0.3; }
           if (f.type === 'vent') { if (f.first) banner(ko('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!'), 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
           if (f.type === 'storm') { // 눈보라 예고·시작·끝
             if (f.phase === 'warn') { banner(f.first ? ko('곧 눈보라가 몰아칩니다. 탑의 사거리가 짧아지니 밀어붙일 기회입니다') : ko('곧 눈보라가 몰아칩니다'), 3.5); A.play('warn', { gain: 0.6 }); }

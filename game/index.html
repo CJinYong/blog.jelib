@@ -37,6 +37,8 @@ button:disabled{opacity:.4}
 #info{width:100%;display:flex;justify-content:center;gap:14px;font-size:0.75rem;color:#aab3e8;flex-wrap:wrap}
 #notice{position:fixed;top:calc(var(--top,40px) + 10px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #banner{background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:0.875rem;max-width:92vw;text-align:center;pointer-events:none}
+.node i em{font-style:normal;font-weight:700;color:#ffb199;margin-left:4px}
+#wake{display:flex;align-items:center;gap:10px;width:min(460px,86vw);background:#0b0d20cc;border-radius:26px;padding:3px 16px 3px 3px}#wake[hidden]{display:none}#wake img{width:46px;height:46px;border-radius:50%;border:2px solid #ff5a2c;background:#2a1014;flex:none}#wake div{flex:1;min-width:0}#wake b{display:block;font-size:.9rem;color:#ffd9a0;margin-bottom:4px}#wake span{display:block;height:12px;border-radius:6px;background:#1a0c12;border:1px solid #ff8a5c;overflow:hidden}#wake i{display:block;height:100%;background:linear-gradient(90deg,#ff3d2c,#ffb347);transform-origin:left;transition:transform .15s linear}
 #hint{background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:0.8125rem;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
 @media (max-height:500px){#hint{font-size:0.6875rem;padding:4px 10px}}
 #build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px;width:max-content;max-width:94vw}
@@ -206,7 +208,7 @@ body.outro #hud,body.tour #hud{opacity:0;pointer-events:none;transition:opacity 
 @media (max-height:500px){
 #top{padding:3px 8px;gap:8px}#top button{position:relative;padding:3px 10px;min-height:30px;min-width:42px}#top button::after{content:"";position:absolute;inset:-5px -4px -10px}
 #bottom{gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-top:14px}
-.act{width:clamp(2.75rem,calc((100vw - 168px)/13),4.6rem);height:3.5rem;flex:none}.act span{white-space:nowrap;letter-spacing:-.04em}.goaled #banner{max-width:calc(100vw - 340px)}.act b{font-size:.6875rem;letter-spacing:-.06em}.act .art{height:58%}.act svg.art{height:36%;top:10%}
+.act{width:clamp(2.75rem,calc((100vw - 168px)/13),4.6rem);height:3.5rem;flex:none}.act span{white-space:nowrap;letter-spacing:-.04em}.goaled #banner,.goaled #wake{max-width:calc(100vw - 390px)}#wake img{width:36px;height:36px}.act b{font-size:.6875rem;letter-spacing:-.06em}.act .art{height:58%}.act svg.art{height:36%;top:10%}
 #minimap{width:90px;height:34px;flex:none}
 #info{position:absolute;top:0;left:0;font-size:0.6875rem;line-height:13px;flex-wrap:nowrap}
 .group{flex:none;gap:3px}
@@ -287,7 +289,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   </div>
   <button id="call" type="button" hidden></button>
   <div id="combo" aria-hidden="true" hidden><b></b><span>연속 막타</span></div>
-  <div id="notice"><div id="banner" hidden></div><div id="hint" hidden></div><div id="guide" role="status" hidden><b></b><p></p><button id="guideOff" type="button">그만 보기</button><ol aria-hidden="true"></ol></div></div>
+  <div id="notice"><div id="wake" role="status" hidden><img alt=""><div><b></b><span><i></i></span></div></div><div id="banner" hidden></div><div id="hint" hidden></div><div id="guide" role="status" hidden><b></b><p></p><button id="guideOff" type="button">그만 보기</button><ol aria-hidden="true"></ol></div></div>
   <div id="bottom">
     <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
     <div class="group" id="skills"></div>
