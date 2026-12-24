@@ -24,8 +24,8 @@
   const DIFF = {
     easy: { name: '신병', hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: '정예', hp: 1, dmg: 1, score: 1 },
-    hard: { name: '영웅', hp: 1.35, dmg: 1.35, score: 1.4 },
-    nightmare: { name: 'SSS 악몽', hp: 1.65, dmg: 1.65, score: 2 },
+    hard: { name: '영웅', hp: 1.65, dmg: 1.55, score: 1.4 },
+    nightmare: { name: 'SSS 악몽', hp: 2.2, dmg: 2.0, score: 2 },
   };
   const ENEMIES = {
     crawler: { hp: 42, spd: 4.0, dmg: 8, range: 1.7, rate: 1.0, h: 1.3, r: 0.75, xp: 7, cr: 5 },
