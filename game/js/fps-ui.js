@@ -53,7 +53,7 @@
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
-    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt) });
+    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
     let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
@@ -197,7 +197,7 @@
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
-      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
+      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));

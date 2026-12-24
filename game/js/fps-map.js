@@ -132,10 +132,11 @@
     const wear = (kind) => OPS.look(kind, ctx.prof().look[kind], now().all);
 
     /* 마지막 이야기: 한 문장씩 넘기고, 언제든 건너뛸 수 있다 */
-    function tale(lines, then) { state.tale = lines; state.at = 0; state.then = then; ctx.show('tale'); }
-    function drawTale() { const q = $('taleText'); q.textContent = state.tale[state.at]; q.classList.remove('in'); void q.offsetWidth; q.classList.add('in'); $('taleDots').innerHTML = state.tale.map((_, i) => `<i${i <= state.at ? ' class="on"' : ''}></i>`).join(''); $('taleNext').textContent = state.at < state.tale.length - 1 ? ko('다음') : ko('결과 보기'); $('taleSkip').hidden = state.at >= state.tale.length - 1; }
+    // name 은 뒤에 보여 줄 장면(fps-scenes.js), last 는 마지막 단추의 글
+    function tale(lines, then, name, last) { state.tale = lines; state.at = 0; state.then = then; state.name = name; state.last = last; ctx.show('tale'); }
+    function drawTale() { if (ctx.scene) ctx.scene(state.name, state.at); const q = $('taleText'); q.textContent = state.tale[state.at]; q.classList.remove('in'); void q.offsetWidth; q.classList.add('in'); $('taleDots').innerHTML = state.tale.map((_, i) => `<i${i <= state.at ? ' class="on"' : ''}></i>`).join(''); $('taleNext').textContent = state.at < state.tale.length - 1 ? ko('다음') : state.last || ko('결과 보기'); $('taleSkip').hidden = state.at >= state.tale.length - 1; }
     function turnPage() { if (++state.at < state.tale.length) drawTale(); else endTale(); }
-    function endTale() { const f = state.then; state.then = null; if (f) f(); }
+    function endTale() { const f = state.then; state.then = null; if (ctx.scene) ctx.scene(); if (f) f(); }
 
     /* 결과: 별과 이야기. 나머지 칸은 fps-ui.js 가 채운다 */
     function result(o) {
@@ -152,7 +153,8 @@
     function pause(g) { $('pauseOp').hidden = !g.op; if (!g.op) return; $('pauseGoal').textContent = g.op.def.goal; $('pauseStars').innerHTML = rows(g.op.def, ctx.prof().ops[g.op.id] || 0, g); }
 
     const start = () => { const o = OPS.byId(state.op); if (now().open(o)) ctx.start({ op: o.id }); };
-    $('goOn').onclick = () => { const o = now().next; if (o) brief(o.id); else ctx.go('ops'); };
+    // 처음 하는 사람에게는 첫 작전 앞에 짧은 이야기를 한 번 들려준다
+    $('goOn').onclick = () => { const o = now().next; if (!o) ctx.go('ops'); else if (state.fold && ctx.opening && ctx.opening()) tale(ctx.opening(true), () => { ctx.show('menu'); brief(o.id); }, 'open', ko('첫 작전 보기')); else brief(o.id); };
     $('mapGo').onclick = () => { const o = now().next; if (o) brief(o.id); }; $('briefGo').onclick = start; $('taleNext').onclick = turnPage; $('taleSkip').onclick = endTale;
     root.addEventListener('resize', () => { if (ctx.open() === 'ops') road(); });
     return { had: (id) => ctx.prof().ops[id] || 0, draw: { ops: map, brief: drawBrief, looks, tale: drawTale }, menu, result, pause, tale, endTale, road, wear, place, progress: now, state };

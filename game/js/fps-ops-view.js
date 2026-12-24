@@ -127,5 +127,5 @@
     A.add('warddown', ({ tone, noise, sweep }) => { noise(0.6, 0.3, 300); sweep(1.4, 0.16, 1200, 120, 'lowpass'); [392, 311, 233].forEach((f, i) => tone(f, 0.5, 'triangle', 0.12, 0.8, 0.1 + i * 0.16)); }, 1.1);
     A.add('star', ({ tone }) => { [784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, 0, i * 0.07)); }, 1.1, true);
   }
-  root.NF_FPS_OPS_VIEW = { create, lift, fall, tags, MAKE, HIGH, warm() { for (const v of [cart(), pump(), lamp()]) K.forget(v); }, get dusk() { return dusk.k; } };
+  root.NF_FPS_OPS_VIEW = { create, lift, fall, tags, MAKE, HIGH, warm() { for (const v of [cart(), pump(), lamp()]) K.forget(v); }, get dusk() { return dusk.k; }, set dusk(v) { dusk.k = v; } };
 })(window);

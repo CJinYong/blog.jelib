@@ -1,7 +1,7 @@
 /* 최전선(1인칭) — 3D 화면, 조작, HUD */
 (function () {
   'use strict';
-  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, OPS = window.NF_FPS_OPS, VIEW = window.NF_FPS_OPS_VIEW, SIGHT = window.NF_FPS_MAP.sight, META = window.NF_META, SND = window.NF_FPS_SOUND, SHOTS = window.NF_FPS_SHOTS, FEEL = window.NF_FPS_FEEL, LANG = window.NF_FPS_LANG, { ko } = LANG;
+  const T = window.THREE, F = window.NF_FPS, S = window.NF_SETTINGS, U = window.NF_FPS_UI, OPS = window.NF_FPS_OPS, VIEW = window.NF_FPS_OPS_VIEW, SIGHT = window.NF_FPS_MAP.sight, META = window.NF_META, SND = window.NF_FPS_SOUND, SHOTS = window.NF_FPS_SHOTS, FEEL = window.NF_FPS_FEEL, SCENES = window.NF_FPS_SCENES, LANG = window.NF_FPS_LANG, { ko } = LANG;
   // 첫 화면의 배경 전투는 소리를 내지 않는다. 전투음은 일어난 곳(src)의 방향과 거리에 맞춰 들려준다
   let src = null; const FAR = Object.assign({ strike: 0.6, mark: 0.8 }, U.FAR);
   const A = Object.assign({}, window.NF_AUDIO, { play(name, opt) { if (!demo || name === 'click' || name === 'unlock') window.NF_AUDIO.play(name, src && FAR[name] ? U.hear(g.p, src.x, src.z, FAR[name]) : opt); } });
@@ -237,7 +237,7 @@
 
   /* ---------------- 동기화 & 렌더 ---------------- */
   function sync(dt) {
-    battle.sync(dt); feel.update(dt); tickSoon(dt); lastT = Math.max(0, lastT - dt);
+    cine.see(dt, (v) => battle.sync(v)); feel.update(dt); tickSoon(dt); lastT = Math.max(0, lastT - dt);
     // 발소리와 착지음
     const gp = g.p, walked = Math.hypot(gp.x - stepX, gp.z - stepZ);
     stepX = gp.x; stepZ = gp.z;
@@ -262,14 +262,14 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     // 화면 반동은 보는 방향 그대로 앞뒤로 밀리고 기울 뿐이라, 조준선이 가리키는 곳은 변하지 않는다
     const jolt = p.dead ? 0 : setting('shake', 1); camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012 + feel.cam.roll * jolt); camera.translateZ(feel.cam.push * jolt);
-    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); } else if (rise()) dawnCam();
-    camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, g.stage, camera.position.z); VIEW.fall(scene, g, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
+    if (demo) titleCam(); else if (fell()) { const t = 2.3 - Math.max(0, ending.t); camera.position.set(4.6 - t * 0.3, 2.1 + t * 0.15, F.CORE_Z - 10.5 + t * 0.35); camera.rotation.set(0.12, Math.PI - 0.42 + t * 0.02, 0); } else if (rise()) dawnCam(); cine.pose(camera); const gs = cine.game || g; // 연출 장면이 도는 동안에는 그쪽 카메라와 그쪽 판
+    camera.updateMatrixWorld(); VIEW.lift(scene); world.update(dt, gs.stage, camera.position.z); VIEW.fall(scene, gs, dt, calm); // 작전의 어둠은 전장의 빛을 갱신한 뒤에 덮는다
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
-    const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
+    const sa = world.sunAt(), sx = Math.round((cine.view ? cine.cam.x : p.x) / 2) * 2, sz = Math.round((cine.view ? cine.focus() : p.z) / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
     const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
-    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() || rise() });
+    guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() || rise() || cine.view });
     if (muzzle.visible) {
       const m = muzzle.userData, k = m.t / m.life, size = m.size * (m.pull ? 0.35 + k * 0.9 : 1.25 - k * 0.35); guns.root.updateMatrixWorld(); muzzle.position.set(...guns.pose.tip).applyMatrix4(guns.root.matrixWorld);
       muzzle.scale.set(size * m.wide, size, 1); muzzle.material.opacity = Math.min(1, k * 1.6); flashLight.position.copy(muzzle.position); flashLight.position.y += 0.06; flashLight.position.z += 0.1;
@@ -298,7 +298,7 @@
   const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
-    x.clearRect(0, 0, W, H); x.textAlign = 'center'; $('hud').style.visibility = fading() || rise() ? 'hidden' : ''; if (fading() || rise()) return;
+    x.clearRect(0, 0, W, H); x.textAlign = 'center'; const quiet = fading() || rise() || cine.hide; $('hud').style.visibility = quiet ? 'hidden' : ''; if (quiet) return;
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
     for (const e of g.enemies) {
@@ -371,24 +371,24 @@
 
   /* ---------------- 입력 ---------------- */
   let locked = false, dragLook = null, mouseHeld = false;
-  const canvas = $('game'), fighting = () => live() && !paused && !g.choice && !g.over;
+  const canvas = $('game'), fighting = () => live() && !paused && !g.choice && !g.over && !cine.hold;
   // Esc 로 푼 직후에는 브라우저가 1초 남짓 다시 잠그지 못하게 하므로 한 번 더 시도한다
   function lock(again) {
     if (touch || K.usePad || !live() || g.over) return;
-    const retry = () => { if (!again) setTimeout(() => { if (fighting() && !locked) lock(true); }, 1400); };
+    const retry = () => { if (!again) setTimeout(() => { if ((fighting() || cine.hold) && !locked) lock(true); }, 1400); };
     try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(retry); } catch (e) { /* 잠금 불가: 끌어서 조준 */ }
   }
   function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   function release() { mouseHeld = false; input.fire = false; input.jump = false; stick.x = stick.y = 0; fireId = null; jumpQ = dashQ = fireQ = false; }
   function look(dx, dy, k) {
-    if (!live() || paused || g.choice || g.over) return;
+    if (!live() || paused || g.choice || g.over || cine.hold) return;
     const s = k * S.get('sens');
     g.p.yaw -= dx * s; g.p.pitch = Math.max(-1.25, Math.min(1.25, g.p.pitch - dy * s * (S.get('invertY') ? -1 : 1)));
   }
   let hadLock = false;
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === canvas;
-    if (locked && !fighting()) { unlock(); return; } // 카드나 결과가 뜬 뒤에 늦게 걸린 잠금은 푼다 (커서가 사라진다)
+    if (locked && !fighting() && !cine.hold) { unlock(); return; } // 카드나 결과가 뜬 뒤에 늦게 걸린 잠금은 푼다 (커서가 사라진다)
     if (locked) hadLock = true;
     else if (hadLock && live() && !g.over && !g.choice && !paused) togglePause(); // Esc
   });
@@ -445,7 +445,7 @@
   function guideDone() { if (S.get('guide') && !HUD.guide.early) S.set('guide', false); }
   function guideOff() { HUD.guide.end(g); S.set('guide', false); togglePause(); }
   // 다른 창이나 전화로 넘어가면 손을 뗀 신호가 오지 않으므로 모두 놓은 것으로 치고 멈춘다
-  window.addEventListener('blur', () => { K.down.clear(); release(); letGo(); zoom = padAim = false; dragLook = null; if (fighting()) togglePause(); });
+  window.addEventListener('blur', () => { K.down.clear(); release(); letGo(); zoom = padAim = false; dragLook = null; if (cine.hold) cine.clear(); if (fighting()) togglePause(); });
 
   /* 게임패드: 마지막으로 만진 장치에 맞춰 안내를 바꾼다 */
   const stale = new Set(); // 메뉴에서 누른 단추는 뗄 때까지 전투 동작으로 치지 않는다
@@ -471,7 +471,7 @@
     }
     if (Object.keys(ps.raw).length || Math.max(Math.hypot(ps.move.x, ps.move.y), Math.hypot(ps.look.x, ps.look.y)) > 0.4) usePad(true);
     if (!K.usePad || !ps.connected) return;
-    if (ui.padMenu(ps, prev)) { for (const id of ps.held) stale.add(id); return; }
+    if (cine.pad(ps.raw, prev && prev.raw) || ui.padMenu(ps, prev)) { for (const id of ps.held) stale.add(id); return; }
     for (const id of stale) if (!ps.held.has(id)) stale.delete(id);
     if (!running) return;
     look(ps.look.x, ps.look.y * 0.75, 2.8 * dt * (zoom ? 0.5 : 1));
@@ -569,7 +569,7 @@
   let gameNo = 0;
   // 앞 판의 물체를 치우고 새 판의 장면을 준비한다
   function enter(next) {
-    g = next; g.seed0 = ++gameNo; applyMap();
+    cine.clear(); g = next; g.seed0 = ++gameNo; applyMap();
     paused = false; choiceShown = null; acc = 0; shake = 0; shock = 0; pulseA = 0; feel.reset(); soon = []; lastT = 0; tag = null; texts.length = 0; hurtDirs.length = 0;
     battle.reset(g);
     HUD.reset();
@@ -586,9 +586,12 @@
   function begin(next) {
     demo = false; view = next.mapKey; enter(next); $('hud').hidden = false;
     if (S.get('guide') && guided()) HUD.guide.begin(g); else HUD.guide.end(g);
-    lock(); resize();
-    if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : g.op ? g.op.def.goal : ko('적이 정면에서 옵니다. 코어를 지키세요'));
+    lock(); resize(); world.snap(); cine.curtain(320);
+    const how = cine.begin(g, card(g), g.op ? ui.MAP.had(g.op.id) : 0), said = g.op && (how === 'full' || how === 'calm'); // 어디에 와서 무엇을 하는지 먼저 보여 준다. 이 동안 규칙의 시간은 흐르지 않는다
+    if (!HUD.guide.on && !said) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : g.op ? g.op.def.goal : ko('적이 정면에서 옵니다. 코어를 지키세요'));
   }
+  // 연출 장면에 크게 적는 글
+  const card = (g) => ({ where: g.op ? ui.MAP.place(g.op.def) : g.daily ? ko('오늘의 작전') : ko('자유 출격'), name: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, goal: g.op ? g.op.def.goal : ko('적의 방어탑을 부수며 둥지까지 나아가세요') });
   /* 전장은 옆에서 조금씩 짓는다(fps-world.js 의 load). 첫 화면에서는 지금 전장을 그리면서 짓고, 다 짓기 전에 출격하면 막대를 보여 주며 마저 짓는다 */
   let load = null; // { key, it: 짓는 일, then: 다 지으면 할 일(없으면 첫 화면을 새 전장으로 바꾼다) }
   function ready(next, then) {
@@ -628,7 +631,7 @@
     camera.rotation.set(tall ? -0.3 : -0.02, (tall ? 0 : 0.3) - Math.sin(t) * 0.14, 0);
   }
   function togglePause() {
-    if (!live() || g.over || g.choice || (paused && lost)) return;
+    if (cine.hold) cine.clear(); if (!live() || g.over || g.choice || (paused && lost)) return;
     paused = !paused; release();
     if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); lock(); }
   }
@@ -656,7 +659,7 @@
   function leave() {
     if (live() && !g.over) { settle(); const n = (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); if (n) ui.toast(ko`작전을 중단하고 파편 ${n}개를 받았습니다`); }
     if (LANG.differs(S.get('lang'))) { window.location.reload(); return; }
-    paused = false; unlock(); hadLock = false; title(); ui.show('menu');
+    paused = false; unlock(); hadLock = false; title(); ui.show('menu'); cine.curtain();
   }
   function finish() {
     shown = g; unlock(); hadLock = false; release();
@@ -666,7 +669,8 @@
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
-    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, newBest }) }; ending.lost = ending.t > 0; if (!ending.lost) ending.show(); // 코어를 잃었으면 등대의 불이 꺼지는 모습을 보여 준 뒤에 결과를 띄운다
+    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, newBest }) }; ending.lost = ending.t > 0; // 코어를 잃었으면 등대의 불이 꺼지는 모습을, 이겼으면 내 등대의 불이 커지는 모습을 보여 준 뒤에 결과를 띄운다. 둘 다 아무 단추로 넘길 수 있다
+    if (ending.lost) { const e = ending; cine.watch(() => { e.t = 0; e.show(); }); } else if (g.over.win && !(g.op && g.op.def.last)) cine.win(g, { where: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, name: g.op ? ko('작전 성공') : ko('적 둥지를 파괴했습니다') }, ending.show); else ending.show();
     if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
@@ -680,7 +684,7 @@
   let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안
   function goEndless() {
     if (!live() || !F.goEndless(g)) return;
-    shown = null; HUD.notice.clear(); ui.show(null); release(); lock();
+    cine.clear(); shown = null; HUD.notice.clear(); ui.show(null); release(); lock();
   }
 
   function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
@@ -688,28 +692,28 @@
   function frame(now) {
     requestAnimationFrame(frame);
     if (load && load.then) { last = now; pump(30); return; } // 막대가 화면을 가리는 동안에는 전장만 짓는다
-    if (!g || (ui.open && now - last < 30)) return; // 메뉴에서는 초당 30번이면 충분하다
+    if (!g || (ui.open && now - last < 30 && !cine.telling)) return; // 메뉴에서는 초당 30번이면 충분하다
     // 초당 60장이면 충분하다. 더 자주 그리는 화면에서는 건너뛰어 배터리와 발열을 아낀다. PC 에서 화질을 높음으로 고르면 화면이 낼 수 있는 만큼 그린다
     if (touch || S.get('quality') !== 'high') { if (now < due - 3) return; due = Math.max(due + 1000 / 60, now - 6); }
     const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw), t0 = performance.now(); last = now;
     countFps(raw);
-    readPad(dt, !demo && !paused && !g.over && !g.choice);
-    const running = !demo && !paused && !g.over && !g.choice;
+    readPad(dt, !demo && !paused && !g.over && !g.choice && !cine.hold); cine.tick(Math.min(0.25, raw)); // 장면은 느린 기기에서도 제 길이대로 끝난다
+    const running = !demo && !paused && !g.over && !g.choice && !cine.hold;
     time += dt;
-    if (demo) demoStep(dt * 0.7);
+    if (demo && !cine.on) demoStep(dt * 0.7);
     if (running) {
       acc += U.pace(dt);
       while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; from.x = g.p.x; from.y = g.p.y; from.z = g.p.z; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
     } else acc = Math.min(acc, 1 / 60);
     if (running) { announce(dt); cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
     events();
-    lens += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - lens) * Math.min(1, dt * 12); camera.fov = lens + (demo ? 0 : feel.cam.fov * setting('shake', 1) * (zoom ? 0.5 : 1));
+    lens += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - lens) * Math.min(1, dt * 12); camera.fov = cine.view ? cine.lens(viewAngle()) : lens + (demo ? 0 : feel.cam.fov * setting('shake', 1) * (zoom ? 0.5 : 1));
     camera.updateProjectionMatrix();
-    if (fading() && (ending.t -= dt) <= 0) ending.show();
-    sync(running || demo || fading() ? dt : 0); paint();
-    draw(running || demo || g.choice || fading() ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
+    if (fading() && (ending.t -= dt) <= 0) { cine.clear(); ending.show(); }
+    sync(running || demo || fading() || cine.hide ? dt : 0); paint();
+    draw(running || demo || g.choice || fading() || cine.hide ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
     measure(t0); tune(raw, running); rumble(); prepare(running);
-    score(); if (demo) return;
+    score(); if (demo) return; if (cine.hold) return; // 카드와 안내는 장면이 끝난 뒤에
     showChoice();
     HUD.update(g, running ? dt : 0);
     if (g.over && shown !== g) finish();
@@ -764,12 +768,13 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
+      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
+  const cine = SCENES.create({ F, K, S, touch, still, store, lock, get battle() { return battle; }, get world() { return world; }, get fx() { return fx; }, dusk: (v) => (v == null ? VIEW.dusk : (VIEW.dusk = v)), light: (k) => { coreLight.intensity *= k; }, glow: (x, y, z, color, power) => { boomLight.position.set(x, y, z); tint(boomLight.color, color); boomLight.intensity = power; }, get scene() { return scene; }, sound: (name, at) => { src = at; A.play(name); src = null; }, shake: (n) => { shake = Math.max(shake, n); } });
   $('pauseBtn').onclick = togglePause;
   /* ---------------- 설정 ---------------- */
   // 바뀐 키를 화면의 모든 안내에 다시 적는다
@@ -858,5 +863,5 @@
     else if (!store.set('nf_check', '1')) ui.toast(ko('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다'));
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail(ko`게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (${e.message})`); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, draw: () => draw(0, 0), get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, draw: () => draw(0, 0), get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; }, get cine() { return cine; }, start: (o) => (ui.show(null), begin(META.start(F, META.load(store.get('nf_meta')), Object.assign({ seed: 5 }, o)))) };
 })();
