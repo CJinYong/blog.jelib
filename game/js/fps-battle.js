@@ -142,7 +142,7 @@
         const moved = Math.hypot(e.x - v.px, e.z - v.pz), sp = dt > 0 ? moved / dt : 0, big = v.def.big, s = v.s; v.px = e.x; v.pz = e.z; if (moved < 3) s.w += moved * v.def.stride;
         v.born = Math.min(1, v.born + dt * (big ? 0.72 : 2.4)); v.hit = Math.max(0, v.hit - dt * 5.5); v.roar = Math.max(0, v.roar - dt);
         if (e.cool > v.cool + 0.25) v.bite = 1; v.cool = e.cool; v.bite = Math.max(0, v.bite - dt * 3.4);
-        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(Math.hypot(e.x - g.p.x, e.z - g.p.z)); v.pose();
+        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(Math.hypot(e.x - g.p.x, e.z - g.p.z)); if (v.seen || v.mesh.castShadow) v.pose(); // 화면 밖에서는 뼈를 움직이지 않는다
         // 맞은 쪽 반대로 밀리며 몸이 흔들린다
         const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
@@ -185,7 +185,7 @@
     /* ---------------- 아군·구조물 ---------------- */
     function syncAllies(dt) {
       const seen = new Set(); for (const a of g.allies) { seen.add(a.id); let v = allies.get(a.id); if (!v) { v = freeAllies.pop() || PROP.ally(); Object.assign(v, { w: Math.random() * 6, on: 0, kick: 0, px: a.x, pz: a.z, cool: a.cool }); allies.set(a.id, v); scene.add(v.root); fx.one('flash', a.x, 1, a.z, '#4ab0ff', { size: 1.2, life: 0.3 }); }
-        const moved = Math.hypot(a.x - v.px, a.z - v.pz); v.px = a.x; v.pz = a.z; if (moved < 3) v.w += moved * 2.6; v.on += (clamp(moved / Math.max(dt, 0.001) / 1.2) - v.on) * Math.min(1, dt * 9); if (a.cool > v.cool + 0.2) v.kick = 1; v.cool = a.cool; v.kick = Math.max(0, v.kick - dt * 6); v.root.position.set(a.x, 0, a.z); v.root.rotation.y = a.dir || H; v.pose(now + a.id, v.w, v.on, v.kick); const far = Math.hypot(a.x - g.p.x, a.z - g.p.z); v.mesh.castShadow = far < 18; v.detail(far); }
+        const moved = Math.hypot(a.x - v.px, a.z - v.pz); v.px = a.x; v.pz = a.z; if (moved < 3) v.w += moved * 2.6; v.on += (clamp(moved / Math.max(dt, 0.001) / 1.2) - v.on) * Math.min(1, dt * 9); if (a.cool > v.cool + 0.2) v.kick = 1; v.cool = a.cool; v.kick = Math.max(0, v.kick - dt * 6); v.root.position.set(a.x, 0, a.z); v.root.rotation.y = a.dir || H; const far = Math.hypot(a.x - g.p.x, a.z - g.p.z); v.mesh.castShadow = far < 18; v.detail(far); if (v.seen || far < 18) v.pose(now + a.id, v.w, v.on, v.kick); }
       for (const [id, v] of allies) if (!seen.has(id)) { scene.remove(v.root); allies.delete(id); freeAllies.push(v); const p = v.root.position; fx.spray('spark', p.x, 1, p.z, '#7ac0ff', 12, { speed: 5, life: 0.5, size: 0.02, grav: 10 }); fx.spray('smoke', p.x, 0.8, p.z, '#5a6070', 3, { speed: 1, life: 1, size: 0.6, drag: 2 }); }
     }
     const stock = [[], [], []]; // 포탑은 단계별로 모아 두었다 다시 쓴다
@@ -255,7 +255,7 @@
       implode(w) { fx.one('flash', w.x, 1.2, w.z, '#b87aff', { size: calm() ? 1.4 : 3.4, life: 0.22 }); fx.wave(w.x, 0.1, w.z, w.r * 1.1, '#a06aff', 0.5); fx.spray('spark', w.x, 1.2, w.z, '#d0b0ff', 34, { speed: 13, life: 0.6, size: 0.026, grav: 5, drag: 1.6 }); },
       sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); syncWells(dt); syncAllies(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
       update(dt) { for (let i = effects.length - 1; i >= 0; i--) { const e = effects[i]; e.t += dt; if (e.t >= e.life) { effects.splice(i, 1); e.end(); } else e.step(e.t / e.life); } fx.update(dt); },
-      shadow(on) { for (const v of enemies.values()) v.shadow(on); for (const v of allies.values()) v.shadow(on); for (const c of corpses) c.v.shadow(on); for (const o of pads) if (o.turret) o.turret.shadow(on); if (tower) tower.shadow(on); if (core) core.shadow(on); },
+      shadow: K.herdShadow,
       // 새 판: 앞 판의 물체를 모두 거두어 다시 쓸 수 있게 둔다
       reset(next) {
         g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; for (const v of allies.values()) { scene.remove(v.root); freeAllies.push(v); } allies.clear();
