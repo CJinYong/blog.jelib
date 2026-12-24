@@ -27,7 +27,9 @@
   }
   // amp 보폭 각도, 두 무리로 나눠 번갈아 딛는다
   function gait(b, o, w, on, amp, lift) {
-    for (let i = 0; i < o.n; i++) for (const s of [-1, 1]) { const p = w + (i + (s > 0 ? 1 : 0)) % 2 * PI + i * 0.25, up = Math.max(0, -Math.sin(p)) * on, h = b[`h${i}${s}`].rotation; h.y = s * (o.turn ? o.turn[i] : 0) + s * amp * Math.cos(p) * on; h.x = -s * up * (lift || 0.42); b[`k${i}${s}`].rotation.x = s * up * 0.5; }
+    // 매 장면 모든 적이 거친다. 다리 뼈는 한 번만 찾아 두고, 각은 한 번에 넣는다(넣을 때마다 다시 셈한다)
+    const legs = b.legs || Object.defineProperty(b, 'legs', { value: Array.from({ length: o.n * 2 }, (_, k) => { const id = (k >> 1) + (k & 1 ? '1' : '-1'); return [b['h' + id].rotation, b['k' + id].rotation]; }) }).legs;
+    for (let k = 0; k < legs.length; k++) { const i = k >> 1, s = k & 1 ? 1 : -1, p = w + (i + (k & 1)) % 2 * PI + i * 0.25, up = Math.max(0, -Math.sin(p)) * on, h = legs[k][0], q = legs[k][1]; h.set(-s * up * (lift || 0.42), s * (o.turn ? o.turn[i] : 0) + s * amp * Math.cos(p) * on, h.z); q.x = s * up * 0.5; }
   }
   const curl = (b, o, k) => { for (let i = 0; i < o.n; i++) for (const s of [-1, 1]) { b[`h${i}${s}`].rotation.x = -s * k * (0.9 + 0.2 * i); b[`k${i}${s}`].rotation.x = s * k * 1.5 * (0.85 + 0.1 * i); } };
   const splay = (b, o, k) => { for (let i = 0; i < o.n; i++) for (const s of [-1, 1]) { b[`h${i}${s}`].rotation.x = s * k * 0.55; b[`k${i}${s}`].rotation.x = -s * k * 0.75; } };

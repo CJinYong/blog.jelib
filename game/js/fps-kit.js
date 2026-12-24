@@ -443,7 +443,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     for (const k of herd.kinds.values()) for (const s of k.slots) if (s) s.n = 0;
     frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let n = 0, d = herd.data.image.data;
     for (const v of herd.all) {
-      if (!v.root.parent || !v.root.visible) continue; const h = v.herd, k = h.kind, e = v.root.matrixWorld.elements, s = Math.hypot(e[4], e[5], e[6]); ball.center.set(e[4] * k.mid + e[12], e[5] * k.mid + e[13], e[6] * k.mid + e[14]); ball.radius = k.radius * s;
+      if (!v.root.parent || !v.root.visible) continue; const h = v.herd, k = h.kind, e = v.root.matrixWorld.elements, s = Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]); ball.center.set(e[4] * k.mid + e[12], e[5] * k.mid + e[13], e[6] * k.mid + e[14]); ball.radius = k.radius * s;
       const seen = frus.intersectsSphere(ball), cast = shadows && v.mesh.castShadow; v.seen = seen; if (!seen && !cast) continue;
       if ((n + h.list.length) * 12 > d.length) { const q = new Float32Array(d.length * 2); q.set(d); herd.data.image = { data: q, width: 384, height: q.length / 1536 }; d = q; }
       h.first = n; for (const b of h.list) { const m = b.matrixWorld.elements, o = n++ * 12; d[o] = m[0]; d[o + 1] = m[4]; d[o + 2] = m[8]; d[o + 3] = m[12]; d[o + 4] = m[1]; d[o + 5] = m[5]; d[o + 6] = m[9]; d[o + 7] = m[13]; d[o + 8] = m[2]; d[o + 9] = m[6]; d[o + 10] = m[10]; d[o + 11] = m[14]; }

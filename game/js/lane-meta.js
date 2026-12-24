@@ -171,7 +171,7 @@
   const DIFF_PAY = { easy: 0.7, normal: 1, hard: 1.4, nightmare: 1.9 };
   // 무한 방어: 버틴 물결만큼 받는다. 승패가 없으므로 연승과 등급 기록은 그대로 둔다
   function settleHorde(p, r, lines, pay, before, had) {
-    const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
+    const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = !r.dare && r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
     pay(ko`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay(ko('새 기록'), (r.wave - old) * 6); }
     const fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
     return { joined: null, mastery: train(p, r, r.wave * 8), lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
@@ -206,12 +206,14 @@
 
   /* 기록 옮기기: 저장값을 짧은 글로 바꾸고 되살린다. 끝의 검사 값이 맞지 않으면(잘리거나 바뀌면) 받지 않는다 */
   const check = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
-  function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; const s = btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `NF1.${s}.${check(s)}`; }
-  function unpack(code) {
-    const m = /^NF1\.([\w-]+)\.(\w+)$/.exec(String(code || '').replace(/\s+/g, '')); if (!m || check(m[1]) !== m[2]) return null;
-    try { const o = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); return o && typeof o === 'object' ? load(o) : null; } catch (e) { return null; }
+  const seal = (head, v) => { const s = btoa(JSON.stringify(v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `${head}.${s}.${check(s)}`; };
+  function open(head, code) {
+    const m = /^(\w+)\.([\w-]+)\.(\w+)$/.exec(String(code || '').replace(/\s+/g, '')); if (!m || m[1] !== head || check(m[2]) !== m[3]) return null;
+    try { return JSON.parse(atob(m[2].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return null; }
   }
+  function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
+  function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
+  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

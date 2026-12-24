@@ -265,11 +265,12 @@
     v3.applyMatrix4(camera.projectionMatrix);
     return { x: (v3.x + 1) / 2 * window.innerWidth, y: (1 - v3.y) / 2 * window.innerHeight };
   }
+  const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
     x.clearRect(0, 0, W, H); x.textAlign = 'center';
     if (demo) return;
-    const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => `${weight || 900} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`;
+    const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => fontOf(px, weight || 900, ui);
     for (const e of g.enemies) {
       if (e.under) continue; // 땅속에 있는 적
       // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
@@ -279,7 +280,7 @@
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
       // 불, 냉기, 표식. 색을 가리지 못해도 알 수 있게 모양을 달리한다
-      if (d < 45) { x.font = font(9); [[e.burnT, '#ff8a2a', '▲'], [e.chillT, '#7fd8ff', '◆'], [e.mark, '#ffd24a', '●']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillText(m[2], s.x - bw / 2 + 4 * ui + i * 10 * ui, s.y + 5 + 9 * ui); }); }
+      if (d < 45 && (e.burnT > 0 || e.chillT > 0 || e.mark > 0)) { let i = 0; x.font = font(9); for (const [k, tone, sign] of SIGNS) if (e[k] > 0) { x.fillStyle = tone; x.fillText(sign, s.x - bw / 2 + 4 * ui + i++ * 10 * ui, s.y + 5 + 9 * ui); } }
       if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? ko('정찰체') : F.ELITES[e.elite].name), s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
