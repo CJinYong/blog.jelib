@@ -45,8 +45,15 @@ test('함께 울리는 음의 수에 한도가 있고, 한 번에 조금씩만 �
   const o = open({ heat: 1 }); let worst = 0; for (let i = 0; i < 400; i++) { o.kit.ac.currentTime = i * 0.1; const before = log.starts.length; o.L.pump(); worst = Math.max(worst, log.starts.length - before); if (i > 4) assert.ok(o.L.now.nextT > o.kit.ac.currentTime + 0.15, `${i} 예약이 밀렸다`); } assert.ok(worst < 60, `한 번에 ${worst}개`);
 });
 
-test('북과 주변 소리의 재료는 여러 번에 나누어 굽고, 몇 초 안에 끝난다', () => {
-  const o = open(); let n = 0; while (!o.L.now.baked && n < 200) { o.kit.ac.currentTime = n * 0.1; o.L.pump(); n++; } assert.ok(n >= 1 && n < 60, `${n}번`);
+// 시계를 흉내 내어 '한 번에 한 걸음밖에 못 가는 느린 기기'로 본다. 이 컴퓨터가 바쁜지는 상관없다
+test('북과 주변 소리의 재료는 첫 화면에서부터 조금씩 만들어, 느린 기기에서도 몇 초 안에 끝난다', () => {
+  const file = require.resolve('../js/fps-sound.js'), kept = require.cache[file], real = performance.now; delete require.cache[file]; let t = 0; performance.now = () => (t += 50);
+  try {
+    const L = require(file); assert.equal(L.cooked, false); let frames = 0; while (!L.cooked && frames < 2000) { L.follow(want({ song: 'title' })); frames++; }
+    assert.ok(frames > 100, `한 번에 몰아서 하지 않는다 (${frames}장)`); assert.ok(frames < 360, `초당 60장이면 6초 안 (${frames}장)`);
+    log.starts.length = 0; const kit = device(), live = L.open(kit); live.follow(want({ heat: 1 })); assert.ok(live.now.baked, '소리 장치가 켜질 때는 이미 다 되어 있다');
+    kit.ac.currentTime = 0.1; live.pump(); assert.ok(log.starts.some((s) => s.node.loop), '주변 소리도 바로 난다');
+  } finally { performance.now = real; require.cache[file] = kept; }
 });
 
 test('전장마다 다른 주변 소리가 효과음 쪽으로 나가고, 옮기면 앞의 것은 멎는다', () => {

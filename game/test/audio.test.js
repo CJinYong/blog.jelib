@@ -57,13 +57,14 @@ test('소리 장치가 멈춰 있는 동안의 효과음은 쌓이지 않는다'
 });
 
 test('게임마다 제 소리를 더할 수 있고, 크기와 음 흔들림 설정이 적용된다', () => {
-  let got = null, times = 0;
+  let got = null, times = 0; const now = Date.now, at = now(); Date.now = () => at; // 시계를 세워 둔다: 바쁜 컴퓨터에서 두 번 부르는 사이가 벌어져도 결과가 같다
+  try {
   A.add('test-claw', (k) => { got = k; times++; k.tone(200, 0.1, 'sine', 0.1); k.noise(0.1, 0.1, 900); k.sweep(0.1, 0.1, 400, 900); }, 1.5, true);
   const before = made; A.play('test-claw');
   assert.equal(times, 1); assert.equal(made - before, 3); assert.deepEqual(Object.keys(got).sort(), ['noise', 'sweep', 'tone']);
   A.play('test-claw'); assert.equal(times, 1, '짧은 사이에 겹치면 한 번만 낸다');
-  const now = Date.now; Date.now = () => now() + 1000; // 앞 테스트보다 시계가 뒤로 가 있다: 그래도 소리가 나야 한다
-  try { const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다'); A.play('test-claw'); assert.equal(times, 2); } finally { Date.now = now; }
+  Date.now = () => at + 1000; // 앞 테스트보다 시계가 뒤로 가 있다: 그래도 소리가 나야 한다
+  const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다'); A.play('test-claw'); assert.equal(times, 2); } finally { Date.now = now; }
 });
 
 test('곡을 바꿔 끼우면 그 곡만 흐르고, 음소거하면 새 곡도 쉰다', () => {
