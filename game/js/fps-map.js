@@ -138,7 +138,7 @@
       $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join(''); $('resultRows').innerHTML = rows(op, haul.had, g);
       $('resultTalk').textContent = win ? (op.last ? '' : op.outro) : ''; $('resultTalkBox').hidden = !win || !!op.last;
       const open = (haul.open || []).map((k) => k.name), first = win && !(haul.had & 1);
-      $('unlocked').innerHTML = [open.length && ko`새 겉모습: ${open.join(', ')}`, first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && op.last && ko('작전 열둘을 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다')].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && op.last && ko('작전 열둘을 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다')].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
       $('advice').textContent = win ? '' : OPS.HELP[g.over.why] || OPS.HELP.core;
       const go = win && p.next ? p.next : null; $('nextOp').hidden = !go; if (go) { $('nextOp').textContent = ko('다음 작전'); $('nextOp').onclick = () => brief(go.id); }
       return { stars: haul.add ? OPS.count(haul.add) : 0 };
