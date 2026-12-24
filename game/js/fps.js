@@ -151,7 +151,7 @@
   function slain(e, h, end) {
     const kind = FEEL.verdict({ end, last: lastT > 0, head: h.head }), k = FEEL.KILL[kind]; feel.kill(kind); A.play(k.snd); if (!kind) return;
     buzz(kind === 'head' ? FEEL.RUMBLE.head : FEEL.RUMBLE.last); fx.one('flash', h.x, h.y, h.z, k.color, { size: setting('flash', false) ? 0.7 : 1.5, life: 0.14 }); fx.spray('spark', h.x, h.y, h.z, k.color, kind === 'head' ? 16 : 28, { speed: 9, life: 0.6, size: 0.018, grav: 9, drag: 1.6, up: 2 }); if (kind !== 'head') fx.wave(e.x, 0.12, e.z, 3.4, k.color, 0.5);
-    if (kind === 'last') texts.push({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17 });
+    if (kind === 'last' && !texts.some((q) => q.once)) texts.push({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17, once: true }); // 한 발에 여럿을 잡아도 글은 하나
   }
 
   function events() {
@@ -608,15 +608,18 @@
     g = null; demo = true; const want = view; load = world.key && world.key !== want ? { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) } : null;
     const d = F.createGame({ map: load ? world.key : want, seed: 11 });
     d.p.dead = 1e9; d.p.z = -14; d.wave = 1; d.waveT = 0; for (const [i, lv] of [[0, 2], [1, 3], [3, 1]]) d.pads[i].lv = lv;
+    guard.length = 0; for (const [i, at] of [[0.5, -4.4], [3.5, -8.2], [6.8, -11]].entries()) guard.push({ id: 90001 + i * 7, post: i, at, x: at[0], z: at[1], hp: 100, max: 100, cool: 0.3 * i, dir: Math.PI / 2, show: 5 + i * 2 });
     enter(d); $('hud').hidden = true;
     for (let i = 0; i < 60 * 14; i++) demoStep(1 / 60); // 이미 싸우고 있는 장면에서 시작한다
     g.ev.length = 0;
     world.snap();
   }
+  const guard = []; // 첫 화면 앞에서 자리를 지키는 병사 셋. show 는 카메라까지의 거리로, 얼마나 곱게 그릴지 정한다
   function demoStep(dt) {
     g.choice = null; g.pendingLevels = 0; g.core.hp = g.core.max; g.p.dead = 1e9;
     if (g.wave >= 3 && !g.queue.length && g.enemies.length < 3) g.wave = 1;
     F.step(g, dt, {}); g.ev.length = Math.min(g.ev.length, 60);
+    for (const a of guard) { if (!g.allies.includes(a)) g.allies.push(a); a.hp = a.max; a.x = a.at[0]; a.z = a.at[1]; }
   }
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function titleCam() {
