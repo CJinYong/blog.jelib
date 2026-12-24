@@ -23,23 +23,29 @@
     redgreen: { ally: '#4aa8ff', enemy: '#ff9a1f', warn: '#ffb000' },
     blueyellow: { ally: '#2fe0b0', enemy: '#ff4a7a', warn: '#ff2a55' },
   };
-  const NAMES = { Space: '스페이스', ShiftLeft: '왼쪽 Shift', ShiftRight: '오른쪽 Shift', ControlLeft: '왼쪽 Ctrl', AltLeft: '왼쪽 Alt', Tab: 'Tab', Enter: 'Enter', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backquote: '`' };
+  const NAMES = { Space: '스페이스', ShiftLeft: '왼쪽 Shift', ShiftRight: '오른쪽 Shift', Tab: 'Tab', Enter: 'Enter', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backquote: '`' };
+  // 브라우저가 먼저 쓰는 키는 받지 않는다 (앞으로 + Ctrl 은 창 닫기가 된다)
+  const usable = (code) => !!code && !/^(Escape|ContextMenu|F\d+|(Control|Meta|OS|Alt)(Left|Right)?)$/.test(code);
   const keyName = (code) => NAMES[code] || String(code).replace(/^(Key|Digit)/, '').replace('Numpad', '숫자패드 ');
 
   function create(storage) {
     const read = (k) => { try { return JSON.parse(storage.getItem(k)); } catch (e) { return null; } };
-    const saved = read('nf_settings') || {}, values = {}, keys = {}, listeners = [];
+    const saved = Object(read('nf_settings')), values = {}, keys = {}, listeners = [], base = {};
+    // 사용자가 직접 고른 값만 저장한다: 기본값이 기기마다 달라도 서로 덮어쓰지 않는다
+    const chosen = new Set();
     let actions = [];
     const valid = (k, v) => { const d = DEFS[k]; if (!d) return false; if (d.options) return v in d.options; if (typeof d.def === 'boolean') return typeof v === 'boolean'; return Number.isFinite(v) && v >= d.min && v <= d.max; };
-    for (const k of Object.keys(DEFS)) values[k] = valid(k, saved[k]) ? saved[k] : DEFS[k].def;
-    // 예전 저장값 이어받기
-    if (!read('nf_settings')) for (const [old, k] of [['nf_sens', 'sens'], ['nf_vol', 'master']]) { const v = read(old); if (valid(k, v)) values[k] = v; }
-    const save = () => { try { storage.setItem('nf_settings', JSON.stringify(Object.assign({}, values, { keys: Object.assign({}, saved.keys, keys) }))); } catch (e) { /* 저장 불가 환경 */ } };
+    for (const k of Object.keys(DEFS)) { base[k] = DEFS[k].def; if (valid(k, saved[k])) { values[k] = saved[k]; chosen.add(k); } else values[k] = base[k]; }
+    // 예전 저장값 이어받기 (지금 범위를 넘으면 끝값으로)
+    if (!read('nf_settings')) for (const [old, k] of [['nf_sens', 'sens'], ['nf_vol', 'master']]) { const v = read(old); if (Number.isFinite(v)) { values[k] = Math.max(DEFS[k].min, Math.min(DEFS[k].max, v)); chosen.add(k); } }
+    const save = () => { const o = {}; for (const k of chosen) o[k] = values[k]; o.keys = Object.assign({}, saved.keys, keys); try { storage.setItem('nf_settings', JSON.stringify(o)); } catch (e) { /* 저장 불가 환경 */ } };
     const emit = (k) => { for (const f of listeners) f(k, values); };
     const api = {
-      DEFS, PALETTES, keyName, values,
+      DEFS, PALETTES, keyName, usable, values,
       get: (k) => values[k],
-      set(k, v) { if (!valid(k, v)) return false; values[k] = v; save(); emit(k); return true; },
+      set(k, v) { if (!valid(k, v)) return false; values[k] = v; chosen.add(k); save(); emit(k); return true; },
+      // 기기에 맞춘 기본값. 사용자가 고른 값은 건드리지 않는다
+      defaults(o) { for (const k in o) if (valid(k, o[k])) { base[k] = o[k]; if (!chosen.has(k)) values[k] = o[k]; } },
       on(f) { listeners.push(f); for (const k of Object.keys(values)) f(k, values); },
       colors: () => PALETTES[values.palette],
       // list: [{ id, name, code }] — 게임이 쓰는 동작과 기본 키
@@ -49,39 +55,44 @@
       action(code) { for (const id in keys) if (keys[id] === code) return id; return null; },
       // 이미 쓰는 키를 고르면 두 동작의 키를 맞바꾼다
       bind(id, code) {
-        if (!(id in keys) || code === 'Escape') return false;
+        if (!(id in keys) || !usable(code)) return false;
         const other = api.action(code);
         if (other && other !== id) keys[other] = keys[id];
         keys[id] = code; save(); emit('keys'); return true;
       },
-      reset() { for (const k in DEFS) values[k] = DEFS[k].def; for (const a of actions) keys[a.id] = a.code; save(); for (const k of Object.keys(DEFS)) emit(k); emit('keys'); },
+      reset() { chosen.clear(); Object.assign(values, base); for (const a of actions) keys[a.id] = a.code; save(); for (const k of Object.keys(DEFS)) emit(k); emit('keys'); },
     };
     return api;
   }
 
   /* ---- 설정 창 ---- */
+  // 글자는 rem: 게임이 html 글자 크기를 바꾸면 이 창도 같이 커진다
   const CSS = `
 .nf-set{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#05060fd9;padding:12px;color:#e8ecff;font-family:inherit}
 .nf-set[hidden]{display:none}
 .nf-set .box{width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;background:#0f1330;border:1px solid #3d4687;border-radius:14px;overflow:hidden}
-.nf-set header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 0}
-.nf-set h2{margin:0;font-size:20px;letter-spacing:.02em}
-.nf-set .tabs{display:flex;gap:4px;padding:10px 14px 0;border-bottom:1px solid #2a3164}
-.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#9aa4dc;padding:10px 4px;font-size:15px;font-weight:700;cursor:pointer;border-radius:0}
+.nf-set header{padding:14px 18px 0}
+.nf-set h2{margin:0;font-size:1.25rem;letter-spacing:.02em}
+.nf-set .tabs{display:flex;gap:4px;padding:6px 14px 0;border-bottom:1px solid #2a3164}
+.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#a9b2de;padding:10px 4px;font-size:.94rem;font-weight:700;cursor:pointer;border-radius:0;white-space:nowrap}
 .nf-set .tabs button[aria-selected=true]{color:#fff;border-color:#4ee1ff}
 .nf-set .list{overflow-y:auto;padding:6px 18px 12px;min-height:min(300px,40vh)}
-.nf-set .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 16px;align-items:center;padding:11px 0;border-bottom:1px solid #1f2550;font-size:15px}
-.nf-set .item small{grid-column:1/-1;color:#96a0d6;font-size:12.5px}
+.nf-set .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid #1f2550;font-size:.94rem}
+.nf-set .item small{grid-column:1/-1;color:#a9b2de;font-size:.8rem}
+.nf-set h3{margin:18px 0 2px;font-size:.94rem;color:#fff}.nf-set .note{margin:0 0 6px;color:#a9b2de;font-size:.8rem;line-height:1.5}
 .nf-set .ctl{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0}
-.nf-set input[type=range]{flex:1;min-width:0;height:28px;accent-color:#4ee1ff}
+.nf-set input[type=range]{flex:1;min-width:0;height:44px;accent-color:#4ee1ff;touch-action:pan-y}
 .nf-set output{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:#cfd6ff}
 .nf-set .seg{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
-.nf-set .seg button,.nf-set .key,.nf-set footer button{background:#1a2050;color:#dfe5ff;border:1px solid #3d4687;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer}
+.nf-set .seg button,.nf-set .key,.nf-set footer button{background:#1a2050;color:#dfe5ff;border:1px solid #3d4687;border-radius:8px;padding:6px 12px;min-height:40px;min-width:44px;font-size:.88rem;font-weight:700;cursor:pointer}
 .nf-set .seg button[aria-pressed=true]{background:#2f6fd6;border-color:#7db4ff;color:#fff}
 .nf-set .key{min-width:104px}.nf-set .key.wait{background:#ffd24a;color:#1b1500;border-color:#fff}
-.nf-set footer{display:flex;gap:8px;justify-content:space-between;padding:12px 18px;border-top:1px solid #2a3164}
-.nf-set footer .ok{background:#2f6fd6;border-color:#7db4ff;color:#fff;padding:10px 28px}
-.nf-set button:focus-visible,.nf-set input:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}`;
+.nf-set footer{display:flex;gap:8px;justify-content:space-between;padding:10px 18px;border-top:1px solid #2a3164}
+.nf-set footer .ok{background:#2f6fd6;border-color:#7db4ff;color:#fff;padding:6px 28px}
+.nf-set button:focus-visible,.nf-set input:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
+.nf-set .tabs button:focus-visible{outline-offset:-3px}
+@media (pointer:coarse){.nf-set button{min-height:44px!important}}
+@media (max-height:500px){.nf-set{padding:6px}.nf-set header{display:none}.nf-set .tabs{padding-top:2px}.nf-set footer{padding:6px 14px}.nf-set .list{min-height:0;padding-top:0}.nf-set .item{padding:5px 0}}`;
 
   function panel(api, opt) {
     const d = root.document, hide = new Set((opt && opt.hide) || []);
@@ -91,10 +102,10 @@
     wrap.hidden = true; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '설정'); tabs.setAttribute('role', 'tablist');
     head.appendChild(el('h2', '', '설정')); box.append(head, tabs, list, foot); wrap.appendChild(box); d.body.appendChild(wrap);
     const names = [...new Set(Object.entries(api.DEFS).filter(([k]) => !hide.has(k)).map(([, v]) => v.tab))];
-    let tab = names[0], waiting = null, back = null;
+    let tab = names[0], waiting = null, back = null, refused = false;
     function draw() {
       tabs.textContent = ''; list.textContent = '';
-      for (const n of names) { const b = el('button', '', n); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === tab)); b.onclick = () => { tab = n; waiting = null; draw(); }; tabs.appendChild(b); }
+      for (const n of names) { const b = el('button', '', n); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === tab)); b.onclick = () => { tab = n; waiting = null; draw(); list.scrollTop = 0; tabs.querySelector('[aria-selected=true]').focus(); }; tabs.appendChild(b); }
       for (const [k, def] of Object.entries(api.DEFS)) {
         if (def.tab !== tab || hide.has(k)) continue;
         const row = el('div', 'item'), ctl = el('div', 'ctl'), label = el('span', '', def.name); label.id = 'nf-set-' + k; row.append(label, ctl);
@@ -113,25 +124,35 @@
         if (def.help) row.appendChild(el('small', '', def.help));
         list.appendChild(row);
       }
-      if (tab === '조작' && !(opt && opt.touch)) for (const a of api.actionList()) {
-        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? '키를 누르세요' : api.keyName(api.key(a.id)));
-        b.type = 'button'; b.setAttribute('aria-label', a.name + ' 키 바꾸기'); b.onclick = () => { waiting = a.id; draw(); const w = list.querySelector('.wait'); if (w) { w.focus(); w.scrollIntoView({ block: 'nearest' }); } };
+      if (tab !== '조작' || (opt && opt.touch) || !api.actionList().length) return;
+      list.append(el('h3', '', '키 바꾸기'), el('p', 'note', '단추를 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.'));
+      for (const a of api.actionList()) {
+        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : api.keyName(api.key(a.id)));
+        b.type = 'button'; b.setAttribute('aria-label', a.name + ' 키 바꾸기'); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
         ctl.appendChild(b); row.append(el('span', '', a.name), ctl); list.appendChild(row);
       }
     }
+    function focusKey(id) { const b = list.querySelectorAll('.key')[api.actionList().findIndex((a) => a.id === id)]; if (b) { b.focus(); b.scrollIntoView({ block: 'center' }); } }
     const reset = el('button', '', '처음 값으로'), ok = el('button', 'ok', '닫기'); reset.type = ok.type = 'button';
     reset.onclick = () => { api.reset(); draw(); }; ok.onclick = close; foot.append(reset, ok);
     // 창이 열려 있는 동안 게임으로 키가 새지 않게 먼저 받는다
     root.addEventListener('keydown', (e) => {
       if (wrap.hidden) return;
       e.stopImmediatePropagation();
-      if (waiting) { e.preventDefault(); if (e.code !== 'Escape') api.bind(waiting, e.code); const id = waiting; waiting = null; const top = list.scrollTop; draw(); list.scrollTop = top; const i = api.actionList().findIndex((a) => a.id === id); const btn = list.querySelectorAll('.key')[i]; if (btn) btn.focus(); return; }
+      if (waiting) {
+        e.preventDefault();
+        const id = waiting; refused = e.code !== 'Escape' && !api.bind(id, e.code);
+        if (!refused) waiting = null; // 못 쓰는 키면 계속 기다린다
+        draw(); focusKey(id); return;
+      }
       if (e.code === 'Escape') { e.preventDefault(); close(); }
+      const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
+      if (dir && root.NF_PAD && !(e.target.type === 'range' && (dir === 'left' || dir === 'right'))) { e.preventDefault(); root.NF_PAD.step(wrap, dir); }
       if (e.code === 'Tab') { const f = [...box.querySelectorAll('button,input')], i = f.indexOf(d.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
     }, true);
     function open(onClose) { back = { focus: d.activeElement, onClose }; waiting = null; draw(); wrap.hidden = false; ok.focus(); }
     function close() { if (wrap.hidden) return; wrap.hidden = true; const b = back; back = null; if (b && b.focus && b.focus.focus) b.focus.focus(); if (b && b.onClose) b.onClose(); }
-    return { open, close, isOpen: () => !wrap.hidden };
+    return { open, close, isOpen: () => !wrap.hidden, box: wrap };
   }
 
   const out = { create, panel };
