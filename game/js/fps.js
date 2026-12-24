@@ -200,6 +200,8 @@
     model.scale.multiplyScalar(k);
     const w = new T.Group(); w.add(model); return w;
   }
+  // 적마다 따로 만든 발광 재질은 함께 해제한다
+  function drop(root) { root.traverse((o) => { if (o.isSprite) o.material.dispose(); }); scene.remove(root); }
   function enemyModel(type) {
     const [key, unit, color] = LOOK[type], m = M.mobile(key, unit, color, 1, false);
     const root = fit(m.group, F.ENEMIES[type].h * (type === 'wisp' ? 1 : 1.1));
@@ -212,7 +214,7 @@
 
   function buildTower() {
     const t = g.tower;
-    if (towerObj) scene.remove(towerObj);
+    if (towerObj) { towerObj.userData.dome.geometry.dispose(); towerObj.userData.dome.material.dispose(); scene.remove(towerObj); }
     towerObj = new T.Group();
     const b = M.building(t.hive ? 'spore' : 'crystal', t.hive ? 'core' : 'tower', t.hive ? 'pod' : 'nova', '#d0466a', 1);
     const model = scaled(b.group, t.hive ? 0.1 : 0.12);
@@ -322,7 +324,7 @@
       const c = corpses[i]; c.t -= dt;
       const k = Math.max(0, c.t / 0.45);
       c.v.root.rotation.x = (1 - k) * 1.5 * c.side; c.v.root.position.y += dt * (k > 0.5 ? 2.5 : -4); c.v.root.scale.setScalar(0.3 + 0.7 * k);
-      if (c.t <= 0) { scene.remove(c.v.root); corpses.splice(i, 1); }
+      if (c.t <= 0) { drop(c.v.root); corpses.splice(i, 1); }
     }
     while (hazardMeshes.length < g.hazards.length) {
       const m = new T.Group(), edge = new T.Mesh(geo.ring, additive('#ff3a5a', 0.55)), fill = new T.Mesh(new T.CircleGeometry(1, 40), additive('#ff3a5a', 0.16));
@@ -503,10 +505,11 @@
     $('perks').textContent = Object.entries(p.perks).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : '')).join(' · ');
   }
   function showChoice() {
-    if (choiceShown === g.choice) return;
-    choiceShown = g.choice;
+    const want = g.over ? null : g.choice;
+    if (choiceShown === want) return;
+    choiceShown = want;
     const box = $('choice');
-    if (!g.choice) { box.hidden = true; lock(); return; }
+    if (!want) { box.hidden = true; lock(); return; }
     box.hidden = false; unlock(); release();
     const list = $('cards'); list.innerHTML = '';
     g.choice.forEach((k, i) => {
@@ -654,7 +657,7 @@
     const seed = (Date.now() % 100000) + 1;
     g = F.createGame({ difficulty, seed }); g.seed0 = seed;
     paused = false; choiceShown = null; towerKey = ''; acc = 0; shake = 0; texts.length = 0; hurtDirs.length = 0;
-    for (const v of enemies.values()) scene.remove(v.root); enemies.clear();
+    for (const v of enemies.values()) drop(v.root); enemies.clear();
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) scene.remove(c.v.root); corpses.length = 0;
     for (const m of pickupMeshes) m.visible = false;

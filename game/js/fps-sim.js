@@ -194,6 +194,7 @@
     if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; ev(g, 'banner', { text: '쓰러졌습니다 — 곧 재투입' }); }
   }
   function hurtCore(g, dmg) {
+    if (g.over) return;
     g.core.hp -= dmg * g.diff.dmg * (1 + g.wave * 0.05);
     ev(g, 'coreHit', {});
     if (g.core.hp <= 0) { g.core.hp = 0; g.over = { win: false, time: g.t }; }
@@ -423,7 +424,7 @@
           const n = e.type === 'boss' ? 5 : 1;
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(dz, dx) + (i - (n - 1) / 2) * 0.13;
-            g.shots.push({ kind: 'enemy', x: e.x, y: oy, z: e.z, vx: Math.cos(a) * d.shot, vz: Math.sin(a) * d.shot, vy: (ty - oy) / (dist / d.shot), life: 3, dmg: e.type === 'boss' ? 14 : d.dmg, grav: 0 });
+            g.shots.push({ kind: 'enemy', x: e.x, y: oy, z: e.z, vx: Math.cos(a) * d.shot, vz: Math.sin(a) * d.shot, vy: (ty - oy) / (dist / d.shot), core: kind === 'core', life: 3, dmg: e.type === 'boss' ? 14 : d.dmg, grav: 0 });
           }
           ev(g, 'enemyShot', { x: e.x, y: oy, z: e.z });
         } else if (kind === 'player') { if (p.y < 1.2) hurtPlayer(g, d.dmg, e.x, e.z); }
@@ -522,7 +523,8 @@
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
       if (s.kind === 'enemy') {
         if (!p.dead && Math.hypot(s.x - p.x, s.z - p.z) < 0.7 && s.y > p.y && s.y < p.y + 2.1) { hurtPlayer(g, s.dmg, s.x - s.vx, s.z - s.vz); s.life = 0; }
-        else if (s.z > CORE_Z - 2.5 && Math.abs(s.x) < 5) { hurtCore(g, s.dmg); s.life = 0; }
+        else if (s.z > CORE_Z - 2.5 && (s.core || Math.abs(s.x) < 5)) { hurtCore(g, s.dmg); s.life = 0; }
+        else if (g.allies.some((a) => a.hp > 0 && Math.hypot(s.x - a.x, s.z - a.z) < 0.7 && s.y < 2.2 && (a.hp -= s.dmg, true))) s.life = 0;
         else if (s.y < 0) s.life = 0;
       } else {
         const touch = g.enemies.some((e) => e.hp > 0 && Math.hypot(s.x - e.x, s.z - e.z, s.y - e.y - e.h * 0.5) < e.r + 0.25) ||
@@ -584,6 +586,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

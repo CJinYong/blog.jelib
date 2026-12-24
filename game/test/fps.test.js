@@ -111,3 +111,21 @@ test('상점은 웨이브 사이에만 열리고 광석을 쓴다', () => {
   assert.equal(F.buy(g, 0), false);
   g.queue = ['crawler']; assert.equal(F.buy(g, 3), false);
 });
+
+test('전선 가장자리에서 쏜 원거리 공격도 코어에 피해를 준다', () => {
+  const g = quiet(); g.p.z = -40; g.p.x = -14; g.core.cool = 99;
+  const e = F.spawnEnemy(g, 'spitter', 8.5, -1); e.lane = 8.5; e.cool = 0;
+  run(g, 3, {}); assert.ok(g.core.hp < g.core.max);
+});
+
+test('적의 탄환은 아군 병사에게도 피해를 준다', () => {
+  const g = quiet(); g.p.z = -40; g.core.cool = 99;
+  g.allies.push({ id: 999, x: 0, z: -6, hp: 100, max: 100, cool: 99, dir: 0 });
+  const e = F.spawnEnemy(g, 'spitter', 0, -17); e.lane = 0; e.cool = 0;
+  run(g, 1.5, {}); assert.ok(g.allies[0].hp < 100);
+});
+
+test('승리한 순간 뒤에는 코어가 피해를 받아 패배로 뒤집히지 않는다', () => {
+  const g = quiet(); g.core.hp = 1; g.over = { win: true };
+  F.hurtCore(g, 50); assert.equal(g.over.win, true);
+});

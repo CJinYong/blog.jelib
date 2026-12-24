@@ -181,7 +181,7 @@
         g.fx.push({ type: 'banner', t: 3, team, text: side.f.name + '이(가) 방어탑을 파괴했습니다' });
       }
       if (e.kind === 'turret') { if (side) side.gold += 60; g.slots[e.slot].ent = null; }
-      if (e.kind === 'core') g.over = { winner: 1 - e.team, time: g.t };
+      if (e.kind === 'core' && !g.over) g.over = { winner: 1 - e.team, time: g.t };
     }
   }
 
