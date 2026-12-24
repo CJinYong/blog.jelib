@@ -1,5 +1,5 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
-(function (root) {
+(function rules(root) {
   'use strict';
   const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
@@ -908,6 +908,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

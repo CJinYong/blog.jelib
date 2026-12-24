@@ -399,7 +399,7 @@
       seen.add(e.id);
       const r = rec.get(e.id) || born(e, g);
       if (r.down) { r.down = false; r.px = e.x; r.py = e.y; fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 240, Z(e.y)), 20, TEAM[e.team], 0.6); fx.shockwave(X(e.x), Z(e.y), 80, TEAM[e.team], 0.6); }
-      const visible = !e.dead && S.visibleTo(g, 0, e);
+      const visible = !e.dead && (view.all || S.visibleTo(g, 0, e));
       r.group.visible = visible; if (r.mark) r.mark.visible = visible;
       const q = r.building ? e : at(e, view); r.x = q.x; r.y = q.y;
       const dx = q.x - r.px, dy = q.y - r.py; let moved = Math.hypot(dx, dy);
@@ -496,7 +496,7 @@
     edgeArrow(view, x);
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
-      if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
+      if (e.hp <= 0 || e.dead || !(view.all || S.visibleTo(g, 0, e)) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
       const h = GIANT[e.type] || (e.kind === 'unit' ? e.r * 3.2 : e.kind === 'hero' ? 84 : e.kind === 'core' ? 150 : e.kind === 'tower' ? 110 : e.kind === 'boss' ? 110 : 80);
       const r = rec.get(e.id), o = r && r.x != null ? r : e, p = project(view, o.x, o.y, h);
       if (!p.front || p.x < -80 || p.x > view.cw + 80) continue;
@@ -543,7 +543,7 @@
     for (const q of g.wells) { ctx.fillStyle = q.owner < 0 ? (m.fire ? '#ff9a3c' : '#ffd24a') : TEAM[q.owner]; ctx.strokeStyle = '#0b0f22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x * sx, q.y * sy - 11); ctx.lineTo(q.x * sx + 9, q.y * sy); ctx.lineTo(q.x * sx, q.y * sy + 11); ctx.lineTo(q.x * sx - 9, q.y * sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     for (const p of g.pending) if (p.team > 1) { ctx.fillStyle = '#ffb84a88'; ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, p.radius * sx * 1.6, 0, TAU); ctx.fill(); }
     for (const e of g.ents) {
-      if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e)) continue;
+      if (e.hp <= 0 || e.dead || !(view.all || S.visibleTo(g, 0, e))) continue;
       const s = e.kind === 'unit' ? 6 : e.kind === 'hero' ? 14 : e.kind === 'core' ? 22 : 11;
       ctx.fillStyle = e.kind === 'hero' && e.team === 0 ? '#fff' : TEAM[e.team];
       ctx.fillRect(e.x * sx - s / 2, e.y * sy - s / 2, s, s);

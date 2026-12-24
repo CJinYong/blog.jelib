@@ -53,5 +53,5 @@
     svg.addEventListener('pointerleave', hide); svg.addEventListener('blur', hide);
     svg.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); show(at < 0 ? (d > 0 ? 0 : c.pts.length - 1) : at + d); });
   }
-  root.NF_LANE_REPORT = { draw };
+  root.NF_LANE_REPORT = { draw, shape };
 })(window);
