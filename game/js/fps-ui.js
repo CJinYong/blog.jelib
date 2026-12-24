@@ -31,7 +31,7 @@
 
   /* ---- 방향 소리 ---- */
   // 소리별로 아무리 멀어도 남는 크기. 여기 없는 소리(내 총성·안내음)는 방향 없이 그대로 난다
-  const FAR = { kill: 0.3, blast: 0.25, shot: 0.2, roar: 0.6, warn: 0.85, well: 0.4, implode: 0.35, hurt: 1 };
+  const FAR = { kill: 0.3, blast: 0.25, shot: 0.2, roar: 0.6, warn: 0.85, well: 0.4, implode: 0.35, hurt: 1, mothcry: 0.6, mothwing: 0.45, mothopen: 0.6, mothfall: 0.6, ember: 0.7, netzap: 0.7, swoop: 0.7, lamp: 0.6 };
   // p 가 바라보는 방향 기준으로 (x, z) 에서 나는 소리의 좌우(-1~1)와 크기(0~1)
   function hear(p, x, z, floor) {
     const dx = x - p.x, dz = z - p.z, dist = Math.hypot(dx, dz), side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);

@@ -1,7 +1,10 @@
 /* 최전선 — 전투 화면의 막대·글자·알림. 규칙(g)을 읽어 보여 주기만 한다 */
 (function (root) {
   'use strict';
-  const BOSS = { colossus: '수정 거상' }, bossName = (e) => BOSS[e.variant] || '공허의 모체';
+  const bossName = (e) => root.NF_FPS.nameOf(e);
+  // 등불 나방은 때를 노려야 하므로 지금 무엇을 할지를 체력 자리에 적는다
+  const MOTH = { drink: '심장이 드러났습니다 · 지금 쏘세요', down: '떨어졌습니다 · 지금 몰아치세요' };
+  const bossState = (e) => (e.shield > 0 ? '보호막 · 머리를 노리세요' : (e.variant === 'moth' && MOTH[e.mode]) || `${e.enraged ? '광폭화 · ' : ''}${e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast') ? '날개로 막는 중 · ' : ''}${Math.ceil(e.hp / e.max * 100)}%`);
 
   // ctx: { F, K, S, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
   function create(ctx) {
@@ -16,7 +19,11 @@
     const TIPS = [
       ['nade', (g) => g.wave >= 2, () => K.tag('nade') + '적이 뭉치면 수류탄을 던지세요'],
       ['ult', (g) => g.p.ult >= 100, () => K.hands() ? '궤도 폭격 준비. 폭격 버튼을 누르세요' : `${K.tag('ult')}궤도 폭격 준비. 바닥을 겨누고 누르세요`, (g) => g.p.ult >= 100],
-      ['boss', (g) => g.hazards.some((h) => !h.line), () => '붉은 원에서 벗어나거나 점프하세요'],
+      ['boss', (g) => g.hazards.some((h) => !h.line && !h.kind), () => '붉은 원에서 벗어나거나 점프하세요'],
+      ['moth', (g) => g.enemies.some((e) => e.variant === 'moth' && (e.mode === 'sit' || e.mode === 'cast')), () => '나방이 날개를 펴고 등불을 마실 때 가슴의 심장을 쏘세요', (g) => g.enemies.some((e) => e.variant === 'moth')],
+      ['net', (g) => g.hazards.some((h) => h.kind === 'net'), () => '지그재그 빛줄은 줄 사이로 피하거나 점프로 넘으세요'],
+      ['swoop', (g) => g.hazards.some((h) => h.kind === 'swoop'), () => '화살표 길은 나방이 덮칠 자리입니다. 옆으로 피하세요'],
+      ['dark', (g) => g.hazards.some((h) => h.kind === 'dark'), () => '등불이 꺼지기 전에 켜진 등불 곁으로 가세요', (g) => g.hazards.some((h) => h.kind === 'dark')],
       ['laser', (g) => g.hazards.some((h) => h.line), () => '붉은 띠는 광선이 지나갈 자리입니다'],
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => '보랏빛 장막 안으로 들어가서 쏘세요'],
       ['anchor', (g) => F.unlocked(g, 5), () => K.tag('w6') + '중력닻은 적을 모으고 장막을 끕니다'],
@@ -42,8 +49,8 @@
       $('boss').hidden = !e;
       if (!e) return;
       text('bossName', bossName(e) + (list.length > 1 ? ` 외 ${list.length - 1}` : ''));
-      text('bossState', e.shield > 0 ? '보호막 · 머리를 노리세요' : (e.enraged ? '광폭화 · ' : '') + Math.ceil(e.hp / e.max * 100) + '%');
-      width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0);
+      text('bossState', bossState(e));
+      width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0 || e.mode === 'sit' || e.mode === 'cast'); $('boss').classList.toggle('open', e.mode === 'drink' || e.mode === 'down');
     }
 
     // 웨이브 사이의 임무: 무엇을, 얼마나, 무엇을 받는지 한 줄로
@@ -82,8 +89,8 @@
       get bottom() { return bottom; },
       // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리. 정찰체는 화면 밖에 있을 때만 화살표로 알린다
       goal(g) {
-        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave);
-        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
+        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave), lamp = g.hazards.find((h) => h.kind === 'dark');
+        return lamp ? { x: lamp.x, y: 4.6, z: lamp.z, name: '켜진 등불' } : pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
       },
       reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
@@ -104,7 +111,7 @@
         if (!shop.hidden) F.SHOP.forEach((it, i) => { shop.children[i].classList.toggle('poor', p.credits < it.cost || !it.ok(g)); });
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
-        $('dead').hidden = !p.dead; if (p.dead) text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`);
+        $('dead').hidden = !p.dead; if (p.dead) { text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }
         drawBoss(g); drawPerks(g); drawTask(g);
         if (dt && !guide.view(g)) tip(g);
         drawNotice(g, dt);

@@ -235,5 +235,5 @@
   // 첫 등장 때 끊기지 않도록 모양과 셰이더를 미리 준비한다
   function warm() { for (const t of Object.keys(DEF)) for (let n = 0; n < 4; n++) shape(t, n); }
 
-  root.NF_FPS_MODELS = { enemy, release, warm, types: Object.keys(DEF), DEF, shape };
+  root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);
