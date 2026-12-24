@@ -1,6 +1,6 @@
 /* 최전선 화면 속도 재기. 시계와 난수를 묶어 늘 같은 장면을 그리므로 고치기 전후를 그대로 견줄 수 있다.
      node tools/fps-perf.js [게임 폴더] [항목…]
-       --map=field,canyon,city   --quality=high,low   --scene=battle,crowd,boss,colossus   --screen=pc|phone|small(시간과 점 읽기의 기본)
+       --map=field,canyon,city   --quality=high,low   --scene=battle,crowd,allies,boss,colossus   --screen=pc|phone|small(시간과 점 읽기의 기본)
        --count    그리기 호출·삼각형·텍스처와 버퍼 메모리·자바스크립트 시간 (기본)
        --pixel    셰이더마다 칠한 화면 점과 텍스처 읽기 횟수 (흔들리지 않는 값)
        --time     한 장면의 CPU 시간. 소프트웨어 렌더러의 모든 스레드를 더해 다른 작업의 영향을 덜 받는다 (리눅스)
@@ -92,7 +92,9 @@ function setup([map, scene, quality]) {
   const D = window.NF_DEBUG, F = window.NF_FPS, W = window.__perf; if (W.seed) W.seed(4242); D.ui.picked.map = map; if (quality) window.NF_SETTINGS.set('quality', quality); window.NF_SETTINGS.set('guide', false); if (D.world && D.world.setMap) D.world.setMap({ mapKey: map, map: F.MAPS[map] }); document.getElementById('start').click(); // 전장을 먼저 바꿔 두면 바로 시작한다
   const g = D.game; g.waveT = 1e9; g.core.cool = 1e9; g.p.z = 0; g.p.yaw = 0; g.p.pitch = -0.03; g.wave = 6; g.p.level = 8; g.p.credits = 400; g.p.max = g.p.hp = 1e6; g.allies.forEach((a) => { a.cool = 1e9; });
   const put = (t, x, z, o) => { const e = F.spawnEnemy(g, t, x, z); return Object.assign(e, { hp: 1e6, max: 1e6, spd: 0.001, cool: 99, stomp: 99, sum: 99, nova: 99, lane: x, elite: null, dir: -Math.PI / 2, shieldCd: 99 }, o); };
-  if (scene === 'battle' || scene === 'crowd') { [['crawler', -3, -9], ['crawler', 2.6, -12], ['spitter', -6, -15], ['ram', 5.5, -17], ['wisp', 0.5, -11], ['charger', -1, -19], ['bomber', 7.5, -11], ['veil', -9, -24], ['crawler', 3, -26], ['spitter', 0, -30]].forEach((a) => put(...a)); g.pads[0].lv = 2; g.pads[1].lv = 3; }
+  if (scene === 'battle' || scene === 'crowd' || scene === 'allies') { [['crawler', -3, -9], ['crawler', 2.6, -12], ['spitter', -6, -15], ['ram', 5.5, -17], ['wisp', 0.5, -11], ['charger', -1, -19], ['bomber', 7.5, -11], ['veil', -9, -24], ['crawler', 3, -26], ['spitter', 0, -30]].forEach((a) => put(...a)); g.pads[0].lv = 2; g.pads[1].lv = 3; }
+  // 우리 편이 가장 많을 때: 병사 여섯과 포탑 세 단계, 빈 터
+  if (scene === 'allies') { g.pads[2].lv = 1; g.allies.length = 0; for (let i = 0; i < 6; i++) g.allies.push({ id: 9000 + i, post: i, x: i * 3.2 - 8, z: -4 - (i * 5 % 4), hp: 1e6, max: 1e6, cool: 1e9, dir: Math.PI / 2 }); }
   // 후반의 큰 무리
   if (scene === 'crowd') { const T = ['crawler', 'spitter', 'crawler', 'bomber', 'crawler', 'charger', 'wisp', 'crawler', 'ram']; for (let i = 0; i < 26; i++) put(T[i % 9], (i * 37 % 19) - 9, -13 - i * 1.3); while (g.allies.length < 10) { const a = Object.assign({}, g.allies[0], { id: 9000 + g.allies.length, x: (g.allies.length * 5 % 17) - 8, z: -5 - g.allies.length }); g.allies.push(a); } }
   if (scene === 'boss') { put('boss', 0, -14, { variant: null }); g.p.pitch = 0.05; } if (scene === 'colossus') { put('boss', 0, -14, { variant: 'colossus' }); g.p.pitch = 0.05; }
