@@ -651,7 +651,7 @@
   function togglePause() {
     if (cine.hold) cine.clear(); if (!live() || g.over || g.choice || (paused && lost)) return;
     paused = !paused; release();
-    if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); lock(); }
+    if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); fill(); lock(); }
   }
   // 지금까지의 성과를 파편으로 정산한다. 여러 번 불러도 늘어난 만큼만 더한다
   const settle = () => (live() ? ui.edit((prof) => META.reward(F, prof, g)) : { shards: 0, lines: [] });
@@ -788,7 +788,7 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, redo: () => { drop(); start(lastStart); }, endless: goEndless, menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
+      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, redo: () => { drop(); start(lastStart); }, endless: goEndless, reload: () => location.reload(), shoot: () => { draw(0, 0); return renderer.domElement; }, menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
@@ -832,6 +832,8 @@
     if (!paused && !g.over && !g.choice) togglePause();
     settle(); // 휴대폰은 이대로 닫힐 수 있으므로 미리 정산한다
   });
+  // 뒤로 가기나 Esc 로 전체 화면이 풀리면 멈춘다. 계속하기를 누르면 다시 화면을 다 쓴다
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (fighting() || (live() && cine.hold))) togglePause(); });
   window.addEventListener('pagehide', (e) => { if (!live()) return; settle(); if (!e.persisted && !g.over && g.t > 30) record(); });
   window.addEventListener('resize', resize);
   document.body.classList.toggle('touch', touch);

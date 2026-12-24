@@ -55,6 +55,8 @@
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
     const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
+    const MOVE = root.NF_FPS_MOVE.create({ $, store, F, num, line, toast: (t) => toast(t), done: () => on.reload() });
+    const SHARE = root.NF_FPS_SHARE.create({ $, toast: (t) => toast(t), shoot: on.shoot });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
     let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
@@ -94,7 +96,7 @@
         $('pickText').textContent = place(picked.map, picked.difficulty);
         $('dailyNote').textContent = won && won.win ? ko('오늘 승리함') : rule.mutators.map((m) => glue(m.name)).join(DOT);
         $('labNote').textContent = ko`파편 ${num(prof.shards)}`;
-        $('best').textContent = best ? ko`최고 ${best.grade}` : ko('아직 없음'); $('codexNote').textContent = on.codex.note();
+        $('best').textContent = best ? ko`최고 ${best.grade}` : t.got.length ? `${t.got.length}/${F.ACHIEVEMENTS.length}` : ko('아직 없음'); $('codexNote').textContent = on.codex.note();
       },
       sortie() {
         on.map(picked.map, true);
@@ -137,6 +139,8 @@
       codex() { on.codex.draw(); },
       help() { labels(); },
       ...MAP.draw,
+      ...MOVE.draw,
+      ...SHARE.draw,
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },
     };
 
@@ -199,6 +203,9 @@
       $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
+      const bits = o.pay.haul ? o.pay.haul.bits : 0, date = new Date();
+      SHARE.set({ grade: op ? '' : r.grade, stars: op ? [1, 2, 4].filter((b) => bits & b).length : null, title: $('verdict').textContent, place: $('resultSub').textContent, day: date.toLocaleDateString(LANG.lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }), file: `${META.dayKey(date)}-${op ? g.op.id : g.mapKey}`,
+        facts: [op ? [ko('시간'), clock(g.t)] : [ko('점수'), num(r.score)], op ? [ko('레벨'), g.p.level] : [ko('시간'), clock(g.t)], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo]], evos: Object.values(g.p.evo).filter(Boolean).map((id) => F.card(id).name) });
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
       if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
@@ -229,7 +236,7 @@
     const DIR = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
     root.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || DIR[e.code] || e.code === 'Enter') d.body.classList.add('keys');
-      if (!open) return;
+      if (!open || (e.target.tagName === 'TEXTAREA' && e.code !== 'Escape' && e.code !== 'Tab')) return;
       // 카드가 뜰 때 이동하느라 누르고 있던 화살표는 무시한다
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
       else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
@@ -237,7 +244,7 @@
       else if (open === 'tale' && e.code === 'Escape') { e.preventDefault(); MAP.endTale(); }
       else if (e.code === 'Escape' && open !== 'pause') { if (back()) e.preventDefault(); }
       else if (e.code === 'Tab') { // 초점이 가려진 화면으로 빠져나가지 않게 한다
-        const f = [...$(open).querySelectorAll('button,a[href]')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
+        const f = [...$(open).querySelectorAll('button,a[href],textarea')].filter((x) => !x.disabled && x.offsetParent !== null), i = f.indexOf(d.activeElement);
         if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
       }
     });

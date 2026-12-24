@@ -32,3 +32,10 @@ test('간직하기: 새 파일에 닿으면 모두 새것, 닿지 않으면 모�
 test('게임이 부르는 스크립트는 모두 간직하는 일꾼이 맡는 이름이다', () => {
   const re = new RegExp(read('fps-sw.js').match(/return \/(\^\(fps.*?\$)\/\.test/)[1]); const files = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]); assert.ok(files.length > 30); for (const f of files) assert.match(f, re);
 });
+
+test('올릴 묶음: 부르는 파일이 모두 들어 있고, 첫 화면의 이름이 index.html 로 맞춰지며, 다시 풀면 그대로다', () => {
+  const { files, zip } = require('../tools/fps-pack.js'), zlib = require('zlib'), list = files(), has = (f) => assert.ok(list.has(f), f), text = (f) => list.get(f).toString();
+  for (const [, f] of text('index.html').matchAll(/(?:src|href)="((?:js|icons)\/[^"?#]+|fps\.webmanifest)"/g)) has(f); assert.ok(![...list.keys()].some((f) => /lane-(?!lang)|^js\/(sim|ui|data)\.js/.test(f)), '다른 게임의 파일');
+  assert.equal(JSON.parse(text('fps.webmanifest')).start_url, 'index.html'); for (const f of ['fps-sw.js', 'js/fps.js', 'fps.webmanifest']) assert.ok(!/fps\\?\.html/.test(text(f)), f); assert.match(text('js/fps.js'), /scope: '\.\/'/); assert.match(text('fps-sw.js'), /\^\(index\\\.html\|/);
+  const z = zip(list); let at = 0, n = 0; while (z.readUInt32LE(at) === 0x04034b50) { const size = z.readUInt32LE(at + 18), len = z.readUInt16LE(at + 26), name = z.slice(at + 30, at + 30 + len).toString(); assert.ok(zlib.inflateRawSync(z.slice(at + 30 + len, at + 30 + len + size)).equals(list.get(name)), name); at += 30 + len + size; n++; } assert.equal(n, list.size);
+});
