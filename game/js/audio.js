@@ -75,7 +75,11 @@
     voice(name);
     pitch = 1; gainMul = 1; dest = sfx;
   }
+  // 게임마다 제 소리를 더한다. make 는 { tone, noise, sweep } 으로 소리를 만들고, level 은 크기, steady 는 음을 흔들지 않는 선율 소리
+  const MORE = {};
+  function add(name, make, level, steady) { MORE[name] = make; LEVEL[name] = level || 1; if (steady) STEADY[name] = 1; else delete STEADY[name]; }
   function voice(name) {
+    if (MORE[name]) { MORE[name]({ tone, noise, sweep }); return; }
     if (name === 'step') noise(0.07, 0.07, 500);
     else if (name === 'land') { noise(0.16, 0.16, 700); tone(70, 0.14, 'sine', 0.12, 0.5); }
     else if (name === 'kill') { noise(0.12, 0.12, 1400); tone(150, 0.12, 'sine', 0.14, 0.35); tone(1319, 0.09, 'sine', 0.06, 0, 0.04); }
@@ -170,5 +174,5 @@
   function setSfxVolume(v) { sfxVolume = v; apply(); }
   function setMusicVolume(v) { musicVolume = v; apply(); }
   function setIntensity(v) { intensity = v; }
-  root.NF_AUDIO = { init, play, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
+  root.NF_AUDIO = { init, play, add, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
 })(window);

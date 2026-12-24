@@ -54,3 +54,12 @@ test('소리 장치가 멈춰 있는 동안의 효과음은 쌓이지 않는다'
   const real = Date.now; let now = real() + 5000; Date.now = () => now;
   try { Fake.last.state = 'suspended'; const before = made; for (let i = 0; i < 20; i++) { now += 100; A.play('rifle'); } assert.equal(made, before); Fake.last.state = 'running'; now += 100; A.play('rifle'); assert.ok(made > before); } finally { Date.now = real; }
 });
+
+test('게임마다 제 소리를 더할 수 있고, 크기와 음 흔들림 설정이 적용된다', () => {
+  let got = null, times = 0;
+  A.add('test-claw', (k) => { got = k; times++; k.tone(200, 0.1, 'sine', 0.1); k.noise(0.1, 0.1, 900); k.sweep(0.1, 0.1, 400, 900); }, 1.5, true);
+  const before = made; A.play('test-claw');
+  assert.equal(times, 1); assert.equal(made - before, 3); assert.deepEqual(Object.keys(got).sort(), ['noise', 'sweep', 'tone']);
+  A.play('test-claw'); assert.equal(times, 1, '짧은 사이에 겹치면 한 번만 낸다');
+  const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다');
+});
