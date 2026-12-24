@@ -116,7 +116,7 @@
 
   function init() {
     renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
-    renderer.outputEncoding = T.sRGBEncoding; renderer.autoClear = false;
+    renderer.outputEncoding = T.sRGBEncoding; renderer.autoClear = false; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     scene = new T.Scene(); scene.fog = new T.Fog('#1d1234', 45, 170);
     camera = new T.PerspectiveCamera(75, 1, 0.1, 900); camera.rotation.order = 'YXZ';
@@ -154,6 +154,15 @@
     const body = tier === 3 ? '#8a7a4a' : tier === 2 ? '#5b5890' : '#56627f';
     const p = [[B(0.09, 0.2, 0.11), '#1d2236', [0, -0.11, 0.1], [0.35, 0, 0]], [B(0.13, 0.13, 0.4), body, [0, 0, -0.04]], [B(0.14, 0.03, 0.3), accent, [0, 0.005, -0.04], null, null, true],
       [B(0.12, 0.16, 0.16), '#2b3352', [-0.02, -0.09, 0.2]], [B(0.11, 0.1, 0.32), '#c9a58a', [0.02, -0.17, 0.3], [0.45, 0, 0]], [B(0.1, 0.1, 0.4), '#2b3352', [-0.2, -0.2, -0.04], [0.3, -0.55, 0]]];
+    for (const s of [-1, 1]) { // 측면 장갑판, 방열 홈, 고정 나사
+      p.push([B(0.012, 0.085, 0.24), '#2b3352', [s * 0.07, 0.01, -0.02]]);
+      for (let i = 0; i < 4; i++) p.push([B(0.006, 0.05, 0.016), '#10142a', [s * 0.078, 0.012, -0.1 + i * 0.038]]);
+      for (const z of [-0.13, 0.09]) p.push([C(0.011, 0.011, 0.008, 8), '#aab8d6', [s * 0.08, -0.02, z], [0, 0, H]]);
+    }
+    p.push([B(0.1, 0.11, 0.14), '#2b3352', [0, -0.01, 0.23]], [B(0.11, 0.13, 0.03), '#10142a', [0, -0.01, 0.31]]); // 개머리판
+    for (let i = 0; i < 3; i++) p.push([B(0.03, 0.028, 0.07), '#d8b598', [0.085, -0.075 - i * 0.033, 0.14]]); // 손가락
+    p.push([B(0.135, 0.085, 0.09), '#1d2236', [0.015, -0.135, 0.18], [0.45, 0, 0]], [B(0.125, 0.02, 0.05), accent, [0.02, -0.1, 0.27], [0.45, 0, 0], null, true]); // 장갑
+    for (let i = 0; i < 5; i++) p.push([B(0.05, 0.016, 0.022), '#10142a', [0, 0.072, -0.17 + i * 0.045]]); // 상부 레일
     const barrel = (x, y, r, len, c) => p.push([C(r, r, len, 10), c || '#aab8d6', [x, y, -0.24 - len / 2], [H, 0, 0]]);
     if (id === 'rifle') {
       barrel(0, 0.02, 0.028, 0.34); p.push([B(0.07, 0.17, 0.09), '#1d2236', [0, -0.12, -0.1], [-0.25, 0, 0]], [B(0.035, 0.06, 0.12), '#222a40', [0, 0.095, -0.02]], [B(0.012, 0.012, 0.012), '#ff5050', [0, 0.14, -0.06], null, null, true]);
@@ -191,6 +200,8 @@
   function enemyModel(type) {
     const [key, unit, color] = LOOK[type], m = M.mobile(key, unit, color, 1, false);
     const root = fit(m.group, F.ENEMIES[type].h * (type === 'wisp' ? 1 : 1.1));
+    // 가는 다리는 그림자를 생략해 그리기 호출을 줄인다
+    for (const leg of m.legs) leg.traverse((o) => { o.castShadow = false; });
     if (type === 'bomber') { const s = sprite('#ff8a1a', 1.6); s.position.y = 1; root.add(s); }
     if (type === 'boss') { const s = sprite('#ff3ad0', 5); s.position.y = 3.2; root.add(s); }
     return { root, m, walk: Math.random() * 6, born: 0, px: 0, pz: 0 };
@@ -242,6 +253,10 @@
         A.play(e.weapon);
         kick = { rifle: 0.35, shotgun: 1, rail: 1.2, rocket: 1 }[e.weapon];
         const from = muzzleWorld();
+        if (e.weapon === 'rifle' || e.weapon === 'shotgun') {
+          const c = new T.Vector3(0.3, -0.16, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
+          particles.burst(c.x, c.y, c.z, '#ffcc55', e.weapon === 'shotgun' ? 3 : 1, 1.6, 0.45, 9);
+        }
         muzzle.visible = true; muzzle.userData.t = 0.05; muzzle.material.rotation = Math.random() * TAU;
         const col = e.weapon === 'rail' ? '#8fe8ff' : '#ffd27a';
         for (const end of e.ends) {
@@ -251,6 +266,7 @@
           if (b.y < 0.3) particles.burst(b.x, 0.1, b.z, '#ffd9a0', 4, 3, 0.3, 9);
         }
       } else if (e.type === 'hit') {
+        const hv = enemies.get(e.id); if (hv) hv.flinch = e.head ? 0.16 : 0.09;
         hitA = 1; hitHead = e.head; A.play(e.head ? 'head' : 'hit');
         particles.burst(e.x, e.y, e.z, e.head ? '#ffe45c' : '#ff5d8a', e.head ? 12 : 5, 4, 0.35, 8);
         texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: String(e.dmg), color: e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.head ? 22 : 15 });
@@ -285,7 +301,10 @@
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
       v.born = Math.min(1, v.born + dt * 3);
       v.root.position.set(e.x, e.y + (e.y ? Math.sin(time * 3 + e.id) * 0.25 : 0), e.z);
-      v.root.rotation.y = e.dir; v.root.scale.setScalar(0.2 + 0.8 * v.born);
+      // 피격 반응: 잠깐 움찔하며 눌린다
+      v.flinch = Math.max(0, (v.flinch || 0) - dt);
+      const squash = v.flinch * (e.type === 'boss' ? 0.25 : 1), size = 0.2 + 0.8 * v.born;
+      v.root.rotation.y = e.dir; v.root.rotation.z = squash * 1.4; v.root.scale.set(size * (1 + squash * 0.9), size * (1 - squash), size * (1 + squash * 0.9));
       if (moved > 0.002) v.walk += dt * (e.type === 'ram' || e.type === 'boss' ? 7 : 14);
       v.m.legs.forEach((l, i) => { l.rotation.z = moved > 0.002 ? Math.sin(v.walk + (i % 2) * Math.PI + i * 0.7) * 0.6 : 0; });
       if (e.wind > 0) v.root.position.x += Math.sin(time * 60) * 0.08;
@@ -386,7 +405,7 @@
       if (e.life <= 0) { scene.remove(e.mesh); e.mesh.material.dispose(); effects.splice(i, 1); } else e.update(1 - e.life / e.max);
     }
     particles.update(dt);
-    renderer.clear(); renderer.render(scene, camera);
+    renderer.info.reset(); renderer.clear(); renderer.render(scene, camera);
     renderer.clearDepth(); renderer.render(vScene, vCamera);
     overlay(dt);
   }
@@ -596,6 +615,7 @@
     for (const v of enemies.values()) scene.remove(v.root); enemies.clear();
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) scene.remove(c.v.root); corpses.length = 0;
+    for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
     for (const o of pads) { scene.remove(o.marker); if (o.turret) scene.remove(o.turret.root); }
     pads = g.pads.map((pad) => {
@@ -705,5 +725,5 @@
   buildMenu();
   if (!ok3d) { $('start').disabled = true; $('best').textContent = '3D를 불러오지 못했습니다. 인터넷 연결과 WebGL 지원을 확인해 주세요'; }
   requestAnimationFrame(frame);
-  window.NF_DEBUG = { get game() { return g; }, pick: pickCard };
+  window.NF_DEBUG = { get game() { return g; }, pick: pickCard, get info() { return renderer.info.render; } };
 })();

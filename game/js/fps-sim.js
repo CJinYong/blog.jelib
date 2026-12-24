@@ -147,7 +147,7 @@
     if (e.hp <= 0) return;
     e.hp -= dmg;
     g.p.ult = Math.min(100, g.p.ult + dmg * 0.014);
-    ev(g, 'hit', { x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head });
+    ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head });
     if (e.hp > 0) return;
     const d = ENEMIES[e.type];
     g.stats.kills++; if (head) g.stats.heads++;
