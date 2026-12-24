@@ -25,7 +25,7 @@ test('이동 포탑: 그 자리에서 쏘다가 시간이 되면 사라지고, �
   const x = e.x, gold = g.sides[1].gold; run(g, 3); assert.ok(Math.abs(e.x - x) < 3); assert.ok(t.hp < 5000); const inc = g.sides[1].gold - gold; run(g, 13); assert.ok(!g.ents.includes(e)); assert.ok(g.sides[1].gold - gold < inc / 3 * 16 * 1.3);
 });
 
-test('거신 장갑: 잠시 체력과 공격력이 크게 오르고, 끝나면 정확히 되돌아온다', () => {
+test('거인 장갑: 잠시 체력과 공격력이 크게 오르고, 끝나면 정확히 되돌아온다', () => {
   const { g, h } = make('rowan'), max = h.maxHp; assert.ok(cast(g, 3)); assert.ok(h.maxHp > max * 1.3 && h.hp > max); const t = dummy(g, 1430, 380); const hp = t.hp; h.cool = 0; S.step(g, 1 / 30); assert.ok(hp - t.hp > h.dmg * 1.3);
   run(g, 14); assert.ok(Math.abs(h.maxHp - max) < 1e-6); assert.ok(h.hp <= h.maxHp); assert.equal(h.splash, D.HEROES.rowan.splash);
   const q = make('rowan'), m = q.h.maxHp; cast(q.g, 3); S.damage(q.g, q.foe, q.h, 1e6); assert.ok(Math.abs(q.h.maxHp - m) < 1e-6, '쓰러져도 되돌아온다');

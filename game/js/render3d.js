@@ -328,7 +328,7 @@
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
     else if (r.hero) { r.mark = ringMesh(25, 28.5, e.team === 0 ? '#ffd24a' : '#ff5a4a', 0.85); r.mark.position.y = 2.6; scene.add(r.mark); }
-    else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 거신 전차가 지켜 주는 둘레
+    else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 초중전차가 지켜 주는 둘레
     else if (e.kind === 'unit' && Math.abs(e.x - S.BASE_X[e.team]) < 160 && e.type !== 'drone' && e.type !== 'drone2') fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 130, Z(e.y)), 8, TEAM[e.team], 0.35);
     scene.add(r.group); rec.set(e.id, r); return r;
   }
@@ -458,7 +458,7 @@
     drawOverlay(g, view);
   }
 
-  const GIANT = { juggernaut: 96, broodmother: 92, archon: 138 }; // 결전 병기의 키 (체력 막대를 머리 위에)
+  const GIANT = { juggernaut: 96, broodmother: 92, avatar: 138 }; // 결전 병기의 키 (체력 막대를 머리 위에)
   function drawOverlay(g, view) {
     const x = octx;
     x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine || view.outro) return;
