@@ -18,11 +18,15 @@
   // 다음 단계의 값. 끝까지 올렸으면 null
   const cost = (g, i) => { const d = DEPOT[i], c = d && d.cost[d.level(g)]; return c == null ? null : c; };
   function buy(g, i) { const c = cost(g, i); if (c == null || g.p.credits < c) return false; g.p.credits -= c; g.stats.spent += c; g.stats.bought++; DEPOT[i].use(g); return true; }
+  // 지금 살 수 있는 강화의 수
+  const ready = (g) => DEPOT.reduce((n, d, i) => { const c = cost(g, i); return n + (c != null && c <= g.p.credits ? 1 : 0); }, 0);
+  // 광석을 많이 남기고 졌을 때 결과 화면에 적는 말. 어려운 난이도는 정비소를 쓰지 않으면 거의 이길 수 없다
+  const advice = (g, win) => (win || g.p.credits < 1500 ? '' : `광석이 ${g.p.credits.toLocaleString('en-US')} 남았습니다. 다음 판에는 웨이브 사이에 정비소를 열어 무기와 병사를 강화해 보세요.`);
   // 자동 조종의 장보기: 급한 것부터, 아니면 값에 견주어 쓸모가 큰 것부터
   function pick(g) {
     const want = { mod: 1.5, tower: 1.1 * Math.min(1, g.pads.filter((p) => p.lv).length / 4), gear: 0.7, squad: 0.8, wall: g.core.hp < g.core.max * 0.6 ? 2 : 0.55, spare: g.stats.deaths > 1 ? 0.8 : 0.3 }; let best = -1, top = 0;
     DEPOT.forEach((d, i) => { const c = cost(g, i); if (c == null || c > g.p.credits) return; const s = want[d.id] / c; if (s > top) { top = s; best = i; } }); return best;
   }
-  const api = { DEPOT, LIFT, start, cost, buy, pick, mod, gun: (g) => 1 + LIFT.mod * mod(g, g.p.weapon), body, arms: (g) => 1 + LIFT.squad * g.squadLv, tower: (g) => 1 + LIFT.tower * g.towerLv };
+  const api = { DEPOT, LIFT, start, cost, buy, pick, ready, advice, mod, gun: (g) => 1 + LIFT.mod * mod(g, g.p.weapon), body, arms: (g) => 1 + LIFT.squad * g.squadLv, tower: (g) => 1 + LIFT.tower * g.towerLv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_DEPOT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

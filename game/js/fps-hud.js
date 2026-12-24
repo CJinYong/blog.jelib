@@ -116,7 +116,7 @@
         bb.hidden = !site || site.lv >= 3 || p.dead > 0;
         if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? '포탑 강화 Mk.' + (site.lv + 1) : '포탑 건설'} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }
         const shop = $('shop'); shop.hidden = !F.shopOpen(g);
-        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); shop.lastElementChild.classList.toggle('poor', !F.DEPOT.some((d, i) => F.depotCost(g, i) != null && F.depotCost(g, i) <= p.credits)); }
+        if (!shop.hidden) { F.SHOP.forEach((it, i) => { const b = shop.children[i], c = F.price(g, i), t = c + '◆'; b.classList.toggle('poor', p.credits < c || !it.ok(g)); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }); const n = F.depotReady(g), b = shop.lastElementChild, t = n ? `${n}가지 가능` : '강화'; b.classList.toggle('poor', !n); b.classList.toggle('can', n > 0); if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t; }
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) { text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`); text('deadWhy', F.WHY[p.why] || ''); }

@@ -186,6 +186,7 @@
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = o.fresh.length ? '새 업적: ' + o.fresh.map((a) => a.name).join(', ') : '';
+      $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win;
       show('result');
     }

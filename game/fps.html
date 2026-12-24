@@ -164,7 +164,7 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
 .fits{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding-top:.6rem}#depotMore{grid-template-columns:repeat(2,1fr)}#depot .sheet{width:min(50rem,100%)}#depot footer{align-items:center}#depot .purse{text-align:right}#depot .purse *{white-space:nowrap}#depot footer .note{color:var(--mute);font-size:.82rem}
 .screen .fit{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.15rem .6rem;text-align:left;padding:.5rem .8rem;font-weight:500}.fit b{color:#fff;font-size:1.02rem}.fit .pips{margin:0 0 0 .5rem}.fit span{font-size:.84rem;color:#c9d0f4;grid-column:1/-1;grid-row:2}.fit b span{color:inherit}.fit em{font-style:normal;font-weight:800;color:var(--gold)}
-body.touch #shop button:nth-child(3),body.touch #shop button:nth-child(4){display:none}#shop .open{border-color:var(--gold)}
+body.touch #shop button:nth-child(3),body.touch #shop button:nth-child(4){display:none}#shop .open{border-color:var(--gold)}#shop .can{background:#4a3a08;color:#fff}#shop .can em{font-weight:700}.ore{white-space:nowrap}#advice{margin-top:.6rem;color:#fff;border-left:3px solid var(--gold);padding-left:.6rem;line-height:1.5}#advice:empty{display:none}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
 body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p{text-wrap:balance}
 .card{--tier:#8b96cf}.card.rare{--tier:var(--ally)}.card.combo{--tier:#c39bff}.card.evo{--tier:var(--gold)}
@@ -313,7 +313,7 @@ THE SOFTWARE.</pre>
   <footer id="rerollRow"><span class="gap"></span><button id="reroll"></button></footer>
 </div></section>
 <section class="screen" id="depot" role="dialog" aria-modal="true" aria-labelledby="depotT" hidden tabindex="-1"><div class="sheet">
-  <header><h2 id="depotT">전선 정비소</h2><span class="purse"><span id="depotGun"></span> <b>◆ <span id="depotOre"></span></b></span></header>
+  <header><h2 id="depotT">전선 정비소</h2><span class="purse"><span id="depotGun"></span> <b class="ore">◆ <span id="depotOre"></span></b></span></header>
   <div class="body"><div class="fits" id="depotList"></div><div class="fits" id="depotMore"></div></div>
   <footer><span class="note">여는 동안 전투가 멈춥니다</span><span class="gap"></span><button class="go" id="depotClose" data-focus>전선으로</button></footer>
 </div></section>
@@ -326,7 +326,7 @@ THE SOFTWARE.</pre>
 </div></section>
 <section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
   <header><b id="grade"></b><div><h2 id="verdict"></h2><p id="resultSub"></p></div></header>
-  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p></div></div>
+  <div class="body split"><dl class="facts" id="detail"></dl><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
   <footer><button id="toMenu">메뉴로</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again" data-focus>재출격</button></footer>
 </div></section>
 <div id="toast" role="status" hidden></div>
