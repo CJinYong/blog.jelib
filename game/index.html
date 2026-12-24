@@ -175,6 +175,8 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 .group{flex:none;gap:3px}
 }
 @media (max-height:500px) and (max-width:760px){.act b{font-size:.5938rem!important;letter-spacing:-.06em!important;white-space:normal;line-height:1.02;text-align:center}}
+/* 지휘관이 위태로울 때 화면 가장자리 */
+#low{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 42%,#ff143333 72%,#ff1433b3 100%)}#low.on{opacity:1}body:not(.calm) #low.on{animation:low 1.1s ease-in-out infinite}@keyframes low{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#low.on{animation:none!important}}
 /* 영어는 낱말이 길어, 좁은 단추에서 두 줄로 나눈다 */
 :lang(en) .act b{white-space:normal;text-align:center;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}:lang(en) .mini .opt{white-space:normal;line-height:1.15;text-align:center}:lang(en) .dr{grid-template-columns:3rem 1fr 3.6rem}
 </style>
@@ -183,6 +185,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 <canvas id="game"></canvas>
 <canvas id="overlay"></canvas>
 <div id="hud" hidden>
+  <div id="low" aria-hidden="true"></div>
   <div id="top">
     <span class="res">◆ <span id="gold">0</span></span><span id="income"></span>
     <div class="base"><div id="myBase" style="background:#4ee1ff"></div></div>
@@ -244,6 +247,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 <script src="js/fx3d.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/lane-report.js"></script>
+<script src="js/lane-sound.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>

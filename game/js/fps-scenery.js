@@ -12,11 +12,18 @@
   const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
 
   /* ---------------- 공용 조각 ---------------- */
-  // 길이 방향으로 네 토막씩 합친다: 토막마다 그리기 한 번이고, 지나온 토막은 그리지 않는다
-  function bag(kit, shadow, opt) {
-    const parts = [[], [], [], []], add = (g, s, at, rot, scl) => parts[Math.max(0, Math.min(3, Math.floor((18 - (at ? at[2] : 0)) / 36)))].push([g, s, at, rot, scl]);
-    add.done = () => { const mat = K.material(Object.assign({ scale: 0.35, bump: 0.012 }, opt)); for (const list of parts) if (list.length) { const m = new T.Mesh(build(list), mat); m.castShadow = !!shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; kit.group.add(m); } };
-    return add;
+  /* 길이 방향으로 토막 내어 합친다: 토막마다 그리기 한 번이고, 지나온 토막은 그리지 않는다. 먼 토막은 화면에서 한 점 안쪽으로만 달라지는 간단한 모양으로 바뀐다(NF_WORLD 가 고른다).
+     길 위를 돌아다니는 눈에는 절대 보이지 않는 뒷면과 밑면은 뺀다 */
+  const EYE = K.facing([-16, 0.3, -142, 16, 3.9, 10.5]);
+  function layer(kit, mat, size, shadow) {
+    const list = []; return {
+      add(z, item) { const k = Math.floor((18 - z) / size); (list[k] = list[k] || []).push(item); },
+      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, make: (e, shade) => { const g = build(items, e); return shade ? g : K.trim(g, EYE); } })); },
+    };
+  }
+  function bag(kit, shadow, opt, size) {
+    const L = layer(kit, K.material(Object.assign({ scale: 0.35, bump: 0.012 }, opt)), size || 18, shadow), add = (g, s, at, rot, scl, lim) => L.add(at ? at[2] : 0, [g, s, at, rot, scl, 0, lim]); // lim: 허용 오차가 이만큼 커지면(그만큼 멀면) 빼는 부품
+    add.done = () => L.done((items, e) => build(items.filter((q) => !(q[6] <= e)), 0, e)); return add;
   }
   // 울퉁불퉁한 바위. 이웃 면의 법선을 반쯤 섞어 각과 둥긂을 함께 낸다
   function rockGeo(seed, detail, rough) {
@@ -28,7 +35,23 @@
     for (let i = 0; i < p.count; i++) { const s = sum.get(key(i)).clone().normalize(); v.fromBufferAttribute(n, i).multiplyScalar(0.55).add(s).normalize(); n.setXYZ(i, v.x, v.y, v.z); const c = 0.75 + 0.25 * v.y; col.set([c, c, c], i * 3); }
     g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); return g;
   }
-  const white = (g) => { const f = g.index ? g.toNonIndexed() : g; if (f !== g) g.dispose(); f.computeVertexNormals(); f.setAttribute('color', new T.BufferAttribute(new Float32Array(f.attributes.position.count * 3).fill(1), 3)); if (f.attributes.uv) f.deleteAttribute('uv'); return f; };
+  // 육각 기둥(밑면은 땅에 묻혀 없다). 반지름 1, 높이 1
+  function prism() {
+    const p = [], n = [], P = (k, y, r) => [Math.sin(k / 6 * TAU) * r, y, Math.cos(k / 6 * TAU) * r], put = (q, m) => { p.push(...q); n.push(...m); };
+    for (let k = 0; k < 6; k++) { const m = [Math.sin((k + 0.5) / 6 * TAU), 0.03, Math.cos((k + 0.5) / 6 * TAU)], a = P(k, -0.5, 1.04), b = P(k + 1, -0.5, 1.04), c = P(k + 1, 0.5, 1), d = P(k, 0.5, 1); for (const q of [a, b, c, a, c, d]) put(q, m); }
+    for (let k = 1; k < 5; k++) for (const q of [P(0, 0.5, 1), P(k, 0.5, 1), P(k + 1, 0.5, 1)]) put(q, [0, 1, 0]);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(p.length).fill(1), 3)); return g;
+  }
+  // 많이 흩뿌린 것을 자리마다 놓아 합친다. shapes 는 세밀한 것부터이고, 다음 모양으로 바꿨을 때 크기의 loss 배만큼 벌어진다
+  function strew(kit, shapes, mat, n, shadow, place, size) {
+    const L = layer(kit, mat, size || 36, shadow), d = new T.Object3D(), c = new T.Color(), loss = 0.18;
+    for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); L.add(d.position.z, [d.matrix.clone(), [c.r, c.g, c.b], Math.max(d.scale.x, d.scale.y, d.scale.z)]); }
+    L.done((items, e) => {
+      const pick = items.map((q) => { let k = 0; while (k + 1 < shapes.length && q[2] * loss * (k + 1) < e) k++; return shapes[k]; }), count = pick.reduce((s, g) => s + g.attributes.position.count, 0), out = [0, 1, 2].map(() => new Float32Array(count * 3)), v = new T.Vector3(), nm = new T.Matrix3(); let o = 0;
+      items.forEach(([m, tone], j) => { const { position: P, normal: N, color: C } = pick[j].attributes; nm.getNormalMatrix(m); for (let i = 0; i < P.count; i++, o += 3) { v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(out[0], o); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(out[1], o); out[2][o] = C.getX(i) * tone[0]; out[2][o + 1] = C.getY(i) * tone[1]; out[2][o + 2] = C.getZ(i) * tone[2]; } });
+      const g = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new T.BufferAttribute(out[i], 3))); g.setIndex(new T.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1)); return g;
+    });
+  }
   function scatter(kit, geo, mat, n, shadow, place) {
     const m = new T.InstancedMesh(geo, mat, n), d = new T.Object3D(), c = new T.Color();
     for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); }
@@ -45,9 +68,9 @@
     m.renderOrder = -1.9; m.frustumCulled = false; kit.group.add(m);
   }
   function planet(kit, r, at, look, ring) {
-    const m = new T.Mesh(new T.SphereGeometry(r, 40, 24), kit.planetMaterial(look)); m.position.set(...at); m.renderOrder = -1.8; m.frustumCulled = false; m.rotation.z = 0.35; kit.group.add(m);
+    const seg = Math.min(32, Math.max(14, Math.round(r * 0.45))), m = new T.Mesh(new T.SphereGeometry(r, seg, Math.round(seg * 0.6)), kit.planetMaterial(look)); m.position.set(...at); m.renderOrder = -1.8; m.frustumCulled = false; m.rotation.z = 0.35; m.updateMatrix(); { const e = new T.Vector3(0, 2, -60).applyMatrix4(m.matrix.clone().invert()); K.trim(m.geometry, K.facing([e.x - 80, e.y - 80, e.z - 80, e.x + 80, e.y + 80, e.z + 80])); } kit.group.add(m); // 보이지 않는 뒤쪽 반은 뺀다
     if (ring) {
-      const b = new T.Mesh(new T.RingGeometry(r * ring.from, r * ring.to, 96, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, uniforms: { tone: { value: kit.raw(ring.color) }, a: { value: r * ring.from }, b: { value: r * ring.to } }, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      const b = new T.Mesh(new T.RingGeometry(r * ring.from, r * ring.to, 64, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, uniforms: { tone: { value: kit.raw(ring.color) }, a: { value: r * ring.from }, b: { value: r * ring.to } }, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'uniform vec3 tone; uniform float a; uniform float b; varying vec2 q; void main(){ float t = (length(q) - a) / (b - a); float k = 0.45 + 0.35 * sin(t * 34.0) + 0.2 * sin(t * 91.0 + 1.0); k *= smoothstep(0.0, 0.06, t) * smoothstep(1.0, 0.9, t) * (1.0 - 0.85 * smoothstep(0.02, 0.0, abs(t - 0.62))); gl_FragColor = vec4(tone, k * 0.75); }' }));
       b.position.copy(m.position); b.rotation.set(...ring.rot); b.renderOrder = -1.7; b.frustumCulled = false; kit.group.add(b);
     }
@@ -80,17 +103,17 @@
   /* ---------------- 소행성 평원: 달 표면에 놓인 활주로 기지 ---------------- */
   function field(kit, side) {
     const r = rng(5);
-    kit.sides(side, (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, 58, 40);
+    kit.sides(side, (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, 58, 28);
     const rock = kit.rockMaterial({ scale: 0.16 }), tone = (c, k) => c.setRGB(0.32 * k, 0.29 * k, 0.36 * k);
-    scatter(kit, rockGeo(3, 1, 0.5), rock, 100, false, (d, i, c) => {
+    strew(kit, [rockGeo(3, 1, 0.5), rockGeo(3, 0, 0.5)], rock, 100, false, (d, i, c) => {
       const s = i % 2 ? 1 : -1, big = r() < 0.4, k = big ? 2.6 + r() * 3.6 : 0.4 + r() * 1.2, x = big ? 23 + r() * 20 : 17 + r() * 9; tone(c, 0.55 + r() * 0.4);
       d.position.set(s * x, k * 0.12 + (x - 16) * 0.22, 26 - (i / 100) * 176 + r() * 3); d.scale.set(k * (0.8 + r() * 0.5), k * (0.6 + r() * 0.9), k * (0.8 + r() * 0.5)); d.rotation.set(r() * 6, r() * 6, r() * 6);
     });
     // 떠다니는 소행성: 무리째 아주 천천히 돈다
-    const belt = scatter(kit, rockGeo(11, 1, 0.62), rock, 34, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = 2 + r() * r() * 11; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); });
-    kit.moving.push((t) => { belt.position.y = Math.sin(t * 0.12) * 1.6; belt.rotation.y = Math.sin(t * 0.02) * 0.06; });
+    const sizes = Array.from({ length: 34 }, () => 2 + r() * r() * 11), belts = [[1, sizes.filter((k) => k > 4.5)], [0, sizes.filter((k) => k <= 4.5)]].filter((q) => q[1].length).map(([detail, list]) => scatter(kit, rockGeo(11, detail, 0.62), rock, list.length, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = list[i]; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); }));
+    kit.moving.push((t) => { for (const m of belts) { m.position.y = Math.sin(t * 0.12) * 1.6; m.rotation.y = Math.sin(t * 0.02) * 0.06; } });
     // 결정 무리
-    const c1 = bag(kit, false, { rim: '#5a78ff', scale: 0.8, bump: 0.02 });
+    const c1 = bag(kit, false, { rim: '#5a78ff', scale: 0.8, bump: 0.02 }, 36);
     for (let i = 0; i < 26; i++) {
       const s = i % 2 ? 1 : -1, x = s * (17.4 + r() * 6), z = 14 - i * 6.1 + r() * 3, y = (Math.abs(x) - 16) * 0.2, n = 2 + Math.floor(r() * 3);
       for (let k = 0; k < n; k++) { const h = (0.7 + r() * 1.8) * (k ? 0.65 : 1), w = h * 0.2; c1(gem(w, h, h * 0.35, 6, h * 0.24), { c: '#1c34b0', c2: '#6f9cff', m: 0.1, r: 0.16, g: 0.22, w: 0 }, [x + (r() - 0.5) * 1.3 * (k ? 1 : 0), y + h * 0.3, z + (r() - 0.5) * 1.3 * (k ? 1 : 0)], [(r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9]); }
@@ -104,7 +127,7 @@
       for (let i = 0; i < N; i++) {
         const a = Math.PI * (i + 0.5) / N, x = Math.cos(a) * 19, y = Math.sin(a) * 15, t = Math.atan2(Math.cos(a) * 15, -Math.sin(a) * 19), L = Math.PI * Math.hypot(Math.sin(a) * 19, Math.cos(a) * 15) / N;
         A(box(L * 0.98, 1.3, 1.7, 0.22), M.dark, [x, y, z], [0, 0, t]); A(box(L * 0.7, 0.34, 2.05, 0.1), i % 2 ? M.plate : M.hull, [x * 1.02, y * 1.022, z], [0, 0, t]);
-        A(box(L * 0.8, 0.1, 0.34, 0), glow, [x * 0.962, y * 0.952, z + 0.45], [0, 0, t]); A(box(L * 0.8, 0.1, 0.34, 0), glow, [x * 0.962, y * 0.952, z - 0.45], [0, 0, t]);
+        A(box(L * 0.8, 0.1, 0.34, 0), glow, [x * 0.962, y * 0.952, z + 0.45], [0, 0, t]); A(box(L * 0.8, 0.1, 0.34, 0), glow, [x * 0.962, y * 0.952, z - 0.45], [0, 0, t], 0, 0.07);
         if (i && i < N) { const b = Math.PI * i / N, u = Math.atan2(Math.cos(b) * 15, -Math.sin(b) * 19); A(box(0.7, 1.75, 2.3, 0.16), M.hull, [Math.cos(b) * 19, Math.sin(b) * 15, z], [0, 0, u]); }
       }
       for (const s of [-1, 1]) { A(box(3.4, 2.6, 4.2, 0.4), M.hull, [s * 19.2, 1, z]); A(box(2.4, 1.2, 3.2, 0.3), M.dark, [s * 19.1, 2.7, z]); A(box(0.12, 0.5, 2.4, 0), glow, [s * 17.46, 1.3, z]); for (const k of [-1, 1]) A(slab([[0, 0], [2.6, 0], [0, 2.4]], 0.5, 0.08), M.dark, [s * 19.2, 0, z + k * 2.05], [0, k > 0 ? 0 : Math.PI, 0]); }
@@ -123,7 +146,7 @@
     }
     A.done();
     // 거주 돔과 통신 접시 (그림자는 생략)
-    const B = bag(kit, false), dome = (x, z, R) => {
+    const B = bag(kit, false, null, 54), dome = (x, z, R) => {
       const p = []; for (let k = 0; k <= 7; k++) { const a = H * k / 7; p.push([Math.sin(a) * R, Math.cos(a) * R * 0.86]); } B(turn(p, 18), M.plate, [x, 2.4, z], UP); B(turn([[R * 1.06, 2.6, 1], [R * 1.12, 2.3], [R * 1.12, -1.5]], 18), M.dark, [x, 0, z], UP); B(turn([[R * 1.13, 1.9], [R * 1.13, 1.5]], 18), M.warm, [x, 0, z], UP);
       for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; B(tube([[Math.cos(a) * R * 1.02, 2.4, Math.sin(a) * R * 1.02], [Math.cos(a) * R * 0.74, 2.4 + R * 0.63, Math.sin(a) * R * 0.74], [0, 2.4 + R * 0.9, 0]], [0.16, 0.16, 0.12], 4, 5), M.dark, [x, 0, z]); } B(tube([[0, 0, 0], [0, 3, 0]], [0.09, 0.04], 5, 1), M.hull, [x, 2.4 + R * 0.86, z]); B(gem(0.16, 0.2, 0.2, 6), { c: '#ff3a4a', g: 2.4, w: 0 }, [x, 5.6 + R * 0.86, z]);
     };
@@ -143,26 +166,27 @@
   const FLOW = 'float n1 = texture2D(tM, vec2(u.x * 0.16, u.y * 0.05 + time * 0.10)).r, n2 = texture2D(tM, vec2(u.x * 0.40 + n1 * 0.12, u.y * 0.13 + time * 0.22)).r; float crust = smoothstep(0.42, 0.66, n2 * 0.6 + n1 * 0.45 + edge * 0.35); vec3 c = mix(mix(vec3(1.0, 0.24, 0.02), vec3(1.0, 0.80, 0.28), smoothstep(0.35, 0.8, n1)), vec3(0.16, 0.03, 0.02), crust * 0.9);';
   function canyon(kit, side) {
     const r = rng(9), g = kit.g;
-    kit.sides(side, (s, x, z) => noise(x * 0.4, z * 0.3 + s * 5) * 1.3 + (x - 16) * 0.2, 27, 60);
+    const floor = kit.sides(side, (s, x, z) => noise(x * 0.4, z * 0.3 + s * 5) * 1.3 + (x - 16) * 0.2, 27, 40);
     // 양옆 절벽: 지층이 드러난 높은 벽
     const wx = (s, z, y) => s * (18.6 + noise(z * 0.10 + s * 31, y * 0.10) * 5.5 + noise(z * 0.36 + s * 7, y * 0.3) * 2.2 + y * 0.16 + (Math.floor(y / 5.2) % 2) * 0.9), top = (s, z) => 15 + noise(z * 0.07 + s * 13, 2) * 17 + noise(z * 0.3 + s, 9) * 4;
+    K.trim(floor.geometry, (ax, ay, az, bx, by, bz, cx) => Math.min(Math.abs(ax), Math.abs(bx), Math.abs(cx)) < 27 && Math.min(Math.abs(ax), Math.abs(bx), Math.abs(cx)) < Math.max(Math.abs(wx(Math.sign(ax), az, 4)), Math.abs(wx(Math.sign(ax), bz, 4))) + 1.5); // 절벽 뒤에 가려진 땅은 뺀다
     const rock = kit.rockMaterial({ scale: 0.11, bump: 0.14, strata: 0.8, hot: '#ff5010' }), cols = 66, rows = 9;
     for (const s of [-1, 1]) {
       const p = [], c = [], idx = [];
       for (let j = 0; j <= cols; j++) for (let i = 0; i <= rows; i++) { const z = 34 - j * 3.5, h = top(s, z), y = -1 + (h + 1) * Math.min(1, i / (rows - 1)), back = i === rows ? 14 : 0; p.push(wx(s, z, y) + s * back, back ? h - 2 : y, z); const k = 0.6 + 0.4 * i / rows, u = noise(z * 0.2, y * 0.4); c.push((0.125 + u * 0.03) * k, (0.09 + u * 0.018) * k, 0.09 * k); }
       for (let j = 0; j < cols; j++) for (let i = 0; i < rows; i++) { const a = j * (rows + 1) + i, b = a + 1, q = a + rows + 1, d = q + 1; if (s > 0) idx.push(a, b, q, b, d, q); else idx.push(a, q, b, b, q, d); }
       const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(p, 3)); w.setAttribute('color', new T.Float32BufferAttribute(c, 3)); w.setIndex(idx); w.computeVertexNormals();
-      const m = new T.Mesh(w, rock); m.receiveShadow = true; kit.group.add(m);
+      const m = new T.Mesh(K.trim(w, EYE), rock); m.receiveShadow = true; kit.group.add(m);
     }
     // 육각 현무암 기둥 무리
     const column = kit.rockMaterial({ scale: 0.3, bump: 0.12, hot: '#7a1c02' });
-    scatter(kit, white(new T.CylinderGeometry(1, 1.04, 1, 6)), column, 190, true, (d, i, c) => {
+    strew(kit, [prism()], column, 190, true, (d, i, c) => {
       const s = i % 2 ? 1 : -1, cl = Math.floor(i / 10), z = 20 - cl * 8.6 + (r() - 0.5) * 5, x = 16.7 + r() * 3.4, h = 0.6 + r() * 1.4 + (x - 16.5) * 1.25, k = 0.42 + r() * 0.3, u = 0.8 + r() * 0.5;
       c.setRGB(0.14 * u, 0.118 * u, 0.13 * u); d.position.set(s * x, h / 2 - 0.2, z); d.scale.set(k, h, k); d.rotation.set((r() - 0.5) * 0.08, r() * 1.05, (r() - 0.5) * 0.08);
     });
     // 길 위의 엄폐 바위: 갈라진 틈에서 빛이 샌다
     const boulder = kit.rockMaterial({ scale: 0.24, bump: 0.2, hot: '#c83c08' });
-    scatter(kit, rockGeo(21, 2, 0.5), boulder, g.map.rocks.length * 3, true, (d, i, c) => { const q = g.map.rocks[Math.floor(i / 3)], j = i % 3, a = i * 2.1; c.setRGB(0.19, 0.155, 0.165); if (!j) { d.position.set(q.x, 1.25, q.z); d.scale.set(q.r * 1.02, 2.25, q.r * 1.02); } else { const k = q.r * (0.62 - j * 0.12); d.position.set(q.x + Math.cos(a) * q.r * 0.75, k * 0.4, q.z + Math.sin(a) * q.r * 0.75); d.scale.set(k, k * 0.9, k); } d.rotation.set(j ? a : 0, i * 1.7, j ? a * 2 : 0.12); });
+    strew(kit, [rockGeo(21, 2, 0.5), rockGeo(21, 1, 0.5)], boulder, g.map.rocks.length * 3, true, (d, i, c) => { const q = g.map.rocks[Math.floor(i / 3)], j = i % 3, a = i * 2.1; c.setRGB(0.19, 0.155, 0.165); if (!j) { d.position.set(q.x, 1.25, q.z); d.scale.set(q.r * 1.02, 2.25, q.r * 1.02); } else { const k = q.r * (0.62 - j * 0.12); d.position.set(q.x + Math.cos(a) * q.r * 0.75, k * 0.4, q.z + Math.sin(a) * q.r * 0.75); d.scale.set(k, k * 0.9, k); } d.rotation.set(j ? a : 0, i * 1.7, j ? a * 2 : 0.12); });
     // 거대한 짐승의 갈비뼈가 이룬 문
     const A = bag(kit, true, { scale: 0.3, bump: 0.035 }), bone = { c: '#4a4040', c2: '#a89a88', m: 0, r: 0.72, w: 0 }, spine = { c: '#94887a', m: 0, r: 0.75, w: 0 };
     GATES.forEach((z, q) => {
@@ -179,7 +203,7 @@
     const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute(p, 3)); f.setAttribute('q', new T.Float32BufferAttribute(uv, 3)); f.setIndex(idx);
     kit.group.add(new T.Mesh(f, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { time: kit.shared.uTime, tM: { value: K.noise }, fog: kit.sky.fog }, vertexShader: 'attribute vec3 q; varying vec3 u; varying float d; void main(){ u = q; vec4 w = modelViewMatrix * vec4(position, 1.0); d = -w.z; gl_Position = projectionMatrix * w; }', fragmentShader: `uniform float time; uniform sampler2D tM; uniform vec3 fog; varying vec3 u; varying float d; void main(){ float edge = u.z; if (edge > 0.80 + 0.4 * (texture2D(tM, u.xy * 0.2).r - 0.5)) discard; ${FLOW} gl_FragColor = vec4(mix(c, fog, smoothstep(40.0, 190.0, d) * 0.65), 1.0); }` })));
     // 멀리 연기를 뿜는 화산
-    const cone = new T.Mesh(new T.CylinderGeometry(15, 150, 112, 40, 12, true), new T.ShaderMaterial({ uniforms: { time: kit.shared.uTime, tM: { value: K.noise }, fog: kit.sky.fog }, vertexShader: 'varying vec3 p; void main(){ vec3 q = position; float t = q.y / 112.0 + 0.5; float a = atan(q.x, q.z); q.xz *= 1.0 - 0.32 * sin(t * 3.14159) + 0.05 * sin(a * 9.0) * (1.0 - t) + 0.03 * sin(a * 21.0); p = vec3(a, t, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); }',
+    const cone = new T.Mesh(new T.CylinderGeometry(15, 150, 112, 32, 8, true), new T.ShaderMaterial({ uniforms: { time: kit.shared.uTime, tM: { value: K.noise }, fog: kit.sky.fog }, vertexShader: 'varying vec3 p; void main(){ vec3 q = position; float t = q.y / 112.0 + 0.5; float a = atan(q.x, q.z); q.xz *= 1.0 - 0.32 * sin(t * 3.14159) + 0.05 * sin(a * 9.0) * (1.0 - t) + 0.03 * sin(a * 21.0); p = vec3(a, t, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); }',
       fragmentShader: 'uniform float time; uniform sampler2D tM; uniform vec3 fog; varying vec3 p; void main(){ float n = texture2D(tM, vec2(p.x * 0.9, p.y * 0.35 + time * 0.006)).r, m = texture2D(tM, vec2(p.x * 2.6 + n * 0.3, p.y * 0.5)).g; vec3 c = mix(fog, vec3(0.10, 0.035, 0.035), smoothstep(0.05, 0.75, p.y) * 0.85) * (0.82 + 0.36 * n); float s = smoothstep(0.09, 0.0, abs(n - 0.5)) * smoothstep(0.25, 0.95, p.y) + smoothstep(0.93, 1.0, p.y) * 0.9; c += vec3(1.0, 0.34, 0.06) * s * (0.7 + 0.3 * m); gl_FragColor = vec4(c, 1.0); }' }));
     cone.position.set(34, 26, -330); cone.renderOrder = -1.6; cone.frustumCulled = false; kit.group.add(cone);
     const plume = new T.Mesh(new T.PlaneGeometry(130, 150), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: kit.shared.uTime, tM: { value: K.noise }, fog: kit.sky.fog, glow: kit.sky.glow }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

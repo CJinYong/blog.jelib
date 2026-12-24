@@ -190,7 +190,7 @@
      units: 병력 셋의 비중, save: 모았다가 한꺼번에 내보낼 광석, brave: 물러나는 체력, boss: 수호자를 노리는 레벨, sync: 병력 물결에 맞춰 함께 내보낸다 */
   const STYLES = {
     balanced: { name: '균형형', tip: '고르게 막고 밀어붙입니다. 빈틈을 먼저 만드는 쪽이 이깁니다.', towers: [1, 100], eco: [2, 70], arms: 200, units: [4.5, 3, 2.5], save: 0, brave: 0.28, boss: 5 },
-    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 120], eco: [3, 97], arms: 130, units: [4, 3, 3], save: 0, sync: true, brave: 0.28, boss: 7 },
+    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 95], eco: [3, 92], arms: 120, units: [3, 4, 3.5], save: 0, sync: true, brave: 0.28, boss: 7 },
     fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 60], eco: [2, 80], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
     eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 150], eco: [4, 59], arms: 270, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
     hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 70], arms: 170, units: [4, 3.5, 3], save: 0, brave: 0.33, boss: 5 },

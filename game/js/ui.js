@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -10,6 +10,7 @@
   const view = { cam: 500, zoom: 1, top: 40, bottom: 130, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, follow: true };
   const mouse = { x: 0, y: 0, has: false };
   let ok3d = true, high = true, slow = 0;
+  NOISE.attach(A);
   try { R.init(cv, $('overlay')); } catch (e) { ok3d = false; console.warn(e); }
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } } };
@@ -77,7 +78,7 @@
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
     endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
     hintT = 0; $('hint').hidden = true; drawn = null; decks = ''; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
-    $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true;
+    $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on');
   }
   function startText() {
     if (g.rules.hold) return ko`${run.title} — 물결 ${g.rules.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없습니다`;
@@ -481,6 +482,13 @@
   }
 
   let padAim = false;
+  // 지휘관이 위태로우면 심장 소리와 붉은 가장자리로, 눈보라가 치면 바람 소리로 알린다
+  let beatT = 0, windT = 0;
+  function peril(dt) {
+    const h = g.sides[0].hero, low = !h.dead && h.hp < h.maxHp * 0.25 && !g.sides[0].offer; $('low').classList.toggle('on', low);
+    beatT -= dt; if (low && beatT <= 0) { beatT = 1.1; A.play('lowhp', { gain: 0.8 }); }
+    windT -= dt; if (g.stormT > 1 && windT <= 0) { windT = 3.8; NOISE.play('wind', { gain: 0.8 }); }
+  }
   let stopT = 0, crawl = 1; const STOP = { hero: 0.12, boss: 0.14, tower: 0.12, core: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
@@ -490,6 +498,7 @@
     if (!paused && !g.over) {
       if (performance.now() - keptAt > 5000) keepRun();
       crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * speed * crawl;
+      const ear = { cam: view.cam, half: view.cw * R.unitsPerPixel(view) / 2 };
       while (acc >= 1 / 30 && !g.sides[0].offer) {
         acc -= 1 / 30; R.before(g); S.step(g, 1 / 30);
         for (const f of g.fx) {
@@ -509,8 +518,7 @@
           if (f.type === 'well' && g.map.fire) { banner(f.team === 0 ? ko('화로를 차지했습니다. 곁의 아군은 회복하고 추위를 타지 않습니다') : ko('적이 화로를 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           else if (f.type === 'well') { banner(f.team === 0 ? ko('광맥 거점을 차지했습니다 (수입 +2/초)') : ko('적이 광맥 거점을 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           f.max = f.t; view.fx.push(f);
-          const onScreen = Math.abs(f.x - view.cam) < view.cw * R.unitsPerPixel(view) / 2 + 100;
-          if (onScreen && (f.type === 'shot' || f.type === 'blast' || ((f.type === 'gold' || f.type === 'level') && f.team === 0))) A.play(f.type);
+          NOISE.hear(g, f, ear);
         }
         g.fx.length = 0;
         if (g.over) break;
@@ -521,7 +529,7 @@
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
-      drawGuide(dt * speed); hints(dt); scout();
+      drawGuide(dt * speed); hints(dt); scout(); peril(dt);
     }
     if (g.over && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
@@ -543,7 +551,7 @@
   SET.on((k, v) => {
     if (k === 'master') A.setVolume(v.master); else if (k === 'music') A.setMusicVolume(v.music); else if (k === 'sfx') A.setSfxVolume(v.sfx);
     else if (k === 'quality') setHigh(v.quality !== 'low'); else if (k === 'showFps') $('fps').hidden = !v.showFps;
-    else if (k === 'shake' && ok3d) R.options({ shake: v.shake }); else if (k === 'flash' && ok3d) R.options({ calm: v.flash });
+    else if (k === 'shake' && ok3d) R.options({ shake: v.shake }); else if (k === 'flash') { document.body.classList.toggle('calm', v.flash); if (ok3d) R.options({ calm: v.flash }); }
     else if (k === 'uiScale') { document.documentElement.style.fontSize = 16 * v.uiScale + 'px'; resize(); }
     else if (k === 'palette') { const c = SET.colors(); $('myBase').style.background = c.ally; $('foeBase').style.background = c.enemy; if (ok3d && palette !== v.palette) { palette = v.palette; R.setTeams(c.ally, c.enemy); } }
     else if (k === 'keys' && g) buildButtons();
