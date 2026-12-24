@@ -67,7 +67,7 @@
     if (f.type === 'beam') return out(LINE[key], f.team ? 0.75 : 1);
     if (f.type === 'arc') return out('zap', 0.3);
     if (f.type === 'hook') return out('chain', 1);
-    if (f.type === 'blast') return f.look === 'golem' ? out('quake', 1) : f.look === 'warden' ? out('frost', 1) : key === 'boss' ? out('lava', 0.8) : f.soft ? out('deploy', 0.8) : f.r < 60 ? out('pulse', 0.8) : out(AREA[key], f.team ? 0.8 : 1);
+    if (f.type === 'blast') return f.look === 'golem' ? out('quake', 1) : f.look === 'warden' ? out('frost', 1) : key === 'boss' ? out('lava', 0.8) : f.soft ? out('deploy', 0.8) : f.r < 60 ? out('pulse', 0.8) : out(AREA[key], f.wake ? 0.5 : f.team ? 0.8 : 1);
     if (f.type === 'pop') return out('pop', 0.5);
     if (f.type === 'crit') return f.team === 0 ? out('crit', 0.7) : null;
     if (f.type === 'veil') return out('veil', f.team ? 0.6 : 1);
@@ -75,7 +75,9 @@
     if (f.type === 'guard') return out('pulse', f.team ? 0.6 : 1);
     if (f.type === 'hatch') return out('dieSpore', 0.6);
     if (f.type === 'cast') return out('growl', 0.8);
-    if (f.type === 'finisher') return out('giant', 1);
+    if (f.type === 'wakecast') return out('growl', 1);
+    if (f.type === 'slain') return out('quake', 1);
+    if (f.type === 'finisher' || f.type === 'awaken') return out('giant', 1);
     if (f.type === 'gold' || f.type === 'level') return f.team === 0 ? out(f.type, 1) : null;
     return null;
   }
