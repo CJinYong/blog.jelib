@@ -354,7 +354,7 @@
     if (choiceShown === want) return;
     choiceShown = want;
     if (!want) { if (ui.open === 'choice') { ui.show(null); lock(); } return; }
-    unlock(); release(); ui.choice(g);
+    unlock(); hadLock = false; release(); ui.choice(g); // 느린 기기에서 잠금이 늦게 풀려도 카드를 고른 뒤 멈춤 화면이 뜨지 않게
   }
   function pickCard(i) {
     const b = $('cards').children[i];

@@ -31,6 +31,6 @@ test('도감: 고른 적 하나만 빈 자리에 서고, 오래 두어도 자리
 
 test('도감: 카메라가 걷는 적을 옆으로 따라가, 좁은 세로 화면에서도 가운데에 둔다', () => {
   const put = (o) => ({ set(x, y, z) { Object.assign(o, { x, y, z }); } }), at = {}, cam = { fov: 75, position: put(at), rotation: put({}), setViewOffset() {}, clearViewOffset() {} };
-  const s = C.stage(F); s.open('plain' in F.MAPS ? 'plain' : Object.keys(F.MAPS)[0]);
+  const s = C.stage(F); s.open('field');
   for (const q of C.LIST) { s.put(q, false); let far = 0; for (let i = 0; i < 540; i++) { s.step(1 / 30); s.cam(cam, 390, 844, { left: 0, bottom: 0.54 }); if (i > 30) far = Math.max(far, Math.abs(at.x - s.e.x)); } assert.ok(far < q.size * 0.12, q.id + ' ' + far.toFixed(2)); }
 });
