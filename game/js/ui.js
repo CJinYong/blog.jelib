@@ -575,7 +575,7 @@
     else $('verdict').textContent = g.over.judged ? (r.win ? ko('판정승! 더 많이 부쉈습니다') : ko('판정패… 적이 더 많이 부쉈습니다')) : r.win ? ko('승리! 적 본진 파괴') : ko('패배… 본진이 무너졌습니다');
     $('rstars').innerHTML = st ? [st.hold ? ko('방어 성공') : ko('승리'), ...st.goals.map(META.goalText)].map((t, i) => `<span>${UI.star(pay.bits & (1 << i))} ${t}</span>`).join('') : '';
     $('detail').innerHTML = ko`점수 <b>${r.score.toLocaleString()}</b> · ${time}<br>막타 ${r.lastHits} · 처치 ${r.kills} · 수호자 ${r.bosses} · 지휘관 사망 ${r.deaths}` + (r.win ? '' : `<p class="advice">${META.advice(r)}</p>`);
-    const aid = !!st && !r.win && !run.aid && !run.dare && META.aidReady(p, run.stage); $('aid').hidden = !aid; if (aid) $('detail').innerHTML += `<p class="advice aid">${ko('지원을 받으면 적이 주는 피해가 30% 줄고, 적이 병력을 늦게 보냅니다. 별과 보상은 그대로입니다.')}</p>`;
+    const more = st && !r.win && !run.dare ? META.aidLevel(p, run.stage) : 0, aid = more > (+run.aid || 0) ? more : 0; $('aid').hidden = !aid; $('aid').textContent = run.aid ? ko('더 지원받아 다시 하기') : ko('지원받아 다시 하기'); if (aid) $('detail').innerHTML += `<p class="advice aid">${META.aidText(aid)}</p>`;
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) || k.startsWith(ko('임무')) || k === ko('오늘의 임무를 모두 마침') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + pay.quests.filter((q) => !q.done).map((q) => `<div class="q"><span>${ko('임무')} · ${q.text}</span><span>${q.now}/${q.need}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n || aid ? '' : 'big';
@@ -679,7 +679,7 @@
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); clearTimeout(lostT); if (g && !g.over && !paused) togglePause(); keepRun(); lostT = setTimeout(() => { $('dead').hidden = false; $('reload').focus(); }, 6000); });
   cv.addEventListener('webglcontextrestored', () => setTimeout(() => { clearTimeout(lostT); $('dead').hidden = true; R.restore(); resize(); if (g || demo) R.reset(g || demo); }));
   $('reload').onclick = () => location.reload();
-  $('again').onclick = $('retry').onclick = () => start(); $('aid').onclick = () => { run.aid = true; start(); };
+  $('again').onclick = $('retry').onclick = () => start(); $('aid').onclick = () => { run.aid = META.aidLevel(prof(), run.stage); start(); };
   $('toMenu').onclick = $('quit').onclick = () => toMenu();
   $('toLab').onclick = () => toMenu('lab');
   $('resume').onclick = togglePause;

@@ -13,14 +13,14 @@
     plain: {
       altar: ['#3f3b50', '#ffb84a'], fog: '#0b0d1e', sky: '#1a2450', horizon: '#7a5fc0', under: '#1a1626', key: '#ffe9c8', rim: '#5fd8ff',
       sun: '#ffdcb0', sunPower: 2.5, hemiTop: '#8fb0ff', hemiLow: '#2c2140', hemiPower: 0.4, exposure: 1.08,
-      rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954',
+      rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954', dust: '#3d3554',
       crystal: '#3f5cf0', crystalGlow: '#2a48ff', grass: ['#06302c', '#2fc9a0'], nebula: ['#0a0c20', '#3a2470', '#0f4a6a'], planet: ['#2b1c52', '#8a63b8', '#e0a878'],
       grade: { contrast: 0.2, sat: 1.1, shade: '#dfe4ff', light: '#fff8ee' },
     },
     rift: {
       altar: ['#473a3e', '#ff6a1a'], fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
       sun: '#ffe0c0', sunPower: 2.2, hemiTop: '#c9a6b4', hemiLow: '#481a10', hemiPower: 0.42, exposure: 1.06,
-      rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', veins: '#ff5a1a',
+      rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', dust: '#1d1517', veins: '#ff5a1a',
       crystal: '#4a2a9a', crystalGlow: '#6a34ff', grass: ['#1d0c2e', '#b45af0'], nebula: ['#14060c', '#5c1c1c', '#5a2c10'], planet: ['#3a1410', '#a8481e', '#ffb468'],
       grade: { contrast: 0.22, sat: 1.08, shade: '#ffe2d8', light: '#fff2e0' }, weather: { n: 240, color: '#ff9a5a', size: 5, fall: 0.05, wind: 34, alpha: 0.55, add: true },
     },
@@ -149,10 +149,56 @@
     return new T.CanvasTexture(c);
   }
 
+  /* ---- 바닥의 표정: 쌓인 눈, 달아오른 이음새, 앉은 먼지, 경계등이 바닥에 번지는 빛 ----
+     무늬는 전장 좌표로 정해서 반복되는 철판 무늬를 가린다. kind: lane 전선 바닥, land 바깥 땅 */
+  function skin(mat, kind, theme, u, half) {
+    const dusty = theme.snow || theme.dust, lane = kind === 'lane';
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u, { dustCol: { value: C(dusty || '#000000') }, hotCol: { value: C(theme.veins || '#000000') } });
+      sh.vertexShader = 'varying vec3 wp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      const put = (at, code) => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${at}>`, `#include <${at}>\n${code}`); };
+      sh.fragmentShader = `varying vec3 wp; uniform float time, border; uniform vec3 dustCol, hotCol, allyCol, foeCol; uniform sampler2D nz; uniform vec4 lakeAt;\nfloat cover = 0.0, seam = 0.0;\n` + sh.fragmentShader;
+      put('map_fragment', `float nBig = texture2D(nz, wp.xz * 0.00105).r, nMid = texture2D(nz, wp.zx * 0.0043 + 0.37).g, nFin = texture2D(nz, wp.xz * 0.019).r, edgeD = ${half.toFixed(1)} - abs(wp.z);
+        seam = 1.0 - smoothstep(0.010, 0.040, dot(diffuseColor.rgb, vec3(0.333)));
+        ${lane ? `cover = nBig * 0.5 + nMid * 0.36 + nFin * 0.14 + smoothstep(64.0, 4.0, edgeD) * 0.2 + seam * 0.07;
+        cover = smoothstep(${theme.snow ? '0.585, 0.70' : '0.60, 0.80'}, cover) * ${theme.snow ? '0.88' : '0.62'};` : `cover = ${theme.snow ? 'smoothstep(0.43, 0.55, nBig * 0.42 + nMid * 0.34 + nFin * 0.24) * smoothstep(0.62, 0.86, normalize(cross(dFdx(wp), dFdy(wp))).y * sign(normalize(cross(dFdx(wp), dFdy(wp))).y))' : '0.0'};`}
+        ${lane ? `vec2 pq = vec2(mod(abs(wp.x) + 60.0, 390.0) - 60.0, wp.z); float aa = fwidth(wp.z) * 1.2 + 0.4, cd = pq.x + (52.0 - abs(pq.y)) * 0.62 - 32.0, bars = 0.0; // 바닥에 칠한 화살 무늬: 양쪽 다 가운데를 향한다
+        for (int i = 0; i < 3; i++) bars = max(bars, smoothstep(7.5 + aa, 7.5, abs(cd - 34.0 * float(i))) * (0.95 - 0.27 * float(i)));
+        bars *= smoothstep(52.0, 50.0, abs(pq.y)) * step(170.0, abs(wp.x)); float worn = smoothstep(0.62, 0.44, nMid * 0.5 + nFin * 0.5) * (1.0 - seam);
+        vec3 inkCol = mix(vec3(0.42, 0.46, 0.56), wp.x < border ? allyCol : foeCol, 0.45);
+        float mid = smoothstep(17.0 + aa, 17.0, abs(wp.x)), warn = smoothstep(0.0, 0.08, abs(fract((wp.x + wp.z) / 34.0) - 0.5) - 0.22);
+        diffuseColor.rgb = mix(diffuseColor.rgb, inkCol, bars * worn * 0.62); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03), vec3(0.72, 0.42, 0.05), warn), mid * worn * 0.78);` : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, dustCol * (${theme.snow && lane ? '0.40 + 0.40 * nFin' : '0.72 + 0.5 * nFin'}), cover);`);
+      put('roughnessmap_fragment', 'roughnessFactor = mix(roughnessFactor, 0.93, cover);');
+      put('metalnessmap_fragment', 'metalnessFactor *= 1.0 - cover;');
+      put('normal_fragment_maps', 'normal = normalize(mix(normal, normalize(vNormal), cover * 0.85));');
+      if (lane) put('emissivemap_fragment', `vec3 side = wp.x < border ? allyCol : foeCol;
+        totalEmissiveRadiance += side * (exp(-max(0.0, edgeD) / 17.0) * 0.5 + exp(-max(0.0, edgeD) / 60.0) * 0.1) * (0.12 + min(diffuseColor.rgb, vec3(0.16)) * 3.0);
+        ${theme.veins ? 'float hot = smoothstep(0.44, 0.60, nBig * 0.45 + nMid * 0.55) * smoothstep(3.1, 1.0, length((wp.xz - lakeAt.xy) / lakeAt.zw)); totalEmissiveRadiance += hotCol * seam * hot * (1.5 + 0.5 * sin(time * 1.6 + wp.x * 0.013));' : ''}`);
+    };
+    mat.extensions = { derivatives: true }; return mat;
+  }
+
+  // 얼음 기둥: 밑은 깊고 위는 맑으며, 옆에서 볼수록 하얗게 빛나고 속에 금과 기포가 비친다
+  function frozen(mat, u) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.nz = u.nz; sh.vertexShader = 'varying vec3 wp; varying float up;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; up = position.y;');
+      sh.fragmentShader = 'varying vec3 wp; varying float up; uniform sampler2D nz;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float vein = texture2D(nz, vec2(wp.x + wp.z * 0.7, wp.y * 0.55) * 0.011).r, fizz = texture2D(nz, vec2(wp.x - wp.z, wp.y) * 0.031).g, split = smoothstep(0.035, 0.0, abs(vein - 0.5));
+        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.30, 0.42, 0.58), diffuseColor.rgb * vec3(0.95, 1.05, 1.1) + vec3(0.01, 0.03, 0.04), smoothstep(0.0, 0.95, up + (fizz - 0.5) * 0.5)) + vec3(0.22, 0.30, 0.34) * split * 0.55;`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        vec3 flatN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float rimI = pow(1.0 - abs(dot(flatN, normalize(vViewPosition))), 2.2);
+        totalEmissiveRadiance = totalEmissiveRadiance * (0.4 + fizz) + vec3(0.26, 0.48, 0.66) * rimI * 0.34;`);
+    };
+    mat.extensions = { derivatives: true }; return mat;
+  }
+
   /* ---- 전장 조립 ---- */
   function build(scene, renderer, mapInfo) {
     const theme = THEMES[mapInfo.theme] || THEMES.plain, group = new T.Group(), r = rng(11);
-    const uniforms = { time: { value: 0 } };
+    const uniforms = { time: { value: 0 } }, teams = mapInfo.teams || ['#39d6ff', '#ff4a56'];
+    const nzA = tileNoise(256, 256, 7, 7, 5, 63), nzB = tileNoise(256, 256, 9, 9, 5, 29), nzT = new Uint8Array(256 * 256 * 4); for (let i = 0; i < nzA.length; i++) nzT.set([nzA[i] * 255, nzB[i] * 255, 0, 255], i * 4);
+    const skinU = { time: uniforms.time, border: { value: 0 }, allyCol: { value: C(teams[0]) }, foeCol: { value: C(teams[1]) }, nz: { value: dataTexture(nzT, 256, 256, false, 1, 1) }, lakeAt: { value: mapInfo.lake ? new T.Vector4(X(mapInfo.lake.x), Z(mapInfo.lake.y), mapInfo.lake.rx, mapInfo.lake.ry) : new T.Vector4(0, 0, 1, 1) } };
     scene.add(group);
     const std = (o) => new T.MeshStandardMaterial(o);
     const add = (geo, mat, cast, receive) => { const m = new T.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = receive !== false; group.add(m); return m; };
@@ -183,14 +229,14 @@
       tc[i * 3] = tmp.r; tc[i * 3 + 1] = tmp.g; tc[i * 3 + 2] = tmp.b;
     }
     tg.setAttribute('color', new T.BufferAttribute(tc, 3)); tg.computeVertexNormals();
-    add(tg, std(Object.assign(rockTextures(theme, 13, 4), { vertexColors: true, roughness: 0.94, metalness: 0.02, normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 0.5 })), true);
+    const land = std(Object.assign(rockTextures(theme, 13, 4), { vertexColors: true, roughness: 0.94, metalness: 0.02, normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 0.5 })); add(tg, theme.snow ? skin(land, 'land', theme, skinU, HALF) : land, true);
 
     /* 전선 바닥 */
     const lg = new T.PlaneGeometry(3180, HALF * 2, 159, 12); lg.rotateX(-Math.PI / 2);
     const lp = lg.attributes.position, lc = new Float32Array(lp.count * 3);
     for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = lp.getZ(i), m = (0.66 + N(x, z, 0.09) * 0.7) * (1 - smooth(HALF - 34, HALF, Math.abs(z)) * 0.35); lc[i * 3] = lc[i * 3 + 1] = lc[i * 3 + 2] = m; }
     lg.setAttribute('color', new T.BufferAttribute(lc, 3));
-    const lane = add(lg, std(Object.assign(laneTextures(theme, 3180 / 480, HALF * 2 / 240), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 }))); lane.position.y = 0.5;
+    const lane = add(lg, skin(std(Object.assign(laneTextures(theme, 3180 / 480, HALF * 2 / 240), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 })), 'lane', theme, skinU, HALF)); lane.position.y = 0.5;
 
     /* 용암 호수: 굳은 껍질 사이로 흐르는 용암과 검은 바위 테두리 */
     if (lake) {
@@ -232,7 +278,7 @@
     /* 빙벽: 눈 덮인 얼음 기둥 무더기. 앞쪽 벽은 길목을 가리지 않게 안쪽이 낮다 */
     const rocks = mapInfo.rocks || [];
     if (rocks.length) {
-      const PN = 74, iceMat = std({ color: C(theme.ice), emissive: C('#083a70'), emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, envMapIntensity: 1.25 }), snowMat = std({ color: C(theme.snow), roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.55 });
+      const PN = 74, iceMat = frozen(std({ color: C(theme.ice), emissive: C('#083a70'), emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, envMapIntensity: 1.25 }), skinU), snowMat = std({ color: C(theme.snow), roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.55 });
       const prism = new T.CylinderGeometry(0.72, 1, 1, 6), capGeo = new T.CylinderGeometry(0.55, 0.78, 1, 6), at = []; prism.translate(0, 0.5, 0); capGeo.translate(0, 0.5, 0);
       for (const L of rocks) {
         const lx = X(L.x), lz = Z(L.y), front = lz > 0;
@@ -253,9 +299,9 @@
     const curbGeo = new T.BoxGeometry(SEG - 3, 8, 11);
     instanced(curbGeo, curb, segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 2.5, (i < segs ? -1 : 1) * (HALF + 6)); });
     const strips = instanced(new T.BoxGeometry(SEG - 16, 1.6, 2.4), new T.MeshBasicMaterial({ toneMapped: false }), segs * 2, (d, i) => { d.position.set(-1590 + SEG / 2 + (i % segs) * SEG, 7, (i < segs ? -1 : 1) * (HALF + 5)); }, { tint: true, cast: false });
-    const teams = mapInfo.teams || ['#39d6ff', '#ff4a56'], allyCol = C(teams[0]), foeCol = C(teams[1]); let border = null;
+    const allyCol = C(teams[0]), foeCol = C(teams[1]); let border = null;
     function setBorder(x) { // x: 전장 좌표
-      if (x === border) return; border = x;
+      if (x === border) return; border = x; skinU.border.value = x;
       for (let i = 0; i < segs * 2; i++) strips.setColorAt(i, -1590 + SEG / 2 + (i % segs) * SEG < x ? allyCol : foeCol);
       strips.instanceColor.needsUpdate = true;
     }

@@ -17,8 +17,10 @@
   function addMat(color, opacity) {
     return new T.MeshBasicMaterial({ color: C(color), transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false });
   }
+  // 바닥에 그리는 고리는 빛을 더하지 않고 덮어 칠한다: 눈밭에서도 제 색이 보이게
+  function inkMat(color, opacity) { const m = addMat(color, opacity); m.blending = T.NormalBlending; return m; }
   function ringMesh(r0, r1, color, opacity) {
-    const m = new T.Mesh(new T.RingGeometry(r0, r1, 48), addMat(color, opacity));
+    const m = new T.Mesh(new T.RingGeometry(r0, r1, 48), inkMat(color, opacity));
     m.rotation.x = -Math.PI / 2;
     return m;
   }
@@ -67,7 +69,7 @@
     if (world && world.key === key) return;
     if (world) world.dispose();
     world = W3.build(scene, renderer, info); world.key = key; world.setQuality(useBloom);
-    sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower; if (bloom) bloom.grade(world.theme.grade);
+    sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower; fx.opt.bright = !!world.theme.snow; if (bloom) bloom.grade(world.theme.grade);
   }
   const restore = () => { if (world) world.dispose(); world = null; }; // 그래픽 연결이 되살아난 뒤: 다음 reset 에서 전장을 새로 만든다
   // 영토 경계 = 양쪽에서 가장 앞에 살아 있는 건물의 가운데
@@ -94,7 +96,7 @@
     slotMeshes = g.slots.map((sl) => {
       const grp = new T.Group(), col = sl.team === 0 ? TEAM[0] : TEAM[1];
       grp.add(ringMesh(22, 26, col, sl.team === 0 ? 0.8 : 0.2));
-      if (sl.team === 0) for (const rot of [0, Math.PI / 2]) { const bar = new T.Mesh(new T.PlaneGeometry(22, 5), addMat(col, 0.8)); bar.rotation.set(-Math.PI / 2, 0, rot); grp.add(bar); }
+      if (sl.team === 0) for (const rot of [0, Math.PI / 2]) { const bar = new T.Mesh(new T.PlaneGeometry(22, 5), inkMat(col, 0.8)); bar.rotation.set(-Math.PI / 2, 0, rot); grp.add(bar); }
       grp.position.set(X(sl.x), 2, Z(sl.y)); scene.add(grp); return grp;
     });
   }

@@ -106,8 +106,10 @@
   const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
   const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
   // 지원: 같은 단계에서 두 번 연달아 지면 받을 수 있다. 적이 덜 아프게 때리고 늦게, 적게 온다. 별과 보상은 그대로다
-  const aidReady = (p, id) => (p.fails[id] || 0) >= 2;
-  function lessonOf(s, aid) { if (!aid) return s.lesson; const b = s.lesson || DIFFICULTY[s.difficulty]; return Object.assign({}, s.lesson, { hit: Math.round((b.hit || 1) * 70) / 100, rest: Math.max(45, b.rest || 0), most: Math.min(10, b.most || 10) }); }
+  // 지원: 같은 단계에서 두 번 질 때마다 한 단계씩 두터워진다. hit 적이 주는 피해, rest 적이 병력을 사지 않는 처음 몇 초, most 적이 거느리는 수
+  const AID = [{ hit: 0.7, rest: 45, most: 10 }, { hit: 0.55, rest: 60, most: 8 }, { hit: 0.4, rest: 75, most: 6 }], aidLevel = (p, id) => Math.min(AID.length, Math.floor((p.fails[id] || 0) / 2));
+  function lessonOf(s, aid) { if (!aid) return s.lesson; const b = s.lesson || DIFFICULTY[s.difficulty], a = AID[Math.min(AID.length, +aid) - 1]; return Object.assign({}, s.lesson, { hit: Math.round((b.hit || 1) * a.hit * 100) / 100, rest: Math.max(a.rest, b.rest || 0), most: Math.min(a.most, b.most || a.most) }); }
+  const aidText = (n) => ko`${n}단계 지원: 적이 주는 피해가 ${Math.round((1 - AID[n - 1].hit) * 100)}% 줄고, 처음 ${AID[n - 1].rest}초 동안 적이 병력을 사지 않습니다. 별과 보상은 그대로입니다.`;
   const stageGame = (s, aid) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null, s.lesson || aid ? { lesson: lessonOf(s, aid) } : null) });
 
   /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
@@ -222,6 +224,6 @@
   function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
   function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided, navOpen, navAll, aidReady };
+  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);
