@@ -10,14 +10,11 @@
   const shapes = new Map();
   function make(key, bones, fill, opt) {
     const names = bones.map((b) => b[0]), max = opt.max || 3, shape = (n) => { const id = key + '-' + n; let g = shapes.get(id); if (g) return g; const parts = []; fill((g, s, at, rot, scl, bone) => { const k = names.indexOf(bone || names[0]); if (k < 0) throw new Error(`뼈 없음 ${key}:${bone}`); parts.push([g, s, at, rot, scl, k]); }); g = K.build(parts, opt.radius || 4, K.STEPS[n]); g.boundingSphere.center.y = opt.mid == null ? 1.5 : opt.mid; shapes.set(id, g); return g; };
-    const mat = opt.mat || K.material(Object.assign({ skin: true, scale: 0.8, bump: 0.008 }, opt.look)), rig = K.rig(shape(2), bones, mat, opt.shadow !== false), group = new T.Group(); group.add(rig.mesh);
-    return { root: group, mesh: rig.mesh, bones: rig.bones, u: mat.userData.u, mat, level: 2, ready() { for (let n = 0; n <= max; n++) shape(n); }, detail(dist) { const n = K.level(dist, this.level, max); if (n !== this.level) { this.level = n; rig.mesh.geometry = shape(n); } }, shadow(on) { if (this.level < 3 && rig.mesh.castShadow) rig.mesh.geometry = shape(on ? 3 : this.level); } };
+    return K.model(key, { bones, shape, look: Object.assign({ scale: 0.8, bump: 0.008 }, opt.look), max, radius: opt.radius, mid: opt.mid, shadow: opt.shadow });
   }
 
   /* ---------------- 아군 병사 ---------------- */
-  let allyMat = null;
   function ally() {
-    allyMat = allyMat || K.material({ skin: true, rim: '#4aa0ff', scale: 2, bump: 0.004 });
     const B = [['hips', null, [0, 0.94, 0]], ['chest', 'hips', [0, 0.16, 0]], ['head', 'chest', [0.02, 0.46, 0]], ['gun', 'chest', [0.2, 0.2, 0.1]], ...[[-1, 'l'], [1, 'r']].flatMap(([s, k]) => [['t' + k, 'hips', [0, -0.04, s * 0.11]], ['s' + k, 't' + k, [0, -0.43, 0]], ['a' + k, 'chest', [0, 0.34, s * 0.25]], ['f' + k, 'a' + k, [0.02, -0.27, 0]]])];
     const v = make('ally', B, (add) => {
       add(box(0.24, 0.17, 0.3, 0.04), M.suit, null, null, null, 'hips'); add(box(0.27, 0.07, 0.33, 0.02), M.dark, [0, 0.06, 0], null, null, 'hips'); for (const s of [-1, 1]) add(box(0.1, 0.12, 0.05, 0.015), M.blue, [0.02, 0, s * 0.18], null, null, 'hips');
@@ -28,7 +25,7 @@
         add(blob(0.1, 0.1, 0.1, 8, 6), M.blue, null, null, null, 'a' + k); add(plate(0.15, 0.14, 0.13, 0.3, 2.8, 1.3, 0.14, 7, 5), M.plate, [0, 0.01, s * 0.02], [s * 0.35, 0, 0], null, 'a' + k); add(tube([[0, 0, 0], [0.01, -0.27, 0]], [0.06, 0.05], 7, 2), M.suit, null, null, null, 'a' + k); add(tube([[0, 0, 0], [0, -0.26, 0]], [0.052, 0.042], 7, 2), M.suit, null, null, null, 'f' + k); add(box(0.11, 0.19, 0.11, 0.025), M.plate, [0, -0.12, 0], null, null, 'f' + k); add(blob(0.05, 0.05, 0.045, 7, 5), M.black, [0, -0.29, 0], null, null, 'f' + k);
       }
       add(slab([[0.3, -0.03], [0.34, 0.03], [0.1, 0.06], [-0.26, 0.05], [-0.28, -0.04], [-0.05, -0.05]], 0.06, 0.01), M.dark, null, [0, -H, 0], null, 'gun'); add(turn([[0.018, -0.3], [0.024, -0.32], [0.024, -0.52, 1], [0.014, -0.53]], 7), M.steel, [0, 0.01, 0], [0, -H, 0], null, 'gun'); add(box(0.08, 0.14, 0.04, 0.01), M.steel, [0.08, -0.1, 0], [0, 0, 0.2], null, 'gun'); add(box(0.16, 0.02, 0.02, 0), M.cyan, [0.1, 0.03, 0.034], null, null, 'gun');
-    }, { mat: allyMat, radius: 1.6, mid: 1 });
+    }, { radius: 1.6, mid: 1, look: { rim: '#4aa0ff', scale: 2, bump: 0.004 } });
     // w 걸음, on 걷는 정도, kick 사격 반동
     v.pose = (t, w, on, kick) => { const b = v.bones, c = Math.sin(w), d = Math.sin(w + PI); b.hips.position.y = 0.94 - 0.03 + Math.abs(Math.cos(w)) * 0.05 * on; b.hips.rotation.set(0, 0.18 * c * on, -0.06 * on); b.chest.rotation.set(0, 0.42 - 0.26 * c * on, -0.06 - 0.05 * on + kick * 0.06 + Math.sin(t * 1.8) * 0.012); b.head.rotation.set(0, -0.42 + Math.sin(t * 0.7) * 0.12 * (1 - on), 0.05); b.gun.position.set(0.24 - kick * 0.06, 0.24, 0.06); b.gun.rotation.set(0, -0.42 + 0.1 * c * on, kick * 0.08); for (const [k, q] of [['l', c], ['r', d]]) { b['t' + k].rotation.z = q * 0.62 * on + (k === 'l' ? 0.16 : -0.14) * (1 - on); b['s' + k].rotation.z = -Math.max(0, -Math.cos(w + (k === 'l' ? 0 : PI))) * 0.95 * on - 0.1; } b.ar.rotation.set(0.15, 0, 0.55); b.fr.rotation.set(-0.5, 0, 1.25); b.al.rotation.set(-0.35, 0.3, 1.05); b.fl.rotation.set(0.75, 0, 0.5); };
     return v;
@@ -90,20 +87,19 @@
   }
 
   /* ---------------- 작은 것들 ---------------- */
-  let small = null;
+  const small = { scale: 2, bump: 0.002 };
   function pickup(kind) {
-    small = small || K.material({ skin: true, scale: 2, bump: 0.002 }); const heal = kind === 'heal', c = heal ? '#28e070' : '#ffb020';
+    const heal = kind === 'heal', c = heal ? '#28e070' : '#ffb020';
     return make('pickup' + kind, [['base', null, [0, 0, 0]]], (add) => {
       if (heal) { add(box(0.62, 0.42, 0.26, 0.05), S('#dfe6f0', 0.1, 0.4, 0.3)); for (const s of [-1, 1]) { add(box(0.26, 0.085, 0.02, 0), glow(c, 1.8), [0, 0, s * 0.135]); add(box(0.085, 0.26, 0.02, 0), glow(c, 1.8), [0, 0, s * 0.135]); } add(box(0.24, 0.05, 0.08, 0.015), M.dark, [0, 0.24, 0]); }
       else { add(gem(0.26, 0.42, 0.42, 6, 0.1), { c: '#e08a08', c2: '#ffd860', m: 0.2, r: 0.15, g: 0.8, w: 0 }); add(ring(0.36, 0.035, 20, 5), S('#e8c060', 0.9, 0.25, 0), null, [H, 0, 0]); }
-    }, { mat: small, radius: 1, mid: 0, shadow: false });
+    }, { look: small, radius: 1, mid: 0, shadow: false });
   }
   function drone() {
-    small = small || K.material({ skin: true, scale: 2, bump: 0.002 });
     return make('drone', [['base', null, [0, 0, 0]], ['fan', 'base', [0, 0.03, 0]]], (add) => {
       add(blob(0.2, 0.12, 0.15, 10, 7), M.plate); add(blob(0.07, 0.07, 0.07, 8, 6), glow('#ffc02a', 2), [0.16, -0.01, 0]); add(tube([[0.1, -0.1, 0], [0.32, -0.11, 0]], [0.03, 0.022], 6, 1), M.steel); add(box(0.14, 0.03, 0.42, 0.012), M.blue, [-0.03, 0.03, 0]);
       add(ring(0.31, 0.022, 22, 5), glow('#ffb02a', 1.4), null, [H, 0, 0], null, 'fan'); for (let i = 0; i < 4; i++) { const a = i * H; add(box(0.1, 0.03, 0.06, 0.01), M.dark, [Math.cos(a) * 0.31, 0, Math.sin(a) * 0.31], [0, -a, 0], null, 'fan'); }
-    }, { mat: small, radius: 1, mid: 0, shadow: false });
+    }, { look: small, radius: 1, mid: 0, shadow: false });
   }
 
   root.NF_PROPS = { ally, turret, core, tower, hive, pickup, drone };
