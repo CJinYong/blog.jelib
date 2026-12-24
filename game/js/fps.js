@@ -151,7 +151,7 @@
   function slain(e, h, end) {
     const kind = FEEL.verdict({ end, last: lastT > 0, head: h.head }), k = FEEL.KILL[kind]; feel.kill(kind); A.play(k.snd); if (!kind) return;
     buzz(kind === 'head' ? FEEL.RUMBLE.head : FEEL.RUMBLE.last); fx.one('flash', h.x, h.y, h.z, k.color, { size: setting('flash', false) ? 0.7 : 1.5, life: 0.14 }); fx.spray('spark', h.x, h.y, h.z, k.color, kind === 'head' ? 16 : 28, { speed: 9, life: 0.6, size: 0.018, grav: 9, drag: 1.6, up: 2 }); if (kind !== 'head') fx.wave(e.x, 0.12, e.z, 3.4, k.color, 0.5);
-    if (kind === 'last') texts.push({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17 });
+    if (kind === 'last' && !texts.some((q) => q.once)) texts.push({ x: h.x, y: h.y + 1.1, z: h.z, text: ko('마지막 한 발'), color: k.color, t: 1, size: 17, once: true }); // 한 발에 여럿을 잡아도 글은 하나
   }
 
   function events() {
