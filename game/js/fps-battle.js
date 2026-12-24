@@ -135,18 +135,18 @@
     function showDome(d, x, y, z, on, dt) { d.on = (d.on || 0) + ((on ? 1 : 0) - (d.on || 0)) * Math.min(1, dt * 6); d.hit = Math.max(0, d.hit - dt * 3.5); d.mesh.visible = d.on > 0.02; d.mesh.position.set(x, y, z); d.mesh.scale.setScalar(d.r * (0.85 + 0.15 * d.on)); d.mesh.material.uniforms.k.value = d.k * d.on; d.mesh.material.uniforms.hit.value = d.hit * (calm() ? 0.4 : 1); }
     const dropDome = (d) => { if (d) { scene.remove(d.mesh); d.on = 0; domes.push(d); } };
 
-    let turn = 0; const len = (x, z) => Math.sqrt(x * x + z * z), gone = (v, id) => { if (v.turn !== turn) { dropDome(v.dome); v.dome = null; enemies.delete(id); fell(v); } }; // 이번 장면에 없던 적
+    let turn = 0; const len = (x, z) => Math.sqrt(x * x + z * z), gone = (v, id) => { if (v.turn !== turn) { dropDome(v.dome); v.dome = null; enemies.delete(id); if (g.exhibit) MOB.release(v); else fell(v); } }; // 이번 장면에 없던 적
     function syncEnemies(dt) {
       turn++;
       for (const e of g.enemies) {
         let v = enemies.get(e.id);
         if (!v) {
-          v = MOB.enemy(e.variant || e.type); Object.assign(v, { born: 0, hit: 0, bite: 0, roar: 0, cool: e.cool, px: e.x, pz: e.z, r: e.r, h: e.h, dome: null, tick: 0, ice: 0, heat: 0 }); enemies.set(e.id, v); scene.add(v.root); if (e.type === 'boss') arrive(e); else fx.spray('glow', e.x, e.y + 0.8, e.z, v.def.goo, 7, { speed: 2.4, life: 0.6, size: 0.2, drag: 2, jitter: 0.8 }); if (e.enraged) v.rage(true);
+          v = MOB.enemy(e.variant || e.type); Object.assign(v, { born: 0, hit: 0, bite: 0, roar: 0, cool: e.cool, px: e.x, pz: e.z, r: e.r, h: e.h, dome: null, tick: 0, ice: 0, heat: 0 }); enemies.set(e.id, v); scene.add(v.root); if (e.type === 'boss' && !g.exhibit) arrive(e); else fx.spray('glow', e.x, e.y + 0.8, e.z, v.def.goo, 7, { speed: 2.4, life: 0.6, size: 0.2, drag: 2, jitter: 0.8 }); if (e.enraged) v.rage(true);
         }
         v.turn = turn; const moved = len(e.x - v.px, e.z - v.pz), sp = dt > 0 ? moved / dt : 0, big = v.def.big, s = v.s; v.px = e.x; v.pz = e.z; if (moved < 3) s.w += moved * v.def.stride;
         v.born = Math.min(1, v.born + dt * (big ? 0.72 : 2.4)); v.hit = Math.max(0, v.hit - dt * 5.5); v.roar = Math.max(0, v.roar - dt);
         if (e.cool > v.cool + 0.25) v.bite = 1; v.cool = e.cool; v.bite = Math.max(0, v.bite - dt * 3.4);
-        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(len(e.x - g.p.x, e.z - g.p.z)); if (v.seen || v.mesh.castShadow) { if (big || s.near < 24 || (e.id + turn) % 2) v.pose(); } // 화면 밖에서는 뼈를 움직이지 않고, 멀리 있는 것은 두 장면에 한 번만 움직인다
+        s.t = now; s.e = e; s.on += (clamp(sp / 0.8) - s.on) * Math.min(1, dt * 9); s.hit = v.hit * (big ? 0.5 : 1); s.bite = Math.sin(v.bite * Math.PI); v.detail(len(e.x - g.p.x, e.z - g.p.z)); if (g.exhibit) s.near = 12; /* 도감에서는 폭탄벌레가 가까이서 깜빡이지 않는다 */ if (v.seen || v.mesh.castShadow) { if (big || s.near < 24 || (e.id + turn) % 2) v.pose(); } // 화면 밖에서는 뼈를 움직이지 않고, 멀리 있는 것은 두 장면에 한 번만 움직인다
         // 맞은 쪽 반대로 밀리며 몸이 흔들린다
         const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y && !v.def.perch ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
@@ -154,6 +154,7 @@
         if (v.roar > 0 && v.bones.jaw && v.bones.n2) { // 고둥은 턱이 있어도 목이 없다
           const k = Math.sin(Math.min(1, v.roar) * Math.PI); v.bones.n2.rotation.z += k * 0.35; v.bones.head.rotation.z += k * 0.45; v.bones.jaw.rotation.z -= k * 0.6; }
         const f = v.u.uFlash.value; f.set(1, 1, 1, v.hit * v.hit * (calm() ? 0.14 : 0.28));
+        if (e.mask) { f.set(0.05, 0.1, 0.24, 2); } // 도감: 아직 만나지 못한 적은 그림자만
         // 언 적은 푸르게 서리가 앉고, 불타는 적은 달아오르며 불티를 흘린다
         v.ice = Math.max(0, Math.min(1, (v.ice || 0) + (e.chillT > 0 ? dt * 5 : -dt * 3))); v.heat = Math.max(0, Math.min(1, (v.heat || 0) + (e.burnT > 0 ? dt * 5 : -dt * 3)));
         if (v.ice > 0.01 && f.w < 0.05) f.set(0.12, 0.42, 1, 0.2 * v.ice); else if (v.heat > 0.01 && f.w < 0.05) f.set(1, 0.3, 0.04, (0.1 + Math.sin(now * 17 + e.id) * 0.03) * v.heat);
