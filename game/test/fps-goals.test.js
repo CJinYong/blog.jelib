@@ -30,6 +30,12 @@ test('업적: 전장·난이도·속도·포탑 조건을 가려낸다', () => {
   const d = won({}); d.daily = { day: '2026-12-24' }; assert.ok(ids(F.record(null, d)).includes('daily'));
 });
 
+test('등급: SSS 는 보통 승리로는 나오지 않고, 잘 싸운 정예나 영웅 승리에서 나온다', () => {
+  const play = (diff, stats, core, t) => F.rating(won({ difficulty: diff }, (g) => { Object.assign(g.stats, { kills: 800, heads: 60, deaths: 3, towers: 4 }, stats); g.core.hp = g.core.max * core; g.t = g.over.time = t; })).grade;
+  assert.equal(play('easy', {}, 1, 560), 'A'); assert.ok(['S', 'SS'].includes(play('normal', {}, 0.9, 660)));
+  assert.equal(play('normal', { heads: 220, deaths: 0 }, 1, 560), 'SSS'); assert.equal(play('hard', { deaths: 8 }, 0.8, 900), 'SSS');
+});
+
 test('기록: 누적 수치를 모두 세고, 무한 모드로 이어도 두 번 세지 않는다', () => {
   const g = won({}, (q) => Object.assign(q.stats, { kills: 200, heads: 40, bosses: 4, elites: 9, tasks: 3 }));
   let t = F.record(null, g).total; assert.deepEqual([t.games, t.wins, t.kills, t.heads, t.bosses, t.elites, t.tasks], [1, 1, 200, 40, 4, 9, 3]);

@@ -25,7 +25,7 @@
     { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', pay: 20, ok: (g) => g.stats.elites >= 20 },
     { id: 'head', name: '명사수', desc: '한 판에 약점 처치 50회', pay: 20, ok: (g) => g.stats.heads >= 50 },
     { id: 'combo', name: '폭풍', desc: '30연속 처치', pay: 15, ok: (g) => g.bestCombo >= 30 },
-    { id: 'combo60', name: '태풍', desc: '60연속 처치', pay: 40, ok: (g) => g.bestCombo >= 60 },
+    { id: 'combo100', name: '태풍', desc: '100연속 처치', pay: 40, ok: (g) => g.bestCombo >= 100 },
     { id: 'fort', name: '철벽', desc: '3단계 포탑 4기 완성', pay: 25, ok: (g) => g.pads.filter((p) => p.lv >= 3).length >= 4 },
     { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', pay: 40, ok: (g) => g.wave >= 25 },
     { id: 'task', name: '첫 임무', desc: '웨이브 사이 임무 완료', pay: 10, ok: (g) => g.stats.tasks >= 1 },

@@ -17,8 +17,8 @@
     { id: 'glass', name: '유리 대포', good: '내 피해 +54%', bad: '최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
     { id: 'thin', name: '얇은 껍질', good: '적 체력 -30%', bad: '적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
     { id: 'rush', name: '황금 전선', good: '시작 광석 +400', bad: '코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
-    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +25%', apply: (g) => { g.p.level = 6; harder(g, 1.25, 1); } },
-    { id: 'drone', name: '드론 편대', good: '드론 2기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 2; g.p.perks.drone = 2; g.p.sh = g.p.maxSh = 0; } },
+    { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +15%', apply: (g) => { g.p.level = 6; harder(g, 1.15, 1); } },
+    { id: 'drone', name: '드론 편대', good: '드론 3기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 3; g.p.perks.drone = 3; g.p.sh = g.p.maxSh = 0; } },
     { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
   ];
 
