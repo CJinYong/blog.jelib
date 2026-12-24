@@ -15,8 +15,10 @@ test('신병의 적은 처음에 병력을 사지 않고, 거느리는 수에 �
   const g = S.createGame({ faction: 'iron', enemy: 'spore', difficulty: 'easy', seed: 9 }); while (g.t < 55) { S.step(g, 1 / 30); if (g.ents.filter((e) => e.team === 0 && e.kind === 'unit' && e.x > 1850).length < 4) assert.equal(g.sides[1].stats.units, 0); }
   const s = g.sides[1]; g.line = 0.4; const calm = S.incomeRate(g, s); g.line = 0.9; assert.ok(S.incomeRate(g, s) > calm * 1.5); g.line = 0.1; assert.equal(S.incomeRate(g, s), calm); const me = g.sides[0]; g.line = 0.1; const mine = S.incomeRate(g, me); g.line = 0.9; assert.equal(S.incomeRate(g, me), mine);
 });
-test('원정 앞부분은 갈수록 매워지고, 3장 중간부터는 봐주지 않는다', () => {
-  const l = D.STAGES.filter((s) => s.lesson).map((s) => s.lesson.hit); assert.deepEqual(l, [...l].sort((a, b) => a - b)); assert.ok(D.STAGES.slice(14).every((s) => !s.lesson)); assert.deepEqual(M.stageGame(D.STAGES[0]).rules.lesson, D.STAGES[0].lesson);
+test('원정은 장 안에서 갈수록 매워지고, 새 장은 숨통이 트인 채 시작하며, 장의 마지막 결전은 봐주지 않는다', () => {
+  const hit = (s) => (s.hold ? null : (s.lesson || D.DIFFICULTY[s.difficulty]).hit || 1), of = (c) => D.STAGES.filter((s) => s.no.startsWith(c + '-')); assert.deepEqual(M.stageGame(D.STAGES[0]).rules.lesson, D.STAGES[0].lesson);
+  for (const c of [1, 2, 3, 4]) { const l = of(c).filter((s) => s.difficulty !== 'easy').map(hit); assert.ok(l.length > 1); assert.deepEqual(l, [...l].sort((x, y) => x - y), `${c}장 ${l}`); }
+  for (const no of ['3-5', '4-5', '5-5']) assert.ok(!D.STAGES.find((s) => s.no === no).lesson, no); assert.ok(hit(of(4)[0]) < hit(of(3)[4])); assert.ok(D.STAGES.every((s) => !s.lesson || s.lesson.hit < 1));
 });
 test('같은 단계에서 두 번 연달아 지면 지원을 받을 수 있고, 이기면 사라진다', () => {
   const p = M.load({}), r = (win, stage) => ({ mode: 'stage', stage, win, grade: 'C', score: 100, difficulty: 'hard', faction: 'iron', hero: 'sera', enemy: 'iron', map: 'plain', time: 200, kills: 1, lastHits: 0, towers: 0, lost: 2, bosses: 0, deaths: 1, wells: 0, cards: [], wave: 0, hold: 0, eco: 0 }), id = D.STAGES[16].id, other = D.STAGES[17].id;
