@@ -83,10 +83,11 @@
 .nf-set header{padding:14px 18px 0}
 .nf-set h2{margin:0;font-size:1.25rem;letter-spacing:.02em}
 .nf-set .tabs{display:flex;gap:4px;padding:6px 14px 0;border-bottom:1px solid #2a3164}
-.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#a9b2de;padding:10px 4px;font-size:.94rem;font-weight:700;cursor:pointer;border-radius:0;white-space:nowrap}
+.nf-set .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#a9b2de;padding:10px 4px;font-size:min(.94rem,4vw);font-weight:700;cursor:pointer;border-radius:0;white-space:nowrap}
 .nf-set .tabs button[aria-selected=true]{color:#fff;border-color:#4ee1ff}
 .nf-set .list{overflow-y:auto;padding:6px 18px 12px;min-height:min(300px,40vh)}
 .nf-set .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid #1f2550;font-size:.94rem}
+.nf-set .item:has(.seg){grid-template-columns:minmax(min-content,1fr) auto}
 .nf-set .item small{grid-column:1/-1;color:#a9b2de;font-size:.8rem}
 .nf-set h3{margin:18px 0 2px;font-size:.94rem;color:#fff}.nf-set .note{margin:0 0 6px;color:#a9b2de;font-size:.8rem;line-height:1.5}
 .nf-set .ctl{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0}
@@ -104,7 +105,7 @@
 @media (max-height:500px){.nf-set{padding:6px}.nf-set header{display:none}.nf-set .tabs{padding-top:2px}.nf-set footer{padding:6px 14px}.nf-set .list{min-height:0;padding-top:0}.nf-set .item{padding:5px 0}}`;
 
   function panel(api, opt) {
-    const d = root.document, hide = new Set((opt && opt.hide) || []);
+    const d = root.document, hide = new Set((opt && opt.hide) || []), L = root.NF_LANG || { ko: (s) => s, word: (s) => s }; // 창의 글은 게임이 옮기고(NF_LANG.follow), 다른 글과 이어 붙는 것만 여기서 옮긴다
     const el = (tag, cls, text) => { const e = d.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     if (!d.getElementById('nf-set-css')) { const s = el('style'); s.id = 'nf-set-css'; s.textContent = CSS; d.head.appendChild(s); }
     const wrap = el('div', 'nf-set'), box = el('div', 'box'), tabs = el('div', 'tabs'), list = el('div', 'list'), foot = el('footer'), head = el('header');
@@ -137,8 +138,8 @@
       if (tab !== '조작' || (opt && opt.touch) || !api.actionList().length) return;
       list.append(el('h3', '', '키 바꾸기'), el('p', 'note', '버튼을 누른 뒤 새 키를 누르세요. 이미 쓰는 키를 고르면 서로 바뀝니다.'));
       for (const a of api.actionList()) {
-        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : api.keyName(api.key(a.id)));
-        b.type = 'button'; b.setAttribute('aria-label', a.name + ' 키 바꾸기'); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
+        const row = el('div', 'item'), ctl = el('div', 'ctl'), b = el('button', 'key' + (waiting === a.id ? ' wait' : ''), waiting === a.id ? (refused ? '쓸 수 없는 키' : '키를 누르세요') : L.word(api.keyName(api.key(a.id))));
+        b.type = 'button'; b.setAttribute('aria-label', a.name + L.ko(' 키 바꾸기')); b.onclick = () => { waiting = a.id; refused = false; draw(); focusKey(a.id); };
         ctl.appendChild(b); row.append(el('span', '', a.name), ctl); list.appendChild(row);
       }
     }

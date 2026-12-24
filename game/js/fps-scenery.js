@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, TAU = Math.PI * 2, H = Math.PI / 2;
-  const { box, rib, slab, turn, tube, gem, blob, build } = K;
+  const { box, rib, slab, turn, tube, gem, blob } = K;
   const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const GATES = [-21, -51, -85, -117];
   const UP = [-H, 0, 0]; // turn 으로 만든 통을 세운다 (단면은 위에서 아래로 적는다)
@@ -19,12 +19,12 @@
     // 그림자는 해를 등진 면만 그리므로 해를 보는 면은 뺀다
     const [X, Y, Z] = kit.sun, dark = (ax, ay, az, bx, by, bz, cx, cy, cz) => { const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az; return (uy * vz - uz * vy) * X + (uz * vx - ux * vz) * Y + (ux * vy - uy * vx) * Z <= 1e-7; }, list = []; return {
       add(z, item) { const k = Math.floor((18 - z) / size); (list[k] = list[k] || []).push(item); },
-      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, make: (e, shade) => { const g = build(items, e); return K.trim(g, shade ? dark : EYE); } })); },
+      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, *make(e, shade) { return yield* K.trimming(yield* build(items, e), shade ? dark : EYE); } })); },
     };
   }
   function bag(kit, shadow, opt, size) {
     const L = layer(kit, K.material(Object.assign({ scale: 0.35, bump: 0.012 }, opt)), size || 18, shadow), add = (g, s, at, rot, scl, lim) => L.add(at ? at[2] : 0, [g, s, at, rot, scl, 0, lim]); // lim: 허용 오차가 이만큼 커지면(그만큼 멀면) 빼는 부품
-    add.done = () => L.done((items, e) => build(items.filter((q) => !(q[6] <= e)), 0, e)); return add;
+    add.done = () => L.done((items, e) => K.building(items.filter((q) => !(q[6] <= e)), 0, e)); return add;
   }
   // 울퉁불퉁한 바위. 이웃 면의 법선을 반쯤 섞어 각과 둥긂을 함께 낸다
   function rockGeo(seed, detail, rough) {
@@ -47,9 +47,9 @@
   function strew(kit, shapes, mat, n, shadow, place, size) {
     const L = layer(kit, mat, size || 36, shadow), d = new T.Object3D(), c = new T.Color(), loss = 0.13;
     for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); L.add(d.position.z, [d.matrix.clone(), [c.r, c.g, c.b], Math.max(d.scale.x, d.scale.y, d.scale.z)]); }
-    L.done((items, e) => {
+    L.done(function* (items, e) {
       const pick = items.map((q) => { let k = 0; while (k + 1 < shapes.length && q[2] * loss * (k + 1) < e) k++; return shapes[k]; }), count = pick.reduce((s, g) => s + g.attributes.position.count, 0), out = [0, 1, 2].map(() => new Float32Array(count * 3)), v = new T.Vector3(), nm = new T.Matrix3(); let o = 0;
-      items.forEach(([m, tone], j) => { const { position: P, normal: N, color: C } = pick[j].attributes; nm.getNormalMatrix(m); for (let i = 0; i < P.count; i++, o += 3) { v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(out[0], o); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(out[1], o); out[2][o] = C.getX(i) * tone[0]; out[2][o + 1] = C.getY(i) * tone[1]; out[2][o + 2] = C.getZ(i) * tone[2]; } });
+      for (let j = 0; j < items.length; j++) { if (j % 12 === 11) yield; const [m, tone] = items[j], { position: P, normal: N, color: C } = pick[j].attributes; nm.getNormalMatrix(m); for (let i = 0; i < P.count; i++, o += 3) { v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(out[0], o); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(out[1], o); out[2][o] = C.getX(i) * tone[0]; out[2][o + 1] = C.getY(i) * tone[1]; out[2][o + 2] = C.getZ(i) * tone[2]; } }
       const g = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new T.BufferAttribute(out[i], 3))); g.setIndex(new T.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1)); return g;
     });
   }
@@ -179,7 +179,7 @@
       for (let j = 0; j <= cols; j++) for (let i = 0; i <= rows; i++) { const z = 34 - j * 3.5, h = top(s, z), y = -1 + (h + 1) * Math.min(1, i / (rows - 1)), back = i === rows ? 14 : 0; p.push(wx(s, z, y) + s * back, back ? h - 2 : y, z); const k = 0.6 + 0.4 * i / rows, u = noise(z * 0.2, y * 0.4); c.push((0.125 + u * 0.03) * k, (0.09 + u * 0.018) * k, 0.09 * k); }
       for (let j = 0; j < cols; j++) for (let i = 0; i < rows; i++) { const a = j * (rows + 1) + i, b = a + 1, q = a + rows + 1, d = q + 1; if (s > 0) idx.push(a, b, q, b, d, q); else idx.push(a, q, b, b, q, d); }
       const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(p, 3)); w.setAttribute('color', new T.Float32BufferAttribute(c, 3)); w.setIndex(idx); w.computeVertexNormals();
-      const m = new T.Mesh(K.trim(w, EYE), rock); m.receiveShadow = true; kit.group.add(m);
+      const m = new T.Mesh(K.trim(w, EYE), rock); m.receiveShadow = true; m.renderOrder = 4; kit.group.add(m);
     }
     // 육각 현무암 기둥 무리
     const column = kit.rockMaterial({ scale: 0.3, bump: 0.12, hot: '#7a1c02' });
