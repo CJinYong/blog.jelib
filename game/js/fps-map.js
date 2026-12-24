@@ -34,15 +34,16 @@
   const scene = (key) => { const [a, b, far, near] = LAND[key]; return `<svg class="view" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky-${key})"/>${far}${near}</svg>`; };
 
   /* 조준점. 벌어진 정도(gap)는 어느 모양이든 그대로 보이고, 고르는 화면의 본보기도 이것으로 그린다 */
-  function sight(x, id, cx, cy, gap, ally) {
-    x.strokeStyle = '#fff'; x.lineWidth = 2; const arms = (list, len) => { x.beginPath(); for (const [dx, dy] of list) { x.moveTo(cx + dx * gap, cy + dy * gap); x.lineTo(cx + dx * (gap + len), cy + dy * (gap + len)); } x.stroke(); }, FOUR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    if (id === 'dot') { arms([[1, 0], [-1, 0]], 3); x.fillStyle = ally; x.beginPath(); x.arc(cx, cy, 3, 0, 7); x.fill(); return; }
-    if (id === 'ring') { x.beginPath(); x.arc(cx, cy, gap + 3, 0, 7); x.stroke(); }
-    else if (id === 'chevron') { x.beginPath(); for (const s of [-1, 1]) { x.moveTo(cx + s * (gap + 6), cy + gap + 5); x.lineTo(cx + s * 3, cy + gap - 2); } x.moveTo(cx, cy - gap); x.lineTo(cx, cy - gap - 7); x.stroke(); }
-    else if (id === 'diamond') { const r = gap + 5; x.beginPath(); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(cx + a * r + (b ? -4 : a * -4), cy + b * r + (a ? -4 : b * -4)); x.lineTo(cx + a * r, cy + b * r); x.lineTo(cx + a * r + (b ? 4 : a * -4), cy + b * r + (a ? 4 : b * -4)); } x.stroke(); }
-    else if (id === 'lamp') { const r = gap + 3; x.beginPath(); for (const s of [-1, 1]) { x.moveTo(cx + s * r * 0.45, cy - r); x.quadraticCurveTo(cx + s * r * 1.25, cy, cx + s * r * 0.45, cy + r); } x.moveTo(cx, cy - r - 2); x.lineTo(cx, cy - r - 7); x.stroke(); }
-    else arms(FOUR, 7);
-    x.fillStyle = ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+  function sight(x, id, cx, cy, gap, ally, main) {
+    const line = () => { for (const [c, l, a] of [['#000', 4.5, 0.5], [main || '#fff', 2, 1]]) { x.strokeStyle = c; x.lineWidth = l; x.globalAlpha = a; x.stroke(); } x.globalAlpha = 1; };
+    x.lineCap = 'butt'; x.beginPath();
+    if (id === 'dot') { for (const s of [-1, 1]) { x.moveTo(cx + s * gap, cy); x.lineTo(cx + s * (gap + 3), cy); } line(); x.fillStyle = '#000'; x.globalAlpha = 0.5; x.beginPath(); x.arc(cx, cy, 4.2, 0, 7); x.fill(); x.globalAlpha = 1; x.fillStyle = ally; x.beginPath(); x.arc(cx, cy, 3, 0, 7); x.fill(); return; }
+    if (id === 'ring') x.arc(cx, cy, gap + 3, 0, 7);
+    else if (id === 'chevron') { for (const s of [-1, 1]) { x.moveTo(cx + s * (gap + 6), cy + gap + 5); x.lineTo(cx + s * 3, cy + gap - 2); } x.moveTo(cx, cy - gap); x.lineTo(cx, cy - gap - 7); }
+    else if (id === 'diamond') { const r = gap + 5; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(cx + a * r + (b ? -4 : a * -4), cy + b * r + (a ? -4 : b * -4)); x.lineTo(cx + a * r, cy + b * r); x.lineTo(cx + a * r + (b ? 4 : a * -4), cy + b * r + (a ? 4 : b * -4)); } }
+    else if (id === 'lamp') { const r = gap + 3; for (const s of [-1, 1]) { x.moveTo(cx + s * r * 0.45, cy - r); x.quadraticCurveTo(cx + s * r * 1.25, cy, cx + s * r * 0.45, cy + r); } x.moveTo(cx, cy - r - 2); x.lineTo(cx, cy - r - 7); }
+    else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * gap, cy + dy * gap); x.lineTo(cx + dx * (gap + 7), cy + dy * (gap + 7)); }
+    line(); x.fillStyle = '#000'; x.globalAlpha = 0.4; x.fillRect(cx - 2.5, cy - 2.5, 5, 5); x.globalAlpha = 1; x.fillStyle = ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
   }
 
   const glue = (text) => text.replace(/ /g, '\u00a0');

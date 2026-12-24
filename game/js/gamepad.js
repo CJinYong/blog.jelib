@@ -26,8 +26,8 @@
         if (d !== dir) { dir = d; dirAt = t + FIRST; nav = d; } else if (d && t >= dirAt) { dirAt = t + NEXT; nav = d; }
         return { connected: !!p, move, look, held, pressed, released, nav, raw };
       },
-      // 진동을 지원하는 패드에서만 짧게 울린다
-      rumble(power, ms) { const p = find(), v = p && p.vibrationActuator; if (v && v.playEffect) { try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, power), weakMagnitude: Math.min(1, power * 0.7) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 지원하지 않음 */ } } },
+      // 진동을 지원하는 패드에서만 짧게 울린다. weak: 잘게 떠는 작은 모터의 세기(없으면 power 를 따른다)
+      rumble(power, ms, weak) { const p = find(), v = p && p.vibrationActuator; if (v && v.playEffect) { try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, power), weakMagnitude: Math.min(1, weak == null ? power * 0.7 : weak) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 지원하지 않음 */ } } },
     };
   }
 

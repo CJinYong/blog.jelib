@@ -38,11 +38,11 @@ test('방향 소리: 바라보는 방향에 따라 좌우가 바뀌고 멀수록
   assert.equal(at(0, 0, 0).pan, 0);
 });
 
-test('게임이 쓰는 소리 이름은 audio.js 나 제 파일에 모두 있다', () => {
+test('게임이 쓰는 소리 이름은 audio.js, fps-shots.js 나 제 파일에 모두 있다', () => {
   const fs = require('fs'), path = require('path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), audio = read('js/audio.js');
   const used = new Set([...Object.keys(U.FAR), ...F.WEAPONS.map((w) => w.id)]);
   for (const f of ['js/fps.js', 'js/fps-ui.js']) for (const m of read(f).matchAll(/A\.play\(([^)]*)\)/g)) for (const n of m[1].matchAll(/'([a-z]+)'/g)) used.add(n[1]);
-  const more = ['js/fps-boss.js', 'js/fps-sites.js', 'js/fps-ops-view.js'].map(read).join('\n'), own = (n) => audio.includes(`name === '${n}'`) || more.includes(`A.add('${n}'`); // 새 적과 장치의 소리는 그 파일이 더한다
+  const more = ['js/fps-boss.js', 'js/fps-sites.js', 'js/fps-ops-view.js'].map(read).join('\n'), shots = require('../js/fps-shots.js').VOICES, own = (n) => !!shots[n] || audio.includes(`name === '${n}'`) || more.includes(`A.add('${n}'`); // 새 적과 장치의 소리는 그 파일이 더한다
   for (const m of more.matchAll(/sound\('([a-z]+)'/g)) used.add(m[1]);
   for (const n of used) assert.ok(own(n), n);
 });

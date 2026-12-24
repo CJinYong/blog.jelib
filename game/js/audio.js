@@ -32,10 +32,11 @@
   /* 동시에 나는 효과음의 한도. 넘으면 always 에 든 이름만 낸다. 정하지 않은 게임에는 한도가 없다 */
   let cap = 0, always = null, ends = [];
   function setVoices(n, names) { cap = n; always = new Set(names); ends = []; }
+  const quiet = (g, delay) => { if (cap && delay) g.gain.value = 0; }; // 늦게 시작하는 소리의 첫 표본이 톡 튀지 않게
   const busy = (end) => { if (cap) ends.push(end); }, full = () => { if (!cap) return false; const t = ac.currentTime; ends = ends.filter((e) => e > t); return ends.length >= cap; };
   function tone(freq, dur, type, vol, slide, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     o.type = type; o.frequency.setValueAtTime(freq * pitch, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide * pitch), t + dur);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -49,14 +50,14 @@
   }
   function noise(dur, vol, cutoff, delay) {
     if (!ac || muted) return;
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t);
     g.gain.setValueAtTime(vol * gainMul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur);
   }
   // 지나가며 색이 변하는 잡음: 흡입음, 총성의 꼬리, 막힌 탄환
   function sweep(dur, vol, from, to, kind, delay, attack) {
-    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur);
+    const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); busy(t + dur); quiet(g, delay);
     s.buffer = hissBuffer(); s.loop = dur > 0.9; f.type = kind || 'bandpass'; f.frequency.setValueAtTime(from * pitch, t); f.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
     const v = Math.max(0.0002, vol * gainMul);
     if (attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); } else g.gain.setValueAtTime(v, t);

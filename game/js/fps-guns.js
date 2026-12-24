@@ -204,12 +204,23 @@
 
   /* 무기별 자세: hip 평소 위치, sight 조준선 높이, tip 총구, lh 왼손 위치, pivot 움직이는 부품의 중심 */
   const POSE = {
-    rifle: { hip: [0.165, -0.165, -0.4], sight: 0.097, tip: [0, 0.012, -0.57], lh: [0, -0.028, -0.32], wide: 0.027, back: 0.035, up: 0.03, roll: 0.02, spring: 1.2 },
-    shotgun: { hip: [0.17, -0.17, -0.4], sight: 0.08, tip: [0, 0.02, -0.54], lh: [0, -0.052, -0.285], wide: 0.04, back: 0.1, up: 0.16, roll: 0.05, spring: 0.8 },
-    rail: { hip: [0.165, -0.175, -0.38], sight: 0.096, tip: [0, 0.012, -0.64], lh: [0, -0.032, -0.25], wide: 0.036, back: 0.12, up: 0.13, roll: 0.05, spring: 0.7 },
-    rocket: { hip: [0.18, -0.15, -0.36], sight: 0.13, sx: -0.062, tip: [0, 0.03, -0.46], lh: [0, -0.05, -0.225], wide: 0.026, back: 0.11, up: 0.15, roll: 0.06, spring: 0.7 },
-    arc: { hip: [0.17, -0.17, -0.39], sight: 0.118, tip: [0, 0.014, -0.58], lh: [0, -0.06, -0.21], wide: 0.027, back: 0.03, up: 0.03, roll: 0.05, spring: 1.1 },
-    anchor: { hip: [0.17, -0.17, -0.39], sight: 0.104, tip: [0, 0.012, -0.5], lh: [0, -0.052, -0.2], wide: 0.027, back: 0.085, up: 0.11, roll: 0.05, spring: 0.8 },
+    rifle: { hip: [0.165, -0.165, -0.4], sight: 0.097, tip: [0, 0.012, -0.57], lh: [0, -0.028, -0.32], wide: 0.027 },
+    shotgun: { hip: [0.17, -0.17, -0.4], sight: 0.08, tip: [0, 0.02, -0.54], lh: [0, -0.052, -0.285], wide: 0.04 },
+    rail: { hip: [0.165, -0.175, -0.38], sight: 0.096, tip: [0, 0.012, -0.64], lh: [0, -0.032, -0.25], wide: 0.036 },
+    rocket: { hip: [0.18, -0.15, -0.36], sight: 0.13, sx: -0.062, tip: [0, 0.03, -0.46], lh: [0, -0.05, -0.225], wide: 0.026 },
+    arc: { hip: [0.17, -0.17, -0.39], sight: 0.118, tip: [0, 0.014, -0.58], lh: [0, -0.06, -0.21], wide: 0.027 },
+    anchor: { hip: [0.17, -0.17, -0.39], sight: 0.104, tip: [0, 0.012, -0.5], lh: [0, -0.052, -0.2], wide: 0.027 },
+  };
+
+  /* 쏠 때의 움직임. z 뒤로, up 위로, roll 기울기, yaw 옆으로 밀리는 빠르기, k·c 되돌리는 힘과 멈추는 힘, kr·cr 기울기의 것, alt 좌우를 번갈아, climb 연사하면 차츰 들리는 정도, hold 밀린 채 버티는 [거리, 초]
+     jolt: 장전 중에 손이 닿는 순간 [진행, 뒤로, 위로, 기울기] */
+  const KICK = {
+    rifle: { z: 0.95, up: 0.7, roll: 0.75, yaw: 0.007, k: 360, c: 27, kr: 260, cr: 20, alt: true, climb: 0.035, jolt: [[0.6, 0, 0.9, 0.3], [0.875, 0.7, -0.5, 0.8]] },
+    shotgun: { z: 2.5, up: 4.7, roll: 1.8, yaw: 0.016, k: 150, c: 14.5, kr: 130, cr: 13, jolt: [[0.125, 0, 0.45, 0.2], [0.375, 0, 0.45, 0.2], [0.625, 0, 0.45, 0.2], [0.925, -0.6, -0.9, 0.7]] },
+    rail: { z: 3.1, up: 1.9, roll: 0.6, yaw: 0, k: 130, c: 18, kr: 180, cr: 18, hold: [0.075, 0.6], jolt: [[0.6, 0, 1, 0.2], [0.875, 1.1, -0.6, 0.5]] },
+    rocket: { z: 1.9, up: 4.3, roll: 2.2, yaw: 0.02, k: 92, c: 8, kr: 80, cr: 7, jolt: [[0.67, 0.9, 0.3, 0.3], [0.925, 0.7, -0.8, 0.6]] },
+    arc: { z: 0.55, up: 0.55, roll: 3.4, yaw: 0.012, k: 520, c: 17, kr: 900, cr: 15, alt: true, jolt: [[0.6, 0, 0.5, -0.9], [0.875, 0.7, -0.4, 0.6]] },
+    anchor: { z: -1.8, up: -1.3, roll: 1.5, yaw: 0, k: 105, c: 7.5, kr: 110, cr: 9, jolt: [[0.6, 0, 0.9, 0.3], [0.875, 0.9, -0.6, 0.6]] },
   };
 
   const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -220,7 +231,7 @@
   function create(scene) {
     const cache = new Map(), mat = K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 });
     let cur = null, old = null, oldT = 0, base = '', trash = [];
-    const rest = { draw: 1, walk: 0, aim: 0, run: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0, yaw: 0, swayX: 0, swayY: 0, bolt: 0, total: 1, last: 0, heat: 0, land: 0, air: false, pump: 0, idle: 0, px: 0, py: 0, py0: 0, amp: 0 }, st = { ...rest };
+    const rest = { draw: 1, walk: 0, aim: 0, run: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0, yaw: 0, swayX: 0, swayY: 0, bolt: 0, total: 1, last: 0, heat: 0, land: 0, air: false, pump: 0, idle: 0, px: 0, py: 0, py0: 0, amp: 0, side: 1, hold: 0, climb: 0, r0: 0 }, st = { ...rest };
     const rigOf = (id, tier, g) => { const pose = POSE[id], r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : null]), mat); r.id = id; r.tier = tier; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false; return r; };
     // 총 하나의 모양. 저화질은 1.5 mm 보다 작은 모서리와 나사를 뺀 간단한 모양이다
     const nameOf = (id, tier) => id + tier + (K.high ? '' : '-');
@@ -288,15 +299,16 @@
         // 지난 단계와 다른 화질의 모양은 지운다. 진화한 총(4단계)과 지금 단계의 총은 함께 들고 다닌다
         const set = nameOf('', tier); if (tier < 4 && set !== base) { if (base) for (const [k, g] of cache) if (k.endsWith(base)) { trash.push(g); cache.delete(k); } base = set; }
         if (cur && cur.id !== id) { old = cur; oldT = 0.13; } else drop(cur);
-        cur = rigOf(id, tier, shape(id, tier)); cur.high = !!K.high; scene.add(cur.root); st.draw = 1; st.bolt = st.pump = 0; st.last = 0;
+        cur = rigOf(id, tier, shape(id, tier)); cur.high = !!K.high; scene.add(cur.root); st.draw = 1; st.bolt = st.pump = st.hold = st.climb = st.r0 = 0; st.last = 0;
         return cur;
       },
       fire(id) {
         if (!cur) return;
-        const p = cur.pose, a = 1 - st.aim * 0.45;
-        st.vz += p.back * 26 * a; st.vp += p.up * 30 * a; st.vr += (Math.random() - 0.35) * p.roll * 40 * a; st.yaw += (Math.random() - 0.5) * 0.02 * a; st.bolt = 1; st.heat = Math.min(1, st.heat + (id === 'rifle' || id === 'arc' ? 0.09 : 0.5));
+        const q = KICK[id], a = 1 - st.aim * 0.55, side = st.side = q.alt ? -st.side : Math.random() < 0.5 ? -1 : 1;
+        st.vz += q.z * a; st.vp += q.up * a; st.vr += q.roll * side * (0.7 + Math.random() * 0.5) * a; st.yaw += q.yaw * side * a; st.bolt = 1; st.heat = Math.min(1, st.heat + (id === 'rifle' || id === 'arc' ? 0.09 : 0.5)); if (q.hold) st.hold = 1; if (q.climb) st.climb = Math.min(1, st.climb + 0.13);
         if (id === 'shotgun') st.pump = 1;
       },
+      dry() { st.vp -= 0.5; st.vz += 0.25; st.bolt = 0.5; }, // 빈 탄창으로 당겼을 때의 헛손질
       // s: { dt, time, moving, sprint, aim, reloadT, ammo 0~1, side, yaw, pitch, y, narrow, dead }
       update(s) {
         if (!cur) return;
@@ -306,7 +318,9 @@
         if (s.moving) st.walk += dt * (s.sprint ? 13.5 : 9.5);
         st.idle += dt;
         // 반동: 되돌아오는 용수철
-        for (let i = 0, h = dt / 2; i < 2; i++) for (const [x, v, k, c] of [['z', 'vz', 260 * p.spring, 24], ['pitch', 'vp', 230 * p.spring, 22], ['roll', 'vr', 210, 20]]) { st[v] += (-k * st[x] - c * st[v]) * h; st[x] += st[v] * h; }
+        const q = KICK[cur.id], steps = Math.max(2, Math.min(10, Math.ceil(dt / 0.011)));
+        for (let i = 0, h = dt / steps; i < steps; i++) for (const [x, v, k, c] of [['z', 'vz', q.k, q.c], ['pitch', 'vp', q.k * 0.92, q.c * 0.95], ['roll', 'vr', q.kr, q.cr]]) { st[v] += (-k * st[x] - c * st[v]) * h; st[x] += st[v] * h; }
+        st.hold = Math.max(0, st.hold - dt / (q.hold ? q.hold[1] : 0.3)); st.climb = Math.max(0, st.climb - dt * (s.firing ? 0.5 : 4)); const slow = q.hold ? ease(st.hold) * q.hold[0] : 0, climb = (q.climb || 0) * st.climb * (1 - st.aim * 0.7);
         st.yaw = to(st.yaw, 0, 10); st.heat = Math.max(0, st.heat - dt * 0.8); st.bolt = Math.max(0, st.bolt - dt * 11); st.pump = Math.max(0, st.pump - dt * 1.9);
         // 시선보다 살짝 늦게 따라온다
         const dy = Math.max(-0.12, Math.min(0.12, s.yaw - st.px)), dp = Math.max(-0.12, Math.min(0.12, s.pitch - st.py)); st.px = s.yaw; st.py = s.pitch;
@@ -315,12 +329,13 @@
         // 장전 진행 0~1
         if (s.reloadT > st.last + 1e-4) st.total = Math.max(0.2, s.reloadT); st.last = s.reloadT;
         const r = s.reloadT > 0 ? 1 - s.reloadT / st.total : 0, busy = r > 0 ? bump(r, 0, 0.14, 0.84, 1) : 0;
+        for (const [at, z, up, roll] of q.jolt) if (r > 0 && st.r0 < at && r >= at) { st.vz += z; st.vp += up; st.vr += roll; } st.r0 = r;
         const hip = 1 - st.aim, sw = Math.sin(st.walk), cw = Math.cos(st.walk), amp = s.moving ? 1 : 0; st.amp = to(st.amp || 0, amp, 8);
         const n = s.narrow ? 0.62 : 1, bob = st.amp * (0.35 + 0.65 * hip) * (1 + st.run * 1.4);
-        const X = p.hip[0] * n * hip - (p.sx || 0) * st.aim + cw * 0.0075 * bob + st.swayX * 0.018 * hip - st.run * 0.03, Y = p.hip[1] * hip - p.sight * st.aim - Math.abs(sw) * 0.0095 * bob + 0.004 * bob + st.swayY * 0.014 * hip - ease(st.draw) * 0.22 - Math.sin(st.land * Math.PI) * 0.022 + Math.max(-0.02, Math.min(0.02, -vy * 0.12)) + Math.sin(st.idle * 1.7) * 0.0016 * hip - st.run * 0.012, Z = p.hip[2] + st.aim * 0.09 + st.z * 0.55;
+        const X = p.hip[0] * n * hip - (p.sx || 0) * st.aim + cw * 0.0075 * bob + st.swayX * 0.018 * hip - st.run * 0.03, Y = p.hip[1] * hip - p.sight * st.aim - Math.abs(sw) * 0.0095 * bob + 0.004 * bob + st.swayY * 0.014 * hip - ease(st.draw) * 0.22 - Math.sin(st.land * Math.PI) * 0.022 + Math.max(-0.02, Math.min(0.02, -vy * 0.12)) + Math.sin(st.idle * 1.7) * 0.0016 * hip - st.run * 0.012, Z = p.hip[2] + st.aim * 0.09 + st.z * 0.55 + slow;
         const body = cur.root;
         body.position.set(X - busy * 0.035 * hip, Y + busy * 0.075, Z + busy * 0.02);
-        body.rotation.set(st.pitch * 0.5 - ease(st.draw) * 0.75 + st.swayY * 0.05 * hip - st.run * 0.3 + busy * 0.3, 0.075 * hip + st.yaw + st.swayX * 0.07 * hip + st.run * 0.5 + busy * 0.12, st.roll * 0.5 - s.side * 0.035 * hip + st.swayX * 0.05 + cw * 0.012 * bob + st.run * 0.12 - busy * 0.5 + ease(st.draw) * 0.25);
+        body.rotation.set(st.pitch * 0.5 + climb - ease(st.draw) * 0.75 + st.swayY * 0.05 * hip - st.run * 0.3 + busy * 0.3, 0.075 * hip + st.yaw + st.swayX * 0.07 * hip + st.run * 0.5 + busy * 0.12, st.roll * 0.5 - s.side * 0.035 * hip + st.swayX * 0.05 + cw * 0.012 * bob + st.run * 0.12 - busy * 0.5 + ease(st.draw) * 0.25);
         body.visible = !s.dead;
         // 부품
         const id = cur.id, home = (o) => o.position.copy(o.userData.home);
@@ -331,7 +346,7 @@
         const gz = { rifle: 0.1385, shotgun: 0.1435, rail: 0.1485, rocket: 0.14, arc: 0.1505, anchor: 0.1505 }[id], amt = Math.max(0.02, s.ammo); b.gauge.scale.z = amt; b.gauge.position.z = gz * (1 - amt); b.gauge.position.y = 0;
         if (rate) { b.spin.position.set(0, 0.012, -0.43); b.spin.rotation.set(0, 0, st.idle * 2.2); }
         if (id === 'shotgun') b.mag.scale.setScalar(0.001);
-        b.bolt.position.z += st.bolt * (id === 'shotgun' ? 0 : 0.05);
+        b.bolt.position.z += st.bolt * (id === 'shotgun' ? 0 : 0.05) + slow * 0.5;
         if (id === 'anchor') { const k = r > 0 ? ease((r - 0.55) / 0.3) : s.ammo > 0 ? 1 - st.pump : 0.01; b.extra.scale.setScalar(Math.max(0.01, k)); b.extra.position.set(0, 0.012 * (1 - k), -0.43 * (1 - k)); }
         // 산탄총 펌프: 쏜 뒤 당겼다가 민다
         if (id === 'shotgun' && st.pump > 0) { const k = bump(1 - st.pump, 0.12, 0.4, 0.5, 0.82) * 0.085; b.bolt.position.z += k; b.lh.position.z += k; body.rotation.x += k * 0.7; body.rotation.z += k * 0.8; }
@@ -380,5 +395,5 @@
   // 왼손은 총마다 위치가 달라 표면 목록을 따로 만든다
   const surfaces = (tier) => { const C = TIERS[tier]; return { glove: { c: '#30343f', m: 0, r: 0.82, w: 0, shade: 0.55 }, pad: { c: '#181a21', m: 0.1, r: 0.6, w: 0.3 }, sleeve: { c: '#232936', m: 0, r: 0.92, w: 0, shade: 0.5 }, paint: { c: C.paint, m: 0.55, r: 0.4, w: 0.85, shade: 0.35 }, glow: { c: C.glow, g: 1.35, w: 0 }, soft: { c: C.glow, g: 0.6, w: 0 } }; };
 
-  root.NF_GUNS = { create, POSE, parts };
+  root.NF_GUNS = { create, POSE, KICK, parts };
 })(window);

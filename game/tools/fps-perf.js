@@ -118,8 +118,9 @@ function cpu(pid) {
   let sum = 0; const go = (p) => { for (const [k, t] of kids[p] || []) { sum += t; go(k); } }; go(pid); return sum * 10;
 }
 async function count(v) {
-  const js = await v.step(80, true);
-  const r = await v.page.evaluate(() => { const W = __perf, m = NF_DEBUG.memory; return { calls: W.calls, tris: Math.round(W.tris), by: [...W.by].sort((a, b) => b[1][1] - a[1][1]).map(([n, e]) => [n, e[0], Math.round(e[1])]), tex: W.bytes.tex, target: W.bytes.target, buf: W.bytes.buf, geometries: m.geometries, textures: m.textures, programs: NF_DEBUG.programs, canvas: [document.getElementById('game').width, document.getElementById('game').height] }; });
+  const js = await v.step(80, true), read = () => v.page.evaluate(() => { const W = __perf, m = NF_DEBUG.memory; return { calls: W.calls, tris: Math.round(W.tris), by: [...W.by].sort((a, b) => b[1][1] - a[1][1]).map(([n, e]) => [n, e[0], Math.round(e[1])]), tex: W.bytes.tex, target: W.bytes.target, buf: W.bytes.buf, geometries: m.geometries, textures: m.textures, programs: NF_DEBUG.programs, canvas: [document.getElementById('game').width, document.getElementById('game').height] }; });
+  // 휴대폰의 고화질은 그림자를 두 장면에 한 번만 다시 그린다. 이어지는 두 장면 가운데 무거운 쪽을 적고, 가벼운 쪽도 남긴다
+  const first = await read(); await v.step(1, true); const next = await read(), r = next.tris > first.tris ? next : first; r.light = Math.min(first.tris, next.tris);
   // 버려지는 객체: 쓰레기 치우기가 끼지 않은 구간의 증가량
   const heap = await v.page.evaluate(() => { const a = []; __perf.skip = '*'; for (let k = 0; k < 6; k++) { const h = performance.memory.usedJSHeapSize; for (let i = 0; i < 20; i++) __perf.tick(); a.push((performance.memory.usedJSHeapSize - h) / 20); } __perf.skip = null; return a.filter((x) => x > 0).sort((x, y) => x - y); });
   return Object.assign(r, { js: mid(js), js95: mid(js, 0.95), garbage: heap.length ? mid(heap) : 0 });
@@ -177,7 +178,7 @@ if (require.main === module) (async () => {
     for (const q of list('quality', 'high,low')) for (const m of list('map', 'field,canyon,city')) for (const s of list('scene', 'battle')) {
       await v.scene(m, s, q); const tag = `${m} ${s} ${q === 'high' ? '고' : q === 'low' ? '저' : q}`.padEnd(18);
       if (probe) { const r = await pixels(v), w = r.화면; delete r.화면; const L = Object.entries(r).sort((a, b) => b[1].taps - a[1].taps), sum = (k) => L.reduce((a, x) => a + x[1][k], 0); all.push([m, s, q, 'pixel', r]); say(tag, `칠한 점 ${(sum('frag') / w).toFixed(2)}배  텍스처 읽기 ${(sum('taps') / 1e6).toFixed(1)}M (점마다 ${(sum('taps') / w).toFixed(1)})`); for (const [n, x] of L) if (x.frag > w * 0.004) say('    ' + n.padEnd(8), `${(x.frag / w * 100).toFixed(0)}%`.padStart(5), `점마다 ${(x.taps / Math.max(1, x.frag)).toFixed(1)}회`); continue; }
-      if (opt.count) { const r = await count(v); all.push([m, s, q, 'count', r]); say(tag, `호출 ${r.calls}  삼각형 ${r.tris}  텍스처 ${MB(r.tex)}MB  그림판 ${MB(r.target)}MB  버퍼 ${MB(r.buf)}MB  JS ${r.js.toFixed(1)}/${r.js95.toFixed(1)}ms  버리는 객체 ${(r.garbage / 1024).toFixed(0)}KB  geo ${r.geometries} tex ${r.textures} 셰이더 ${r.programs}  화면 ${r.canvas.join('x')}`); if (opt.detail) say('    ' + r.by.map((x) => x.join(' ')).join(' | ')); }
+      if (opt.count) { const r = await count(v); all.push([m, s, q, 'count', r]); say(tag, `호출 ${r.calls}  삼각형 ${r.tris}${r.light < r.tris * 0.97 ? `(그림자를 쉬는 장면 ${r.light})` : ''}  텍스처 ${MB(r.tex)}MB  그림판 ${MB(r.target)}MB  버퍼 ${MB(r.buf)}MB  JS ${r.js.toFixed(1)}/${r.js95.toFixed(1)}ms  버리는 객체 ${(r.garbage / 1024).toFixed(0)}KB  geo ${r.geometries} tex ${r.textures} 셰이더 ${r.programs}  화면 ${r.canvas.join('x')}`); if (opt.detail) say('    ' + r.by.map((x) => x.join(' ')).join(' | ')); }
       if (opt.time) { const r = await time(v, rounds); all.push([m, s, q, 'time', r]); say(tag, `CPU ${r.cpu.toFixed(0)}ms  실제 ${r.wall.toFixed(0)}ms`); }
       if (opt.shader) { const r = await shaders(v, Math.min(5, rounds)); all.push([m, s, q, 'shader', r]); say(tag, r.filter((x) => x[1] > 0.01).map((x) => `${x[0]} ${(x[1] * 100).toFixed(0)}%`).join('  ')); }
     }

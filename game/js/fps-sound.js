@@ -99,12 +99,12 @@
     function levels(id, stage, t, fast) { const m = MIX[id]; for (const k in PAN) { lvl[k] = m[k][stage]; set(deck.parts[k].gain, lvl[k], t, fast ? 0.01 : 0.35); } }
 
     /* 음 하나 */
-    function sing(name, part, t, sec, n, v) {
+    function sing(name, part, t, sec, n, v, rest) {
       const q = I[name], f = hz(n), g = ac.createGain(), o = ac.createOscillator(), to = deck.parts[part], vol = q.v * v; let end; wave(o, q.w); o.frequency.setValueAtTime(f, t);
       if (q.slide && sec > 0.2) { o.frequency.setValueAtTime(f * Math.pow(2, q.slide / 12), t); o.frequency.exponentialRampToValueAtTime(f, t + 0.055); }
       g.gain.setValueAtTime(0.0001, t);
       if (q.pluck) { const len = q.pluck * clamp(1.5 - (n - 60) / 60, 0.6, 1.8); end = t + len; g.gain.linearRampToValueAtTime(vol, t + q.a); g.gain.exponentialRampToValueAtTime(vol * 0.32, t + len * 0.25); g.gain.exponentialRampToValueAtTime(0.0002, end); }
-      else { const hold = Math.max(q.a + 0.02, sec * (q.gate || 0.96)); end = t + hold + q.r; g.gain.linearRampToValueAtTime(vol, t + q.a); g.gain.setValueAtTime(vol, t + hold); g.gain.exponentialRampToValueAtTime(0.0002, end); }
+      else { const hold = Math.max(q.a + 0.02, sec * (q.gate || 0.96)); end = t + hold + (rest || q.r); g.gain.linearRampToValueAtTime(vol, t + q.a); g.gain.setValueAtTime(vol, t + hold); g.gain.exponentialRampToValueAtTime(0.0002, end); }
       const list = [o]; if (q.det) { const o2 = ac.createOscillator(); wave(o2, q.w); o2.frequency.setValueAtTime(f, t); o2.detune.value = q.det; o.detune.value = -q.det; list.push(o2); }
       if (q.vib && sec > 0.42) for (const x of list) { const base = x === o ? (q.det ? -q.det : 0) : q.det; let s = t + 0.24, sign = 1; x.detune.setValueAtTime(base, s); while (s + 0.09 < t + sec) { s += 0.092; x.detune.linearRampToValueAtTime(base + sign * q.vib * Math.min(1, (s - t) / 0.7), s); sign = -sign; } }
       let into = g; if (q.cut) { const c = ac.createBiquadFilter(); c.type = 'lowpass'; const top = (k) => clamp(f * k, 220, 12000); c.frequency.setValueAtTime(top(q.cut[0]), t); c.frequency.exponentialRampToValueAtTime(top(q.cut[1]), t + q.cut[2]); c.connect(g); into = c; }
@@ -115,7 +115,7 @@
     function hit(k, t, v, part) { const b = drums[k]; if (!b) return; const s = ac.createBufferSource(), g = gain(DRUMS[k].v * v, deck.parts[part || 'drum']); s.buffer = b; if (s.playbackRate) s.playbackRate.value = 0.97 + ((turn * 13 + step * 7) % 7) * 0.01; s.connect(g); s.start(t); let len = DRUMS[k].len; if (v < 0.7 && len > 0.4 && len < 1) { g.gain.setValueAtTime(DRUMS[k].v * v, t); set(g.gain, 0, t + 0.12, 0.07); len = 0.4; s.stop(t + 0.5); } ends.push(t + len); } // 약하게 치는 북은 짧게 끊는다
     function play(e, t, S, shift, unit) {
       if (!room(t) && (LEAN[e.p] || LEAN[e.k])) return; const late = S.swing && e.s % 2 ? S.swing * unit : 0, at = t + late + ((e.s * 7 + turn * 3) % 5) * 0.0012;
-      if (e.p === 'drum') hit(e.k, at, e.v); else sing(e.w, e.p, at, e.d * unit, e.n + shift, e.v);
+      if (e.p === 'drum') hit(e.k, at, e.v); else sing(e.w, e.p, at, e.d * unit, e.n + shift, e.v, e.r);
     }
 
     /* 흐름: 마디마다 곡·단계·분노를 확인하고, 마지막 박에서 다음을 예고한다 */
@@ -192,15 +192,15 @@
       if (drift) for (const [hzs, param, depth] of [[drift[0], g.gain, v * drift[1]], [drift[0] * 0.61, b.frequency, f * drift[2]]]) { const o = ac.createOscillator(), d = gain(depth); o.frequency.value = hzs; o.connect(d); d.connect(param); o.start(); made.push(o); } return made;
     }
     const BEDS = {
-      field: (to) => [...layer(to, pinkB, 'bandpass', 420, 0.7, 0.05, [0.09, 0.55, 0.4]), ...layer(to, pinkB, 'bandpass', 1500, 2.5, 0.011, [0.13, 0.8, 0.3])], // 들을 훑는 바람
-      canyon: (to) => [...layer(to, brownB, 'lowpass', 190, 0.6, 0.075, [0.11, 0.35, 0.3]), ...layer(to, pinkB, 'bandpass', 760, 0.8, 0.013, [0.17, 0.6, 0.35]), ...layer(to, pinkB, 'highpass', 4200, 0.5, 0.0035, [0.23, 0.7, 0.1])], // 용암의 낮은 울림과 김
-      city: (to) => [...layer(to, pinkB, 'bandpass', 3600, 0.5, 0.021, [0.07, 0.22, 0.12]), ...layer(to, pinkB, 'bandpass', 900, 0.6, 0.01, [0.05, 0.3, 0.2]), ...layer(to, brownB, 'bandpass', 150, 0.8, 0.05, [0.04, 0.4, 0.15])], // 빗소리와 먼 도시의 웅웅거림
+      field: (to) => [...layer(to, pinkB, 'bandpass', 420, 0.7, 0.022, [0.09, 0.55, 0.4]), ...layer(to, pinkB, 'bandpass', 1500, 2.5, 0.007, [0.13, 0.8, 0.3])], // 들을 훑는 바람
+      canyon: (to) => [...layer(to, brownB, 'lowpass', 190, 0.6, 0.026, [0.11, 0.35, 0.3]), ...layer(to, pinkB, 'bandpass', 760, 0.8, 0.014, [0.17, 0.6, 0.35]), ...layer(to, pinkB, 'highpass', 4200, 0.5, 0.004, [0.23, 0.7, 0.1])], // 용암의 낮은 울림과 김
+      city: (to) => [...layer(to, pinkB, 'bandpass', 3600, 0.5, 0.0125, [0.07, 0.22, 0.12]), ...layer(to, pinkB, 'bandpass', 900, 0.6, 0.006, [0.05, 0.3, 0.2]), ...layer(to, brownB, 'bandpass', 150, 0.8, 0.03, [0.04, 0.4, 0.15])], // 빗소리와 먼 도시의 웅웅거림
     };
     const blip = (t, f0, f1, dur, v, pan, type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + Math.min(0.4, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); let to = cur.bus; if (ac.createStereoPanner) { to = ac.createStereoPanner(); to.pan.value = pan; to.connect(cur.bus); } o.connect(g); g.connect(to); o.start(t); o.stop(t + dur + 0.02); };
     const rnd = (a, b) => a + Math.random() * (b - a);
     // 가끔 들리는 것: [간격 최소, 최대, 소리]. near 는 자주, far 는 드물게
     const NEAR = { field: null, canyon: [0.35, 1.5, (t) => blip(t, rnd(70, 120), rnd(170, 300), rnd(0.07, 0.16), rnd(0.012, 0.035), rnd(-0.8, 0.8))], city: [0.12, 0.7, (t) => blip(t, rnd(1500, 3200), rnd(900, 1500), rnd(0.03, 0.06), rnd(0.002, 0.007), rnd(-0.9, 0.9))] };
-    const FAR = { field: [9, 22, (t) => { const p = rnd(-0.8, 0.8); blip(t, 62, 34, 1.8, 0.035, p); blip(t + 0.25, 96, 45, 1.1, 0.012, p, 'triangle'); }], canyon: [8, 18, (t) => blip(t, 52, 38, 2.6, 0.05, rnd(-0.6, 0.6))], city: [16, 34, (t) => { const p = rnd(-0.8, 0.8); blip(t, 246.9, 246.9, 2.8, 0.0045, p, 'triangle'); blip(t + 0.02, 185, 185, 2.8, 0.0045, p, 'triangle'); }] };
+    const FAR = { field: [9, 22, (t) => { const p = rnd(-0.8, 0.8); blip(t, 62, 34, 1.8, 0.016, p); blip(t + 0.25, 96, 45, 1.1, 0.012, p, 'triangle'); }], canyon: [8, 18, (t) => blip(t, 52, 38, 2.6, 0.022, rnd(-0.6, 0.6))], city: [16, 34, (t) => { const p = rnd(-0.8, 0.8); blip(t, 246.9, 246.9, 2.8, 0.0045, p, 'triangle'); blip(t + 0.02, 185, 185, 2.8, 0.0045, p, 'triangle'); }] };
     return {
       get place() { return name; },
       go(place, v) { if (place !== name) { name = place; const old = cur, t = ac.currentTime; if (old) { set(old.bus.gain, 0, t, 0.5); for (const s of old.made) s.stop(t + 3); } cur = null; } if (v !== level) { level = v; if (cur) set(cur.bus.gain, level, ac.currentTime, 0.4); } },
@@ -217,6 +217,7 @@
   return {
     open(kit) { const s = open(kit); s.follow(Object.assign({}, want)); return s; }, direct, stageOf, INST: I, MIX, DRUMS, WAVES, PAN, VOICES,
     get live() { return live; }, get want() { return want; },
+    get key() { const n = live && live.now, id = n && n.song || want.song; return M.mod((M.KEYS[id] || 2) + (n && n.song ? n.shift : want.shift), 12); }, // 지금 곡의 으뜸음(0~11). 음이 있는 효과음이 여기에 맞춘다
     follow(w) { if (live) live.follow(w); else want = w; }, cue(n) { if (live) live.cue(n); }, end(k) { if (live) live.end(k); }, silence() { if (live) live.silence(); }, duck(k, hold, rise) { if (live) live.duck(k, hold, rise); },
   };
 });

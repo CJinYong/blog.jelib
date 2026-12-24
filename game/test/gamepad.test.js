@@ -38,3 +38,9 @@ test('방향 단추를 누르고 있으면 잠깐 뒤부터 반복해서 움직�
   for (let t = 0; t < 1000; t += 16) if (g.poll(t).nav === 'down') n++;
   assert.ok(n >= 4 && n <= 8, String(n));
 });
+
+test('진동은 큰 모터와 작은 모터를 따로 줄 수 있고, 진동이 없는 패드에서도 멈추지 않는다', () => {
+  const P = require('../js/gamepad.js'), got = [], pad = (v) => ({ connected: true, axes: [0, 0, 0, 0], buttons: [], vibrationActuator: v });
+  const a = P.create(() => [pad({ playEffect: (k, o) => { got.push([o.strongMagnitude, o.weakMagnitude, o.duration]); } })], {}); a.rumble(0.5, 80); a.rumble(0, 40, 0.8); a.rumble(3, 40, 3); assert.deepEqual(got, [[0.5, 0.35, 80], [0, 0.8, 40], [1, 1, 40]]);
+  P.create(() => [pad(null)], {}).rumble(1, 50); P.create(() => [], {}).rumble(1, 50, 0.2);
+});
