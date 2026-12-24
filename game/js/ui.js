@@ -40,6 +40,7 @@
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = FACTIONS[enemy].name + ' · ' + DIFFICULTY[pick.difficulty].name;
     A.init(); buildButtons(); resize(); R.reset(g);
+    hintT = 0; $('hint').hidden = true;
     banner('적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
   }
 
@@ -198,6 +199,27 @@
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
+  /* 첫 판 안내: 상황이 되면 하나씩, 한 번만 보여 준다 */
+  const touchUi = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const HINTS = [
+    ['move', () => g.t > 1, () => (touchUi ? '땅을 눌러 지휘관을 움직이고, 적을 눌러 공격하세요' : '땅을 클릭해 지휘관을 움직이고, 적을 클릭해 공격하세요')],
+    ['army', (s) => g.t > 8 && s.gold >= s.f.units[0].cost, () => '아래 병력 버튼으로 병사를 뽑아 전선을 밀어 올리세요'],
+    ['build', (s) => g.t > 16 && s.gold >= s.f.towers[0].cost, () => '전장의 + 자리를 눌러 방어탑을 지을 수 있습니다'],
+    ['lasthit', () => g.t > 28, () => '지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다'],
+    ['skill', () => g.t > 45, () => (touchUi ? '스킬 버튼은 가까운 적을 자동으로 겨냥합니다' : 'Q W E R 스킬은 마우스가 가리키는 곳으로 나갑니다')],
+    ['siege', () => g.t > 70, () => '적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다'],
+    ['boss', () => g.t > 150, () => '전선 위쪽의 고대 수호자를 잡으면 거상과 강화를 얻습니다'],
+  ];
+  let hintT = 0, hinted = new Set((store.get('nf_lane_hints') || '').split(',').filter(Boolean));
+  function hints(dt) {
+    const box = $('hint');
+    if (hintT > 0) { hintT -= dt; if (hintT <= 0) box.hidden = true; return; }
+    const next = HINTS.find((h) => !hinted.has(h[0]));
+    if (!next || !next[1](g.sides[0])) return;
+    hinted.add(next[0]); store.set('nf_lane_hints', [...hinted].join(','));
+    box.textContent = next[2](); box.hidden = false; hintT = 6;
+  }
+
   function updateHud() {
     const s = g.sides[0], e = g.sides[1], h = s.hero;
     $('gold').textContent = Math.floor(s.gold);
@@ -251,6 +273,7 @@
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
       if (!b.hidden && (b.dataset.t -= dt) <= 0) b.hidden = true;
+      hints(dt);
     }
     if (g.over && $('result').hidden) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;

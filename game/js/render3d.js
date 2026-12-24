@@ -8,6 +8,7 @@
   let renderer, scene, camera, sun, overlay, octx, rec = new Map(), effects = [], game = null, time = 0;
   let slotMeshes = [], selRing, selRange, moveMark, telegraphs = [], particles, shake = 0;
   const geo = {};
+  let bloom = null, useBloom = true;
   const v = new T.Vector3(), ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
   function addMat(color, opacity) {
@@ -147,6 +148,7 @@
     sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0008;
     scene.add(sun, sun.target);
     for (const t of [0, 1]) { const l = new T.PointLight(TEAM[t], 1.4, 600); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); }
+    try { bloom = root.NF_BLOOM.create(renderer, { threshold: 0.9, strength: 0.35 }); } catch (e) { bloom = null; console.warn(e); }
     buildWorld();
     const tex = glowTexture(); geo.tex = tex;
     particles = makeParticles(tex); scene.add(particles.points);
@@ -160,6 +162,7 @@
   }
 
   function setQuality(high) {
+    useBloom = high;
     renderer.shadowMap.enabled = high; sun.castShadow = high;
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
@@ -187,6 +190,7 @@
     camera.aspect = view.cw / view.ch;
     camera.setViewOffset(view.cw, view.ch, 0, (view.bottom - view.top) / 2, view.cw, view.ch);
     camera.updateProjectionMatrix();
+    if (bloom) bloom.resize(Math.round(view.cw * view.dpr), Math.round(view.ch * view.dpr));
   }
   function distance(view) {
     const tan = Math.tan(20 * Math.PI / 180);
@@ -354,7 +358,7 @@
       const p = g.pending[i]; m.visible = !!p;
       if (p) { m.material.color.set(TEAM[p.team]); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, p.radius, 1); }
     });
-    renderer.render(scene, camera);
+    if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     drawOverlay(g, view);
   }
 

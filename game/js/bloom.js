@@ -4,16 +4,17 @@
   const T = root.THREE;
   const vert = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const pass = (frag, uniforms) => new T.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
-  function create(renderer) {
+  function create(renderer, opt) {
+    const cut = (opt && opt.threshold) || 0.68, amount = (opt && opt.strength) || 0.75;
     const gl2 = renderer.capabilities.isWebGL2;
     const Main = gl2 && T.WebGLMultisampleRenderTarget ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
     const main = new Main(4, 4), a = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }), b = a.clone();
     main.texture.encoding = T.sRGBEncoding; // 화면에 직접 그릴 때와 같은 색을 유지
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new T.Scene();
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
-    const bright = pass('uniform sampler2D t; varying vec2 v; void main(){ vec3 c = texture2D(t, v).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.68, 1.0, l), 1.0); }', { t: { value: null } });
+    const bright = pass('uniform sampler2D t; uniform float cut; varying vec2 v; void main(){ vec3 c = texture2D(t, v).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(cut, 1.0, l), 1.0); }', { t: { value: null }, cut: { value: cut } });
     const blur = pass('uniform sampler2D t; uniform vec2 d; varying vec2 v; void main(){ vec3 c = texture2D(t, v).rgb * 0.227; c += (texture2D(t, v + d * 1.385).rgb + texture2D(t, v - d * 1.385).rgb) * 0.316; c += (texture2D(t, v + d * 3.231).rgb + texture2D(t, v - d * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, d: { value: new T.Vector2() } });
-    const mix = pass('uniform sampler2D s; uniform sampler2D g; varying vec2 v; void main(){ vec3 c = texture2D(s, v).rgb + texture2D(g, v).rgb * 0.75; float q = distance(v, vec2(0.5)); c *= 1.0 - smoothstep(0.45, 0.85, q) * 0.35; gl_FragColor = vec4(c, 1.0); }', { s: { value: null }, g: { value: null } });
+    const mix = pass('uniform sampler2D s; uniform sampler2D g; uniform float amount; varying vec2 v; void main(){ vec3 c = texture2D(s, v).rgb + texture2D(g, v).rgb * amount; float q = distance(v, vec2(0.5)); c *= 1.0 - smoothstep(0.45, 0.85, q) * 0.35; gl_FragColor = vec4(c, 1.0); }', { s: { value: null }, g: { value: null }, amount: { value: amount } });
     const run = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(scene, cam); };
     let w = 1, h = 1;
     return {

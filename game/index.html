@@ -30,6 +30,8 @@ button:disabled{opacity:.4}
 #minimap{width:200px;height:44px;background:#0d1126;border:1px solid #3d4580;border-radius:6px;touch-action:none}
 #info{width:100%;display:flex;justify-content:center;gap:14px;font-size:12px;color:#aab3e8;flex-wrap:wrap}
 #banner{position:fixed;top:calc(var(--top,40px) + 10px);left:50%;transform:translateX(-50%);background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:14px;max-width:92vw;text-align:center;pointer-events:none}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top,40px) + 54px);background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:13px;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
+@media (max-height:500px){#hint{font-size:11px;padding:4px 10px}}
 #build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px}
 #build em{color:#ffd24a;font-style:normal;float:right;margin-left:10px}
 #build small{color:#aab3e8}
@@ -69,6 +71,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
     <button id="qualityBtn">고화질</button><button id="speedBtn">1배속</button><button id="muteBtn">소리 켬</button><button id="pauseBtn">일시정지</button>
   </div>
   <div id="banner" hidden></div>
+  <div id="hint" hidden></div>
   <div id="bottom">
     <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
     <div class="group" id="skills"></div>
@@ -98,6 +101,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
 <script src="js/data.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/models.js"></script>
+<script src="js/bloom.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
