@@ -19,7 +19,6 @@
   // 광선: 가운데가 희고 결이 흐른다
   const BEAM = 'void main(){ float f = abs(dot(normalize(n), normalize(e))); float m = texture2D(tM, vec2(u.x * 0.5, u.y * 1.4 - time * 1.5)).r; float c = pow(f, 1.6); gl_FragColor = vec4((tone * c * (0.7 + 0.6 * m) + vec3(1.0) * pow(f, 7.0) * 0.85) * k, 1.0); }';
   // 포탑을 지을 자리 표시
-  const SITE = 'void main(){ vec2 q = u * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard; float a = atan(q.y, q.x), w = fwidth(d) * 1.5; float r = smoothstep(0.86 - w, 0.88, d) * smoothstep(0.96, 0.94 - w, d) * step(0.25, fract(a * 0.95493 + time * 0.12)); float r2 = smoothstep(0.62 - w, 0.63, d) * smoothstep(0.66, 0.65 - w, d) * step(0.4, fract(a * 1.90986 - time * 0.2)); float pl = max(smoothstep(0.09, 0.07, abs(q.x)) * step(abs(q.y), 0.34), smoothstep(0.09, 0.07, abs(q.y)) * step(abs(q.x), 0.34)); float pu = smoothstep(0.12, 0.0, abs(d - fract(time * 0.5))) * (1.0 - fract(time * 0.5)); gl_FragColor = vec4(tone * (r + r2 * 0.7 + pl * (0.7 + 0.3 * sin(time * 4.0)) + pu * 0.5 + 0.05) * k, 1.0); }';
 
   function create(ctx) {
     const { scene, world, fx, calm } = ctx, time = { value: 0 }, tM = { value: K.noise }, col = (c) => new T.Color(c);
@@ -27,7 +26,7 @@
     const geo = { dome: new T.SphereGeometry(1, 24, 6, 0, TAU, 0, H), ball: new T.SphereGeometry(1, 18, 10), quad: new T.PlaneGeometry(2, 2), beam: new T.CylinderGeometry(1, 1, 1, 12, 1, true), gem: new T.OctahedronGeometry(0.3) };
     geo.quad.rotateX(-H);
     const uni = (tone, k, more) => Object.assign({ time, tM, tone: { value: col(tone) }, k: { value: k } }, more);
-    const enemies = new Map(), corpses = [], effects = [], hazards = [], wells = [], domes = [], pickups = { heal: [], other: [] }, drones = [], pads = [], ruins = [];
+    const enemies = new Map(), corpses = [], effects = [], hazards = [], wells = [], domes = [], pickups = { heal: [], other: [] }, drones = [], ruins = [];
     const spares = []; let warnTone = null;
     let tower = null, towerKey = '', shell = null, core = null, coreHurt = 0;
 
@@ -186,20 +185,10 @@
     }
 
     /* ---------------- 아군·구조물 ---------------- */
-    const stock = [[], [], []]; // 포탑은 단계별로 모아 두었다 다시 쓴다
-    const putBack = (o) => { if (o.turret) { scene.remove(o.turret.root); stock[o.lv - 1].push(o.turret); o.turret = null; } };
-    function syncPads(dt) {
-      g.pads.forEach((pad, i) => { const o = pads[i] || (pads[i] = site(pad)); o.mark.visible = !pad.lv && F.padOpen(g, pad); o.gem.rotation.y += dt; o.gem.position.y = 1.3 + Math.sin(now * 2 + i) * 0.1;
-        if (o.lv !== pad.lv) { putBack(o); o.lv = pad.lv; if (pad.lv) { o.turret = stock[pad.lv - 1].pop() || PROP.turret(pad.lv); o.turret.root.position.set(pad.x, 0, pad.z); o.turret.rise = 0; scene.add(o.turret.root); } }
-        if (o.turret) { const v = o.turret; v.rise = Math.min(1, v.rise + dt * 2.2); v.root.position.y = -2.4 * (1 - ease(v.rise)); v.pose(now, pad.aim || 0, dt); const far = Math.hypot(pad.x - g.p.x, pad.z - g.p.z); v.mesh.castShadow = far < 34; v.detail(far); } });
-    }
-    const GEM = 'void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.5); gl_FragColor = vec4(tone * (0.45 + f) * k, 1.0); }'; let siteMat = null, gemMat = null;
-    function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light(GEM, uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
-    // 포탑 발사: 총신이 물러나고 총구에 불꽃
+    // 아군의 사격: 병사·포탑·코어는 fps-allies.js 가, 드론은 여기서
     function bolt(e) {
-      if (!e.drone && !e.turret && squad.shot(e)) return; const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.06 : 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
-      if (e.turret) { g.pads.forEach((p, i) => { if (Math.abs(p.x - e.x) < 0.1 && Math.abs(p.z - e.z) < 0.1 && pads[i] && pads[i].turret) pads[i].turret.kick = 1; }); fx.one('flash', e.x + d.x * 1.7, e.y - 0.15, e.z + d.z * 1.7, c, { size: 0.7, life: 0.09 }); } else fx.one('flash', e.x + d.x * 0.5, e.y, e.z + d.z * 0.5, c, { size: 0.3, life: 0.07 });
-      fx.spray('spark', e.tx, e.ty, e.tz, c, 3, { speed: 5, life: 0.25, size: 0.014, grav: 8 });
+      if (!e.drone && squad.shot(e)) return; const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
+      fx.one('flash', e.x + d.x * 0.5, e.y, e.z + d.z * 0.5, c, { size: 0.3, life: 0.07 }); fx.spray('spark', e.tx, e.ty, e.tz, c, 3, { speed: 5, life: 0.25, size: 0.014, grav: 8 });
     }
     const towers = {};
     function syncTower(dt) {
@@ -250,7 +239,7 @@
     const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
     // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
-    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), light(SITE, uni('#fff', 1)), light(GEM, uni('#fff', 1)), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });
+    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), ...squad.samples(), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => { const o = new T.Mesh(geo.quad, m); o.userData.sample = true; return o; });
 
     return {
       samples,
@@ -262,13 +251,13 @@
       laser(e) { const a = V(e.x, 3.2, e.z + 0.8), b = V(e.x, 0.4, F.CORE_Z); beam(a, b, 1.2, '#ff3a7a', 0.5); beam(a, b, 0.4, '#ffffff', 0.4); for (let z = e.z + 3; z < F.CORE_Z; z += 3) { fx.spray('fire', e.x, 0.3, z, '#ff5a3a', 1, { speed: 1, life: 0.6, size: 1, up: 1.4 }); fx.stain(e.x, z, 1.3, '#140a0e', 7); } fx.one('flash', a.x, a.y, a.z, '#ff6a9a', { size: 3, life: 0.3 }); ctx.shake(0.5, 0.3); },
       well(e) { fx.wave(e.x, 0.1, e.z, e.r, '#8a4aff', 0.6); fx.one('flash', e.x, 1.2, e.z, '#a05aff', { size: 2.4, life: 0.25 }); fx.spray('spark', e.x, 1.2, e.z, '#b88aff', 26, { speed: 9, life: 0.5, size: 0.022, drag: 3 }); },
       implode(w) { fx.one('flash', w.x, 1.2, w.z, '#b87aff', { size: calm() ? 1.4 : 3.4, life: 0.22 }); fx.wave(w.x, 0.1, w.z, w.r * 1.1, '#a06aff', 0.5); fx.spray('spark', w.x, 1.2, w.z, '#d0b0ff', 34, { speed: 13, life: 0.6, size: 0.026, grav: 5, drag: 1.6 }); },
-      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); for (const x of extra) x.sync(dt); syncWells(dt); squad.sync(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
+      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); for (const x of extra) x.sync(dt); syncWells(dt); squad.sync(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
       update(dt) { for (let i = effects.length - 1; i >= 0; i--) { const e = effects[i]; e.t += dt; if (e.t >= e.life) { effects.splice(i, 1); e.end(); } else e.step(e.t / e.life); } fx.update(dt); },
       shadow: K.herdShadow,
       // 새 판: 앞 판의 물체를 모두 거두어 다시 쓸 수 있게 둔다
       reset(next) {
         g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; squad.reset();
-        for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const o of pads) { putBack(o); scene.remove(o.mark); } pads.length = 0; for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; coreHurt = 0; for (const x of extra) if (x.reset) x.reset(); fx.clear();
+        for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; coreHurt = 0; for (const x of extra) if (x.reset) x.reset(); fx.clear();
       },
       // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다 (null 이면 기본 색)
       palette(c) { const warn = c ? c.warn : '#ff3a52'; if (warn === warnTone) return; warnTone = warn; SHOT.enemy[0] = c ? c.enemy : '#ff2a90'; },

@@ -13,22 +13,6 @@
     return K.model(key, { bones, shape, look: Object.assign({ scale: 0.8, bump: 0.008 }, opt.look), max, radius: opt.radius, mid: opt.mid, shadow: opt.shadow });
   }
 
-  /* ---------------- 포탑 ---------------- */
-  function turret(lv) {
-    const c = ['#18b4ff', '#18b4ff', '#8a5aff'][lv - 1], G = glow(c, 1.6), k = 1 + (lv - 1) * 0.12;
-    const v = make('turret' + lv, [['base', null, [0, 0, 0]], ['head', 'base', [0, 1.75, 0]], ['gun', 'head', [0.3, 0.42, 0]], ['spin', 'head', [-0.1, 1.0, 0]]], (add) => {
-      add(turn([[1.02, 0.34, 1], [1.2, 0.24], [1.28, 0]], 10), M.dark, null, UP); add(turn([[1.05, 0.36], [1.05, 0.31]], 10), G, null, UP); add(turn([[0.42, 1.68, 1], [0.5, 1.55], [0.4, 1.3], [0.52, 0.55], [0.86, 0.34]], 10), M.blue, null, UP); for (let i = 0; i < 4; i++) { const a = i * H + H / 2; add(slab([[0.36, 0.3], [1.3, 0.05], [1.46, 0], [1.42, 0.2], [1.1, 0.34], [0.5, 1.15], [0.36, 1.15]], 0.26, 0.04), M.plate, null, [0, a, 0]); add(box(0.34, 0.12, 0.34, 0.04), M.dark, [Math.sin(a) * 1.42, 0.06, Math.cos(a) * 1.42], [0, a, 0]); }
-      add(turn([[0.5, 0.12, 1], [0.58, 0.04], [0.58, -0.08], [0.42, -0.12]], 12), M.steel, null, UP, null, 'head'); add(slab([[0.72, 0.14], [0.86, 0.36], [0.62, 0.72], [-0.5, 0.78], [-0.82, 0.5], [-0.7, 0.12]], 0.9, 0.08), M.plate, null, [0, -H, 0], null, 'head'); for (const s of [-1, 1]) { add(slab([[0.5, 0.2], [0.6, 0.38], [0.36, 0.62], [-0.52, 0.62], [-0.6, 0.24]], 0.1, 0.03), M.blue, [0, 0, s * 0.49], [0, -H, 0], null, 'head'); add(box(0.5, 0.05, 0.02, 0), G, [0, 0.44, s * 0.55], null, null, 'head'); } add(box(0.05, 0.13, 0.5, 0.02), glow(c, 2), [0.78, 0.46, 0], [0, 0, 0.35], null, 'head');
-      const barrel = (y, z, r, L) => { add(turn([[r * 0.6, -L + 0.06], [r * 0.66, -L - 0.02], [r * 1.35, -L, 1], [r * 1.35, -L + 0.18], [r, -L + 0.2], [r, -0.35], [r * 1.5, -0.32, 1], [r * 1.5, 0.05]].reverse(), 9), M.steel, [0, y, z], [0, -H, 0], null, 'gun'); add(turn([[r * 1.6, 0.05], [r * 1.6, -0.05]], 9), G, [0.6, y, z], [0, -H, 0], null, 'gun'); };
-      if (lv === 1) for (const s of [-1, 1]) barrel(0.02, s * 0.24, 0.075, 1.35);
-      if (lv === 2) { for (const s of [-1, 1]) { barrel(0.02, s * 0.27, 0.1, 1.55); add(box(0.8, 0.42, 0.34, 0.05), M.blue, [-0.12, 0.62, s * 0.72], null, null, 'head'); for (let i = 0; i < 4; i++) { add(turn([[0.065, 0.02], [0.065, -0.02]], 7), M.black, [0.3, 0.53 + (i % 2) * 0.18, s * 0.72 + (i > 1 ? 0.085 : -0.085)], [0, -H, 0], null, 'head'); add(blob(0.05, 0.045, 0.045, 6, 4), glow('#ff7a2a', 1.4), [0.3, 0.53 + (i % 2) * 0.18, s * 0.72 + (i > 1 ? 0.085 : -0.085)], null, null, 'head'); } } add(tube([[-0.5, 0.75, 0.25], [-0.55, 1.5, 0.25]], [0.025, 0.01], 5, 1), M.steel, null, null, null, 'head'); }
-      if (lv === 3) { barrel(0.05, 0, 0.17, 1.7); for (const s of [-1, 1]) add(slab([[1.5, 0], [1.55, 0.06], [0.2, 0.2], [0.1, -0.02]], 0.07, 0.02), M.plate, [0, 0.0, s * 0.27], [0, -H, 0], null, 'gun'); add(turn([[0.16, 0.2, 1], [0.26, 0.05], [0.3, -0.25]], 9), M.blue, null, UP, null, 'spin'); add(blob(0.25, 0.25, 0.25, 12, 9), glow('#a06aff', 1.7), [0, 0.42, 0], null, null, 'spin'); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; add(tube([[Math.cos(a) * 0.26, 0, Math.sin(a) * 0.26], [Math.cos(a) * 0.46, 0.42, Math.sin(a) * 0.46], [Math.cos(a) * 0.2, 0.84, Math.sin(a) * 0.2]], [0.06, 0.05, 0.012], 5, 6), M.plate, null, null, null, 'spin'); } }
-    }, { radius: 3, mid: 1.6, look: { rim: '#2a6ad0' } });
-    v.root.scale.setScalar(k); v.kick = 0;
-    v.pose = (t, aim, dt) => { v.kick = Math.max(0, v.kick - dt * 6); v.bones.head.rotation.y = aim; v.bones.gun.position.x = 0.3 - v.kick * 0.22; v.bones.spin.rotation.y = t * 2; };
-    return v;
-  }
-
   /* ---------------- 아군 반응로(코어) ---------------- */
   function core() {
     const v = make('core', [['base', null, [0, 0, 0]], ['r1', 'base', [0, 3.6, 0]], ['r2', 'base', [0, 3.6, 0]], ['orb', 'base', [0, 3.6, 0]]], (add) => {
@@ -85,6 +69,6 @@
   }
 
   // 모든 종류를 등록해, 모양을 틈틈이 만들 수 있게 한다(NF_KIT.shapeNext)
-  function warm() { for (const v of [turret(1), turret(2), turret(3), core(), tower(), hive(), pickup('heal'), pickup('other'), drone()]) K.forget(v); root.NF_FPS_ALLIES.warm(); }
-  root.NF_PROPS = { turret, core, tower, hive, pickup, drone, warm };
+  function warm() { for (const v of [core(), tower(), hive(), pickup('heal'), pickup('other'), drone()]) K.forget(v); root.NF_FPS_ALLIES.warm(); }
+  root.NF_PROPS = { core, tower, hive, pickup, drone, warm };
 })(window);
