@@ -51,20 +51,24 @@
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
     const settings = S.panel({ touch }), stack = [];
-    let open = null, toastT = 0;
+    let open = null, toastT = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
     /* 판 사이에 남는 것. 다른 탭에서 바뀌었을 수 있으니 쓰기 전에 다시 읽는다 */
     let prof = META.load(store.get('nf_meta'));
-    function edit(fn) { const raw = store.get('nf_meta'); if (raw) prof = META.load(raw); const r = fn(prof); store.set('nf_meta', JSON.stringify(prof)); return r; }
+    function reread() { const raw = store.get('nf_meta'); if (raw) prof = META.load(raw); return prof; }
+    function edit(fn) { const r = fn(reread()); store.set('nf_meta', JSON.stringify(prof)); return r; }
     const today = () => META.dayKey(new Date());
-    const picked = (() => { let p = null; try { p = JSON.parse(store.get('nf_fps_pick')); } catch (e) { /* 기본값 */ } p = p || {}; return { map: F.MAPS[p.map] ? p.map : 'field', difficulty: F.DIFF[p.difficulty] ? p.difficulty : 'normal' }; })();
+    const has = (o, k) => Object.keys(o).includes(k); // 깨진 저장의 toString 같은 이름은 거른다
+    const picked = (() => { let p = null; try { p = JSON.parse(store.get('nf_fps_pick')); } catch (e) { /* 기본값 */ } p = p || {}; return { map: has(F.MAPS, p.map) ? p.map : 'field', difficulty: has(F.DIFF, p.difficulty) ? p.difficulty : 'normal' }; })();
+    // 최고 기록 "SS (24500점, 영웅)" 을 읽는다. 모르는 모양이면 없는 것으로 친다
+    const bestRun = () => { const m = /^([A-Z]{1,3}) \((\d+)점/.exec(store.get('nf_fps_best') || ''); return m && { grade: m[1], score: Number(m[2]) }; };
     const place = (map, diff) => `${F.MAPS[map].name} · ${F.DIFF[diff].name}`;
 
     function show(id) {
       if (open) $(open).hidden = true;
       open = id; d.body.classList.toggle('cover', !!id);
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
-      if (draw[id]) draw[id]();
+      if (draw[id]) { reread(); draw[id](); }
       $(id).hidden = false;
       const body = $(id).querySelector('.body'); if (body) body.scrollTop = 0;
       const f = $(id).querySelector('[data-focus]') || $(id); if (f.focus) f.focus({ preventScroll: true });
@@ -75,15 +79,15 @@
       const [id, el] = stack.pop(); show(id); if (el && el.focus && el.offsetParent !== null) el.focus({ preventScroll: true });
       return true;
     }
-    function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3500); }
+    function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, Math.max(3500, text.length * 130)); }
 
     const draw = {
       menu() {
-        const rule = META.daily(today(), F), best = store.get('nf_fps_best'), won = prof.daily[rule.day];
+        const rule = META.daily(today(), F), best = bestRun(), won = prof.daily[rule.day];
         $('pickText').textContent = place(picked.map, picked.difficulty);
         $('dailyNote').textContent = won && won.win ? '오늘 승리함' : rule.mutators.map((m) => m.name).join(' · ');
         $('labNote').textContent = `파편 ${num(prof.shards)}`;
-        $('best').textContent = best ? '최고 ' + best.replace(/ \((\d+)점.*/, (_, n) => ` · ${num(n)}점`) : '아직 없음';
+        $('best').textContent = best ? `최고 ${best.grade} · ${num(best.score)}점` : '아직 없음';
       },
       sortie() {
         const fill = (box, entries, cur, pick) => {
@@ -94,7 +98,7 @@
         fill($('diffs'), Object.entries(F.DIFF).map(([k, v]) => [k, v.name, `적 체력 ${pct(v.hp)}<br>적 공격 ${pct(v.dmg)}<br>점수 ×${v.score}`]), picked.difficulty, (k) => { picked.difficulty = k; });
       },
       daily() {
-        const rule = META.daily(today(), F), mine = prof.daily[rule.day], [y, m, day] = rule.day.split('-').map(Number);
+        const rule = META.daily(posted = today(), F), mine = prof.daily[rule.day], [y, m, day] = rule.day.split('-').map(Number);
         $('dailyDay').textContent = `${y}년 ${m}월 ${day}일`;
         $('dailyFacts').innerHTML = facts([['전장', F.MAPS[rule.map].name], ['난이도', F.DIFF[rule.difficulty].name], ['오늘 최고 점수', mine ? num(mine.score) : '기록 없음'], ['첫 승리 보상', mine && mine.win ? '받음' : '파편 40']]);
         $('dailyRules').innerHTML = rule.mutators.map((x) => `<div><b>${x.name}</b><span class="good">${x.good}</span><span class="bad">${x.bad}</span></div>`).join('');
@@ -113,8 +117,8 @@
         $('refund').disabled = !META.UPGRADES.some((u) => META.level(prof, u.id));
       },
       records() {
-        const t = F.totals(ctx.totals()), best = store.get('nf_fps_best');
-        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['약점 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? best.split(' ')[0] + ' · ' + num(store.get('nf_fps_score') || 0) + '점' : '없음'], ['모은 파편', num(prof.earned)]]);
+        const t = F.totals(ctx.totals()), best = bestRun();
+        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['약점 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? `${best.grade} · ${num(best.score)}점` : '없음'], ['모은 파편', num(prof.earned)]]);
         const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
         $('achT').textContent = `업적 ${list.filter(has).length}/${list.length}`;
         $('achList').innerHTML = list.map((a) => {
@@ -187,7 +191,7 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => on.start({ daily: today() }), again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요'); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
     for (const id in press) $(id).onclick = press[id];
     $('quit').onclick = () => { $('quitPay').textContent = `지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
     $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };
@@ -216,7 +220,7 @@
       PAD.menu($(open), state, prev, () => { if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;
     }
-    return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, prof, opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
+    return { show, go, back, toast, choice, result, pause, labels, picked, edit, padMenu, today, start: (opt) => META.start(F, reread(), opt), get open() { return open; }, get busy() { return !!open || settings.isOpen(); } };
   }
 
   const api = { actions, controls, create, hear, FAR, PADS };
