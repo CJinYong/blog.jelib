@@ -19,7 +19,7 @@
     const g = {
       forts: [], t: 0, seed: (opt.seed || 1) >>> 0, nextId: 1, ents: [], fx: [], pending: [], zones: [], wards: [], over: null,
       waveT: horde ? HORDE.first : 5, waveN: 0, bossT: (opt.rules && opt.rules.bossT) || 110, rules: opt.rules || {}, difficulty: opt.difficulty || 'normal', sides: [], slots: [], cardN: 0,
-      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5,
+      map: MAPS[opt.map] || MAPS.plain, ventT: 50, ventN: 0, stormT: 0, stormN: 0, track: [], log: [], trackT: 5, line: 0.5, early: 0, calls: 0,
     };
     const map = g.map; g.stormWait = map.storm ? map.storm.first : 1e9; g.wells = map.wells.map((w) => ({ x: w.x, y: w.y, owner: -1, hold: 0 }));
     [opt.faction, opt.enemy].forEach((key, team) => {
@@ -476,7 +476,7 @@
       if (c.i === 3) { const e = finisherOf(g, s); g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team, id: e.id, name: def.name }); }
       return true;
     }
-    if (c.type === 'call') { if (team || !callable(g)) return false; s.gold += callGold(g.waveT); g.waveT = 0; return true; }
+    if (c.type === 'call') { if (team || !callable(g)) return false; s.gold += callGold(g.waveT); g.early += g.waveT; g.calls++; g.waveT = 0; return true; }
     if (c.type === 'build') {
       const slot = g.slots[c.slot], def = s.f.towers[c.i];
       if (doomed(g) || !slot || !def || slot.team !== team || slot.ent || s.gold < towerCost(s, def)) return false;
@@ -613,12 +613,13 @@
   }
   function hordeWave(g) {
     const n = g.waveN, s = g.sides[1], plan = hordePlan(g, n), k = HORDE.power[g.difficulty] || 1, hp = (1 + 0.04 * (n - 1)) * Math.pow(1.03, n - 1) * Math.pow(k, 0.8), dmg = (1 + 0.035 * (n - 1)) * Math.pow(k, 0.4); // 난이도는 수보다 단단함으로: 수가 늘면 광석도 늘어 오히려 쉬워진다
-    const budget = (115 + 65 * n) * Math.sqrt(k); let left = budget * (plan.boss ? 0.55 : 1), i = 0; const crowd = g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length, cap = Math.max(8, Math.min(30, 60 - crowd)), list = [];
+    const budget = (60 + 66 * n) * Math.sqrt(k); let left = budget * (plan.boss ? 0.55 : 1), i = 0; const crowd = g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length, cap = Math.max(8, Math.min(30, 60 - crowd)), list = [];
     while (left > 0 && list.length < cap) { const u = s.f.units[weighted(g, plan.mix)]; for (let c = 0; c < (u.count || 1); c++) list.push(u); left -= u.cost; }
+    for (let c = 0; c < (g.rules.wave || 0); c++) list.push(s.f.units[0]);
     const extra = left > 0 ? 1 + left / budget : 1; // 자리가 모자라 못 나온 몫만큼 튼튼해진다
     for (let c = 0; c < plan.big; c++) list.unshift(s.f.finisher);
     for (const u of list) {
-      const big = u === s.f.finisher, e = spawnUnit(g, 1, u, BASE_X[1] - 80 - (i % 6) * 22, LANE_Y + ((i * 47) % 150) - 75), m = hp * extra * (big ? 0.3 + 0.04 * n : 1); i++;
+      const big = u === s.f.finisher, e = spawnUnit(g, 1, u, BASE_X[1] - 80 - (i % 6) * 22, LANE_Y + ((i * 47) % 150) - 75), m = hp * extra * (big ? 0.04 + 0.06 * n : 1); i++;
       e.maxHp *= m; e.hp *= m; e.maxSh *= m; e.sh *= m; e.dmg *= dmg; e.bounty = Math.round(e.bounty * 0.8);
       if (big) g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team: 1, id: e.id, name: u.name, quiet: true });
     }
@@ -626,8 +627,9 @@
     if (n % HORDE.cards === 2) offerCards(g, g.cardN++);
   }
 
-  // 적이 셋 이하로 남으면 다음 물결을 일찍 부를 수 있다. 남은 시간만큼 광석을 더 받는다
-  const callGold = (t) => Math.round(t * 3), callable = (g) => !!g.rules.horde && g.waveN > 0 && g.waveT > 2 && g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && living(e)).length <= 3;
+  // 물결이 온 지 5초가 지나고 적이 셋 이하로 남으면 다음 물결을 일찍 부를 수 있다. 남은 시간만큼 광석을 더 받는다
+  const callGold = (t) => Math.round(t * 3), attackers = (g) => g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && e.type !== 'sentry' && living(e)).length;
+  const lastWave = (g) => !!g.rules.hold && g.waveN >= g.rules.hold, callable = (g) => !!g.rules.horde && g.waveN > 0 && g.waveT > 2 && g.waveT <= HORDE.every - 5 && !lastWave(g) && attackers(g) <= 3;
 
   function spawnWave(g) {
     g.waveN++;
@@ -794,6 +796,8 @@
       const v = g.sides.map((s) => s.stats.towers * 1e6 + g.forts.find((f) => f.team === s.team && f.kind === 'core').hp / 50 * 1e3 + s.stats.kills);
       g.over = { winner: v[0] >= v[1] ? 0 : 1, time: g.t, judged: true }; return;
     }
+    // 방어전: 마지막 물결까지 모두 쓰러뜨리면 이긴다
+    if (lastWave(g)) { g.waveT = HORDE.every; if (!attackers(g)) { g.over = { winner: 0, time: g.t, held: true }; return; } }
     g.waveT -= dt;
     if (g.waveT <= 0) { g.waveT += g.rules.horde ? HORDE.every : 24; spawnWave(g); }
 
@@ -889,19 +893,20 @@
     g.ents = g.ents.filter((e) => e.hp > 0 || e.kind === 'hero');
   }
 
+  const GRADE_AT = [['SSS', 14000], ['SS', 11000], ['S', 9000], ['A', 7000], ['B', 5000], ['C', 3000], ['D', 1500], ['F', 0]];
   function rating(g) {
     if (!g.over) return null;
     const win = g.over.winner === 0, st = g.sides[0].stats, diff = DIFFICULTY[g.difficulty];
+    const graded = (n) => { const score = Math.max(0, Math.round(n * diff.score)), grade = GRADE_AT.find((r) => score >= r[1])[0]; return { win, score, grade: !win && ['SSS', 'SS', 'S', 'A'].includes(grade) ? 'B' : grade }; };
+    if (g.rules.hold) { // 방어전: 본진을 얼마나 지켰는지, 물결을 얼마나 일찍 불렀는지
+      const core = g.forts.find((e) => e.team === 0 && e.kind === 'core'), part = Math.max(0, core.hp / core.maxHp);
+      return graded((win ? 4500 + part * 3500 + Math.min(3000, g.early * 25) : g.waveN / g.rules.hold * 2500) + st.bosses * 300 + st.lastHits * 12 - st.deaths * 250);
+    }
     if (g.rules.horde) { const wave = g.waveN; return { win: false, wave, grade: HORDE.grades.find((q) => wave >= q[1])[0], score: Math.round((wave * 400 + st.kills * 6 + st.lastHits * 10 + st.bosses * 300) * diff.score) }; }
     let score = win ? 5000 + Math.max(0, 900 - g.over.time) * 6 : Math.min(2000, g.over.time * 2);
-    score += st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250;
-    score = Math.max(0, Math.round(score * diff.score));
-    const table = [['SSS', 14000], ['SS', 11000], ['S', 9000], ['A', 7000], ['B', 5000], ['C', 3000], ['D', 1500], ['F', 0]];
-    let grade = table.find((r) => score >= r[1])[0];
-    if (!win && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
-    return { win, score, grade };
+    return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, callGold, reach, WARM };
+  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

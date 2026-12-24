@@ -69,6 +69,7 @@
     world = W3.build(scene, renderer, info); world.key = key; world.setQuality(useBloom);
     sun.color.copy(C(world.theme.sun)); sun.intensity = world.theme.sunPower; if (bloom) bloom.grade(world.theme.grade);
   }
+  const restore = () => { if (world) world.dispose(); world = null; }; // 그래픽 연결이 되살아난 뒤: 다음 reset 에서 전장을 새로 만든다
   // 영토 경계 = 양쪽에서 가장 앞에 살아 있는 건물의 가운데
   function border(g) {
     const front = [S.BASE_X[0], S.BASE_X[1]];
@@ -520,5 +521,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { FINALE, finale, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { FINALE, finale, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

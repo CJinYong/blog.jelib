@@ -23,6 +23,7 @@
   }
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
+  const holdHtml = (s) => `<ul class="rules"><li><b>방어전</b> 물결 ${s.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없고, 다섯 번째마다 결전 병기가 옵니다</li></ul>`;
   const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return `<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
   const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : `${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
@@ -73,8 +74,8 @@
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
-          <ul class="goals"><li>${star(bits & 1)} 승리</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go('출격', { mode: 'stage', stage: cur.id }));
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
+          <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? '방어 성공' : '승리'}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go('출격', { mode: 'stage', stage: cur.id }));
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
@@ -140,6 +141,7 @@
       for (const b of $('nav').children) { const on = b.dataset.page === page; b.classList.toggle('on', on); if (b.dataset.page) b.setAttribute('aria-current', String(on)); }
       const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? '원정 이어서' : '첫 전투'}</small><b>${n.no} ${n.name}</b>` : '<small>원정 완료</small><b>빠른 전투</b>';
       c.onclick = () => { if (!n) return show('free'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
+      const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = `<small>싸우던 판 이어하기</small><b>${old.extra.run.title || '빠른 전투'} · ${old.g.rules.horde ? `물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
       $('nav').querySelector('[data-page=daily]').classList.toggle('dot', p.stats.games > 0 && p.day !== today());
       $('nav').querySelector('[data-page=lab]').classList.toggle('dot', M.RESEARCH.some((r) => M.level(p, r.id) < r.max && p.shards >= M.cost(r.id, M.level(p, r.id))));
       if (!page) return;
