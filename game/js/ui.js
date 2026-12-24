@@ -1,7 +1,7 @@
 /* 성운 전선 — 메뉴, HUD, 입력, 게임 루프 */
 (function () {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
+  const { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO, META = window.NF_LANE_META, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -342,7 +342,7 @@
     ['siege', () => g.t > 70, () => '적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다'],
     ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? '화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다' : '노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다'],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? '진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다' : `${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
-    ['boss', () => g.t > 150, () => '전선 위쪽의 고대 수호자를 잡으면 거상과 강화를 얻습니다'],
+    ['boss', () => g.t > 150, () => { const q = GUARDIANS[g.map.guardian]; return `전선 위쪽의 ${q.name}: ${q.tip}. 잡으면 거상과 ${q.power}을 얻습니다`; }],
   ];
   /* 첫 전투 길잡이: 할 일을 하나씩 보여 주고, 눌러야 할 버튼과 가야 할 곳을 빛나게 한다 */
   let guide = null, guideKey = '';
@@ -392,7 +392,7 @@
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
     $('score').textContent = `처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}` + (g.wells.length ? ` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
-    $('heroInfo').textContent = s.buffT > 0 ? `수호자의 힘 ${Math.ceil(s.buffT)}초` : '';
+    $('heroInfo').textContent = s.buffT > 0 ? `${GUARDIANS[s.buff].power} ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
       const st = btn.state();
       btn.span.textContent = st.text;
@@ -474,6 +474,7 @@
     if (g.over && $('result').hidden && (g.over.judged || runOutro(dt))) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
     if (view.follow && !drag && !outro) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
+    { const off = view.follow && !outro ? h.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
     clampCam();
     R.draw(g, view, outro ? dt * 0.85 : paused || g.sides[0].offer ? 0 : dt * speed);
     // 느린 기기는 자동으로 화질을 낮춘다

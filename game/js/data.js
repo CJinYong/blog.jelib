@@ -148,22 +148,29 @@
     { id: 'swarm', tier: 3, faction: 'spore', name: '끝없는 군체', desc: '병사 재생 2.6배, 병사 체력 +10%', icon: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', mods: { regen: 1.6, hp: 0.1 } },
     { id: 'mirror', tier: 3, faction: 'crystal', name: '무한 반사', desc: '병사와 지휘관 보호막 +55%, 충전이 2초 빨리 시작된다', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l5 3v5l-5 3-5-3v-5z', mods: { shield: 0.55, shDelay: 2 } },
   ];
+  /* 전장마다 다른 수호자. every: 기술 간격, hit: 기술에 맞았을 때, power: 쓰러뜨린 쪽이 60초 동안 얻는 힘 (거상 하나와 광석은 공통) */
+  const GUARDIANS = {
+    golem: { name: '고대 수호자', wake: '고대 수호자가', color: '#ffb347', hp: 2600, dmg: 54, range: 70, atk: 1.4, spd: 70, every: 7, radius: 80, warn: 1.1, blow: 2.2, hit: { stun: 0.7 }, power: '바위의 힘', gift: '공격력 +20%, 이동 속도 +12%', tip: '발밑이 붉어지면 비키세요. 지진에 맞으면 기절합니다' },
+    magma: { name: '용암 거수', wake: '용암 거수가', color: '#ff7a2a', hp: 2500, dmg: 44, range: 175, atk: 1.5, spd: 62, every: 8, radius: 62, warn: 1.2, blow: 1.9, volley: 3, hit: { burn: 14 }, power: '용암의 힘', gift: '때린 적이 불타고, 건물에 주는 피해 +25%', tip: '불덩이 셋을 잇달아 던집니다. 한 방향으로 계속 움직이세요' },
+    warden: { name: '서리 파수꾼', wake: '서리 파수꾼이', color: '#7fd8ff', hp: 2700, dmg: 48, range: 80, atk: 1.3, spd: 66, every: 9, radius: 165, warn: 1.4, blow: 1.7, around: true, hit: { slow: 0.5 }, power: '서리의 힘', gift: '받는 피해 −20%, 때린 적이 느려지고 눈보라를 타지 않음', tip: '제 둘레를 얼립니다. 고리가 차오르면 멀리 물러나세요' },
+  };
   /* 전장. 좌표는 규칙 좌표(가로 3200, 세로 640, 전선 가운데 y=380) */
+  for (const k in GUARDIANS) GUARDIANS[k].id = k;
   const MAPS = {
     plain: {
-      id: 'plain', name: '소행성 평원', theme: 'plain', desc: '한 줄로 곧게 뻗은 전선. 정면 힘겨루기와 수풀 매복',
+      id: 'plain', guardian: 'golem', name: '소행성 평원', theme: 'plain', desc: '한 줄로 곧게 뻗은 전선. 정면 힘겨루기와 수풀 매복',
       half: 120, towers: [500, 1060], slotX: [380, 500, 790, 930, 1230], slotY: 162, pit: { x: 1600, y: 110 },
       bushes: [{ x: 1340, y: 235, r: 62 }, { x: 1860, y: 235, r: 62 }, { x: 1600, y: 535, r: 68 }], wells: [],
     },
     rift: {
-      id: 'rift', name: '용암 균열', theme: 'rift', desc: '용암 호수가 길을 둘로 가른다. 광맥 거점을 차지해 수입을 늘리고, 솟구치는 용암을 피하라',
+      id: 'rift', guardian: 'magma', name: '용암 균열', theme: 'rift', desc: '용암 호수가 길을 둘로 가른다. 광맥 거점을 차지해 수입을 늘리고, 솟구치는 용암을 피하라',
       half: 170, towers: [500, 985], slotX: [380, 500, 790, 930, 1190], slotY: 212, pit: { x: 1600, y: 105 },
       bushes: [{ x: 1395, y: 236, r: 40 }, { x: 1805, y: 236, r: 40 }, { x: 1395, y: 524, r: 40 }, { x: 1805, y: 524, r: 40 }],
       lake: { x: 1600, y: 380, rx: 300, ry: 76 }, pathY: 126, wells: [{ x: 1600, y: 254 }, { x: 1600, y: 506 }],
     },
     // rocks: 지나갈 수 없는 빙벽, fire: 거점이 광맥 대신 화로, storm: 눈보라 때(초)
     frost: {
-      id: 'frost', name: '서리 협곡', theme: 'frost', desc: '빙벽 사이 좁은 길목을 두고 다툰다. 눈보라가 치면 탑의 사거리가 줄어드니, 화로를 쥐고 그때를 노려라',
+      id: 'frost', guardian: 'warden', name: '서리 협곡', theme: 'frost', desc: '빙벽 사이 좁은 길목을 두고 다툰다. 눈보라가 치면 탑의 사거리가 줄어드니, 화로를 쥐고 그때를 노려라',
       half: 150, towers: [500, 1030], slotX: [380, 500, 790, 930, 1210], slotY: 192, pit: { x: 1600, y: 100 },
       bushes: [{ x: 1392, y: 296, r: 42 }, { x: 1808, y: 464, r: 42 }, { x: 1600, y: 592, r: 40 }],
       rocks: [{ x: 1600, y: 268, rx: 170, ry: 58 }, { x: 1600, y: 492, rx: 170, ry: 58 }],
@@ -228,6 +235,6 @@
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
   for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan' })) STAGES.find((s) => s.no === no).hero = hero;
 
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES };
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

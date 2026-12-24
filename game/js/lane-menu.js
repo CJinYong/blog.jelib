@@ -1,7 +1,7 @@
 /* 성운 전선 — 타이틀, 원정, 오늘의 작전, 연구소, 도전 과제 화면 */
 (function (root) {
   'use strict';
-  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = D;
+  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
@@ -23,6 +23,7 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
   const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return `<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
+  const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : `${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
@@ -71,12 +72,12 @@
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${styleHtml(cur.style, cur.enemy, cur.hero)}${rulesHtml(cur.rules)}
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
           <ul class="goals"><li>${star(bits & 1)} 승리</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go('출격', { mode: 'stage', stage: cur.id }));
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
-        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${rulesHtml(r.rules)}
+        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${guardHtml(r.map, true)}${rulesHtml(r.rules)}
           <p class="note">${won ? '오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.' : '오늘 처음 이기면 성운석 120개를 더 받습니다.'}</p></div>`));
         body.lastChild.append(...team(p), go('출격', { mode: 'daily', day: r.day }));
       },
@@ -108,7 +109,7 @@
         body.append(el(`<div class="help"><p><b>이기는 법</b> 적 방어탑 두 개를 차례로 부수고 본진을 파괴하세요. 앞 탑이 서 있으면 뒤 건물은 다치지 않습니다.</p>
           <p><b>광석</b> 지휘관이 마지막 일격(막타)을 넣으면 네 배로 받습니다. 채굴 강화와 광맥 거점이 수입을 늘립니다.</p>
           <p><b>탑 공략</b> 병사를 앞세우세요. 탑 앞에서 적 지휘관을 때리면 탑이 나를 노립니다. 5분까지는 탑이 피해를 덜 받습니다.</p>
-          <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 고대 수호자를 잡으면 거상과 강화를 얻습니다.</p>
+          <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 수호자를 잡으면 거상 하나와 60초 동안 이어지는 힘을 얻습니다.</p>${Object.keys(MAPS).map((m) => guardHtml(m)).join('')}
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다.</p>
           <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn('길잡이와 함께 첫 전투 해 보기', () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
       },
