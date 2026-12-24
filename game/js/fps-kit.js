@@ -281,7 +281,7 @@
   const touched = new WeakSet();
   kit.touch = function* (renderer, scene, camera, target, objects, shade, run) {
     const groups = new Map(), sm = renderer.shadowMap, away = new T.PerspectiveCamera(1, 1, 0.1, 0.2); away.position.y = -1e4; away.updateMatrixWorld(); let n = 0, tiny = null; if (target) { tiny = target.clone(); tiny.setSize(8, 8); } // 같은 형식의 작은 그림판
-    for (const o of objects) { if (touched.has(o)) continue; touched.add(o); const m = o.material, k = m && (m.type === 'ShaderMaterial' ? m.fragmentShader : m.type + (m.customProgramCacheKey ? m.customProgramCacheKey() : '')) + (o.isInstancedMesh ? 'i' : ''); if (m) groups.has(k) ? groups.get(k).push(o) : groups.set(k, [o]); }
+    for (const o of objects) { const at = o.geometry && o.geometry.attributes.position; if (touched.has(o) || !at || !at.count || o.userData.shade) continue; touched.add(o); const m = o.material, k = m && (m.type === 'ShaderMaterial' ? m.fragmentShader : m.type + (m.customProgramCacheKey ? m.customProgramCacheKey() : '')) + (o.isInstancedMesh ? 'i' : ''); if (m) groups.has(k) ? groups.get(k).push(o) : groups.set(k, [o]); }
     const draw = (list, cam, shade) => {
       const all = scene.children, hook = scene.onBeforeRender, at = renderer.getRenderTarget(), was = list.map((o) => [o.visible, o.frustumCulled, o.children]), swap = [];
       scene.children = [...all.filter((q) => q.isLight), ...list]; if (!shade) for (const o of list) { o.visible = true; o.frustumCulled = false; o.children = swap; } scene.autoUpdate = false; scene.onBeforeRender = () => {}; sm.autoUpdate = !!shade;
@@ -402,7 +402,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   function herdMesh(kind, n, shade) {
     const base = kind.shape(n), g = new T.InstancedBufferGeometry(), buf = new T.InstancedInterleavedBuffer(new Float32Array(MAX * 12), 12, 1); buf.setUsage(T.DynamicDrawUsage); g.setIndex(base.index);
     for (const k of shade ? ['position', 'skinIndex'] : ['position', 'normal', 'color', 'surf', 'skinIndex']) g.setAttribute(k, base.attributes[k]); ['iA', 'iB', 'iC'].forEach((k, i) => g.setAttribute(k, new T.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
-    const m = new T.Mesh(g, kind.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
+    const m = new T.Mesh(g, kind.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = m.userData.shade = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
   }
   const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
   const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();

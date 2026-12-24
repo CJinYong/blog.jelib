@@ -31,6 +31,12 @@
     splash: { like: 'blast', v: 1.68, f({ tone, noise, sweep }) { sweep(0.3, 0.34, 1700, 200, 'lowpass'); tone(150, 0.34, 'sine', 0.26, 0.3); for (const d of [0.1, 0.17, 0.26]) noise(0.06, 0.12, 900, d); sweep(0.9, 0.05, 3200, 1500, 'highpass', 0.12); } },
     shatter: { like: 'shieldbreak', v: 1.05, f({ tone, sweep }) { tone(82, 0.6, 'triangle', 0.34, 0.45); sweep(0.6, 0.18, 6800, 1200, 'highpass'); [1397, 1760, 2093, 2637, 2093].forEach((n, i) => tone(n, 0.3, 'triangle', 0.05, 0.97, i * 0.045)); } },
     pulse: { like: 'shieldup', v: 0.82, f({ tone }) { [392, 587, 784].forEach((n, i) => tone(n, 0.3, 'sine', 0.08, 0, i * 0.05)); } },
+    surge: { like: 'shieldup', v: 1.4, f({ tone, sweep }) { sweep(0.35, 0.16, 500, 3600, 'bandpass'); [440, 660, 990].forEach((n, i) => tone(n, 0.22, 'sawtooth', 0.045, 1.2, i * 0.06)); tone(110, 0.3, 'triangle', 0.2, 1.4); } },
+    blink: { like: 'dash', v: 1.7, f({ tone, sweep }) { sweep(0.16, 0.2, 1200, 6400, 'highpass'); [2093, 2637].forEach((n, i) => tone(n, 0.16, 'triangle', 0.05, 0.9, i * 0.04)); tone(300, 0.14, 'sine', 0.1, 2.2); } },
+    roll: { like: 'dash', v: 1, f({ tone, noise, sweep }) { sweep(0.24, 0.24, 2600, 500, 'bandpass'); noise(0.08, 0.12, 700, 0.14); tone(140, 0.12, 'triangle', 0.16, 0.5, 0.14); } },
+    armor: { like: 'build', v: 0.9, f({ tone, noise, sweep }) { noise(0.08, 0.2, 1800); tone(82, 0.5, 'triangle', 0.36, 0.6); [330, 247, 196].forEach((n, i) => tone(n, 0.09, 'square', 0.05, 0.8, 0.06 + i * 0.09)); sweep(0.6, 0.14, 4200, 900, 'highpass', 0.1); } },
+    swarm: { like: 'roar', v: 2.4, f({ tone, noise, sweep }) { sweep(0.5, 0.26, 300, 1300, 'lowpass'); for (let i = 0; i < 6; i++) tone(520 + i * 70, 0.06, 'sawtooth', 0.03, 0.6, 0.08 + i * 0.05); noise(0.3, 0.14, 900, 0.1); } },
+    combo: { like: 'gold', v: 1.7, f({ tone }) { const k = Math.pow(2, step / 12); tone(784 * k, 0.09, 'triangle', 0.09, 1); tone(1175 * k, 0.16, 'triangle', 0.08, 1, 0.05); } }, // 이어질수록 높아진다
     veil: { like: 'dash', v: 1.53, f({ tone, sweep }) { sweep(0.5, 0.16, 2400, 300, 'bandpass', 0, 0.06); tone(320, 0.4, 'sine', 0.06, 0.4); } },
     deploy: { like: 'build', v: 1.86, f({ tone, noise }) { noise(0.1, 0.16, 1200); tone(160, 0.14, 'triangle', 0.2, 0.6); [520, 700].forEach((n, i) => tone(n, 0.05, 'square', 0.04, 0, 0.1 + i * 0.07)); } },
     pop: { like: 'hit', v: 1.8, f({ tone, noise }) { noise(0.14, 0.18, 1200); tone(170, 0.14, 'triangle', 0.18, 0.4); } },
@@ -65,6 +71,7 @@
     if (f.type === 'pop') return out('pop', 0.5);
     if (f.type === 'crit') return f.team === 0 ? out('crit', 0.7) : null;
     if (f.type === 'veil') return out('veil', f.team ? 0.6 : 1);
+    if (f.type === 'skill') return out({ haste: 'surge', dash: key === 'crystal' ? 'blink' : 'roll', heal: 'pulse', shield: 'pulse', mode: 'armor', summon: 'swarm' }[f.kind], f.team ? 0.6 : 1);
     if (f.type === 'guard') return out('pulse', f.team ? 0.6 : 1);
     if (f.type === 'hatch') return out('dieSpore', 0.6);
     if (f.type === 'cast') return out('growl', 0.8);
@@ -73,9 +80,9 @@
     return null;
   }
 
-  let audio = null, own = false;
+  let audio = null, own = false, step = 0;
   function attach(A) { audio = A; own = !!A.add; if (own) for (const k in VOICES) A.add('lane_' + k, VOICES[k].f, VOICES[k].v); }
-  function play(name, opt) { const v = VOICES[name]; audio.play(v ? (own ? 'lane_' + name : v.like) : name, opt); }
+  function play(name, opt, n) { step = n || 0; const v = VOICES[name]; audio.play(v ? (own ? 'lane_' + name : v.like) : name, opt); }
   function hear(g, f, view) { const s = pick(g, f, view); if (s) play(s.name, s); }
   return { VOICES, KNOWN, pick, attach, play, hear };
 });

@@ -33,7 +33,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 .gauge>div{position:absolute;inset:0 auto 0 0;width:100%;opacity:.55}.gauge>span,.gauge>em{position:relative;font-style:normal}
 #coreBar{background:var(--ally)}#towerBar{background:var(--enemy)}.shut #towerBar{opacity:.2}.shut span{opacity:.75}
 #boss{justify-content:space-between;width:min(calc(28*var(--u)),54vw);height:calc(1.4*var(--u));border-color:var(--warn);font-size:calc(.82*var(--u))}
-#bossBar{background:var(--warn)}#boss.shield{border-color:var(--ally)}#boss.shield #bossBar{background:var(--ally)}#bossState{font-variant-numeric:tabular-nums}
+#bossBar{background:var(--warn)}#boss.shield{border-color:var(--ally)}#boss.shield #bossBar{background:var(--ally)}#boss.open{border-color:#ffd24a}#boss.open #bossBar{background:#c98a10}#bossState{font-variant-numeric:tabular-nums}
 #notice{display:flex;align-items:center;justify-content:center;gap:calc(.6*var(--u));max-width:min(calc(100vw - 20px),calc(38*var(--u)));padding:calc(.3*var(--u)) calc(.9*var(--u));border:1px solid #4a55a0;border-radius:8px;background:#0b0f2ae0;font-size:calc(.95*var(--u));line-height:1.3;font-weight:800;text-align:center;word-break:keep-all;text-wrap:balance}
 #notice small{font-size:.8em;color:var(--warn);white-space:nowrap}#notice small:empty{display:none}
 #notice.boss{border-color:var(--warn);background:#3a0a22eb;font-size:calc(1.15*var(--u))}#notice.wave{font-size:calc(1.1*var(--u))}#notice.news{color:var(--gold)}#notice.tip{font-weight:700}
@@ -68,7 +68,7 @@ body:not(.touch) #shop{position:fixed;left:50%;bottom:calc(3.7*var(--u) + 12px +
 #shop button{white-space:nowrap;padding:calc(.25*var(--u)) calc(.5*var(--u))}#shop i{font-style:normal;color:var(--mute);margin-right:calc(.3*var(--u))}#shop i:empty{display:none}#shop em{font-style:normal;color:var(--gold);margin-left:calc(.3*var(--u))}#shop .poor{opacity:.5}
 #buildBtn{position:fixed;left:50%;bottom:calc(6.2*var(--u) + 14px + var(--sab));transform:translateX(-50%);min-height:calc(2.75*var(--u));border-color:var(--ally);font-weight:800;white-space:nowrap}
 #buildBtn.poor{opacity:.55}
-#dead{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:calc(1.8*var(--u));font-weight:900;color:var(--warn);text-shadow:0 0 10px #000;pointer-events:none}#dead small{display:block;font-size:.6em;color:#fff}
+#dead{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:calc(1.8*var(--u));font-weight:900;color:var(--warn);text-shadow:0 0 10px #000;pointer-events:none}#dead small{display:block;font-size:.6em;color:#fff}#deadWhy{padding:0 6vw;font-weight:600;word-break:keep-all}#deadWhy:empty{display:none}
 .tbtn{position:fixed;display:none;border-radius:50%;font-weight:800;padding:0}
 #stick{position:fixed;width:100px;height:100px;margin:-50px;border-radius:50%;border:2px solid #ffffff55;pointer-events:none}
 #stick div{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:#ffffff66}
@@ -218,7 +218,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   <button id="buildBtn" hidden></button>
   <button class="tbtn" id="fireBtn">사격</button><button class="tbtn" id="jumpBtn">점프</button><button class="tbtn" id="dashBtn">대시</button><button class="tbtn" id="reloadBtn">장전</button>
   <div id="stick" hidden><div></div></div>
-  <div id="dead" hidden>쓰러졌습니다<small id="deadT"></small></div>
+  <div id="dead" hidden>쓰러졌습니다<small id="deadWhy"></small><small id="deadT"></small></div>
 </div>
 <section class="screen" id="load" aria-label="불러오는 중">
   <div class="col">
@@ -360,6 +360,10 @@ THE SOFTWARE.</pre>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
 <script src="js/fps-props.js"></script>
+<script src="js/fps-foes.js"></script>
+<script src="js/fps-gear.js"></script>
+<script src="js/fps-boss.js"></script>
+<script src="js/fps-sites.js"></script>
 <script src="js/fps-cards.js"></script>
 <script src="js/fps-goals.js"></script>
 <script src="js/fps-sim.js"></script>

@@ -1,5 +1,5 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
-(function (root) {
+(function rules(root) {
   'use strict';
   const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
@@ -527,6 +527,7 @@
     const reach = Math.min(d, sk.range || 0);
     const src = { team, kind: 'hero', id: h.id, x: h.x, y: h.y, aggroT: 0 };
     const hurt = (o, amt) => { damage(g, h, o, isBuilding(o) ? amt * 0.3 : amt); };
+    const px = h.x, py = h.y, show = (r) => g.fx.push({ type: 'skill', kind: sk.type, id: h.id, x: h.x, y: h.y, px, py, r: r || 60, t: 0.5, team }); // 화면에 보여 줄 일
     let again = false; h.recallT = 0; h.revealT = g.t + 1.2; h.face = ux >= 0 ? 1 : -1;
     if (sk.type === 'line') {
       for (const o of g.ents.filter((e) => canHit(g, src, e))) {
@@ -539,7 +540,7 @@
       g.pending.push({ t: sk.delay, t0: sk.delay, team, x: h.x + ux * reach, y: h.y + uy * reach, radius: sk.radius, dmg: power, stun: sk.stun || 0 });
     } else if (sk.type === 'dash') {
       h.x = clamp(h.x + ux * reach, 20, W - 20); h.y = clamp(h.y + uy * reach, 40, H - 40);
-      h.order = null;
+      h.order = null; show(sk.radius);
       if (power) {
         const n = s.stats.kills; for (const o of g.ents.filter((e) => canHit(g, h, e) && dist(e, h) < sk.radius + e.r)) hurt(o, power);
         again = sk.reset && s.stats.kills > n;
@@ -554,17 +555,18 @@
       const e = spawnUnit(g, team, { id: 'sentry', hp: 240 + h.level * 45, dmg: 15 + h.level * 3, range: 195, atk: 0.5, spd: 0, armor: 'heavy', r: 13, cost: 60 }, h.x + ux * reach, clamp(h.y + uy * reach, 40, H - 40), { life: sk.life });
       g.fx.push({ type: 'blast', x: e.x, y: e.y, r: 40, t: 0.35, team, soft: true });
     } else if (sk.type === 'mode') {
-      endMode(h); h.mode = { hp: h.maxHp * sk.hp, power: sk.power }; h.modeT = sk.dur; h.maxHp += h.mode.hp; h.hp += h.mode.hp; h.splash = sk.splash; g.fx.push({ type: 'level', x: h.x, y: h.y, t: 1, team });
+      endMode(h); h.mode = { hp: h.maxHp * sk.hp, power: sk.power }; h.modeT = sk.dur; h.maxHp += h.mode.hp; h.hp += h.mode.hp; h.splash = sk.splash; show();
     } else if (sk.type === 'stealth') { h.hideT = h.hasteT = sk.dur; h.ambush = sk.ambush; h.revealT = 0; h.aggroT = 0; g.fx.push({ type: 'veil', x: h.x, y: h.y, t: 0.5, team }); }
     else if (sk.type === 'guard') { h.guardT = sk.dur; h.guard = { cut: sk.cut, back: sk.back }; g.fx.push({ type: 'guard', x: h.x, y: h.y, t: 0.5, team }); }
     else if (sk.type === 'zone' || sk.type === 'storm') {
       const on = sk.type === 'storm'; g.zones.push({ x: on ? h.x : h.x + ux * reach, y: on ? h.y : h.y + uy * reach, r: sk.radius, t: sk.dur, t0: sk.dur, dps: power, slow: sk.slow || 0, team, follow: on, big: sk.radius > 120 });
-    } else if (sk.type === 'haste') h.hasteT = sk.dur;
-    else if (sk.type === 'heal') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * sk.frac); g.fx.push({ type: 'blast', x: h.x, y: h.y, r: 50, t: 0.4, team }); }
+    } else if (sk.type === 'haste') { h.hasteT = sk.dur; show(); }
+    else if (sk.type === 'heal') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * sk.frac); show(); }
     else if (sk.type === 'shield') {
       for (const o of g.ents) if (o.team === team && living(o) && !isBuilding(o) && dist(o, h) < sk.radius) o.sh = Math.max(o.sh, sk.amount + h.level * 12);
-      g.fx.push({ type: 'blast', x: h.x, y: h.y, r: sk.radius, t: 0.4, team });
+      show(sk.radius);
     } else if (sk.type === 'summon') {
+      show(90);
       for (let n = 0; n < sk.count; n++) {
         const a = (n / sk.count) * Math.PI * 2;
         spawnUnit(g, team, s.f.units[0], h.x + Math.cos(a) * 45, h.y + Math.sin(a) * 45, { dmg: 18 + h.level * 3 });
@@ -908,6 +910,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

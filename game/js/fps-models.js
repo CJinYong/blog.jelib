@@ -236,5 +236,5 @@
   // 모든 종류를 등록해, 모양을 틈틈이 만들 수 있게 한다(NF_KIT.shapeNext)
   function warm() { Object.keys(DEF).map(enemy).forEach(release); }
 
-  root.NF_FPS_MODELS = { enemy, release, warm, types: Object.keys(DEF), DEF, shape };
+  root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);

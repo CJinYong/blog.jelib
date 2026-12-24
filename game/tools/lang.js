@@ -1,6 +1,6 @@
 // 번역할 글을 모아, 영어가 없는 것과 이제 쓰지 않는 것을 알려 준다: node tools/lang.js [--list]
 const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../js/'), HAN = /[가-힣]/;
-const FILES = ['ui', 'lane-menu', 'lane-meta', 'lane-report', 'lane-guide', 'sim'];
+const FILES = ['ui', 'lane-menu', 'lane-meta', 'lane-report', 'lane-film', 'lane-guide', 'sim'];
 // 코드에서 ko('…') 와 ko`…` 의 글을 찾는다. 끼워 넣는 값은 {0}, {1}…
 function inCode(src) {
   const out = [], cook = (s) => s.replace(/\\(.)/gs, (m, c) => (c === 'n' ? '\n' : c === '\n' ? '' : c));

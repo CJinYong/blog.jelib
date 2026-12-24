@@ -9,7 +9,7 @@
   const NAV = [
     ['stages', ko('원정'), 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', ko('오늘의 작전'), 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', ko('빠른 전투'), 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
     ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
-    ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
+    ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
   const TITLE = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
@@ -118,6 +118,15 @@
         for (const a of [...M.ACHIEVEMENTS].sort((x, y) => (p.done[x.id] || 0) - (p.done[y.id] || 0))) {
           const [n, max] = a.at(p), ok = p.done[a.id], k = Math.min(1, n / max);
           grid.append(el(`<div class="feat${ok ? ' full' : ''}"><span class="face">${svg(ok ? 'M5 13l5 5L20 6' : NAV.find((q) => q[0] === 'feats')[2])}</span><div><b>${a.name}</b><p>${a.desc}</p><span class="bar"><i style="width:${(ok ? 1 : k) * 100}%"></i></span></div><em>${ok ? ko('달성') : `${svg(GEM)} ${a.pay}`}</em></div>`));
+        }
+      },
+      log(body) {
+        const all = opt.records(); body.append(el(`<p class="note">${all.length ? ko('최근 전투입니다. 게임이 새로 바뀌면 그 전의 전투는 다시 볼 수 없습니다.') : ko('아직 기록이 없습니다. 전투를 마치면 여기에서 다시 볼 수 있습니다.')}</p>`)); const box = el('<div class="logs"></div>'); body.append(box);
+        for (const e of all) {
+          const d = new Date(e.at), two = (n) => String(n).padStart(2, '0'), can = opt.canWatch(e), ids = e.heroes || [], who = (k, i) => { const h = HEROES[ids[i]] || FACTIONS[k].heroes[0], src = opt.face(k, h.id); return `<span class="who">${src ? `<img src="${src}" alt="">` : ''}<em style="color:${FACTIONS[k].color}">${h.name}</em></span>`; };
+          const res = e.mode === 'horde' ? ko`물결 ${e.wave}` : e.win ? ko('승리') : ko('패배'), row = el(`<div class="lrow${e.win || e.mode === 'horde' ? ' win' : ''}"><div class="lres"><b>${e.grade}</b><span>${res}</span></div>${who(e.faction, 0)}<i>VS</i>${who(e.enemy, 1)}
+            <div class="lsum"><b>${opt.titleOf(e) || ko('빠른 전투')}</b><span>${[MAPS[e.map].name, (DIFFICULTY[e.difficulty] || {}).name, ko`${Math.floor(e.time / 60)}분 ${e.time % 60}초`].filter(Boolean).join(' · ')}</span><span>${ko`처치 ${e.kills || 0} · 막타 ${e.lastHits || 0} · 사망 ${e.deaths || 0}`} · ${ko`${d.getMonth() + 1}월 ${d.getDate()}일 ${two(d.getHours())}:${two(d.getMinutes())}`}</span></div></div>`);
+          const b = btn(can ? svg('M7 4l13 8-13 8z') + `<span>${ko('다시 보기')}</span>` : ko('볼 수 없음'), () => opt.watch(e)); b.disabled = !can; row.append(b); box.append(row);
         }
       },
       help(body) {

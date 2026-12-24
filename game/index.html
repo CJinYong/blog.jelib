@@ -156,15 +156,16 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-width:720px) and (min-height:501px){.goaled #notice{top:calc(var(--top,40px) + 96px)}.act{width:calc((100vw - 34px)/6);max-width:4.8rem;height:4.2rem}.act b{letter-spacing:-.04em}#army.seven .act{width:calc((100vw - 38px)/7)}#army.seven .act b{font-size:.625rem;letter-spacing:-.07em}#army.seven img.art{height:60%}}
 @media (min-width:721px) and (min-height:501px){.act{width:clamp(3.5rem,calc((100vw - 310px)/13),4.5rem)}}
 @media (max-width:400px){#nav button{gap:8px;padding-inline:11px}}
-@media (min-width:901px) and (max-height:750px) and (min-height:501px){#mhome{gap:10px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
+@media (min-height:501px) and (max-width:900px),(min-width:901px) and (max-height:800px) and (min-height:501px){#nav button:first-child{grid-column:1/-1}}
+@media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){.brief{gap:7px;padding:10px 14px}.brief>div:not(.row){gap:5px}.brief .note,.brief .story,.brief .goals,.brief .rules{font-size:.8rem;line-height:1.42}.brief h3.t{font-size:1.05rem!important}}
 @media (max-width:600px){.hordes .maps{grid-template-columns:1fr}.hordes .maps .opt{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.hordes .maps .mapart{grid-row:1/3}.hordes .maps b{align-self:end}.hordes .maps span{align-self:start}}
 @media (max-width:600px){.heroes.full{flex-direction:column}.heroes.full .opt{max-width:none;flex:none}.brief .heroes b{font-size:.88rem}.brief .heroes img{width:2.8rem;height:2.8rem}}
 @media (max-width:480px){.mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:8px 4px}.grid{grid-template-columns:1fr}.nodes{grid-template-columns:repeat(3,minmax(0,1fr))}.node{padding:9px;min-height:88px}.node b{font-size:.85rem}}
 @media (max-height:500px){
-#mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{display:none}#profile{align-self:center}#back[hidden]+#cta{grid-column:1/-1}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#nav button{padding:6px 10px;font-size:.88rem;gap:8px;background:#141a3ccc}
+#mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{display:none}#profile{align-self:center}#back[hidden]+#cta{grid-column:1/-1}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#nav button{padding:6px 8px;font-size:.84rem;gap:6px;background:#141a3ccc}
 #mpage header{padding-bottom:6px}#pback{height:36px;min-height:0}.nodes{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#pbody.two{grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;align-items:stretch;padding-bottom:8px}#pbody.two .chapters,#pbody.two .brief{position:static;min-height:0;overflow:auto;align-self:stretch}#pbody.two .chapters{padding:3px 6px 14px 3px}#pbody.two .chapters>*{flex-shrink:0}#pbody.two .brief>*{flex-shrink:0}#pbody.two .go{bottom:-6px;box-shadow:0 -6px 18px 4px #0d1126,0 9px 0 3px #0d1126}.mini .opt{gap:4px;font-size:.85rem}
-#grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/6;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1;grid-row:5;gap:6px;align-self:end}#result .row>button{min-width:104px}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
+#grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/6;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1;grid-row:5;gap:6px;align-self:end}#result .row>button{min-width:0;flex:1 1 40%;padding-inline:8px;white-space:nowrap}#result .row{width:100%;max-width:420px}#result .row:has(#next:not([hidden]))>button{flex-basis:30%}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
 }
 @media (max-height:500px){
 #top{padding:3px 8px;gap:8px}#top button{padding:2px 8px}
@@ -175,8 +176,27 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 .group{flex:none;gap:3px}
 }
 @media (max-height:500px) and (max-width:760px){.act b{font-size:.5938rem!important;letter-spacing:-.06em!important;white-space:normal;line-height:1.02;text-align:center}}
+/* 세로 휴대폰: 위는 두 줄(정보와 체력 막대), 작은 지도는 가득, 버튼은 엄지가 닿는 아래에 모은다 */
+@media (max-width:600px) and (min-height:501px){#top{row-gap:3px;padding-bottom:7px}#top::after{content:"";order:4;flex:1 0 100%;height:0}#enemyName{display:none}#clock{order:1;margin-inline:auto;font-size:.95rem}#speedBtn{order:2}#pauseBtn{order:3;min-width:40px}#top button{min-height:32px;padding:3px 10px}.base{order:5;height:7px}#minimap{order:1;width:100%;height:46px}#skills{order:2}#army{order:3}#film{order:4}#bottom{row-gap:6px}#info{order:0}}
+@media (max-width:400px) and (min-height:501px){#film .fr{gap:4px}#film button{padding-inline:7px;font-size:.88rem}#army.seven .act span{white-space:nowrap;font-size:.56rem;letter-spacing:-.05em}}
+@media (max-width:600px) and (min-height:740px){.act{height:4.9rem}#minimap{height:56px}#bottom{row-gap:8px}}
+@media (min-width:901px) and (max-width:1200px){.brief .mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:7px 4px}}
 /* 지휘관이 위태로울 때 화면 가장자리 */
 #low{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 42%,#ff143333 72%,#ff1433b3 100%)}#low.on{opacity:1}body:not(.calm) #low.on{animation:low 1.1s ease-in-out infinite}@keyframes low{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#low.on{animation:none!important}}
+/* 연속 막타 */
+#combo{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(var(--top,40px) + 62px);pointer-events:none;text-align:right;text-shadow:0 2px 6px #000,0 0 14px #ff9a2c88;line-height:1}#combo b{display:block;font-size:2.3rem;font-weight:900;font-style:italic;color:#ffd24a}#combo span{font-size:.82rem;font-weight:700;color:#ffe9b0}#combo.hot b{color:#ff8a3c;font-size:2.8rem}#combo.pop{animation:cpop .26s ease-out}@keyframes cpop{0%{transform:scale(1.55)}60%{transform:scale(.94)}}
+@media (max-height:500px){#combo{top:calc(var(--top,34px) + 40px)}#combo b{font-size:1.7rem}#combo.hot b{font-size:2rem}#combo span{font-size:.7rem}}@media (prefers-reduced-motion:reduce){#combo.pop{animation:none}}
+/* 전투 기록과 다시 보기 */
+.logs{display:flex;flex-direction:column;gap:8px}.lrow{display:grid;grid-template-columns:4.4rem 5rem auto 5rem minmax(0,1fr) auto;align-items:center;gap:10px;background:#141a3c;border:1px solid #2c3568;border-left:4px solid #5a6290;border-radius:10px;padding:8px 12px}.lrow.win{border-left-color:#ffd24a}
+.lres{display:flex;flex-direction:column;align-items:center;font-size:.8rem;color:#c4ccf4}.lres b{font-size:1.5rem;line-height:1.1;color:#9aa3cf}.lrow.win .lres b{color:#ffd24a}.who{display:flex;flex-direction:column;align-items:center;min-width:0}.who img{width:3rem;height:3rem;object-fit:contain}.who em{font-style:normal;font-size:.78rem;font-weight:700}.lrow>i{font-style:normal;font-size:.75rem;color:#8790c4;font-weight:800}
+.lsum{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:.82rem;color:#b4bcec}.lsum b{font-size:.98rem;color:#fff}.lrow>button{display:flex;align-items:center;gap:7px;min-height:44px;padding:8px 14px;font-weight:700}.lrow>button:disabled{opacity:.55}
+@media (max-width:600px){.lrow{grid-template-columns:3.6rem 1fr auto 1fr auto;row-gap:6px;padding:8px 10px}.lsum{grid-column:1/-1;grid-row:2}.lrow>button span{display:none}}
+body.film #skills,body.film #army,body.film #speedBtn,body.film #pauseBtn,body.film #call{display:none!important}
+body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy,#ff8a94)}body.film #info{font-weight:700}
+#film{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 620px;max-width:1040px;min-width:0}#film[hidden]{display:none}.fr{display:flex;align-items:center;gap:8px}.fr:first-child{flex:1 1 380px;min-width:0}#film button{min-height:44px;min-width:44px;padding:6px 12px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}#film button.on{border-color:#ffd24a;color:#ffd24a}#film output{font-variant-numeric:tabular-nums;font-size:.85rem;min-width:6.6em;text-align:center;white-space:nowrap}
+.fe{display:flex;gap:3px}.ft{position:relative;flex:1;min-width:60px;height:44px;cursor:pointer;touch-action:none;margin:0 6px}.ft::before,.ft>i{content:"";position:absolute;top:19px;height:6px;border-radius:3px;left:0}.ft::before{right:0;background:#2c3568}.ft>i{background:#6f9bff}.ft>b{position:absolute;top:13px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0b0f22}.fg svg{position:absolute;width:14px;height:14px;margin-left:-7px}.fg .up{top:0}.fg .dn{bottom:0}
+@media (max-height:500px){body.film #bottom{overflow:visible;padding-top:16px}#film{flex-wrap:nowrap;gap:6px}.fr{gap:4px}.fr:first-child{flex:1 1 0}#film button{min-height:38px;min-width:38px;padding:4px 8px;font-size:.8rem}.ft{height:38px;min-width:80px}.ft::before,.ft>i{top:16px}.ft>b{top:10px}}
+@media (max-width:760px) and (min-height:501px){#film{justify-content:center;row-gap:4px}.fr:first-child{flex-wrap:wrap;flex-basis:100%;justify-content:center;row-gap:0}.ft{order:-1;flex:1 1 100%;margin:0 12px}}
 /* 영어는 낱말이 길어, 좁은 단추에서 두 줄로 나눈다 */
 :lang(en) .act b{white-space:normal;text-align:center;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}:lang(en) .mini .opt{white-space:normal;line-height:1.15;text-align:center}:lang(en) .dr{grid-template-columns:3rem 1fr 3.6rem}
 </style>
@@ -195,12 +215,14 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
     <button id="speedBtn" aria-label="게임 속도">1배속</button><button id="pauseBtn" aria-label="일시정지">Ⅱ</button>
   </div>
   <button id="call" type="button" hidden></button>
+  <div id="combo" aria-hidden="true" hidden><b></b><span>연속 막타</span></div>
   <div id="notice"><div id="banner" hidden></div><div id="hint" hidden></div><div id="guide" role="status" hidden><b></b><p></p><button id="guideOff" type="button">그만 보기</button><ol aria-hidden="true"></ol></div></div>
   <div id="bottom">
     <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
     <div class="group" id="skills"></div>
     <canvas id="minimap" width="400" height="88"></canvas>
     <div class="group" id="army"></div>
+    <div id="film" role="group" aria-label="다시 보기" hidden></div>
   </div>
   <div id="build" hidden></div>
   <ul id="goals" hidden></ul>
@@ -229,7 +251,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
   <div id="grade"></div><h2 id="verdict"></h2><div id="rstars"></div><div id="detail"></div>
   <div id="reward"></div>
   <div id="report"></div>
-  <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
+  <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
 </div>
 <div id="fps" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -246,7 +268,9 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 <script src="js/world3d.js"></script>
 <script src="js/fx3d.js"></script>
 <script src="js/render3d.js"></script>
+<script src="js/lane-replay.js"></script>
 <script src="js/lane-report.js"></script>
+<script src="js/lane-film.js"></script>
 <script src="js/lane-sound.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
