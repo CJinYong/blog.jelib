@@ -17,7 +17,7 @@
         { id: 'emp', name: '전자기탑', cost: 190, hp: 650, dmg: 18, range: 200, atk: 0.9, slow: 0.45, desc: '적 감속' },
       ],
       hero: {
-        name: '세라 대령', hp: 900, dmg: 56, range: 175, atk: 0.85, spd: 112, hpUp: 105, dmgUp: 7,
+        name: '세라 대령', hp: 870, dmg: 54, range: 175, atk: 0.85, spd: 112, hpUp: 105, dmgUp: 7,
         skills: [
           { key: 'Q', name: '관통탄', type: 'line', cd: 7, dmg: 130, up: 22, range: 420, width: 32 },
           { key: 'W', name: '전투 각성', type: 'haste', cd: 14, dur: 5 },
@@ -41,7 +41,7 @@
         { id: 'web', name: '점액 둥지', cost: 160, hp: 800, dmg: 12, range: 195, atk: 0.8, slow: 0.55, desc: '강한 감속' },
       ],
       hero: {
-        name: '군락모 베스카', hp: 980, dmg: 62, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
+        name: '군락모 베스카', hp: 990, dmg: 62, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
         skills: [
           { key: 'Q', name: '산성 폭발', type: 'area', cd: 7, dmg: 120, up: 20, range: 300, radius: 90, delay: 0.35 },
           { key: 'W', name: '탈피', type: 'heal', cd: 15, frac: 0.28 },
@@ -65,7 +65,7 @@
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '섭정 네리스', hp: 780, sh: 210, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '섭정 네리스', hp: 725, sh: 195, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -79,7 +79,7 @@
   const HEROES = {
     sera: Object.assign(FACTIONS.iron.hero, { id: 'sera', faction: 'iron', short: '세라', trait: '저격: 가장 먼 거리에서 공격합니다', role: '원거리 화력', tip: '긴 사거리로 줄을 꿰뚫고 궤도 폭격으로 전선을 엽니다' }),
     rowan: {
-      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1180, dmg: 65, range: 55, atk: 1.0, spd: 112, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.4, vsBuilding: 1.9, trait: '중장갑: 받는 피해 −40%, 건물에 1.9배 피해, 넓게 휘두르기',
+      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1330, dmg: 70, range: 55, atk: 1.0, spd: 112, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.4, vsBuilding: 1.9, trait: '중장갑: 받는 피해 −40%, 건물에 1.9배 피해, 넓게 휘두르기',
       skills: [
         { key: 'Q', name: '견인 사슬', type: 'hook', cd: 10, dmg: 90, up: 17, range: 330, width: 24, stun: 0.7 },
         { key: 'W', name: '이동 포탑', type: 'sentry', cd: 16, range: 220, radius: 40, life: 14 },
@@ -89,7 +89,7 @@
     },
     veska: Object.assign(FACTIONS.spore.hero, { id: 'veska', faction: 'spore', short: '베스카', trait: '모체의 피: 스스로 상처를 낫게 합니다', role: '돌진과 무리', tip: '적진에 뛰어들어 싸우고 무리를 불러냅니다' }),
     sirak: {
-      id: 'sirak', faction: 'spore', name: '독술사 시라크', short: '시라크', role: '독과 은신', tip: '독으로 서서히 무너뜨리고, 흐려져 달아나거나 뒤를 칩니다', hp: 720, dmg: 44, range: 170, atk: 0.9, spd: 114, hpUp: 94, dmgUp: 6, trait: '맹독: 독으로 쓰러뜨려도 막타로 칩니다',
+      id: 'sirak', faction: 'spore', name: '독술사 시라크', short: '시라크', role: '독과 은신', tip: '독으로 서서히 무너뜨리고, 흐려져 달아나거나 뒤를 칩니다', hp: 830, dmg: 49, range: 170, atk: 0.9, spd: 114, hpUp: 94, dmgUp: 6, trait: '맹독: 독으로 쓰러뜨려도 막타로 칩니다',
       skills: [
         { key: 'Q', name: '독침', type: 'line', cd: 6, dmg: 50, up: 9, range: 400, width: 26, dot: 9, dotUp: 2, dotT: 4 },
         { key: 'W', name: '흐려지기', type: 'stealth', cd: 16, dur: 4, ambush: 0.8 },
@@ -99,7 +99,7 @@
     },
     neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
     irion: {
-      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1050, sh: 175, dmg: 72, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.28, trait: '흡혈: 입힌 피해의 28%만큼 체력을 되찾습니다',
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1090, sh: 175, dmg: 72, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.3, trait: '흡혈: 입힌 피해의 30%만큼 체력을 되찾습니다',
       skills: [
         { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 90, up: 16, radius: 70, reset: true },
         { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
@@ -124,38 +124,46 @@
   };
   /* 전술 카드: 전투 중 정해진 때에 세 장 중 하나를 고른다. icon 은 24×24 선 그림 */
   const TIERS = { 1: { name: '기본', color: '#8fb8d8' }, 2: { name: '정예', color: '#ffd24a' }, 3: { name: '전설', color: '#ff8af0' } };
+  /* 계열: 같은 계열을 두 장, 세 장 모으면 효과가 더 붙는다. mods 는 그 차례에 더해지는 몫, desc 는 그때까지의 합 */
+  const KINDS = {
+    fire: { name: '화력', color: '#ff8a5c', icon: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z', steps: [{ n: 2, desc: '병사 공격력 +6%', mods: { unitDmg: 0.06 } }, { n: 3, desc: '병사 공격력 +14%', mods: { unitDmg: 0.075 } }] },
+    wall: { name: '방벽', color: '#6fc3ff', icon: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', steps: [{ n: 2, desc: '병사와 지휘관이 받는 피해 −5%', mods: { guard: 0.05 } }, { n: 3, desc: '병사와 지휘관이 받는 피해 −11%', mods: { guard: 0.06 } }] },
+    host: { name: '군세', color: '#8fe06a', icon: 'M5 21V9l3-3 3 3v12M13 21V9l3-3 3 3v12M3 21h18', steps: [{ n: 2, desc: '병력 비용 −8%', mods: { cheap: 0.08 } }, { n: 3, desc: '병력 비용 −16%', mods: { cheap: 0.08 } }] },
+    lead: { name: '지휘', color: '#c79bff', icon: 'M4 18h16M5 15l-1-8 5 4 3-6 3 6 5-4-1 8z', steps: [{ n: 2, desc: '지휘관 체력과 공격력 +7%', mods: { heroHp: 0.07, heroDmg: 0.07 } }, { n: 3, desc: '지휘관 체력과 공격력 +15%', mods: { heroHp: 0.0748, heroDmg: 0.0748 } }] },
+    gold: { name: '재정', color: '#ffd24a', icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7l4 5-4 5-4-5z', steps: [{ n: 2, desc: '수입 +3/초', mods: { income: 3 } }, { n: 3, desc: '수입 +7/초', mods: { income: 4 } }] },
+  };
   const CARDS = [
-    { id: 'drill', tier: 1, name: '선봉 훈련', desc: '병력 물결마다 근접 병사가 1명 더 나온다', icon: 'M5 20V9l4-4 4 4v11M9 5V2M16 20v-8l3-3 3 3v8', mods: { wave: 1 } },
-    { id: 'plating', tier: 1, name: '강화 장갑', desc: '병사 체력 +12%', icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5zM12 7v9M8 11h8', mods: { hp: 0.12 } },
-    { id: 'scope', tier: 1, name: '조준 교범', desc: '원거리 병사 사거리 +10%, 피해 +4%', icon: 'M12 5a7 7 0 100 14 7 7 0 000-14M12 1v7M12 16v7M1 12h7M16 12h7', mods: { range: 0.1, shot: 0.04 } },
-    { id: 'vein', tier: 1, name: '새 광맥', desc: '즉시 광석 +400, 수입 +3/초', icon: 'M12 2l7 7-7 13L5 9zM5 9h14M12 2v20', mods: { gold: 400, income: 3 } },
-    { id: 'hunter', tier: 1, name: '현상금', desc: '지휘관 막타 광석 두 배, 즉시 광석 +150', icon: 'M12 7l4 5-4 5-4-5zM3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5', mods: { lastHit: 1, gold: 150 } },
-    { id: 'march', tier: 1, name: '강행군', desc: '아군 이동 속도 +10%, 병력 생산 대기 −25%', icon: 'M3 6l6 6-6 6M10 6l6 6-6 6M17 6l5 6-5 6', mods: { spd: 0.1, prod: 0.25 } },
-    { id: 'kit', tier: 1, name: '야전 축성', desc: '방어탑 비용 −30%, 체력 +30%, 즉시 광석 +150', icon: 'M4 21h16M6 21V10h12v11M4 10V5h3v2h3V5h4v2h3V5h3v5zM10 21v-5h4v5', mods: { towerCost: 0.3, towerHp: 0.3, gold: 150 } },
-    { id: 'focus', tier: 1, name: '전투 집중', desc: '지휘관 스킬 대기 시간 −12%', icon: 'M12 3a9 9 0 109 9M12 7v5l3 3M17 2l4 4-4 4M21 6h-6', mods: { cdr: 0.12 } },
-    { id: 'leech', tier: 1, name: '흡수 무기', desc: '지휘관이 준 피해의 8%만큼 체력 회복', icon: 'M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13M9 15h6M12 12v6', mods: { leech: 0.08 } },
-    { id: 'interest', tier: 2, name: '비축 이자', desc: '수입 +3/초, 가진 광석 100마다 +1/초 더 (최대 +6)', icon: 'M4 20h16M6 20v-6h3v6M11 20V9h3v11M16 20V4h3v16', mods: { income: 3, interest: 6 } },
-    { id: 'siege', tier: 2, name: '공성 교리', desc: '병사와 지휘관이 건물에 주는 피해 +36%', icon: 'M3 21L14 10M12 4l8 8-3 3-8-8zM17 3l4 4', mods: { siege: 0.36 } },
-    { id: 'martyr', tier: 2, name: '최후의 폭발', desc: '병사가 쓰러지면 터져 주변 적에게 피해 45', icon: 'M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 5-2-5-6 3 3-6-6-2 6-2-3-6 6 3z', mods: { burst: 45 } },
-    { id: 'crit', tier: 2, name: '급소 공격', desc: '지휘관의 네 번째 공격마다 피해 2.2배', icon: 'M4 20L18 6M18 6V2M18 6h4M4 20l1-5M4 20l5-1M7 4l2 2M4 9h3M15 17l2 2', mods: { crit: 1.2 } },
-    { id: 'comeback', tier: 2, name: '배수진', desc: '탑을 적보다 많이 잃은 동안 모든 피해 +17%', icon: 'M4 14a8 8 0 1016-2M20 12l3 3M20 12l-3 3M12 8v5l-3 2', mods: { comeback: 0.17 } },
-    { id: 'warden', tier: 2, name: '수호자 사냥꾼', desc: '고대 수호자에게 주는 피해 +70%, 수호자의 힘 1.5배 오래', icon: 'M5 3v6l3 3v5l4 4 4-4v-5l3-3V3l-4 3H9zM9 11h1M14 11h1', mods: { boss: 0.7, bossBuff: 0.5 } },
-    { id: 'phoenix', tier: 2, name: '불굴의 지휘관', desc: '부활 시간 −45%, 부활하면 보호막 300', icon: 'M12 22V9M12 9C12 5 8 3 3 3c0 7 4 10 9 10M12 9c0-4 4-6 9-6 0 7-4 10-9 10M8 22h8', mods: { revive: 0.45, reviveSh: 300 } },
-    { id: 'longgun', tier: 2, name: '장거리 포좌', desc: '지은 방어탑 사거리 +15%, 피해 +12%', icon: 'M3 20h10M5 20l2-7h4l2 7M9 13V9M6 9h15M21 7v4M6 7v4', mods: { towerRange: 0.15, towerDmg: 0.12 } },
-    { id: 'conscript', tier: 2, faction: 'iron', name: '동원령', desc: '소총병을 뽑으면 한 명이 더 온다', icon: 'M8 4a3 3 0 100 6 3 3 0 000-6M2 21v-4a5 5 0 0112 0v4M18 8v8M14 12h8', mods: { extra: 'rifle' } },
-    { id: 'twin', tier: 2, faction: 'iron', name: '이중 장약', desc: '공성포 피해 +10%, 폭발 범위 +25%', icon: 'M3 9h12v2H3zM3 14h12v2H3zM17 6l5 6-5 6', mods: { type: 'cannon', typeDmg: 0.1, typeSplash: 0.25 } },
-    { id: 'brood', tier: 2, faction: 'spore', name: '과잉 번식', desc: '송곳니 무리가 세 마리씩 나오고, 병사 체력 +6%', icon: 'M7 6a3 4 0 100 8 3 4 0 000-8M17 6a3 4 0 100 8 3 4 0 000-8M12 13a3 4 0 100 8 3 4 0 000-8', mods: { extra: 'fang', hp: 0.06 } },
-    { id: 'acid', tier: 2, faction: 'spore', name: '산성 피', desc: '쓰러진 병사가 터져 피해 38을 주고 느리게 만든다', icon: 'M9 3c3 4 5 7 5 10a5 5 0 01-10 0c0-3 2-6 5-10M17 11c2 3 3 4 3 6a3 3 0 01-6 0c0-2 1-3 3-6', mods: { burst: 38, burstSlow: 0.4 } },
-    { id: 'overcharge', tier: 2, faction: 'crystal', name: '과충전', desc: '보호막이 남아 있는 아군의 피해 +13%', icon: 'M13 2L5 13h6l-1 9 9-12h-6z', mods: { overcharge: 0.13 } },
-    { id: 'echo', tier: 2, faction: 'crystal', name: '공명 파열', desc: '병사와 지휘관의 보호막이 깨지면 주변 적에게 피해 55', icon: 'M12 9l3 3-3 5-3-5zM5 5a10 10 0 000 14M19 5a10 10 0 010 14M8 8a6 6 0 000 8M16 8a6 6 0 010 8', mods: { echo: 55 } },
-    { id: 'titan', tier: 3, name: '거상 소환', desc: '고대의 거상 2기가 바로 본진에서 출격한다', icon: 'M8 2h8v5H8zM4 8h16v7h-4v7h-3v-5h-2v5H8v-7H4z', mods: { titan: 2 } },
-    { id: 'legion', tier: 3, name: '총동원', desc: '병력 물결마다 근접 1명·원거리 1명이 더 나온다', icon: 'M4 21V11M4 11l7-3-7-4zM13 21v-8M13 13l7-3-7-4z', mods: { wave: 1, waveR: 1 } },
-    { id: 'golden', tier: 3, name: '황금 시대', desc: '수입 +9/초, 즉시 광석 +650', icon: 'M3 9l4 4 5-9 5 9 4-4-2 11H5zM5 22h14', mods: { income: 9, gold: 650 } },
-    { id: 'master', tier: 3, name: '전술의 대가', desc: '스킬 대기 시간 −20%, 스킬 피해 +15%', icon: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z', mods: { cdr: 0.2, skill: 0.15 } },
-    { id: 'fortress', tier: 3, name: '철옹성', desc: '방어탑이 2단계로 지어지고, 이미 지은 탑은 한 단계 오른다. 방어탑 체력 +50%, 피해 +15%', icon: 'M3 21h18M5 21V8l3-3 3 3v13M13 21V8l3-3 3 3v13M8 12v2M16 12v2', mods: { towerLv: 1, towerHp: 0.5, towerDmg: 0.15 } },
-    { id: 'drone', tier: 3, faction: 'iron', name: '수리 편대', desc: '모든 건물이 전투 중에도 초당 1.1%씩 수리된다', icon: 'M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5L7 19l-3-3zM4 5l4 4', mods: { repair: 0.011 } },
-    { id: 'swarm', tier: 3, faction: 'spore', name: '끝없는 군체', desc: '병사 재생 2배, 병사 체력 +5%', icon: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', mods: { regen: 1, hp: 0.05 } },
-    { id: 'mirror', tier: 3, faction: 'crystal', name: '무한 반사', desc: '병사와 지휘관 보호막 +42%, 충전이 2초 빨리 시작된다', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l5 3v5l-5 3-5-3v-5z', mods: { shield: 0.42, shDelay: 2 } },
+    { id: 'drill', kind: 'host', tier: 1, name: '선봉 훈련', desc: '병력 물결마다 근접 병사가 1명 더 나온다', icon: 'M5 20V9l4-4 4 4v11M9 5V2M16 20v-8l3-3 3 3v8', mods: { wave: 1 } },
+    { id: 'plating', kind: 'wall', tier: 1, name: '강화 장갑', desc: '병사 체력 +12%', icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5zM12 7v9M8 11h8', mods: { hp: 0.12 } },
+    { id: 'scope', kind: 'fire', tier: 1, name: '조준 교범', desc: '원거리 병사 사거리 +10%, 피해 +4%', icon: 'M12 5a7 7 0 100 14 7 7 0 000-14M12 1v7M12 16v7M1 12h7M16 12h7', mods: { range: 0.1, shot: 0.04 } },
+    { id: 'vein', kind: 'gold', tier: 1, name: '새 광맥', desc: '즉시 광석 +450, 수입 +3/초', icon: 'M12 2l7 7-7 13L5 9zM5 9h14M12 2v20', mods: { gold: 450, income: 3 } },
+    { id: 'hunter', kind: 'gold', tier: 1, name: '현상금', desc: '지휘관 막타 광석 두 배, 즉시 광석 +230', icon: 'M12 7l4 5-4 5-4-5zM3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5', mods: { lastHit: 1, gold: 230 } },
+    { id: 'march', kind: 'host', tier: 1, name: '강행군', desc: '아군 이동 속도 +10%, 병력 생산 대기 −25%', icon: 'M3 6l6 6-6 6M10 6l6 6-6 6M17 6l5 6-5 6', mods: { spd: 0.1, prod: 0.25 } },
+    { id: 'kit', kind: 'wall', tier: 1, name: '야전 축성', desc: '방어탑 비용 −30%, 체력 +30%, 즉시 광석 +150', icon: 'M4 21h16M6 21V10h12v11M4 10V5h3v2h3V5h4v2h3V5h3v5zM10 21v-5h4v5', mods: { towerCost: 0.3, towerHp: 0.3, gold: 150 } },
+    { id: 'focus', kind: 'lead', tier: 1, name: '전투 집중', desc: '지휘관 스킬 대기 시간 −12%', icon: 'M12 3a9 9 0 109 9M12 7v5l3 3M17 2l4 4-4 4M21 6h-6', mods: { cdr: 0.12 } },
+    { id: 'leech', kind: 'lead', tier: 1, name: '흡수 무기', desc: '지휘관이 준 피해의 8%만큼 체력 회복', icon: 'M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13M9 15h6M12 12v6', mods: { leech: 0.08 } },
+    { id: 'interest', kind: 'gold', tier: 2, name: '비축 이자', desc: '수입 +4/초, 가진 광석 100마다 +1/초 더 (최대 +6)', icon: 'M4 20h16M6 20v-6h3v6M11 20V9h3v11M16 20V4h3v16', mods: { income: 4, interest: 6 } },
+    { id: 'siege', kind: 'fire', tier: 2, name: '공성 교리', desc: '병사와 지휘관이 건물에 주는 피해 +36%', icon: 'M3 21L14 10M12 4l8 8-3 3-8-8zM17 3l4 4', mods: { siege: 0.36 } },
+    { id: 'martyr', kind: 'fire', tier: 2, name: '최후의 폭발', desc: '병사가 쓰러지면 터져 주변 적에게 피해 41', icon: 'M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 5-2-5-6 3 3-6-6-2 6-2-3-6 6 3z', mods: { burst: 41 } },
+    { id: 'crit', kind: 'lead', tier: 2, name: '급소 공격', desc: '지휘관의 네 번째 공격마다 피해 2.2배', icon: 'M4 20L18 6M18 6V2M18 6h4M4 20l1-5M4 20l5-1M7 4l2 2M4 9h3M15 17l2 2', mods: { crit: 1.2 } },
+    { id: 'comeback', kind: 'fire', tier: 2, name: '배수진', desc: '탑을 적보다 많이 잃은 동안 모든 피해 +20%', icon: 'M4 14a8 8 0 1016-2M20 12l3 3M20 12l-3 3M12 8v5l-3 2', mods: { comeback: 0.2 } },
+    { id: 'warden', kind: 'lead', tier: 2, name: '수호자 사냥꾼', desc: '고대 수호자에게 주는 피해 +50%, 수호자의 힘 1.3배 오래', icon: 'M5 3v6l3 3v5l4 4 4-4v-5l3-3V3l-4 3H9zM9 11h1M14 11h1', mods: { boss: 0.5, bossBuff: 0.3 } },
+    { id: 'phoenix', kind: 'lead', tier: 2, name: '불굴의 지휘관', desc: '부활 시간 −45%, 부활하면 보호막 300', icon: 'M12 22V9M12 9C12 5 8 3 3 3c0 7 4 10 9 10M12 9c0-4 4-6 9-6 0 7-4 10-9 10M8 22h8', mods: { revive: 0.45, reviveSh: 300 } },
+    { id: 'longgun', kind: 'wall', tier: 2, name: '장거리 포좌', desc: '지은 방어탑 사거리 +16%, 피해 +17%', icon: 'M3 20h10M5 20l2-7h4l2 7M9 13V9M6 9h15M21 7v4M6 7v4', mods: { towerRange: 0.16, towerDmg: 0.17 } },
+    { id: 'conscript', kind: 'host', tier: 2, faction: 'iron', name: '동원령', desc: '소총병을 뽑으면 한 명이 더 오고, 병사 체력 +5%', icon: 'M8 4a3 3 0 100 6 3 3 0 000-6M2 21v-4a5 5 0 0112 0v4M18 8v8M14 12h8', mods: { extra: 'rifle', hp: 0.05 } },
+    { id: 'twin', kind: 'fire', tier: 2, faction: 'iron', name: '이중 장약', desc: '공성포 피해 +14%, 폭발 범위 +25%', icon: 'M3 9h12v2H3zM3 14h12v2H3zM17 6l5 6-5 6', mods: { type: 'cannon', typeDmg: 0.14, typeSplash: 0.25 } },
+    { id: 'brood', kind: 'host', tier: 2, faction: 'spore', name: '과잉 번식', desc: '송곳니 무리가 세 마리씩 나오고, 병사 체력 +6%', icon: 'M7 6a3 4 0 100 8 3 4 0 000-8M17 6a3 4 0 100 8 3 4 0 000-8M12 13a3 4 0 100 8 3 4 0 000-8', mods: { extra: 'fang', hp: 0.06 } },
+    { id: 'acid', kind: 'fire', tier: 2, faction: 'spore', name: '산성 피', desc: '쓰러진 병사가 터져 피해 38을 주고 느리게 만든다', icon: 'M9 3c3 4 5 7 5 10a5 5 0 01-10 0c0-3 2-6 5-10M17 11c2 3 3 4 3 6a3 3 0 01-6 0c0-2 1-3 3-6', mods: { burst: 38, burstSlow: 0.4 } },
+    { id: 'overcharge', kind: 'fire', tier: 2, faction: 'crystal', name: '과충전', desc: '보호막이 남아 있는 아군의 피해 +12%', icon: 'M13 2L5 13h6l-1 9 9-12h-6z', mods: { overcharge: 0.12 } },
+    { id: 'echo', kind: 'fire', tier: 2, faction: 'crystal', name: '공명 파열', desc: '병사와 지휘관의 보호막이 깨지면 주변 적에게 피해 49', icon: 'M12 9l3 3-3 5-3-5zM5 5a10 10 0 000 14M19 5a10 10 0 010 14M8 8a6 6 0 000 8M16 8a6 6 0 010 8', mods: { echo: 49 } },
+    { id: 'titan', kind: 'host', tier: 3, name: '거상 소환', desc: '고대의 거상 2기가 바로 본진에서 출격한다', icon: 'M8 2h8v5H8zM4 8h16v7h-4v7h-3v-5h-2v5H8v-7H4z', mods: { titan: 2 } },
+    { id: 'legion', kind: 'host', tier: 3, name: '총동원', desc: '병력 물결마다 근접 1명·원거리 1명이 더 나온다', icon: 'M4 21V11M4 11l7-3-7-4zM13 21v-8M13 13l7-3-7-4z', mods: { wave: 1, waveR: 1 } },
+    { id: 'golden', kind: 'gold', tier: 3, name: '황금 시대', desc: '수입 +10/초, 즉시 광석 +750', icon: 'M3 9l4 4 5-9 5 9 4-4-2 11H5zM5 22h14', mods: { income: 10, gold: 750 } },
+    { id: 'master', kind: 'lead', tier: 3, name: '전술의 대가', desc: '스킬 대기 시간 −20%, 스킬 피해 +12%', icon: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z', mods: { cdr: 0.2, skill: 0.12 } },
+    { id: 'fortress', kind: 'wall', tier: 3, name: '철옹성', desc: '방어탑이 2단계로 지어지고, 이미 지은 탑은 한 단계 오른다. 방어탑 체력 +50%, 피해 +15%', icon: 'M3 21h18M5 21V8l3-3 3 3v13M13 21V8l3-3 3 3v13M8 12v2M16 12v2', mods: { towerLv: 1, towerHp: 0.5, towerDmg: 0.15 } },
+    { id: 'drone', kind: 'wall', tier: 3, faction: 'iron', name: '수리 편대', desc: '모든 건물이 전투 중에도 초당 1.3%씩 수리된다', icon: 'M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5L7 19l-3-3zM4 5l4 4', mods: { repair: 0.013 } },
+    { id: 'swarm', kind: 'host', tier: 3, faction: 'spore', name: '끝없는 군체', desc: '병사 재생 2배, 병사 체력 +2%', icon: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', mods: { regen: 1, hp: 0.02 } },
+    { id: 'mirror', kind: 'wall', tier: 3, faction: 'crystal', name: '무한 반사', desc: '병사와 지휘관 보호막 +42%, 충전이 2초 빨리 시작된다', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l5 3v5l-5 3-5-3v-5z', mods: { shield: 0.42, shDelay: 2 } },
   ];
   /* 전장마다 다른 수호자. every: 기술 간격, hit: 기술에 맞았을 때, power: 쓰러뜨린 쪽이 60초 동안 얻는 힘 (거상 하나와 광석은 공통) */
   const GUARDIANS = {
@@ -190,10 +198,10 @@
      units: 병력 셋의 비중, save: 모았다가 한꺼번에 내보낼 광석, brave: 물러나는 체력, boss: 수호자를 노리는 레벨, sync: 병력 물결에 맞춰 함께 내보낸다 */
   const STYLES = {
     balanced: { name: '균형형', tip: '고르게 막고 밀어붙입니다. 빈틈을 먼저 만드는 쪽이 이깁니다.', towers: [1, 100], eco: [2, 70], arms: 200, units: [4.5, 3, 2.5], save: 0, brave: 0.28, boss: 5 },
-    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 95], eco: [3, 92], arms: 120, units: [3, 4, 3.5], save: 0, sync: true, brave: 0.28, boss: 7 },
-    fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 60], eco: [2, 80], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
-    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 150], eco: [4, 59], arms: 270, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
-    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 70], arms: 170, units: [4, 3.5, 3], save: 0, brave: 0.33, boss: 5 },
+    rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 115], eco: [3, 92], arms: 175, units: [3.6, 3.7, 3.2], save: 0, sync: true, brave: 0.28, boss: 7 },
+    fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 64], eco: [2, 82], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
+    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 150], eco: [4, 78], arms: 270, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
+    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 62], arms: 160, units: [4, 3.5, 3], save: 0, brave: 0.33, boss: 5 },
   };
 
   /* 특수 규칙: 원정과 오늘의 작전에서 양쪽 모두에게 적용된다 */
@@ -251,6 +259,6 @@
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco balanced rush hunter hunter balanced'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
   for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
 
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE };
+  const api = { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

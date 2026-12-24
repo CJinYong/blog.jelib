@@ -71,6 +71,10 @@ body.pad :focus{outline:3px solid #ffd24a;outline-offset:2px}
 .card small{margin-top:auto;font-size:0.7188rem;color:var(--c)}
 .card kbd{position:absolute;top:10px;left:12px;font:700 12px system-ui;color:#8f9ad8}
 #draft .tools{display:flex;gap:10px}
+.kin svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;width:1.25em!important;height:1.25em!important;display:inline-block!important;flex:none}.card .kin{margin-top:auto;width:100%;padding:7px 8px;border-radius:9px;background:#080b1acc;border:1px solid #2c3468;font-size:.76rem;line-height:1.4;color:#c4ccf4;text-align:center}.card .kin span{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--k);font-weight:700}.card .kin small{margin:0;color:#aab3e8;font-weight:400;font-size:.7rem}.card .kin em{display:block;font-style:normal}.card .kin i{display:inline-flex;gap:3px;margin-left:3px}.card .kin u{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--k);opacity:.45}.card .kin u.had{background:var(--k);opacity:1}.card .kin u.new{background:var(--k);opacity:1;box-shadow:0 0 0 2px #fff8}
+.card .kin.on{border-color:var(--k);background:color-mix(in srgb,var(--k) 20%,#080b1a);color:#fff;font-weight:600}
+#draft .kins{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;max-width:min(760px,94vw);font-size:.84rem;color:#c4ccf4;text-align:center}#draft .kins .kin{display:inline-flex;align-items:center;gap:5px;color:var(--k);font-weight:700;padding:3px 9px;border:1px solid #2c3468;border-radius:99px;background:#0a0e20cc}#draft .kins .kin.on{border-color:var(--k)}#draft .kins em{font-style:normal;font-weight:500;color:#e6eaff}
+.chip.kins{position:relative;border-radius:50%;background:color-mix(in srgb,var(--c) 26%,#0b0f22)}.chip.kins i{position:absolute;right:-4px;bottom:-5px;min-width:15px;height:15px;border-radius:8px;background:var(--c);color:#0b0f22;font:800 11px/15px system-ui;text-align:center}
 #peek{position:fixed;left:50%;top:calc(var(--top,40px) + 12px);transform:translateX(-50%);z-index:3;border-color:#ffd24a;background:#2a2f5e;font-weight:700;padding:9px 20px}
 @keyframes deal{from{opacity:0;transform:translateY(46px) scale(.92)}}
 @media (prefers-reduced-motion:reduce){.card,#menu{animation:none;transition:none}}
@@ -209,7 +213,9 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-height:500px){#story h2{font-size:1.5rem;margin-bottom:4px}#story p{font-size:.95rem;line-height:1.55;margin-top:3px}#story .txt{padding-bottom:26px;width:min(600px,72vw)}#story img{height:88vh;top:0}#story img:first-child{height:64vh}#storyGo{bottom:18px;min-height:42px;min-width:120px}}
 @media (max-width:600px) and (min-height:501px){#story img{height:min(46vh,96vw);right:-8vw;top:7vh}#story img:first-child{height:36vh;right:44vw;top:13vh}#story h2{font-size:1.8rem}#story p{font-size:1.04rem}#storyGo{left:24px;right:24px}#story .txt{padding-bottom:116px}}
 .move{display:flex;flex-direction:column;gap:12px;max-width:680px}.move textarea{width:100%;min-height:92px;font:13px/1.45 ui-monospace,Consolas,monospace;color:#dfe5ff;background:#0a0e22;border:1px solid #3d4580;border-radius:8px;padding:9px;word-break:break-all;resize:vertical}.move textarea:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}.move p{color:#c4ccf4;line-height:1.6}.move .now{color:#fff;font-weight:700}.move .bad{color:#ffb0b6}.move .good{color:#8ff0c0}
-.move .brief{width:100%}.move .goal{display:flex;align-items:baseline;gap:10px;color:#fff;font-weight:700}.move .goal b{font-size:1.7rem;color:#ffd24a}.toDare{align-self:flex-start;justify-self:start;min-height:36px;padding:6px 14px;font-size:.92rem;background:none;border-color:#5a66c8}
+.move .brief{width:100%}.move .goal{display:flex;align-items:baseline;gap:10px;color:#fff;font-weight:700}.move .goal b{font-size:1.7rem;color:#ffd24a}.quests{width:100%;max-width:640px;display:flex;flex-direction:column;gap:6px;background:#0c1024d9;border:1px solid #2f3770;border-radius:12px;padding:12px 16px}.quests h3{display:flex;justify-content:space-between;margin:0}.quests h3 small{color:#ffd24a}.quests div{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:3px 8px;align-items:center;color:#e6eaff;font-size:.95rem}.quests i{color:#8f9ad8;display:flex}.quests i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.quests b{font-variant-numeric:tabular-nums;color:#c4ccf4}.quests u{grid-column:2/-1;height:4px;border-radius:2px;background:#252c5c;overflow:hidden;text-decoration:none}.quests s{display:block;height:100%;background:#4ee1ff}.quests .done{color:#8ff0c0}.quests .done i,.quests .done b{color:#8ff0c0}.quests .done s{background:#3ddc97}#reward .q{color:#aab3e8}
+@media (min-width:1080px),(max-height:500px) and (min-width:740px){#pbody.one:has(.quests){display:grid;grid-template-columns:minmax(0,460px) minmax(0,400px);align-items:start;gap:16px}.quests{grid-column:2;grid-row:1}#pbody.one:has(.quests) .brief{grid-column:1;grid-row:1}}
+.toDare{align-self:flex-start;justify-self:start;min-height:36px;padding:6px 14px;font-size:.92rem;background:none;border-color:#5a66c8}
 .chapters h3 button{margin-left:auto;margin-right:10px;padding:3px 10px;min-height:30px;font-size:.8rem;font-weight:600;background:none;border-color:#3d4580;color:#c4ccf4}
 #versus{position:fixed;inset:0;z-index:6;overflow:hidden;background:#05070f;display:grid;grid-template-columns:1fr 1fr;--skew:7vw}
 #versus section{position:relative;display:flex;align-items:flex-end;min-width:0;padding:0 5vw max(8vh,86px)}#versus .me{--c:var(--ally,#4ee1ff);justify-content:flex-start}#versus .foe{--c:var(--enemy,#ff5d6c);justify-content:flex-end;text-align:right}
@@ -266,7 +272,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <div id="build" hidden></div>
   <ul id="goals" hidden></ul>
   <div class="deck" id="myCards"></div><div class="deck" id="foeCards"></div><div id="tip" hidden></div><div id="btip" role="tooltip" hidden></div>
-  <div id="draft" role="dialog" aria-modal="true" aria-label="전술 카드 선택" hidden><h3></h3><div class="hand"></div><div class="tools"><button id="rerollBtn"></button><button id="peekBtn">전장 살펴보기</button></div></div>
+  <div id="draft" role="dialog" aria-modal="true" aria-label="전술 카드 선택" hidden><h3></h3><div class="hand"></div><div class="kins"></div><div class="tools"><button id="rerollBtn"></button><button id="peekBtn">전장 살펴보기</button></div></div>
   <button id="peek" hidden>전술 카드 고르기</button>
 </div>
 <div id="dead" class="screen dim" role="alertdialog" aria-labelledby="deadT" hidden><h2 id="deadT">화면을 되살리지 못했습니다</h2><p>그래픽 장치가 응답하지 않습니다. 다시 열면 싸우던 판을 이어서 할 수 있습니다.</p><button id="reload" class="big">다시 열기</button></div>
@@ -323,6 +329,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 <script src="js/lane-lang.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/lane-story.js"></script>
+<script src="js/lane-quest.js"></script>
 <script src="js/lane-meta.js"></script>
 <script src="js/lane-save.js"></script>
 <script src="js/models.js"></script>
