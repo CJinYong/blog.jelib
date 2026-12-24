@@ -295,3 +295,53 @@ test('웨이브를 붙잡아 두면 세지 않다가 풀면 이어지고, 머리
   q.p.pitch = Math.atan2(e.h * 0.92 - 1.7, q.p.z - e.z); q.p.cool = 0; F.fire(q); assert.equal(q.stats.headHits, 1);
   q.enemies = []; q.wave = 1; q.p.credits = 999; assert.ok(F.build(q, q.pads[0])); assert.ok(F.buy(q, 3)); assert.equal(q.stats.built, 1); assert.equal(q.stats.bought, 1);
 });
+
+test('바위 너머의 적은 끼지 않고 돌아와서 공격한다', () => {
+  for (const map of ['canyon', 'city']) for (const r of F.MAPS[map].rocks) for (const type of ['crawler', 'bomber', 'charger', 'spitter']) for (const [ex, ez] of [[-3.5, -3], [-4, 0], [-3.5, 0.4]]) {
+    const g = F.createGame({ seed: 7, map }); g.waveT = 1e9; g.tower.z = -134; g.p.max = g.p.hp = 1e9;
+    const e = F.spawnEnemy(g, type, r.x + ex, r.z + ez); e.hp = e.max = 1e9; let hurt = false;
+    for (let i = 0; i < 60 * 15 && !hurt; i++) { g.p.x = r.x + r.r + 0.9; g.p.z = r.z; F.step(g, 1 / 60, {}); hurt = g.ev.some((v) => v.type === 'hurt'); g.ev.length = 0; }
+    assert.ok(hurt, `${map} ${type} (${r.x}, ${r.z}) 에서 멈춤: ${(e.x - r.x).toFixed(1)}, ${(e.z - r.z).toFixed(1)}`);
+  }
+});
+
+test('치명타는 피해만 두 배다: 약점 처치로 세지 않고 거상의 보호막을 뚫지 못한다', () => {
+  const g = quiet(), e = F.spawnEnemy(g, 'ram', 0, -8); e.hp = 1; face(g, e); g.p.perks.crit = 99; F.fire(g); assert.equal(g.stats.kills, 1); assert.equal(g.stats.heads, 0);
+  const hit = (crit) => { const q = quiet(), b = F.spawnEnemy(q, 'boss', 0, -12), hp = b.hp; b.shield = 3; face(q, b); q.p.perks.crit = crit; F.fire(q); return hp - b.hp; };
+  assert.ok(Math.abs(hit(99) - hit(0) * 2) < 1e-6);
+});
+
+test('같은 씨앗이면 어떻게 싸우든 같은 적이 같은 순서로 온다', () => {
+  const come = (skill) => {
+    const g = F.createGame({ seed: 77 }), seen = [];
+    for (let i = 0; i < 60 * 400 && g.wave < 6; i++) {
+      const left = g.queue.length, id = g.nextId;
+      F.step(g, 1 / 60, F.bot(g, skill)); g.core.hp = g.core.max; g.ev.length = 0;
+      const e = g.queue.length < left && g.enemies.find((q) => q.id >= id); if (e) seen.push(`${g.wave} ${e.type} ${e.elite} ${e.lane.toFixed(2)}`);
+    }
+    return seen;
+  };
+  const a = come(0.9), b = come(0.2); assert.ok(a.length > 60); assert.deepEqual(a, b);
+});
+
+test('돌격충은 코어와 병사에게 다가가서 때린다 (멀리서 피해를 주지 않는다)', () => {
+  const g = quiet(); g.p.dead = 1e9; const e = F.spawnEnemy(g, 'charger', 8, -10); e.hp = e.max = 1e9;
+  for (let i = 0; i < 60 * 30 && !g.ev.some((v) => v.type === 'coreHit'); i++) { g.ev.length = 0; F.step(g, 1 / 60, {}); g.p.dead = 1e9; }
+  assert.ok(g.core.hp < g.core.max); assert.ok(e.z > 6, `코어 앞 ${(F.CORE_Z - e.z).toFixed(1)}m 에서 때림`);
+});
+
+test('병사들은 서로 겹쳐 서지 않고, 바위를 돌아간다', () => {
+  for (const map of Object.keys(F.MAPS)) {
+    const g = F.createGame({ seed: 4, map }); let pairs = 0;
+    for (let w = 0; w < 4; w++) { g.queue = []; g.enemies = []; g.waveT = 0; F.step(g, 1 / 60, {}); g.queue = []; for (let i = 0; i < 60 * 14; i++) { g.waveT = 9; F.step(g, 1 / 60, {}); g.enemies = []; for (const a of g.allies) for (const r of g.map.rocks) assert.ok(Math.hypot(a.x - r.x, a.z - r.z) > r.r, '바위 속의 병사'); } }
+    assert.equal(g.allies.length, 9); for (const a of g.allies) for (const b of g.allies) if (a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 0.8) pairs++;
+    assert.equal(pairs, 0, map);
+  }
+});
+
+test('궤도 폭격은 스스로를 채우지 않고, 무한 모드에서도 연달아 나가지 않는다', () => {
+  const g = quiet(); g.p.ult = 100; g.p.pitch = -0.3; for (let i = 0; i < 8; i++) { const e = F.spawnEnemy(g, 'ram', i - 4, -4); e.hp = e.max = 1e6; e.held = 9; }
+  g.core.cool = 99; assert.ok(F.ultimate(g)); run(g, 1.2); assert.ok(g.enemies.some((e) => e.hp < e.max), '맞지 않음'); assert.equal(g.p.ult, 0);
+  const gain = (wave) => { const q = quiet(); q.wave = wave; const e = F.spawnEnemy(q, 'ram', 0, -8); F.hitEnemy(q, e, 100, false, false, null, 'gun'); return q.p.ult; };
+  assert.ok(Math.abs(gain(16) - gain(1)) < 1e-9); assert.ok(gain(50) < gain(16) / 4);
+});

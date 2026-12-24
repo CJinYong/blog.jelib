@@ -18,14 +18,14 @@
     { id: 'drone', tag: '드론', tier: 'rare', name: '호위 드론', desc: '자동 사격 드론 1기 추가', max: 4 },
     { id: 'blast', tag: '폭발', tier: 'rare', name: '폭발 처치', desc: '쓰러진 적이 주변에 폭발 피해', max: 3 },
     { id: 'burn', tag: '소이', tier: 'rare', name: '소이 탄두', desc: '맞은 적이 3초 동안 불탑니다', max: 3 },
-    { id: 'frost', tag: '냉각', tier: 'rare', name: '냉각 탄두', desc: '맞은 적이 2초 동안 25% 느려집니다', max: 2 },
+    { id: 'frost', tag: '냉각', tier: 'rare', name: '냉각 탄두', desc: '맞은 적이 2초 동안 25% 느려집니다 (거대 개체 10%)', max: 2 },
     { id: 'exec', tag: '처형', tier: 'rare', name: '처형 회로', desc: '체력이 30% 아래인 적에게 피해 +40%', max: 3 },
     { id: 'vent', tag: '방열', tier: 'rare', name: '방열 탄창', desc: '재장전을 마치면 4초 동안 피해 +25%', max: 2 },
     { id: 'shatter', tag: '열충격', tier: 'combo', name: '열충격', desc: '불타면서 언 적을 맞히면 주변까지 터집니다', max: 2, need: [['burn', 1], ['frost', 1]] },
     { id: 'link', tag: '공유', tier: 'combo', name: '표적 공유', desc: '내가 맞힌 적을 포탑·드론이 먼저 노리고 피해 +50%', max: 2, need: [['turret', 1], ['drone', 1]], any: true },
     { id: 'mine', tag: '지뢰', tier: 'combo', name: '잔상 지뢰', desc: '대시한 자리에 폭탄을 남깁니다', max: 2, need: [['speed', 1]] },
     { id: 'nova', tag: '방출', tier: 'combo', name: '역장 폭발', desc: '보호막이 깨지면 주변 적을 밀어내며 터집니다', max: 2, need: [['shield', 2]] },
-    { id: 'frenzy', tag: '순환', tier: 'combo', name: '과부하 순환', desc: '과부하 +4초, 그동안 수류탄·대시가 두 배로 찹니다', max: 2, need: [['leech', 1], ['rate', 1]] },
+    { id: 'frenzy', tag: '순환', tier: 'combo', name: '과부하 순환', desc: '과부하 +4초, 그동안 수류탄·대시 충전 속도 +100%', max: 2, need: [['leech', 1], ['rate', 1]] },
   ];
   /* 무기 진화: 무기마다 둘 가운데 하나. set 이 원래 무기 수치를 덮어쓴다
      fan 여러 발의 각도, bounce 튕기는 횟수, burst 꿰뚫은 자리의 폭발 비율, pull 끌어모은 뒤 폭발, stun 굳히는 시간 */
