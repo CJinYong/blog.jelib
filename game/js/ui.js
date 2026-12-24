@@ -115,6 +115,7 @@
       const b = document.createElement('button');
       b.innerHTML = label + (cost ? ` <em>${cost} 광석</em>` : '');
       b.disabled = cost > s.gold;
+      b.dataset.cost = cost;
       b.onclick = () => { fn(); closeBuild(); };
       box.appendChild(b);
     };
@@ -223,6 +224,8 @@
   function updateHud() {
     const s = g.sides[0], e = g.sides[1], h = s.hero;
     $('gold').textContent = Math.floor(s.gold);
+    // 건설 창을 열어 둔 동안 광석이 모이면 바로 누를 수 있게
+    if (!$('build').hidden) for (const b of $('build').querySelectorAll('button')) b.disabled = Number(b.dataset.cost) > s.gold;
     $('income').textContent = '+' + S.incomeRate(g, s).toFixed(0) + '/초';
     const t = Math.floor(g.t);
     $('clock').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + (g.t > 480 ? ' 총력전' : '');

@@ -22,6 +22,7 @@
 | `js/data.js` | 종족·유닛·타워·지휘관·난이도 수치 |
 | `js/sim.js` | 게임 규칙과 적 AI (화면과 분리) |
 | `js/models.js`, `js/render3d.js` | 코드로 조립한 3D 모델, 지형·조명·효과 |
+| `js/bloom.js` | 빛 번짐 (두 게임 공용) |
 | `js/audio.js` | 합성 효과음·배경음 |
 | `js/ui.js` | 메뉴, HUD, 조작 |
 

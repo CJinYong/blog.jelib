@@ -167,13 +167,19 @@
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
 
+  // 유닛이 사라질 때 그 유닛만 쓰던 재질(방어막)을 정리
+  function forget(r) { if (r.dome) r.dome.material.dispose(); scene.remove(r.group); }
+
   function reset(g) {
     game = g; time = 0; shake = 0;
-    for (const r of rec.values()) scene.remove(r.group);
+    for (const r of rec.values()) forget(r);
     rec = new Map();
-    for (const e of effects) scene.remove(e.mesh);
+    for (const e of effects) { scene.remove(e.mesh); e.mesh.material.dispose(); }
     effects = [];
-    for (const m of slotMeshes.concat(telegraphs)) scene.remove(m);
+    for (const m of slotMeshes.concat(telegraphs)) {
+      scene.remove(m);
+      m.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    }
     telegraphs = [];
     slotMeshes = g.slots.map((sl) => {
       const grp = new T.Group(), col = sl.team === 0 ? TEAM[0] : TEAM[1];
@@ -329,7 +335,7 @@
         }
       }
     }
-    for (const [id, r] of rec) if (!seen.has(id)) { scene.remove(r.group); rec.delete(id); }
+    for (const [id, r] of rec) if (!seen.has(id)) { forget(r); rec.delete(id); }
   }
 
   function draw(g, view, dt) {
@@ -408,5 +414,6 @@
     ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.strokeRect((view.cam - half) * sx, 1, half * 2 * sx, h - 2);
   }
 
-  root.NF_RENDER = { init, reset, resize, draw, minimap, project, toWorld, unitsPerPixel, setQuality };
+  const memory = () => Object.assign({}, renderer.info.memory);
+  root.NF_RENDER = { init, reset, resize, draw, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);
