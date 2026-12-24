@@ -205,7 +205,7 @@
     const col = TEAM[f.team] || '#ffffff', x = X(f.x), z = Z(f.y), side = game.sides[f.team], key = side ? side.key : 'boss';
     if (f.type === 'shot' || f.type === 'slash') {
       const src = rec.get(f.id), dst = rec.get(f.tid), tx = X(f.tx), tz = Z(f.ty);
-      if (src) { src.aim = Math.atan2(-(tz - z), tx - x); src.aimT = 0.6; src.recoil = 1; src.shots = (src.shots || 0) + 1; src.group.updateMatrixWorld(true); }
+      if (src) { src.aim = Math.atan2(-(tz - z), tx - x); src.aimT = 0.6; src.recoil = 1; src.shots = (src.shots || 0) + 1; src.group.updateMatrixWorld(true); if (src.heavy) fx.jolt(1.6); }
       const h = dst ? (dst.building ? 26 : 9 + dst.scale * 7) : 16, dir = Math.atan2(tz - z, tx - x), gap = dst ? (dst.building ? 22 : 6) : 0, b = new T.Vector3(tx - Math.cos(dir) * gap, h, tz - Math.sin(dir) * gap);
       if (f.type === 'slash') {
         fx.burst(b.x, b.y, b.z, key === 'crystal' ? '#e6ccff' : src && src.type === 'warden' ? '#d8f4ff' : '#ffe0b0', f.big ? 16 : 5, f.big ? 130 : 85, 0.25, 120, 6);
@@ -216,10 +216,17 @@
       const a = new T.Vector3(x, 22, z); if (src) muzzleOf(src, a);
       const c = (SHOT[key] || SHOT.crystal).col[f.team] || col, sub = src && src.type;
       if (sub === 'magma') { fx.shoot('glob', a, b, '#ff7a2a', true); return; }
+      if (src && src.heavy && key === 'crystal') { fx.laser(a, b, 13, c, 0.3); fx.flash(a.x, a.y, a.z, c, 90, 0.2); }
       if (key === 'crystal') fx.shoot(sub === 'stasis' ? 'arc' : 'beam', a, b, sub === 'stasis' ? '#8ff6ff' : c, f.big || (src && src.building));
       else if (key === 'spore') fx.shoot('glob', a, b, sub === 'web' ? '#7affc4' : c, f.big);
       else if (sub === 'emp') fx.shoot('arc', a, b, '#8ff4ff');
       else fx.shoot(f.big ? 'shell' : 'tracer', a, b, c, src && (src.building || src.hero));
+    } else if (f.type === 'arc') { // 적에서 적으로 튀는 광선
+      const c = SHOT.crystal.col[f.team] || col, hop = (id) => { const r = rec.get(id); return r ? 20 + r.scale * 9 : 30; }, a = new T.Vector3(x, hop(f.id), z), b = new T.Vector3(X(f.tx), hop(f.tid), Z(f.ty)); fx.laser(a, b, 5, c, 0.3); fx.lightning(a, b, '#f3e4ff', 0.26); fx.burst(X(f.tx), hop(f.tid), Z(f.ty), '#f3e4ff', 6, 90, 0.3, 120, 7);
+    } else if (f.type === 'hatch') { const r = rec.get(f.id); if (r) r.recoil = 1; fx.burst(x, 22, z, '#d8f56a', 18, 110, 0.55, 240, 9); fx.puff(x, 8, z, '#5c7a2a', 5, { size: 16, grow: 30, spread: 18, speed: 26, rise: 14, life: 0.8, alpha: 0.4 }); fx.shockwave(x, z, 56, '#c8f531', 0.4);
+    } else if (f.type === 'finisher') { // 결전 병기 출격
+      fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 300, z), 34, col, 0.9); fx.shockwave(x, z, 170, col, 0.9); fx.shockwave(x, z, 90, '#ffffff', 0.5); fx.flash(x, 40, z, col, 220, 0.3); fx.jolt(10);
+      for (let i = 0; i < 60; i++) { const a = i / 60 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 52, y: 3 + i, z: z + Math.sin(a) * 52, vy: 80, life: 1.1, size: 12, color: i % 3 ? col : '#ffffff', power: 1.6 }); }
     } else if (f.type === 'cast') { // 수호자가 기술을 준비한다
       const r = rec.get(f.id), c = GUARDIANS[f.look].color; if (r) r.recoil = 1; fx.shockwave(x, z, 90, c, 0.5); fx.jolt(3);
       for (let i = 0; i < 30; i++) { const a = Math.random() * TAU; fx.spark.emit({ x: x + Math.cos(a) * 46, y: 10 + Math.random() * 60, z: z + Math.sin(a) * 46, vx: -Math.cos(a) * 60, vy: 40, vz: -Math.sin(a) * 60, life: 0.7, size: 12, color: c, power: 1.6 }); }
@@ -320,6 +327,7 @@
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
     else if (r.hero) { r.mark = ringMesh(25, 28.5, e.team === 0 ? '#ffd24a' : '#ff5a4a', 0.85); r.mark.position.y = 2.6; scene.add(r.mark); }
+    else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 거신 전차가 지켜 주는 둘레
     else if (e.kind === 'unit' && Math.abs(e.x - S.BASE_X[e.team]) < 160 && e.type !== 'drone' && e.type !== 'drone2') fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 130, Z(e.y)), 8, TEAM[e.team], 0.35);
     scene.add(r.group); rec.set(e.id, r); return r;
   }
@@ -358,6 +366,7 @@
     const gift = g.sides[e.team], power = gift && gift.buffT > 0 && gift.buff; // 수호자의 힘을 얻은 쪽은 그 색 불티가 오른다
     if (power && Math.random() < dt * (r.hero ? 26 : 7)) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 5, z: z + Math.random() * 22 - 11, vy: 52 + Math.random() * 30, life: 0.7, size: 9, color: GUARDIANS[power].color, power: 1.5 });
     if (e.slowT > 0 && Math.random() < dt * 8) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 4, z: z + Math.random() * 16 - 8, vy: 14, life: 0.6, size: 7, color: '#7fdcff' });
+    if (e.ward) { r.mark.position.x = x; r.mark.position.z = z; }
     if (r.hero) {
       if (e.guardT > 0 && Math.random() < dt * 60) { const a = time * 7 + Math.floor(Math.random() * 6) * TAU / 6; fx.spark.emit({ x: x + Math.cos(a) * 30, y: 8 + Math.random() * 40, z: z + Math.sin(a) * 30, vy: 10, life: 0.35, size: 13, color: Math.random() < 0.5 ? '#ffffff' : '#c99bff', power: 1.6 }); }
       if (e.mode && Math.random() < dt * 40) fx.spark.emit({ x: x + Math.random() * 40 - 20, y: 10 + Math.random() * 40, z: z + Math.random() * 40 - 20, vy: 60, life: 0.5, size: 10, color: '#ffb347', power: 1.6 });
@@ -448,6 +457,7 @@
     drawOverlay(g, view);
   }
 
+  const GIANT = { juggernaut: 96, broodmother: 92, archon: 138 }; // 결전 병기의 키 (체력 막대를 머리 위에)
   function drawOverlay(g, view) {
     const x = octx;
     x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine || view.outro) return;
@@ -455,10 +465,10 @@
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
-      const h = e.kind === 'unit' ? e.r * 3.2 : e.kind === 'hero' ? 84 : e.kind === 'core' ? 150 : e.kind === 'tower' ? 110 : e.kind === 'boss' ? 110 : 80;
+      const h = GIANT[e.type] || (e.kind === 'unit' ? e.r * 3.2 : e.kind === 'hero' ? 84 : e.kind === 'core' ? 150 : e.kind === 'tower' ? 110 : e.kind === 'boss' ? 110 : 80);
       const p = project(view, e.x, e.y, h);
       if (!p.front || p.x < -80 || p.x > view.cw + 80) continue;
-      const w = (e.kind === 'unit' ? 24 : e.kind === 'hero' ? 56 : e.kind === 'core' ? 120 : 68) * k, bh = (e.kind === 'unit' ? 3.5 : 7) * k;
+      const giant = GIANT[e.type], w = (giant ? 60 : e.kind === 'unit' ? 24 : e.kind === 'hero' ? 56 : e.kind === 'core' ? 120 : 68) * k, bh = (giant ? 6 : e.kind === 'unit' ? 3.5 : 7) * k;
       const x0 = p.x - w / 2, total = e.maxHp + e.maxSh, hw = w * Math.max(0, e.hp) / total;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(x0 - 1, p.y - 1, w + 2, bh + 2);
       x.fillStyle = e.team === 0 ? (foeTint ? TEAM[0] : '#3ddc84') : TEAM[e.team]; x.fillRect(x0, p.y, hw, bh);

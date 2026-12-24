@@ -22,14 +22,14 @@
   (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; if (MAPS[p.map]) pick.map = p.map; pick.heroes = {}; for (const k in FACTIONS) { const h = HEROES[p.heroes && p.heroes[k]]; pick.heroes[k] = h && h.faction === k ? h.id : FACTIONS[k].heroes[0].id; } })();
 
   /* 키: 설정 창에서 바꿀 수 있다 */
-  const ACTIONS = [['q', '스킬 1', 'KeyQ'], ['w', '스킬 2', 'KeyW'], ['e', '스킬 3', 'KeyE'], ['r', '궁극기', 'KeyR'], ['recall', '귀환', 'KeyB'], ['stop', '멈추기', 'KeyS'], ['u1', '병력 1', 'Digit1'], ['u2', '병력 2', 'Digit2'], ['u3', '병력 3', 'Digit3'], ['eco', '채굴 강화', 'Digit4'], ['weapon', '무기 강화', 'Digit5'], ['path', '진군로 바꾸기', 'KeyT'], ['reroll', '카드 다시 뽑기', 'KeyF'], ['follow', '지휘관 보기', 'Space'], ['pause', '일시정지', 'KeyP']];
+  const ACTIONS = [['q', '스킬 1', 'KeyQ'], ['w', '스킬 2', 'KeyW'], ['e', '스킬 3', 'KeyE'], ['r', '궁극기', 'KeyR'], ['recall', '귀환', 'KeyB'], ['stop', '멈추기', 'KeyS'], ['u1', '병력 1', 'Digit1'], ['u2', '병력 2', 'Digit2'], ['u3', '병력 3', 'Digit3'], ['u4', '결전 병기', 'Digit4'], ['eco', '채굴 강화', 'Digit5'], ['weapon', '무기 강화', 'Digit6'], ['path', '진군로 바꾸기', 'KeyT'], ['reroll', '카드 다시 뽑기', 'KeyF'], ['follow', '지휘관 보기', 'Space'], ['pause', '일시정지', 'KeyP']];
   SET.actions(ACTIONS.map(([id, name, code]) => ({ id: 'lane_' + id, name, code })));
   const keyOf = (id) => SET.keyName(SET.key('lane_' + id));
   const touchUi = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const settingsPanel = SET.panel({ hide: ['fov', 'sens', 'invertY', 'autoFire'], touch: touchUi });
-  const keysHelp = () => (pad.on ? '왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속'
+  const keysHelp = () => (pad.on ? '왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속'
     : touchUi ? '땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.'
-    : `땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
+    : `땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력, ${keyOf('u4')}: 결전 병기 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
   const menu = UI.create({ pick, prof, edit, face: (key, hero) => (ok3d ? R.portrait(key, 'hero', { hero }) : ''), keysHelp, start, savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: () => (store.get('nf_best') ? '최고 기록 ' + store.get('nf_best') : '') });
 
   /* 타이틀 뒤에서 벌어지는 시범 전투 */
@@ -142,9 +142,14 @@
       const cd = s.unitCd[u.id] || 0;
       return { text: `${u.cost} 광석`, off: s.gold < u.cost || cd > 0, cd: cd / S.unitCd(s, u) };
     }, face(u.id)));
+    const fin = s.f.finisher, finOut = () => g.ents.find((e) => e.team === 0 && e.type === fin.id && e.hp > 0); // 결전 병기: 5분이 되기 전에는 남은 시간이 차오른다
+    mkBtn($('army'), tag('u4'), fin.name, () => `${unitText(fin)}<small>5분부터, 한 번에 하나만. 나가 있을 때 누르면 그쪽을 봅니다</small>`, () => { const e = finOut(); if (e) { view.follow = false; view.cam = e.x; } else order({ type: 'unit', i: 3 }, 'build'); }, () => {
+      const cd = s.unitCd[fin.id] || 0, wait = fin.from - g.t; if (wait > 0) return { text: '5분부터', off: true, cd: wait / fin.from };
+      const e = finOut(); return e ? { text: '전투 중', hp: (e.hp + e.sh) / (e.maxHp + e.maxSh) } : { text: cd > 0 ? Math.ceil(cd) + '초' : `${fin.cost} 광석`, off: s.gold < fin.cost || cd > 0, cd: cd / S.unitCd(s, fin), hp: 0 };
+    }, face(fin.id) + '<u class="hp"></u>'); $('army').lastChild.classList.add('fin'); $('army').classList.toggle('seven', !!g.map.lake);
     mkBtn($('army'), tag('eco'), '채굴 강화', () => '<b>채굴 강화</b>수입이 영구히 초당 3씩 늘어납니다 (4번까지)', () => order({ type: 'eco' }, 'build'), () => ({ text: s.eco >= 4 ? '최대' : `${S.ecoCost(s)} · ${s.eco}/4`, off: s.eco >= 4 || s.gold < S.ecoCost(s) }), icon('eco'));
     mkBtn($('army'), tag('weapon'), '무기 강화', () => '<b>무기 강화</b>모든 병사의 공격력이 12% 오릅니다 (3번까지)', () => order({ type: 'weapon' }, 'build'), () => ({ text: s.atkUp >= 3 ? '최대' : `${S.weaponCost(s)} · ${s.atkUp}/3`, off: s.atkUp >= 3 || s.gold < S.weaponCost(s) }), icon('weapon'));
-    s.f.hero.skills.forEach((sk, i) => { $('skills').children[i + 1].dataset.id = 'qwer'[i]; }); s.f.units.forEach((u, i) => { $('army').children[i].dataset.id = 'u' + (i + 1); });
+    s.f.hero.skills.forEach((sk, i) => { $('skills').children[i + 1].dataset.id = 'qwer'[i]; }); for (let i = 0; i < 4; i++) $('army').children[i].dataset.id = 'u' + (i + 1);
     if (g.map.lake) mkBtn($('army'), tag('path'), '진군로', () => '<b>진군로</b>병사들이 갈 길을 정합니다. 누를 때마다 북쪽, 나눠서, 남쪽으로 바뀝니다.', march, () => ({ text: ['북쪽 길', '나눠서', '남쪽 길'][s.path + 1] }), icon('path'));
   }
 
@@ -319,7 +324,7 @@
     if (id === 'recall') order({ type: 'recall' });
     else if (id === 'path' && g.map.lake) march();
     else if (id === 'stop') { const h = g.sides[0].hero; order({ type: 'move', x: h.x, y: h.y }); }
-    else if (/^u[123]$/.test(id)) order({ type: 'unit', i: Number(id[1]) - 1 }, 'build');
+    else if (/^u[1234]$/.test(id)) order({ type: 'unit', i: Number(id[1]) - 1 }, 'build');
     else if (id === 'eco' || id === 'weapon') order({ type: id }, 'build');
     else if (id === 'follow') view.follow = true;
     else if (id === 'pause') togglePause();
@@ -342,6 +347,7 @@
     ['siege', () => g.t > 70, () => '적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다'],
     ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? '화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다' : '노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다'],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? '진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다' : `${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
+    ['finisher', (s) => S.finisherReady(g, s), () => { const f = g.sides[0].f.finisher; return `결전 병기 ${f.name}: 이제 광석 ${f.cost}으로 부를 수 있습니다. 한 번에 하나만 거느립니다`; }],
     ['boss', () => g.t > 150, () => { const q = GUARDIANS[g.map.guardian]; return `전선 위쪽의 ${q.name}: ${q.tip}. 잡으면 거상과 ${q.power}을 얻습니다`; }],
   ];
   /* 첫 전투 길잡이: 할 일을 하나씩 보여 주고, 눌러야 할 버튼과 가야 할 곳을 빛나게 한다 */
@@ -448,6 +454,7 @@
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'card' && f.team === 1) banner(`적이 '${cardOf(f.id).name}' 카드를 골랐습니다`, 3);
+          if (f.type === 'finisher') { banner(f.team === 0 ? `${f.name} 출격!` : `적의 결전 병기 ${f.name}: 거리를 두고 병력을 모아 함께 치세요`, 3.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           if (f.type === 'vent') { if (f.first) banner('용암이 솟구칩니다. 표시된 곳에서 벗어나세요!', 3.5); if (Math.abs(f.x - view.cam) < 700) A.play('warn', { gain: 0.6 }); continue; }
           if (f.type === 'storm') { // 눈보라 예고·시작·끝
             if (f.phase === 'warn') { banner(f.first ? '곧 눈보라가 몰아칩니다. 탑의 사거리가 짧아지니 밀어붙일 기회입니다' : '곧 눈보라가 몰아칩니다', 3.5); A.play('warn', { gain: 0.6 }); }
