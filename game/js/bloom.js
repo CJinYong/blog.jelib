@@ -14,10 +14,30 @@
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
     const bright = pass('uniform sampler2D t; uniform float cut; varying vec2 v; void main(){ vec3 c = texture2D(t, v).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(cut, 1.0, l), 1.0); }', { t: { value: null }, cut: { value: cut } });
     const blur = pass('uniform sampler2D t; uniform vec2 d; varying vec2 v; void main(){ vec3 c = texture2D(t, v).rgb * 0.227; c += (texture2D(t, v + d * 1.385).rgb + texture2D(t, v - d * 1.385).rgb) * 0.316; c += (texture2D(t, v + d * 3.231).rgb + texture2D(t, v - d * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, d: { value: new T.Vector2() } });
-    const mix = pass('uniform sampler2D s; uniform sampler2D g; uniform float amount; varying vec2 v; void main(){ vec3 c = texture2D(s, v).rgb + texture2D(g, v).rgb * amount; float q = distance(v, vec2(0.5)); c *= 1.0 - smoothstep(0.45, 0.85, q) * 0.35; gl_FragColor = vec4(c, 1.0); }', { s: { value: null }, g: { value: null }, amount: { value: amount } });
+    const mix = pass('uniform sampler2D s; uniform sampler2D g; uniform float amount; uniform float contrast; uniform float sat; uniform vec3 shade; uniform vec3 light; uniform float split; uniform vec3 pulse; varying vec2 v;'
+      + 'void main(){ vec2 o = v - 0.5; float q = length(o); vec2 k = o * q * split;'
+      // 화면 가장자리에서만 색이 살짝 갈라진다 (강한 충격 때 split 을 키운다)
+      + 'vec3 c = split > 0.0 ? vec3(texture2D(s, v + k).r, texture2D(s, v).g, texture2D(s, v - k).b) : texture2D(s, v).rgb;'
+      + 'c += texture2D(g, v).rgb * amount;'
+      // 어두운 곳과 밝은 곳에 서로 다른 색을 섞는 색 보정
+      + 'float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat); c *= mix(shade, light, smoothstep(0.0, 0.8, l)); c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), contrast);'
+      + 'float e = smoothstep(0.42, 0.85, q); c *= 1.0 - e * 0.35; c = mix(c, pulse, e * step(0.001, pulse.r + pulse.g + pulse.b) * 0.55);'
+      // 아주 약한 흩뿌림으로 어두운 하늘의 띠 무늬를 없앤다
+      + 'c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }', { s: { value: null }, g: { value: null }, amount: { value: amount }, contrast: { value: 0 }, sat: { value: 1 }, shade: { value: new T.Vector3(1, 1, 1) }, light: { value: new T.Vector3(1, 1, 1) }, split: { value: 0 }, pulse: { value: new T.Vector3() } });
     const run = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(scene, cam); };
     let w = 1, h = 1;
+    const col = new T.Color(), vec = (u, hex) => { col.set(hex); u.value.set(col.r, col.g, col.b); };
     return {
+      // 전장별 색 보정: { contrast 0~1, sat 1=그대로, shade/light 어두운/밝은 곳에 곱할 색 }
+      grade(o) {
+        const u = mix.uniforms;
+        if (o.contrast != null) u.contrast.value = o.contrast;
+        if (o.sat != null) u.sat.value = o.sat;
+        if (o.shade) vec(u.shade, o.shade);
+        if (o.light) vec(u.light, o.light);
+      },
+      // 매 프레임 바뀌는 효과: split 색 갈라짐, pulse 가장자리 색(피격 등, 없으면 null)
+      effect(split, pulse) { mix.uniforms.split.value = split || 0; if (pulse) vec(mix.uniforms.pulse, pulse); else mix.uniforms.pulse.value.set(0, 0, 0); },
       resize(width, height) { main.setSize(width, height); w = Math.max(1, width >> 2); h = Math.max(1, height >> 2); a.setSize(w, h); b.setSize(w, h); },
       render(world, camera) {
         renderer.setRenderTarget(main); renderer.clear(); renderer.render(world, camera);

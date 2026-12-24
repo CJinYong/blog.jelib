@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   let ac = null, master = null, sfx = null, bgm = null, room = null, dest = null;
-  let muted = false, intensity = 0, volume = 1, musicVolume = 1, pitch = 1, gainMul = 1;
+  let muted = false, intensity = 0, volume = 1, musicVolume = 1, sfxVolume = 1, pitch = 1, gainMul = 1;
   const last = {};
   function init() {
     if (ac) { ac.resume(); return; }
@@ -129,10 +129,11 @@
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < end) { if (!muted) musicStep(nextT); nextT += STEP; }
   }
-  function apply() { if (!master) return; master.gain.value = muted ? 0 : 0.8 * volume; bgm.gain.value = 1.1 * musicVolume; }
+  function apply() { if (!master) return; master.gain.value = muted ? 0 : 0.8 * volume; bgm.gain.value = 1.1 * musicVolume; sfx.gain.value = sfxVolume; }
   function toggle() { muted = !muted; apply(); return muted; }
   function setVolume(v) { volume = v; apply(); }
+  function setSfxVolume(v) { sfxVolume = v; apply(); }
   function setMusicVolume(v) { musicVolume = v; apply(); }
   function setIntensity(v) { intensity = v; }
-  root.NF_AUDIO = { init, play, toggle, setVolume, setMusicVolume, setIntensity, pump };
+  root.NF_AUDIO = { init, play, toggle, setVolume, setMusicVolume, setSfxVolume, setIntensity, pump };
 })(window);

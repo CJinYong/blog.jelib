@@ -1,0 +1,29 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { create } = require('../js/settings.js');
+const memory = (init) => { const m = new Map(Object.entries(init || {})); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+const ACTIONS = [{ id: 'up', name: '앞', code: 'KeyW' }, { id: 'reload', name: '장전', code: 'KeyR' }];
+
+test('바꾼 설정은 다시 열어도 남고, 잘못된 값은 받지 않는다', () => {
+  const box = memory(), a = create(box); a.actions(ACTIONS);
+  assert.equal(a.set('music', 0.3), true); assert.equal(a.set('music', 99), false); assert.equal(a.set('quality', '없음'), false); assert.equal(a.set('flash', 'x'), false);
+  a.bind('up', 'KeyI');
+  const b = create(box); b.actions(ACTIONS);
+  assert.equal(b.get('music'), 0.3); assert.equal(b.get('quality'), 'auto'); assert.equal(b.key('up'), 'KeyI');
+});
+
+test('쓰던 키를 다른 동작에 주면 서로 맞바뀌어 겹치지 않는다', () => {
+  const a = create(memory()); a.actions(ACTIONS); a.bind('up', 'KeyR');
+  assert.equal(a.action('KeyR'), 'up'); assert.equal(a.action('KeyW'), 'reload'); assert.equal(a.bind('up', 'Escape'), false);
+});
+
+test('저장 내용이 깨져 있어도 기본값으로 시작하고, 예전 감도·음량을 이어받는다', () => {
+  assert.equal(create(memory({ nf_settings: '{깨짐' })).get('sens'), 1);
+  const a = create(memory({ nf_sens: '1.6', nf_vol: '0.5' })); assert.equal(a.get('sens'), 1.6); assert.equal(a.get('master'), 0.5);
+});
+
+test('한 게임에서 저장해도 다른 게임의 키 설정이 지워지지 않는다', () => {
+  const box = memory(), a = create(box); a.actions(ACTIONS); a.bind('up', 'KeyI');
+  const b = create(box); b.actions([{ id: 'skill', name: '스킬', code: 'KeyQ' }]); b.set('music', 0.2);
+  const c = create(box); c.actions(ACTIONS); assert.equal(c.key('up'), 'KeyI');
+});
