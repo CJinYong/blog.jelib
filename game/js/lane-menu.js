@@ -154,6 +154,8 @@ THE SOFTWARE.`;
         body.append(el(`<div class="brief"><h3 class="t">${ko`${m}월 ${d}일 작전`}</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">${ko`상대 ${FACTIONS[r.enemy].name}`}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${guardHtml(r.map, true)}${rulesHtml(r.rules)}
           <p class="note">${won ? ko('오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.') : ko('오늘 처음 이기면 성운석 120개를 더 받습니다.')}</p></div>`));
         body.lastChild.append(...team(p), go(ko('출격'), { mode: 'daily', day: r.day }));
+        const Q = root.NF_LANE_QUEST, list = Q.state(p, today()), n = list.filter((q) => q.done).length;
+        body.prepend(el(`<section class="quests"><h3>${ko('오늘의 임무')} <small>${n}/${list.length}</small></h3>${list.map((q) => `<div class="${q.done ? 'done' : ''}"><i>${svg(q.done ? 'M5 12l5 5 9-11' : 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z')}</i><span>${q.text}</span><b>${q.done ? ko('마침') : `${q.now}/${q.need}`}</b><u><s style="width:${q.now / q.need * 100}%"></s></u></div>`).join('')}<p class="note">${n === list.length ? ko('오늘의 임무를 모두 마쳤습니다. 내일 새 임무가 나옵니다.') : ko`어떤 방식으로 싸워도 쌓입니다. 하나에 성운석 ${Q.PAY}개, 모두 마치면 ${Q.ALL}개를 더 받습니다.`}</p></section>`));
       },
       free(body, p) {
         const heroes = heroRow(p, true), dare = btn(ko('도전장 받기'), () => { opt.sound('click'); show('dare'); }, 'toDare'); body.append(dare, label(ko('내 종족')), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
@@ -205,7 +207,7 @@ THE SOFTWARE.`;
           <p><b>광석</b> 지휘관이 마지막 일격(막타)을 넣으면 네 배로 받습니다. 채굴 강화와 광맥 거점이 수입을 늘립니다.</p>
           <p><b>탑 공략</b> 병사를 앞세우세요. 탑 앞에서 적 지휘관을 때리면 탑이 나를 노립니다. 5분까지는 탑이 피해를 덜 받습니다.</p>
           <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 수호자를 잡으면 거상 하나와 60초 동안 이어지는 힘을 얻습니다.</p>${Object.keys(MAPS).map((m) => guardHtml(m)).join('')}
-          <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다.</p>
+          <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다. 같은 계열을 두 장, 세 장 모으면 효과가 더 붙습니다.</p>
           <p><b>결전 병기</b> 5분부터 종족마다 하나씩 부를 수 있는 거대한 병력입니다. 한 번에 하나만 거느리고, 쓰러지면 다시 부릅니다.</p>
           <p><b>무한 방어</b> 끝없이 몰려오는 적을 막는 방식입니다. 물결을 많이 막을수록 등급과 성운석이 올라갑니다.</p>
           <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn(ko('길잡이와 함께 첫 전투 해 보기'), () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));

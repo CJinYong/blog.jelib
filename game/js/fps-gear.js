@@ -23,7 +23,7 @@
 
   function make(R) {
     const { ev, hitEnemy, hurtPlayer } = R, near = (a, s, r) => Math.hypot(a.x - s.x, a.z - s.z) < r;
-    const force = (g) => (1 + g.wave * 0.14 + g.wave * g.wave * 0.008) * (1 + 0.4 * (g.gearLv || 0)); // 웨이브와 장치 강화에 따라 세진다
+    const force = (g, n = g.wave + (g.op ? g.op.deep : 0)) => (1 + n * 0.14 + n * n * 0.008) * (1 + 0.4 * (g.gearLv || 0)); // 웨이브와 장치 강화에 따라 세진다
     const strike = (g, e, dmg) => { if (e.hp > 0) hitEnemy(g, e, dmg * force(g) * (e.type === 'boss' ? 0.7 : 1), false, false, null, 'gear'); };
     const says = (g, s, what) => ev(g, 'gear', { what, kind: s.kind, x: s.x, y: s.y || 1.5, z: s.z, r: s.r, pool: s.pool || null });
 
@@ -32,7 +32,7 @@
       const mine = (!p.dead && p.y < 1.5 && near(p, s, BATTERY.r) ? 1 : 0) + Math.min(0.6, g.allies.filter((a) => a.hp > 0 && near(a, s, BATTERY.r)).length * 0.2), foes = g.enemies.filter((e) => e.hp > 0 && !e.scout && !e.under && e.y < 1 && near(e, s, BATTERY.r)).length;
       const pull = mine && !foes ? mine : foes && !mine ? -Math.min(1, foes * 0.3) : 0, was = s.fix; s.pull = pull; if (s.own !== Math.sign(pull) || Math.abs(s.fix) < 1) s.fix = Math.max(-1, Math.min(1, s.fix + pull * dt / BATTERY.fix));
       if (s.own && s.own * s.fix <= 0) { s.own = 0; s.ammo = 0; says(g, s, 'loose'); }
-      if (!s.own && Math.abs(s.fix) >= 1 && Math.abs(was) < 1) { s.own = s.fix > 0 ? 1 : -1; s.full = s.own > 0 ? BATTERY.full + 10 * (g.gearLv || 0) : BATTERY.shell.n; s.ammo = s.full; s.cool = s.own > 0 ? 0.3 : 1.2; says(g, s, s.own > 0 ? 'own' : 'lost'); if (s.own > 0) g.stats.fixed++; }
+      if (!s.own && Math.abs(s.fix) >= 1 && Math.abs(was) < 1) { s.own = s.fix > 0 ? 1 : -1; s.full = s.own > 0 ? ((g.op && g.op.def.ammo) || BATTERY.full) + 10 * (g.gearLv || 0) : BATTERY.shell.n; s.ammo = s.full; s.cool = s.own > 0 ? 0.3 : 1.2; says(g, s, s.own > 0 ? 'own' : 'lost'); if (s.own > 0) g.stats.fixed++; }
       s.cool -= dt; if (!s.own || s.cool > 0) return;
       if (s.own > 0) {
         let t = null, bd = BATTERY.range; for (const e of g.enemies) { const d = Math.hypot(e.x - s.x, e.z - s.z); if (e.hp > 0 && !e.under && d < bd) { bd = d; t = e; } } if (!t) return;

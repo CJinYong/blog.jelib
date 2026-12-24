@@ -21,3 +21,8 @@ test('영어로 싸우던 판을 한국어로 이어도 이름이 돌아온다',
   const D = require('../js/data.js'); LANG.lang = 'en'; try { LANG.data(D); LANG.data(g); assert.ok(names().every((n) => !HAN.test(n)), names().join()); assert.ok(SAVE.unpack(SAVE.pack(g, {}))); } finally { LANG.lang = 'ko'; LANG.data(D); LANG.data(g); }
   assert.deepEqual(names(), was); assert.equal(JSON.stringify(g.sides.map((s) => [s.style, s.cards, s.hero.id])), ids);
 });
+test('설명에 적힌 수가 한국어와 영어에서 같다', () => {
+  const T = EN.text || EN.EN || EN, WORD = { one: 1, two: 2, twice: 2, three: 3 }, num = (s) => (s.match(/\d+(\.\d+)?|\b(one|two|twice|three)\b/gi) || []).map((n) => WORD[n.toLowerCase()] || Number(n)).sort((a, b) => a - b).join(), digits = (s) => (s.match(/\d+(\.\d+)?/g) || []).map(Number).sort((a, b) => a - b).join();
+  const bad = [], seen = new Set(); (function walk(v) { if (typeof v === 'string') { if (HAN.test(v) && /\d/.test(v) && !seen.has(v)) { seen.add(v); const e = T[v]; if (e !== undefined && digits(e) !== digits(v) && num(e) !== num(v)) bad.push(`${v} → ${e}`); } } else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(require('../js/data.js'));
+  assert.ok(seen.size > 50); assert.deepEqual(bad, []);
+});
