@@ -119,7 +119,7 @@
     }
 
     function drawNotice(g, dt) {
-      const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
+      const now = dt ? notice.tick(dt) : notice.now, v = now || g.over ? null : guide.view(g);
       if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
         const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('depot'), key = v.id + say + by;
         if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', ko`안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = ko('건너뛰기') + (by && ` <i>${by}</i>`); }
