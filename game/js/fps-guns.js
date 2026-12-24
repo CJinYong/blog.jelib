@@ -1,17 +1,19 @@
 /* 최전선 무기 6종과 장갑 낀 손 (전부 코드로 조립한 오리지널). 단위: 미터, 총구는 -Z. 부품마다 뼈가 있어 한 번에 그리면서 따로 움직인다 */
 (function (root) {
   'use strict';
-  const T = root.THREE, K = root.NF_KIT;
+  const T = root.THREE, K = root.NF_KIT, EVO = root.NF_EVOS.EVO;
   const { box, slab, turn, tube, ring, blob, gem } = K, H = Math.PI / 2, TAU = Math.PI * 2;
   const TIERS = [null,
     { paint: '#3c4a63', trim: '#1c212d', glow: '#08b6ff', metal: '#a9b3c4', plate: '#8090ac' },
     { paint: '#352e52', trim: '#1a1626', glow: '#8c38ff', metal: '#a8a6bd', plate: '#7467a6' },
     { paint: '#2c2d33', trim: '#17171c', glow: '#ff9a10', metal: '#c4b79a', plate: '#c08a35' },
     { paint: '#929db0', trim: '#1b1e28', glow: '#00c078', metal: '#b8c4c8', plate: '#d3dbe6' }]; // 4단계는 진화한 무기
+  // 단계는 1~3 이거나 진화의 이름이다(rifle_twin). 진화는 4단계의 모양과 외장에 저마다의 빛과 부품을 더한다
+  const skin = (tier) => (EVO[tier] ? Object.assign({}, TIERS[4], { glow: EVO[tier].glow }) : TIERS[tier]);
   const BONES = ['body', 'mag', 'bolt', 'lh', 'gauge', 'spin', 'extra', 'trigger'];
 
   function parts(id, tier) {
-    const C = TIERS[tier], P = [], S = {
+    const C = skin(tier), evo = EVO[tier], P = [], S = {
       paint: { c: C.paint, m: 0.55, r: 0.4, w: 0.85, shade: 0.35 }, plate: { c: C.plate, m: 0.75, r: 0.34, w: 0.9, shade: 0.25 },
       dark: { c: C.trim, m: 0.45, r: 0.5, w: 0.55, shade: 0.3 }, steel: { c: C.metal, m: 1, r: 0.27, w: 0.5 }, black: { c: '#0e1016', m: 0.2, r: 0.55, w: 0.25 },
       gun: { c: '#4b505c', m: 1, r: 0.36, w: 0.7 }, rubber: { c: '#17181d', m: 0, r: 0.88, w: 0 }, brass: { c: '#d09a45', m: 1, r: 0.28, w: 0.3 },
@@ -21,7 +23,7 @@
     };
     const bone = (n) => Math.max(0, BONES.indexOf(n));
     const add = (g, s, at, rot, scl, b) => P.push([g, typeof s === 'string' ? S[s] : s, at, rot, scl, b ? bone(b) : 0]);
-    const G = { P, S, C, add, tier };
+    const G = { P, S, C, add, tier: evo ? 4 : tier };
     // 좌우 대칭 부품
     G.pair = (g, s, x, y, z, rot, b) => { for (const k of [-1, 1]) add(g, s, [k * x, y, z], rot ? [rot[0], rot[1] * k, rot[2] * k] : null, null, b); };
     G.bolts = (x, list, r) => { const g = turn([[r || 0.0045, 0.002], [r || 0.0045, 0, 1], [0, 0]], 6); for (const [z, y] of list) for (const k of [-1, 1]) { add(g, 'steel', [k * x, y, z], [0, -k * H, 0]); add(box(0.0012, 0.0012, (r || 0.0045) * 1.3, 0), 'hole', [k * (x + 0.0004), y, z], [0.6, 0, 0]); } };
@@ -38,7 +40,7 @@
       add(tube([[0, 0, 0], [0, -0.014, -0.006], [0, -0.027, -0.002]], [0.0034, 0.003, 0.0026], 5, 5), 'steel', [0, y - 0.002, z - 0.04], null, null, 'trigger');
       hand(add, y, z);
     };
-    BUILD[id](G);
+    BUILD[id](G); if (evo) evo.parts(G);
     return P;
   }
 
@@ -234,7 +236,7 @@
     const cache = new Map(), mat = K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 });
     let cur = null, old = null, oldT = 0, base = '', trash = [];
     const rest = { draw: 1, walk: 0, aim: 0, run: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0, yaw: 0, swayX: 0, swayY: 0, bolt: 0, total: 1, last: 0, heat: 0, land: 0, air: false, pump: 0, idle: 0, px: 0, py: 0, py0: 0, amp: 0, side: 1, hold: 0, climb: 0, r0: 0 }, st = { ...rest };
-    const rigOf = (id, tier, g) => { const pose = POSE[id], r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : null]), mat); r.id = id; r.tier = tier; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false; return r; };
+    const rigOf = (id, tier, g) => { const evo = EVO[tier], pose = evo && evo.tip ? Object.assign({}, POSE[id], { tip: evo.tip }) : POSE[id], r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : null]), mat); r.id = id; r.tier = tier; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false; return r; };
     // 총 하나의 모양. 저화질은 1.5 mm 보다 작은 모서리와 나사를 뺀 간단한 모양이다
     const nameOf = (id, tier) => id + tier + (K.high ? '' : '-');
     function shape(id, tier) {
@@ -263,7 +265,7 @@
       return views;
     }
     function* strip(r) {
-      const views = seen[r.id] = seen[r.id] || (yield* look(r));
+      const name = EVO[r.tier] && EVO[r.tier].spin ? r.tier : r.id, views = seen[name] = seen[name] || (yield* look(r)); // 도는 부품이 있는 진화는 따로 모은다
       const bone = r.mesh.geometry.attributes.skinIndex.array, out = yield* K.trimming(r.mesh.geometry, (ax, ay, az, bx, by, bz, cx, cy, cz, at) => {
         const ux = bx - ax, uy = by - ay, uz = bz - az, wx = cx - ax, wy = cy - ay, wz = cz - az; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
         for (const o of views[bone[at * 4]]) {
@@ -346,7 +348,7 @@
         const rate = id === 'anchor' ? 1 : 0;
         // 남은 탄 막대는 앞쪽을 기준으로 줄어든다
         const gz = { rifle: 0.1385, shotgun: 0.1435, rail: 0.1485, rocket: 0.14, arc: 0.1505, anchor: 0.1505 }[id], amt = Math.max(0.02, s.ammo); b.gauge.scale.z = amt; b.gauge.position.z = gz * (1 - amt); b.gauge.position.y = 0;
-        if (rate) { b.spin.position.set(0, 0.012, -0.43); b.spin.rotation.set(0, 0, st.idle * 2.2); }
+        if (rate) { b.spin.position.set(0, 0.012, -0.43); b.spin.rotation.set(0, 0, st.idle * 2.2); } else whirl(b.spin, id, cur.tier, st.idle);
         if (id === 'shotgun') b.mag.scale.setScalar(0.001);
         b.bolt.position.z += st.bolt * (id === 'shotgun' ? 0 : 0.05) + slow * 0.5;
         if (id === 'anchor') { const k = r > 0 ? ease((r - 0.55) / 0.3) : s.ammo > 0 ? 1 - st.pump : 0.01; b.extra.scale.setScalar(Math.max(0.01, k)); b.extra.position.set(0, 0.012 * (1 - k), -0.43 * (1 - k)); }
@@ -395,7 +397,11 @@
     },
   };
   // 왼손은 총마다 위치가 달라 표면 목록을 따로 만든다
-  const surfaces = (tier) => { const C = TIERS[tier]; return { glove: { c: '#30343f', m: 0, r: 0.82, w: 0, shade: 0.55 }, pad: { c: '#181a21', m: 0.1, r: 0.6, w: 0.3 }, sleeve: { c: '#232936', m: 0, r: 0.92, w: 0, shade: 0.5 }, paint: { c: C.paint, m: 0.55, r: 0.4, w: 0.85, shade: 0.35 }, glow: { c: C.glow, g: 1.35, w: 0 }, soft: { c: C.glow, g: 0.6, w: 0 } }; };
+  const surfaces = (tier) => { const C = skin(tier); return { glove: { c: '#30343f', m: 0, r: 0.82, w: 0, shade: 0.55 }, pad: { c: '#181a21', m: 0.1, r: 0.6, w: 0.3 }, sleeve: { c: '#232936', m: 0, r: 0.92, w: 0, shade: 0.5 }, paint: { c: C.paint, m: 0.55, r: 0.4, w: 0.85, shade: 0.35 }, glow: { c: C.glow, g: 1.35, w: 0 }, soft: { c: C.glow, g: 0.6, w: 0 } }; };
+
+  // 진화한 총에서 도는 부품: 총열의 높이를 축으로 돈다
+  const AXIS = { rifle: 0.012, rail: 0.012, rocket: 0.03, arc: 0.02 };
+  function whirl(b, id, tier, t) { const v = EVO[tier] && EVO[tier].spin; if (!v) return; const a = t * v, y = AXIS[id]; b.rotation.set(0, 0, a); b.position.set(Math.sin(a) * y, y - Math.cos(a) * y, 0); }
 
   /* 도감에 세우는 총: 손을 빼고 앞뒤가 다 있는 모양을 만들어 본 장면에 크게 띄운다. 도감을 닫으면 모두 지운다 */
   function display(scene) {
@@ -404,14 +410,14 @@
     return {
       // size: 화면에 보일 길이(m). mask: 아직 쓰지 않은 무기는 그림자만
       show(id, tier, size, mask) {
-        const want = [id, tier, TIERS[tier].paint, K.high ? 1 : 0].join(); if (key !== want) {
+        const want = [id, tier, skin(tier).paint, K.high ? 1 : 0].join(); if (key !== want) {
           drop(); mat = mat || K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 }); let g = cache.get(want);
           if (!g) { bare = true; let list; try { list = parts(id, tier); } finally { bare = false; } g = K.build(list, 3, K.high ? 0.0006 : 0.0025); g.computeBoundingBox(); cache.set(want, g); }
-          const r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? POSE[id].lh : null]), mat, true), b = g.boundingBox; r.root = new T.Group(); r.mesh.frustumCulled = false; r.mesh.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); r.root.add(r.mesh); r.len = b.max.z - b.min.z; scene.add(r.root); now = r; key = want;
+          const r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? POSE[id].lh : null]), mat, true), b = g.boundingBox; r.root = new T.Group(); r.mesh.frustumCulled = false; r.mesh.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); r.root.add(r.mesh); r.id = id; r.tier = tier; r.len = b.max.z - b.min.z; scene.add(r.root); now = r; key = want;
         }
         now.root.scale.setScalar(size / now.len); if (mask) mat.userData.u.uFlash.value.set(0.05, 0.1, 0.24, 2); else mat.userData.u.uFlash.value.set(1, 1, 1, 0);
       },
-      place(x, y, z, turn, tip) { if (now) { now.root.position.set(x, y, z); now.root.rotation.set(0, turn, 0); now.root.rotateX(tip || 0); } },
+      place(x, y, z, turn, tip, t) { if (now) { if (now.id === 'anchor') { now.bones.spin.position.set(0, 0.012, -0.43); now.bones.spin.rotation.z = t * 2.2; } else whirl(now.bones.spin, now.id, now.tier, t); now.root.position.set(x, y, z); now.root.rotation.set(0, turn, 0); now.root.rotateX(tip || 0); } },
       hide() { drop(); for (const g of cache.values()) g.dispose(); cache.clear(); },
     };
   }

@@ -108,8 +108,8 @@
       camera.position.set(s.side, y + s.near * 0.1 + 0.1, s.spot.z - s.near); camera.rotation.set(-0.08, Math.PI, 0); Object.assign(s.g.p, { z: s.spot.z - s.near, yaw: Math.PI }); // 우리 등대 쪽을 등지게 세운다. 붉은 둥지 앞에서는 붉은 적이 묻힌다
       camera.setViewOffset(w, h, -pad.left * w / 2, pad.bottom * h / 2, w, h);
     };
-    // 띄운 무기의 자리: [x, y, z, 돌아간 각, 앞뒤로 기운 각]
-    s.gun = () => [s.spot.x, 1.35 + Math.sin(s.t * 1.3) * 0.05, s.spot.z, s.turn, 0.08];
+    // 띄운 무기의 자리: [x, y, z, 돌아간 각, 앞뒤로 기운 각, 흐른 시간]
+    s.gun = () => [s.spot.x, 1.35 + Math.sin(s.t * 1.3) * 0.05, s.spot.z, s.turn, 0.08, s.t];
     s.close = (camera) => { camera.clearViewOffset(); s.g = s.e = s.q = null; s.near = 0; };
     return s;
   }

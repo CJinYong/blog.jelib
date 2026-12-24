@@ -131,20 +131,20 @@
   function eject(color, speed, size, side) { const c = new T.Vector3(0.3, -0.16, -0.55).applyQuaternion(camera.quaternion).add(camera.position), d = new T.Vector3(1, 0.4, side || 0.2).applyQuaternion(camera.quaternion); fx.shards(c.x, c.y, c.z, color, 1, speed, size, [d.x, d.y, d.z]); }
   // 한 발: 소리, 화면 반동, 총의 움직임, 총구 불꽃과 빛, 탄피와 연기, 진동이 무기마다 다르다
   function shoot(e) {
-    const id = e.weapon, q = FEEL.FEEL[id], calm = setting('flash', false), from = muzzleWorld(), left = g.p.ammo[g.p.weapon] / F.magSize(g, g.p.weapon);
+    const id = e.weapon, q = FEEL.FEEL[id], tone = window.NF_EVOS.glow(e.evo) || q.tone, calm = setting('flash', false), from = muzzleWorld(), left = g.p.ammo[g.p.weapon] / F.magSize(g, g.p.weapon);
     SHOTS.state.left = left; const name = feel.fire(id, zoom ? 1 : 0); A.play(name, { gain: feel.accent() * (id === 'rifle' || id === 'arc' ? 1 : 1.03) }); guns.fire(id); buzz(q.rumble); if (id === 'rail') SND.duck(0.25, 0.1, 0.8);
     const m = muzzle.userData, [cx, cy] = FEEL.cell(q.flash[0]); muzzle.visible = true; m.t = m.life = q.flash[2]; m.wide = q.flash[3]; m.size = q.flash[1] * (0.85 + Math.random() * 0.35) * (calm ? 0.45 : 1); m.pull = id === 'anchor'; m.fade = q.light[1];
-    muzzle.material.map.offset.set(cx, cy); muzzle.material.rotation = id === 'rail' ? (Math.random() - 0.5) * 0.2 : Math.random() * TAU; tint(muzzle.material.color, q.tone); tint(flashLight.color, q.tone); flashLight.intensity = q.light[0] * (calm ? 0.35 : 1);
-    muzzleLight.position.copy(from); tint(muzzleLight.color, q.tone); muzzleLight.intensity = q.light[0] * (calm ? 0.4 : 1); battle.shot(e, from);
+    muzzle.material.map.offset.set(cx, cy); muzzle.material.rotation = id === 'rail' ? (Math.random() - 0.5) * 0.2 : Math.random() * TAU; tint(muzzle.material.color, tone); tint(flashLight.color, tone); flashLight.intensity = q.light[0] * (calm ? 0.35 : 1);
+    muzzleLight.position.copy(from); tint(muzzleLight.color, tone); muzzleLight.intensity = q.light[0] * (calm ? 0.4 : 1); battle.shot(e, from);
     const puff = (color, n, size, life, up) => { const p = muzzleWorld(); fx.spray('smoke', p.x, p.y, p.z, color, n, { speed: 0.5, life, size, drag: 2, up }); };
     if (id === 'rifle') { eject('#d8a03a', 2.2 + Math.random(), 0.05); if (Math.random() < 0.34) later(0.42 + Math.random() * 0.15, () => A.play('casing')); }
     else if (id === 'shotgun') { puff('#8a8078', 3, 0.16, 0.6, 0.5); later(0.2, () => { eject('#c8402a', 2, 0.095, 0.5); later(0.42, () => A.play('hull')); }); }
     else if (id === 'rail') for (const t of [0.12, 0.26, 0.42]) later(t, () => puff('#7ab8d0', 1, 0.12, 0.7, 0.9));
     else if (id === 'rocket') { puff('#9a8a80', 5, 0.24, 0.8, 0.4); const b = V3(0.32, 0.02, 0.5).applyQuaternion(camera.quaternion).add(camera.position); fx.spray('smoke', b.x, b.y, b.z, '#8a7a70', 4, { speed: 1.4, life: 0.8, size: 0.4, drag: 2, up: 0.5 }); }
-    else if (id === 'arc') fx.spray('spark', from.x, from.y, from.z, '#aee8ff', 3, { speed: 3, life: 0.22, size: 0.01, grav: 4, drag: 2 });
-    else if (id === 'anchor') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, u = V3(Math.cos(a), Math.sin(a), 0).applyQuaternion(camera.quaternion); fx.one('glow', from.x + u.x * 0.16, from.y + u.y * 0.16, from.z + u.z * 0.16, '#b88aff', { v: [-u.x * 0.9, -u.y * 0.9, -u.z * 0.9], life: 0.2, size: 0.03 }); }
+    else if (id === 'arc') fx.spray('spark', from.x, from.y, from.z, e.evo ? tone : '#aee8ff', 3, { speed: 3, life: 0.22, size: 0.01, grav: 4, drag: 2 });
+    else if (id === 'anchor') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, u = V3(Math.cos(a), Math.sin(a), 0).applyQuaternion(camera.quaternion); fx.one('glow', from.x + u.x * 0.16, from.y + u.y * 0.16, from.z + u.z * 0.16, e.evo ? tone : '#b88aff', { v: [-u.x * 0.9, -u.y * 0.9, -u.z * 0.9], life: 0.2, size: 0.03 }); }
     if (e.evo === 'shotgun_flame') { const d = V3(0, 0, -1).applyQuaternion(camera.quaternion); fx.spray('fire', from.x, from.y, from.z, '#ff7a2a', 16, { speed: 30, life: 0.32, size: 0.42, drag: 2.5, up: 0.5, dir: [d.x, d.y, d.z], cone: 0.22 }); }
-    if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V3(b.x, b.y, b.z), 0.07, '#ffe0a0', 0.22);
+    if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V3(b.x, b.y, b.z), 0.07, tone, 0.22);
   }
   const V3 = (x, y, z) => new T.Vector3(x, y, z);
   // 내가 쓰러뜨린 적: 머리, 탄창의 마지막 한 발, 웨이브의 마지막 적은 소리와 표시가 다르다
@@ -165,7 +165,7 @@
       } else if (e.type === 'shatter') { fx.wave(e.x, 0.12, e.z, e.r, '#5ac8ff', 0.5); fx.one('flash', e.x, e.y, e.z, '#8fe0ff', { size: 2.6, life: 0.16 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 40, 8, 0.6, 6); fx.shards(e.x, e.y, e.z, '#9adcff', 8, 7, 0.4); fx.spray('fire', e.x, e.y, e.z, '#ff8a2a', 10, { speed: 6, life: 0.5, size: 0.9, drag: 4 }); A.play('blast');
       } else if (e.type === 'nova') { fx.wave(e.x, 0.12, e.z, e.r, '#9a5aff', 0.6); fx.wave(e.x, 1.1, e.z, e.r * 0.8, '#9a5aff', 0.45); fx.burst(e.x, 1, e.z, '#b88aff', 70, 11, 0.5, 2); A.play('blast');
       } else if (e.type === 'chain') {
-        for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; battle.zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z)); }
+        for (let i = 1; i < e.points.length; i++) { const a = e.points[i - 1], b = e.points[i]; battle.zap(V(a.x, a.y, a.z), V(b.x, b.y, b.z), wid === 'arc' ? window.NF_EVOS.glow(g.p.evo.arc) : null); }
       } else if (e.type === 'well') {
         battle.well(e); A.play('well');
       } else if (e.type === 'laser') {
@@ -266,7 +266,7 @@
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round((cine.view ? cine.cam.x : p.x) / 2) * 2, sz = Math.round((cine.view ? cine.focus() : p.z) / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
-    const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] ? 4 : F.weaponTier(g); // 진화한 무기는 모양이 달라진다
+    const w = F.WEAPONS[p.weapon], tier = p.evo && p.evo[w.id] || F.weaponTier(g); // 진화한 무기는 모양이 달라진다
     if (!guns.has(w.id, tier)) guns.set(w.id, tier);
     guns.update({ dt, time, moving, sprint: input.sprint, firing: input.fire, aim: zoom, reloadT: p.reloadT, ammo: p.ammo[p.weapon] / F.magSize(g, p.weapon), side: input.mx, yaw: p.yaw, pitch: p.pitch, y: p.y, narrow: vCamera.aspect < 1, dead: p.dead > 0 || demo || fell() || rise() || cine.view });
     if (muzzle.visible) {
@@ -628,7 +628,7 @@
     if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); if (rack) rack.hide(); showing = null; title(); } return demoStep(dt * 0.7); }
     if (!stage.g || stage.g !== g) { enter(stage.open(g.mapKey)); $('hud').hidden = true; stage.put(...showing); }
     if (K.usePad && ps) stage.drag += ps.look.x * dt * 0.4;
-    stage.step(dt); const q = stage.q; if (q.gun) { rack = rack || window.NF_GUNS.display(scene); rack.show(q.gun, q.evo ? 4 : q.lv < 5 ? 1 : q.lv < 10 ? 2 : 3, q.size, showing[1]); rack.place(...stage.gun()); } else if (rack) rack.hide(); // 처음 손에 들어올 때의 단계로 보여 준다
+    stage.step(dt); const q = stage.q; if (q.gun) { rack = rack || window.NF_GUNS.display(scene); rack.show(q.gun, q.evo ? q.id : q.lv < 5 ? 1 : q.lv < 10 ? 2 : 3, q.size, showing[1]); rack.place(...stage.gun()); } else if (rack) rack.hide(); // 처음 손에 들어올 때의 단계로 보여 준다
   }
   { const el = $('codex'); let x = 0; // 목록 밖을 끌면 적이 돈다
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { stage.hold = true; x = e.clientX; el.setPointerCapture(e.pointerId); } });
