@@ -143,7 +143,7 @@
     const PAD_ONLY = { fire: ko('사격'), aim: ko('정조준'), weaponPrev: ko('이전 무기'), weaponNext: ko('다음 무기') }, padName = (id) => PAD_ONLY[id] || actions(F).find((a) => a.id === 'fps.' + id).name;
     /* 조작 안내: 지금 쓰는 장치(터치·키보드·게임패드)에 맞춰 적는다 */
     function labels() {
-      const pad = K.usePad;
+      const pad = K.usePad; $('foeHint').textContent = pad ? ko('오른쪽 스틱으로 돌려 보기') : ko('끌어서 돌려 보기');
       $('how').textContent = touch && !pad ? ko('왼쪽을 끌면 이동, 오른쪽을 끌면 조준합니다. 사격 버튼은 누른 채 끌어도 조준됩니다. 가로 화면이 편합니다.')
         : pad ? ko('왼쪽 스틱으로 이동, 오른쪽 스틱으로 조준합니다. 메뉴에서는 A 선택, B 뒤로입니다.') : ko('마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다');
       const list = pad ? Object.entries(PADS).map(([b, id]) => [b === 'ls' ? ko('왼쪽 스틱 누르기') : b === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b], padName(id)]) : touch ? [] : actions(F).map((a) => [LANG.word(S.keyName(S.key(a.id))), a.name]);

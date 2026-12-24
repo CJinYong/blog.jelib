@@ -25,7 +25,7 @@
   /* ---------------- 이름과 쓰러진 까닭 ---------------- */
   const NAMES = { whelk: ko('얼음고둥'), ray: ko('빙하 가오리') };
   const WHY = {
-    whelk: ko('얼음고둥의 고드름에 맞았습니다. 폭발이나 탐조등으로 껍데기를 깨세요'), icewater: ko('얼음 구멍에 빠져 쓰러졌습니다. 검은 물을 밟지 마세요'), breach: ko('빙하 가오리가 발밑에서 솟았습니다. 금이 도는 원에서 벗어나세요'),
+    whelk: ko('얼음고둥의 고드름에 맞았습니다. 폭발이나 탐조등으로 껍데기를 깨세요'), ray: ko('빙하 가오리가 코어로 쏜 고드름에 맞았습니다. 가오리와 코어 사이에서 비켜서세요'), icewater: ko('얼음 구멍에 빠져 쓰러졌습니다. 검은 물을 밟지 마세요'), breach: ko('빙하 가오리가 발밑에서 솟았습니다. 금이 도는 원에서 벗어나세요'),
     fin: ko('얼음을 가르는 지느러미에 베였습니다. 금이 간 길에서 옆으로 비키세요'), leap: ko('뛰어오른 빙하 가오리에 깔렸습니다. 내려앉을 자리에서 벗어나세요'), tail: ko('빙하 가오리의 꼬리에 맞았습니다. 원이 차오르면 물러났다가 다시 쏘세요'), thaw: ko('갈라진 얼음판과 함께 빠졌습니다. 금이 번지는 자리에서 벗어나세요'),
   };
   const BY = { icewater: ko('얼음 구멍'), breach: ko('솟은 가오리'), fin: ko('가오리의 지느러미'), leap: ko('가오리의 도약'), tail: ko('가오리의 꼬리'), thaw: ko('갈라진 얼음판') };
@@ -159,7 +159,7 @@
     }
     function volley(g, e, n) {
       const y = 2.2, dx = -e.x, dz = CORE_Z - e.z, d = Math.hypot(dx, dz) || 1, v = 17; if (e.z < -52) return;
-      for (let i = 0; i < n; i++) { const a = Math.atan2(dz, dx) + (i - (n - 1) / 2) * 0.07; g.shots.push({ kind: 'enemy', x: e.x, y, z: e.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (2.5 - y) / (d / v), core: true, life: 8, dmg: 9, grav: 0, why: 'whelk' }); } ev(g, 'enemyShot', { x: e.x, y, z: e.z, ice: true });
+      for (let i = 0; i < n; i++) { const a = Math.atan2(dz, dx) + (i - (n - 1) / 2) * 0.07; g.shots.push({ kind: 'enemy', x: e.x, y, z: e.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (2.5 - y) / (d / v), core: true, life: 8, dmg: 9, grav: 0, why: 'ray' }); } ev(g, 'enemyShot', { x: e.x, y, z: e.z, ice: true });
     }
     function ray(g, e, dt) {
       const p = g.p, ph = e.hp > e.max * 0.66 ? 0 : e.hp > e.max * 0.33 ? 1 : 2;

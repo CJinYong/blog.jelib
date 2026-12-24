@@ -29,3 +29,7 @@ test('이름표가 겹치면 알려 주고, 숫자는 이름표를 비켜 간다
   const [t] = w.place(flat, 1); assert.ok(!cross(rect(t, 1), [382, 270, 418, 281])); w.tick(0.016); assert.ok(w.tag(410, 282, '★ 신속', 12), '자리는 장면마다 새로 센다');
   w.say({ x: 0, y: 1, z: -5, text: '마지막 한 발', color: '#fff', t: 1, size: 17 }); w.say({ x: 0, y: 1, z: -5, text: '마지막 한 발', color: '#fff', t: 1, size: 17 }); assert.equal(w.list.filter((q) => q.key === null).length, 1); w.tick(0.9); assert.equal(w.list.filter((q) => q.key === null).length, 1); w.tick(0.2); assert.equal(w.list.length, 0);
 });
+
+test('반올림해 0이 된 피해는 「0」으로 적지 않는다', () => {
+  const w = W.create(); w.hit(hit({ dmg: 0 })); assert.equal(w.list.length, 0); w.hit(hit({ dmg: 0, veiled: true })); assert.equal(w.list[0].text, '막힘'); w.hit(hit({ dmg: 3, veiled: true })); assert.equal(w.list[0].text, '막힘 3');
+});

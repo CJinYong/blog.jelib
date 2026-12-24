@@ -624,6 +624,7 @@
   function exhibit(dt) {
     if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); showing = null; title(); } return demoStep(dt * 0.7); }
     if (!stage.g || stage.g !== g) { enter(stage.open(g.mapKey)); $('hud').hidden = true; stage.put(...showing); }
+    if (K.usePad && ps) stage.drag += ps.look.x * dt * 0.4;
     stage.step(dt);
   }
   { const el = $('codex'); let x = 0; // 목록 밖을 끌면 적이 돈다
