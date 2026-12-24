@@ -3,11 +3,13 @@
   'use strict';
   const { FACTIONS, DIFFICULTY } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, A = window.NF_AUDIO;
   const $ = (id) => document.getElementById(id);
-  const cv = $('game'), ctx = cv.getContext('2d'), mm = $('minimap'), mctx = mm.getContext('2d');
+  const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
   let pick = { faction: 'iron', enemy: 'random', difficulty: 'normal' };
-  const view = { cam: 0, scale: 1, cw: 0, ch: 0, offY: 0, dpr: 1, fx: [], selected: null, follow: true };
+  const view = { cam: 500, zoom: 1, top: 40, bottom: 130, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, follow: true };
   const mouse = { x: 0, y: 0, has: false };
+  let ok3d = true, high = true, slow = 0;
+  try { R.init(cv, $('overlay')); } catch (e) { ok3d = false; console.warn(e); }
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } } };
 
@@ -34,10 +36,10 @@
     const keys = Object.keys(FACTIONS);
     const enemy = pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy;
     g = S.createGame({ faction: pick.faction, enemy, difficulty: pick.difficulty, seed: Date.now() % 100000 });
-    paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 0; acc = 0;
+    paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; acc = 0;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = FACTIONS[enemy].name + ' · ' + DIFFICULTY[pick.difficulty].name;
-    A.init(); buildButtons(); resize();
+    A.init(); buildButtons(); resize(); R.reset(g);
     banner('적 방어탑 2개를 부수고 본진을 파괴하세요!', 4);
   }
 
@@ -94,7 +96,7 @@
     if (!g) return;
     const s = g.sides[0], h = s.hero, sk = s.f.hero.skills[i];
     let x, y;
-    if (useMouse && mouse.has) ({ x, y } = toWorld(mouse.x, mouse.y));
+    if (useMouse && mouse.has) ({ x, y } = R.toWorld(view, mouse.x, mouse.y));
     else {
       const t = autoAim(sk);
       if (sk.type === 'dash') { const away = h.hp < h.maxHp * 0.35 || !t; x = away ? h.x - 300 : t.x; y = away ? h.y : t.y; }
@@ -124,33 +126,32 @@
 
   /* ---- 화면 ---- */
   function resize() {
-    view.dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!ok3d) return;
+    view.dpr = high ? Math.min(2, window.devicePixelRatio || 1) : 1;
     view.cw = window.innerWidth; view.ch = window.innerHeight;
-    cv.width = view.cw * view.dpr; cv.height = view.ch * view.dpr;
-    const top = $('top').offsetHeight || 40, bottom = $('bottom').offsetHeight || 130;
-    const room = view.ch - top - bottom;
-    // 전장의 핵심 구간(세로 505)을 꽉 채우되, 가로는 최소 650이 보이게
-    view.scale = Math.min(room / 505, view.cw / 650, 1.6);
-    view.scale = Math.max(view.scale, view.cw / S.W);
-    view.offY = top + room / 2 - 322 * view.scale;
-    document.documentElement.style.setProperty('--top', top + 'px');
+    view.top = $('top').offsetHeight || 40; view.bottom = $('bottom').offsetHeight || 130;
+    document.documentElement.style.setProperty('--top', view.top + 'px');
+    R.resize(view);
   }
-  const toWorld = (px, py) => ({ x: px / view.scale + view.cam, y: (py - view.offY) / view.scale });
-  const clampCam = () => { view.cam = Math.max(0, Math.min(S.W - view.cw / view.scale, view.cam)); };
+  const clampCam = () => { view.cam = Math.max(330, Math.min(S.W - 330, view.cam)); };
 
+  // 화면 좌표에서 가장 가까운 대상을 고른다 (3D 모델은 지면보다 위에 보이므로)
   function tap(px, py) {
     if (!g || paused || g.over) return;
-    const p = toWorld(px, py);
-    const slot = g.slots.find((s) => s.team === 0 && Math.hypot(s.x - p.x, s.y - p.y) < 32);
+    const near = (o, h) => { const p = R.project(view, o.x, o.y, h); return Math.hypot(p.x - px, p.y - py); };
+    const reach = Math.max(22, 26 / R.unitsPerPixel(view));
+    const slot = g.slots.find((s) => s.team === 0 && Math.min(near(s, 2), s.ent ? near(s, 35) : 1e9) < reach);
     if (slot) { openBuild(slot); return; }
     closeBuild();
-    let target = null, bd = 18 / view.scale + 10;
+    let target = null, bd = reach;
     for (const e of g.ents) {
       if (e.team === 0 || e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e)) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r;
+      const big = e.kind === 'tower' || e.kind === 'core';
+      const d = Math.min(near(e, big ? 45 : 18), near(e, 0)) - (big ? reach * 0.6 : 0);
       if (d < bd) { bd = d; target = e; }
     }
     view.follow = true;
+    const p = R.toWorld(view, px, py);
     order(target ? { type: 'attack', id: target.id } : { type: 'move', x: p.x, y: p.y });
   }
 
@@ -163,15 +164,16 @@
   cv.addEventListener('pointermove', (e) => {
     mouse.x = e.clientX; mouse.y = e.clientY; mouse.has = e.pointerType === 'mouse';
     if (drag && Math.abs(e.clientX - drag.x) > 12) { drag.moved = true; view.follow = false; }
-    if (drag && drag.moved) { view.cam = drag.cam - (e.clientX - drag.x) / view.scale; clampCam(); }
+    if (drag && drag.moved) { view.cam = drag.cam - (e.clientX - drag.x) * R.unitsPerPixel(view); clampCam(); }
   });
   cv.addEventListener('pointerup', (e) => { if (drag && !drag.moved) tap(e.clientX, e.clientY); drag = null; });
   cv.addEventListener('pointercancel', () => { drag = null; });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('wheel', (e) => { view.zoom = Math.max(0.65, Math.min(1.45, view.zoom * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: true });
 
   function miniLook(e) {
     const r = mm.getBoundingClientRect();
-    view.follow = false; view.cam = ((e.clientX - r.left) / r.width) * S.W - view.cw / view.scale / 2; clampCam();
+    view.follow = false; view.cam = ((e.clientX - r.left) / r.width) * S.W; clampCam();
   }
   mm.addEventListener('pointerdown', (e) => { mm.setPointerCapture(e.pointerId); miniLook(e); });
   mm.addEventListener('pointermove', (e) => { if (e.buttons) miniLook(e); });
@@ -239,7 +241,7 @@
         for (const f of g.fx) {
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           f.max = f.t; view.fx.push(f);
-          const onScreen = f.x > view.cam - 100 && f.x < view.cam + view.cw / view.scale + 100;
+          const onScreen = Math.abs(f.x - view.cam) < view.cw * R.unitsPerPixel(view) / 2 + 100;
           if (onScreen && (f.type === 'shot' || f.type === 'blast' || ((f.type === 'gold' || f.type === 'level') && f.team === 0))) A.play(f.type);
         }
         g.fx.length = 0;
@@ -252,13 +254,18 @@
     }
     if (g.over && $('result').hidden) finish(); // 스킬 입력으로 끝난 경우도 포함
     const h = g.sides[0].hero;
-    if (view.follow && !drag) view.cam += ((h.x - view.cw / view.scale / 2) - view.cam) * Math.min(1, dt * 6);
+    if (view.follow && !drag) view.cam += (h.x - view.cam) * Math.min(1, dt * 6);
     clampCam();
-    R.draw(ctx, g, view);
+    R.draw(g, view, paused ? 0 : dt * speed);
+    // 느린 기기는 자동으로 화질을 낮춘다
+    if (high && !paused && !document.hidden) { slow = dt > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     R.minimap(mctx, g, view, mm.width, mm.height);
     if ((hudT -= dt) <= 0) { hudT = 0.1; updateHud(); }
   }
 
+  function toggleQuality() { high = !high; slow = 0; R.setQuality(high); $('qualityBtn').textContent = high ? '고화질' : '저화질'; resize(); }
+  $('qualityBtn').onclick = toggleQuality;
+  $('start').disabled = !ok3d;
   $('start').onclick = start;
   $('again').onclick = start;
   $('toMenu').onclick = $('quit').onclick = () => { g = null; $('menu').hidden = false; $('hud').hidden = true; $('result').hidden = true; $('pause').hidden = true; closeBuild(); buildMenu(); };
@@ -268,6 +275,8 @@
   $('speedBtn').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; $('speedBtn').textContent = speed + '배속'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over) togglePause(); });
   window.addEventListener('resize', resize);
-  buildMenu(); resize(); requestAnimationFrame(frame);
+  buildMenu();
+  if (!ok3d) $('best').textContent = '3D를 불러오지 못했습니다. 인터넷 연결과 WebGL 지원을 확인해 주세요';
+  resize(); requestAnimationFrame(frame);
   window.NF_DEBUG = { get game() { return g; } };
 })();
