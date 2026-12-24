@@ -1,6 +1,8 @@
 /* 최전선(1인칭) — 게임 규칙. 화면과 무관하며 Node에서도 실행된다. 단위: 미터, 적은 -Z에서 온다 */
 (function (root) {
   'use strict';
+  const C = typeof module !== 'undefined' ? require('./fps-cards.js') : root.NF_FPS_CARDS, PERKS = C.PERKS;
+  const GOALS = typeof module !== 'undefined' ? require('./fps-goals.js') : root.NF_FPS_GOALS;
   const CORE_Z = 12, HALF = 15, LANE = 11;
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
   // 정예: 접두사에 따라 강해지고 보상이 크다
@@ -53,21 +55,6 @@
     // 특이점 중력닻: 피해는 작지만 적을 한 점에 모아 붙잡는다 (anchor = 탄속)
     { id: 'anchor', name: '특이점 중력닻', lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
   ];
-  const PERKS = [
-    { id: 'dmg', tag: '화력', name: '고폭 탄약', desc: '모든 무기 피해 +18%', max: 8 },
-    { id: 'rate', tag: '연사', name: '과열 총열', desc: '발사 속도 +14%', max: 5 },
-    { id: 'mag', tag: '탄창', name: '확장 탄창', desc: '탄창 +35%, 재장전 -15%', max: 4 },
-    { id: 'hp', tag: '장갑', name: '강화 장갑', desc: '최대 체력 +30, 완전 회복', max: 6 },
-    { id: 'shield', tag: '역장', name: '역장 발생기', desc: '보호막 +30', max: 5 },
-    { id: 'leech', tag: '흡수', name: '흡수 탄두', desc: '처치 시 체력 +4', max: 4 },
-    { id: 'crit', tag: '치명', name: '약점 분석', desc: '치명타 확률 +12% (2배 피해)', max: 5 },
-    { id: 'drone', tag: '드론', name: '호위 드론', desc: '자동 사격 드론 1기 추가', max: 4 },
-    { id: 'turret', tag: '포탑', name: '포탑 공학', desc: '포탑 피해 +35%, 코어 수리 250', max: 4 },
-    { id: 'speed', tag: '기동', name: '기동 부츠', desc: '이동 속도 +10%, 대시 대기 -20%', max: 3 },
-    { id: 'blast', tag: '폭발', name: '폭발 처치', desc: '쓰러진 적이 주변에 폭발 피해', max: 3 },
-    { id: 'nade', tag: '유탄', name: '유탄 주머니', desc: '수류탄 대기 -25%, 피해 +30%', max: 3 },
-  ];
-
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (g) => {
     g.seed = (g.seed + 0x6D2B79F5) >>> 0;
@@ -83,11 +70,11 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, deaths: 0, towers: 0, elites: 0, bosses: 0 },
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0 }, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: 150, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
-        nadeCd: 0, dashCd: 0, dashT: 0, ult: 0, drone: 0, droneT: 0, perks: {},
+        nadeCd: 0, dashCd: 0, dashT: 0, ult: 0, drone: 0, droneT: 0, perks: {}, evo: {}, arms: WEAPONS.slice(), ventT: 0, novaCd: 0,
       },
     };
     g.diff = DIFF[g.diffKey];
@@ -103,8 +90,9 @@
   }
 
   const perk = (g, id) => g.p.perks[id] || 0;
-  const magSize = (g, i) => Math.round(WEAPONS[i].mag * (1 + 0.35 * perk(g, 'mag')));
-  const dmgMul = (g) => (1 + 0.18 * perk(g, 'dmg')) * (1 + 0.02 * (g.p.level - 1));
+  const arm = (g, i) => g.p.arms[i]; // 진화를 반영한 무기
+  const magSize = (g, i) => Math.round(arm(g, i).mag * (1 + 0.35 * perk(g, 'mag')));
+  const dmgMul = (g) => (1 + 0.18 * perk(g, 'dmg')) * (1 + 0.02 * (g.p.level - 1)) * (g.p.ventT > 0 ? 1 + 0.25 * perk(g, 'vent') : 1);
   const xpNeed = (lv) => 50 + lv * 45;
   const weaponTier = (g) => (g.p.level >= 10 ? 3 : g.p.level >= 5 ? 2 : 1);
   const unlocked = (g, i) => g.p.level >= WEAPONS[i].lv;
@@ -123,21 +111,32 @@
   }
   function offer(g) {
     if (g.choice || !g.pendingLevels) return;
-    const pool = PERKS.filter((k) => perk(g, k.id) < k.max);
-    const out = [];
-    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rand(g) * pool.length), 1)[0]);
+    const out = deal(g);
     if (out.length) g.choice = out; else g.pendingLevels = 0;
   }
-  function choose(g, i) {
-    const k = g.choice && g.choice[i];
-    if (!k) return false;
+  const owns = (g) => (id) => unlocked(g, WEAPONS.findIndex((w) => w.id === id));
+  const deal = (g, skip) => C.deal(g.p, owns(g), () => rand(g), skip);
+  const hints = (g, id) => C.hints(g.p, id, owns(g), (w) => WEAPONS.find((x) => x.id === w).lv);
+  function learn(g, k) {
     const p = g.p;
+    if (k.tier === 'evo') {
+      const i = WEAPONS.findIndex((w) => w.id === k.weapon), full = p.ammo[i] >= magSize(g, i);
+      p.evo[k.weapon] = k.id; p.arms[i] = Object.assign({}, WEAPONS[i], k.set, { name: k.name, tag: k.tag }); g.stats.evos++;
+      if (full) p.ammo[i] = magSize(g, i);
+      ev(g, 'evolve', { weapon: k.weapon, name: k.name });
+      return;
+    }
     p.perks[k.id] = perk(g, k.id) + 1;
     if (k.id === 'hp') { p.max += 30; p.hp = p.max; }
     if (k.id === 'shield') { p.maxSh += 30; p.sh = p.maxSh; }
     if (k.id === 'drone') p.drone++;
     if (k.id === 'turret') g.core.hp = Math.min(g.core.max, g.core.hp + 250);
     if (k.id === 'mag') p.ammo = WEAPONS.map((w, n) => magSize(g, n));
+  }
+  function choose(g, i) {
+    const k = g.choice && g.choice[i];
+    if (!k) return false;
+    learn(g, k);
     g.choice = null; g.pendingLevels--; offer(g);
     return true;
   }
@@ -146,7 +145,7 @@
     const d = ENEMIES[type];
     const grow = 1 + g.wave * 0.13 + g.wave * g.wave * 0.012;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? 1 + g.stage * 0.8 : 1);
-    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant: null, shield: 0, shieldCd: 7, held: 0, veilOff: 0 };
+    const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(g) * d.rate, h: d.h, r: d.r, lane: (rand(g) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant: null, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
     // 8, 16… 번째 웨이브의 거대 개체는 수정 거상
     if (type === 'boss' && g.wave >= 8 && Math.floor(g.wave / WAVES_PER_STAGE) % 2 === 0) e.variant = 'colossus';
     if (type !== 'boss' && type !== 'veil' && g.wave >= 3 && rand(g) < Math.min(0.2, 0.04 + g.wave * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(g) * 3)]);
@@ -187,22 +186,26 @@
   });
 
   /* ---- 피해 ---- */
-  function hitEnemy(g, e, dmg, head, noBlast, from) {
+  // src: gun(내 총), boom(내 폭발), blast(연쇄 폭발), burn, turret, drone, ally, core. 내 공격만 상태 이상을 건다
+  function hitEnemy(g, e, dmg, head, noBlast, from, src) {
     if (e.hp <= 0) return;
     const blockedByVeil = !!from && veiled(g, e, from);
     if (blockedByVeil) dmg *= VEIL_PASS;
     if (e.shield > 0 && !head) dmg *= 0.2;
+    const mine = src === 'gun' || src === 'boom';
+    if (mine && e.hp < e.max * 0.3) dmg *= 1 + 0.4 * perk(g, 'exec');
+    if (e.mark > 0 && (src === 'turret' || src === 'drone' || src === 'ally')) dmg *= 1 + 0.5 * perk(g, 'link');
     e.hp -= dmg;
     g.p.ult = Math.min(100, g.p.ult + dmg * 0.014);
-    ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head, veiled: blockedByVeil });
-    if (e.hp > 0) return;
+    ev(g, 'hit', { id: e.id, x: e.x, y: e.y + e.h * (head ? 0.95 : 0.6), z: e.z, dmg: Math.round(dmg), head, veiled: blockedByVeil, src });
+    if (e.hp > 0) { if (mine && !blockedByVeil) afflict(g, e); return; }
     const d = ENEMIES[e.type];
     g.stats.kills++; if (head) g.stats.heads++;
     // 3초 안에 이어서 처치하면 콤보: 광석 보너스, 10콤보마다 과부하
     g.combo++; g.comboT = 3; g.bestCombo = Math.max(g.bestCombo, g.combo);
     g.p.credits += Math.round(d.cr * (1 + Math.min(1, g.combo * 0.03)) * (e.elite ? 3 : 1));
     if (e.elite) { g.stats.elites++; g.pickups.push({ x: e.x, z: e.z, t: 14, kind: 'heal' }); }
-    if (g.combo % 10 === 0) { g.over_ = 6; ev(g, 'overdrive', { combo: g.combo }); }
+    if (g.combo % 10 === 0) { g.over_ = 6 + 4 * perk(g, 'frenzy'); ev(g, 'overdrive', { combo: g.combo }); }
     // 가끔 보급품을 떨어뜨린다
     if (e.type === 'boss' || e.type === 'ram' || rand(g) < 0.05) g.pickups.push({ x: e.x, z: e.z, t: 14, kind: rand(g) < 0.6 ? 'heal' : 'charge' });
     if (perk(g, 'leech') && !g.p.dead) g.p.hp = Math.min(g.p.max, g.p.hp + 4 * perk(g, 'leech'));
@@ -210,10 +213,34 @@
     ev(g, 'kill', { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: e.r, kind: e.type });
     if (perk(g, 'blast') && !noBlast) {
       ev(g, 'boom', { x: e.x, y: e.y + 1, z: e.z, r: 3 });
-      for (const o of g.enemies) if (o.hp > 0 && Math.hypot(o.x - e.x, o.z - e.z) < 3 + o.r) hitEnemy(g, o, 22 * perk(g, 'blast') * dmgMul(g), false, true, e);
+      for (const o of g.enemies) if (o.hp > 0 && Math.hypot(o.x - e.x, o.z - e.z) < 3 + o.r) hitEnemy(g, o, 22 * perk(g, 'blast') * dmgMul(g), false, true, e, 'blast');
     }
     gainXp(g, d.xp * (e.elite ? 2 : 1));
   }
+  // 내 공격에 맞은 적에게 불·냉기·표식을 남긴다. 불타면서 언 적은 터진다
+  function afflict(g, e) {
+    const burn = perk(g, 'burn'), frost = perk(g, 'frost'), hot = e.burnT > 0, cold = e.chillT > 0;
+    if (perk(g, 'shatter') && hot && cold && e.shatterCd <= 0) {
+      e.shatterCd = 4; g.stats.shatters++;
+      ev(g, 'shatter', { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: 4.5 });
+      for (const o of g.enemies) if (o.hp > 0 && Math.hypot(o.x - e.x, o.z - e.z) < 4.5 + o.r) hitEnemy(g, o, 45 * perk(g, 'shatter') * dmgMul(g), false, false, e, 'blast');
+      if (e.hp <= 0) return;
+    }
+    if (burn) ignite(g, e, 10 * burn * dmgMul(g), 3);
+    if (frost) { if (!cold) ev(g, 'chill', { x: e.x, y: e.y + e.h * 0.5, z: e.z }); e.chillT = 2; e.chill = 0.25 * frost; }
+    if (perk(g, 'link')) e.mark = 4;
+  }
+  function ignite(g, e, dps, sec) { e.burnD = e.burnT > 0 ? Math.max(e.burnD, dps) : dps; e.burnT = Math.max(e.burnT, sec); }
+  function smolder(g, dt) {
+    for (const e of g.enemies) {
+      if (e.hp <= 0) continue;
+      e.chillT -= dt; e.mark -= dt; e.stunCd -= dt; e.shatterCd -= dt;
+      if (e.burnT <= 0) continue;
+      e.burnT -= dt; e.burnTick -= dt;
+      if (e.burnTick <= 0) { e.burnTick += 0.5; hitEnemy(g, e, e.burnD * 0.5, false, false, null, 'burn'); }
+    }
+  }
+  function stun(g, e, sec) { if (e.stunCd <= 0 && e.type !== 'boss' && e.type !== 'ram' && e.hp > 0) { e.stunCd = 2.5; e.held = Math.max(e.held, sec); } }
   function hitTower(g, dmg) {
     const w = g.tower;
     if (!w.open || w.hp <= 0) return false;
@@ -239,8 +266,19 @@
     dmg *= g.diff.dmg * (1 + g.wave * 0.06);
     p.hitT = 0;
     ev(g, 'hurt', { x: fromX, z: fromZ });
-    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a;
+    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a; g.stats.hpLost += dmg - a;
+    if (a > 0 && p.sh <= 0 && perk(g, 'nova') && p.novaCd <= 0) nova(g);
     if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; }
+  }
+  function nova(g) {
+    const p = g.p; p.novaCd = 8;
+    ev(g, 'nova', { x: p.x, z: p.z, r: 9 });
+    for (const e of g.enemies) {
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (e.hp <= 0 || d > 9) continue;
+      if (e.type !== 'boss') { const push = e.type === 'ram' ? 1.5 : 5; e.x = clamp(e.x + dx / d * push, -HALF, HALF); e.z += dz / d * push; e.wind = e.rush = 0; }
+      hitEnemy(g, e, 120 * perk(g, 'nova') * dmgMul(g), false, false, p, 'blast');
+    }
   }
   function hurtCore(g, dmg) {
     if (g.over) return;
@@ -252,33 +290,45 @@
     ev(g, 'boom', { x, y, z, r: radius });
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - x, e.z - z, e.y + e.h * 0.5 - y) - e.r;
-      if (e.hp > 0 && d < radius) hitEnemy(g, e, dmg * (1 - Math.max(0, d) / radius * 0.4), false, false, { x, z });
+      if (e.hp > 0 && d < radius) hitEnemy(g, e, dmg * (1 - Math.max(0, d) / radius * 0.4), false, false, { x, z }, 'boom');
     }
     if (g.tower.hp > 0 && Math.hypot(g.tower.x - x, g.tower.z - z) < radius + 3) hitTower(g, dmg * 0.7);
   }
 
   /* ---- 중력장 ---- */
-  function openWell(g, x, z, radius, dmg) {
+  // o: { t 버티는 시간, boom 폭발 반경, grind 초당 피해 }
+  function openWell(g, x, z, radius, dmg, o) {
+    o = Object.assign({ t: 2.6, boom: radius * 0.6, grind: 0 }, o);
     x = clamp(x, -HALF, HALF);
-    g.wells.push({ x, z, r: radius, t: 2.6, max: 2.6, dmg });
+    g.wells.push({ x, z, r: radius, t: o.t, max: o.t, dmg, boom: o.boom, grind: o.grind, tick: 0.5 });
     ev(g, 'well', { x, z, r: radius });
   }
   // 거대 개체는 끄떡없고, 중갑 덩치(ram)는 천천히 끌릴 뿐 멈추지 않는다
   function pullWells(g, dt) {
     for (const w of g.wells) {
-      w.t -= dt;
+      w.t -= dt; w.tick -= dt;
+      const grind = w.grind && w.tick <= 0; if (grind) w.tick += 0.5;
       for (const e of g.enemies) {
-        if (e.hp <= 0 || e.type === 'boss') continue;
+        if (e.hp <= 0) continue;
         const dx = w.x - e.x, dz = w.z - e.z, d = Math.hypot(dx, dz);
         if (d > w.r) continue;
+        if (grind) hitEnemy(g, e, w.grind * 0.5 * dmgMul(g), false, false, w, 'boom');
+        if (e.type === 'boss') continue;
         const heavy = e.type === 'ram', m = Math.min(1, (heavy ? 1.5 : 10) * dt / (d || 1));
         e.x += dx * m; e.z += dz * m;
         if (ENEMIES[e.type].veil) e.veilOff = 0.2;
         if (!heavy) e.held = 0.15;
       }
-      if (w.t <= 0) explode(g, w.x, 0.8, w.z, w.r * 0.6, w.dmg);
+      if (w.t <= 0) explode(g, w.x, 0.8, w.z, w.boom || w.r * 0.6, w.dmg);
     }
     g.wells = g.wells.filter((w) => w.t > 0);
+  }
+
+  // 날아간 것이 닿은 자리: 중력닻은 중력장을 열고, 나머지는 터진다
+  function land(g, s, x, y, z) {
+    if (s.kind === 'anchor') openWell(g, x, z, s.radius, s.dmg, s.well);
+    else if (s.pull) openWell(g, x, z, s.radius + 1.5, s.dmg, { t: 1.1, boom: s.radius });
+    else explode(g, x, y, z, s.radius, s.dmg);
   }
 
   /* ---- 사격 ---- */
@@ -334,7 +384,7 @@
   }
 
   // 맞은 적에서 가까운 적으로 전류가 옮겨 붙는다
-  function chain(g, from, dmg, jumps) {
+  function chain(g, from, dmg, jumps, hold) {
     const done = new Set([from.id]), points = [{ x: from.x, y: from.y + from.h * 0.5, z: from.z }];
     let cur = from;
     for (let i = 0; i < jumps; i++) {
@@ -343,13 +393,25 @@
       if (!best) break;
       done.add(best.id); cur = best;
       points.push({ x: best.x, y: best.y + best.h * 0.5, z: best.z });
-      hitEnemy(g, best, dmg, false, false, g.p);
+      hitEnemy(g, best, dmg, false, false, g.p, 'gun');
+      if (hold) stun(g, best, hold);
     }
     if (points.length > 1) ev(g, 'chain', { points });
   }
+  // 도탄: 맞은 적에서 가까운 적으로 튄다
+  function ricochet(g, from, dmg, jumps) {
+    const done = new Set([from.id]);
+    for (let cur = from, i = 0; i < jumps; i++) {
+      let best = null, bd = 10;
+      for (const e of g.enemies) { const d = Math.hypot(e.x - cur.x, e.z - cur.z); if (e.hp > 0 && !done.has(e.id) && d < bd) { bd = d; best = e; } }
+      if (!best) return;
+      done.add(best.id); ev(g, 'bolt', { x: cur.x, y: cur.y + cur.h * 0.5, z: cur.z, tx: best.x, ty: best.y + best.h * 0.5, tz: best.z, drone: true });
+      hitEnemy(g, best, dmg, false, false, g.p, 'gun'); cur = best;
+    }
+  }
 
   function reload(g) {
-    const p = g.p, w = WEAPONS[p.weapon];
+    const p = g.p, w = arm(g, p.weapon);
     if (p.reloadT > 0 || p.ammo[p.weapon] >= magSize(g, p.weapon)) return false;
     p.reloadT = w.reload * (1 - 0.15 * perk(g, 'mag'));
     ev(g, 'reload', {});
@@ -361,7 +423,7 @@
     return true;
   }
   function fire(g) {
-    const p = g.p, i = p.weapon, w = WEAPONS[i];
+    const p = g.p, i = p.weapon, w = arm(g, i);
     if (p.dead || g.over || p.cool > 0 || p.reloadT > 0) return false;
     if (p.ammo[i] <= 0) { reload(g); return false; }
     p.ammo[i]--;
@@ -369,23 +431,30 @@
     const o = eye(p), tier = weaponTier(g);
     const ends = [];
     for (let n = 0; n < w.pellets; n++) {
-      const d = aimDir(p.yaw + (rand(g) - 0.5) * w.spread * 2, p.pitch + (rand(g) - 0.5) * w.spread * 2);
-      if (w.anchor) { g.shots.push({ kind: 'anchor', x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * w.anchor, vy: d.y * w.anchor, vz: d.z * w.anchor, life: 1.6, dmg: w.dmg * dmgMul(g), radius: 6.5 + tier * 0.5, grav: 0 }); continue; }
-      if (w.rocket) { g.shots.push({ kind: 'rocket', x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * w.rocket, vy: d.y * w.rocket, vz: d.z * w.rocket, life: 4, dmg: w.dmg * dmgMul(g), radius: 5.5 + tier * 0.5, grav: 0 }); continue; }
+      const fan = w.fan ? (n - (w.pellets - 1) / 2) * w.fan : 0;
+      const d = aimDir(p.yaw - fan + (rand(g) - 0.5) * w.spread * 2, p.pitch + (rand(g) - 0.5) * w.spread * 2);
+      const shot = (kind, v, o2) => g.shots.push(Object.assign({ kind, x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, dmg: w.dmg * dmgMul(g), grav: 0 }, o2));
+      if (w.anchor) { shot('anchor', w.anchor, { life: 1.6, radius: 6.5 + tier * 0.5 + (w.wide || 0), well: w.hold ? { t: w.hold, grind: w.grind } : null }); continue; }
+      if (w.rocket) { shot('rocket', w.rocket, { life: 4, radius: (w.radius || 5.5) + tier * 0.5, pull: w.pull }); continue; }
       const max = Math.min(w.range || 110, wallDist(g, o, d));
       let pierce = w.pierce || 0, end = max;
       for (const h of trace(g, o, d, max)) {
         const crit = rand(g) < 0.12 * perk(g, 'crit');
         let dmg = w.dmg * dmgMul(g) * (crit ? 2 : 1) * (h.head ? 2 : 1);
-        if (w.id === 'shotgun') dmg *= 1 - 0.5 * h.t / w.range;
+        if (w.id === 'shotgun' && !w.flat) dmg *= 1 - 0.5 * h.t / w.range;
         if (h.tower) { hitTower(g, dmg); end = h.t; break; }
-        hitEnemy(g, h.e, dmg, h.head || crit, false, p);
-        if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1);
+        if (h.head) g.stats.headHits++;
+        hitEnemy(g, h.e, dmg, h.head || crit, false, p, 'gun');
+        if (w.burn && h.e.hp > 0 && !veiled(g, h.e, p)) ignite(g, h.e, w.burn * dmgMul(g), 4);
+        if (w.stun) stun(g, h.e, w.stun);
+        if (w.chain) chain(g, h.e, dmg * 0.7, w.chain + tier - 1, w.stun);
+        if (w.bounce) ricochet(g, h.e, dmg * 0.55, w.bounce);
+        if (w.burst) explode(g, h.e.x, h.e.y + h.e.h * 0.5, h.e.z, 3.5, dmg * w.burst);
         if (pierce-- <= 0) { end = h.t; break; }
       }
       ends.push({ x: o.x + d.x * end, y: o.y + d.y * end, z: o.z + d.z * end });
     }
-    ev(g, 'fire', { weapon: w.id, ends });
+    ev(g, 'fire', { weapon: w.id, evo: p.evo[w.id], ends });
     if (p.ammo[i] <= 0) reload(g);
     return true;
   }
@@ -419,7 +488,7 @@
   function build(g, pad) {
     pad = pad || nearPad(g);
     if (!pad || pad.lv >= 3 || !padOpen(g, pad) || g.p.credits < turretCost(pad) || g.over) return false;
-    g.p.credits -= turretCost(pad); pad.lv++;
+    g.p.credits -= turretCost(pad); pad.lv++; g.stats.built++;
     ev(g, 'build', { x: pad.x, z: pad.z });
     return true;
   }
@@ -435,7 +504,7 @@
   function buy(g, i) {
     const item = SHOP[i];
     if (!item || !shopOpen(g) || g.p.credits < item.cost || !item.ok(g)) return false;
-    g.p.credits -= item.cost; item.use(g);
+    g.p.credits -= item.cost; item.use(g); g.stats.bought++;
     ev(g, 'pickup', { kind: item.id === 'ult' ? 'charge' : 'heal' });
     return true;
   }
@@ -452,7 +521,8 @@
     const len = Math.hypot(mx, mz);
     if (len > 1) { mx /= len; mz /= len; }
     const spd = 7 * (1 + 0.1 * perk(g, 'speed')) * (input.sprint && mz > 0 ? 1.4 : 1);
-    if (input.dash && p.dashCd <= 0) { p.dashCd = 3 * (1 - 0.2 * perk(g, 'speed')); p.dashT = 0.18; p.dx = len ? mx : 0; p.dz = len ? mz : 1; ev(g, 'dash', {}); }
+    if (input.dash && p.dashCd <= 0) { p.dashCd = 3 * (1 - 0.2 * perk(g, 'speed')); p.dashT = 0.18; p.dx = len ? mx : 0; p.dz = len ? mz : 1; ev(g, 'dash', {});
+      if (perk(g, 'mine')) g.shots.push({ kind: 'nade', x: p.x, y: 0.5, z: p.z, vx: 0, vy: 0, vz: 0, life: 0.7, dmg: 90 * perk(g, 'mine') * dmgMul(g), radius: 5, grav: 0 }); }
     if (p.dashT > 0) { mx = p.dx; mz = p.dz; }
     const s = p.dashT > 0 ? 28 : spd;
     p.x += (Math.cos(p.yaw) * mx - Math.sin(p.yaw) * mz) * s * dt;
@@ -463,13 +533,16 @@
     p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0 && p.vy < 0) p.vy = 0;
   }
 
+  const RULES = { rand, spawnEnemy, makeElite, ev, perStage: WAVES_PER_STAGE, resting: (g) => shopOpen(g) && !g.tower.open && (g.endless || g.wave < (g.stage + 1) * WAVES_PER_STAGE) };
   function step(g, dt, input) {
     if (g.over || g.choice) return;
     input = input || {};
     g.t += dt;
     const p = g.p;
-    p.cool -= dt; p.hitT += dt; p.dashT -= dt; p.dashCd -= dt; p.nadeCd = Math.max(0, p.nadeCd - dt);
-    if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) p.ammo[p.weapon] = magSize(g, p.weapon); }
+    p.cool -= dt; p.hitT += dt; p.dashT -= dt; p.ventT -= dt; p.novaCd -= dt;
+    const fast = g.over_ > 0 ? 1 + perk(g, 'frenzy') : 1;
+    p.dashCd -= dt * fast; p.nadeCd = Math.max(0, p.nadeCd - dt * fast);
+    if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { p.ammo[p.weapon] = magSize(g, p.weapon); if (perk(g, 'vent')) p.ventT = 4; } }
     movePlayer(g, dt, input);
     g.over_ = Math.max(0, g.over_ - dt);
     if (g.comboT > 0) { g.comboT -= dt; if (g.comboT <= 0) g.combo = 0; }
@@ -504,14 +577,14 @@
         g.spawnT = Math.max(0.2, 0.9 - g.wave * 0.05);
       }
     } else if (!stageDone && g.enemies.length <= 2) {
-      g.waveT -= dt;
+      if (!g.hold) g.waveT -= dt; // 첫 판 안내가 다음 웨이브를 붙잡아 둘 수 있다
       if (g.waveT <= 0) { startWave(g); g.waveT = 6; }
     } else if (stageDone && !g.tower.open && !g.enemies.length) {
       g.tower.open = true;
       ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
     }
 
-    pullWells(g, dt);
+    pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES);
     if (g.choice || g.over) return;
 
     // 적
@@ -523,6 +596,7 @@
       e.veilOff = Math.max(0, e.veilOff - dt);
       // 중력장에 붙잡히면 걷지도 공격하지도 못하고, 돌진이 끊기며, 비행체는 끌려 내려온다
       if (e.held > 0) { e.held -= dt; e.wind = 0; e.rush = 0; e.cool = Math.max(e.cool, 0.4); if (d.fly) e.y += (0.7 - e.y) * Math.min(1, dt * 6); continue; }
+      if (e.scout) { GOALS.fly(g, e, dt); continue; }
       if (d.fly && e.y < d.fly) e.y = Math.min(d.fly, e.y + dt * 3);
       // 돌진: 예비 동작 뒤 정해 둔 방향으로 질주한다 (옆으로 피할 수 있다)
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
@@ -548,7 +622,7 @@
       }
       const reach = kind === 'core' ? (d.shot ? d.range * 0.8 : d.range + 1.5) : d.range;
       if (dist > reach) {
-        const s = d.spd * e.spd * (1 + g.wave * 0.012) * (!d.fly && inPool(g, e.x, e.z) ? 0.6 : 1);
+        const s = d.spd * e.spd * (1 + g.wave * 0.012) * (!d.fly && inPool(g, e.x, e.z) ? 0.6 : 1) * (e.chillT > 0 ? 1 - e.chill * (e.type === 'boss' ? 0.4 : 1) : 1);
         e.x += dx / dist * s * dt; e.z += dz / dist * s * dt;
       } else if (e.cool <= 0) {
         e.cool = d.rate;
@@ -610,14 +684,15 @@
       a.x -= dx * push; a.z -= dz * push; b.x += dx * push; b.z += dz * push;
     }
 
-    const nearestEnemy = (x, z, range) => { let best = null, bd = range; for (const e of g.enemies) { const d = Math.hypot(e.x - x, e.z - z); if (e.hp > 0 && d < bd) { bd = d; best = e; } } return best; };
+    // 표식이 있는 적은 가까운 것으로 쳐서 먼저 노린다
+    const nearestEnemy = (x, z, range) => { let best = null, bd = range; for (const e of g.enemies) { const real = Math.hypot(e.x - x, e.z - z), d = e.mark > 0 ? real - 30 : real; if (e.hp > 0 && real < range && d < bd) { bd = d; best = e; } } return best; };
     for (const a of g.allies) {
       if (a.hp <= 0) continue;
       a.cool -= dt;
       const t = nearestEnemy(a.x, a.z, 16);
       if (t) {
         a.dir = Math.atan2(-(t.z - a.z), t.x - a.x);
-        if (a.cool <= 0) { a.cool = 0.8; ev(g, 'bolt', { x: a.x, y: 1.3, z: a.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z }); hitEnemy(g, t, 7 + g.wave, false, false, a); }
+        if (a.cool <= 0) { a.cool = 0.8; ev(g, 'bolt', { x: a.x, y: 1.3, z: a.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z }); hitEnemy(g, t, 7 + g.wave, false, false, a, 'ally'); }
       } else if (a.z > g.tower.z + 14 && (g.tower.open || a.z > -20 - g.stage * 32)) { a.z -= 3 * dt; a.dir = Math.PI / 2; }
       else if (g.tower.open && a.cool <= 0 && a.z <= g.tower.z + 18) { a.cool = 0.8; ev(g, 'bolt', { x: a.x, y: 1.3, z: a.z, tx: 0, ty: 5, tz: g.tower.z }); hitTower(g, 7 + g.wave); }
     }
@@ -632,12 +707,12 @@
       if (pad.cool <= 0) {
         pad.cool = 0.5 - pad.lv * 0.07;
         ev(g, 'bolt', { x: pad.x, y: 2.4, z: pad.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, turret: true });
-        hitEnemy(g, t, (6 + pad.lv * 4) * (1 + 0.35 * perk(g, 'turret')), false, false, pad);
+        hitEnemy(g, t, (6 + pad.lv * 4) * (1 + 0.35 * perk(g, 'turret')), false, false, pad, 'turret');
       }
     }
     g.core.cool -= dt;
     const ct = nearestEnemy(0, CORE_Z, 16);
-    if (ct && g.core.cool <= 0) { g.core.cool = 0.8; ev(g, 'bolt', { x: 0, y: 6, z: CORE_Z, tx: ct.x, ty: ct.y + ct.h * 0.5, tz: ct.z, turret: true }); hitEnemy(g, ct, 10, false, false, { x: 0, z: CORE_Z }); }
+    if (ct && g.core.cool <= 0) { g.core.cool = 0.8; ev(g, 'bolt', { x: 0, y: 6, z: CORE_Z, tx: ct.x, ty: ct.y + ct.h * 0.5, tz: ct.z, turret: true }); hitEnemy(g, ct, 10, false, false, { x: 0, z: CORE_Z }, 'core'); }
 
     if (p.drone && !p.dead) {
       p.droneT -= dt;
@@ -645,7 +720,7 @@
       if (t && p.droneT <= 0) {
         p.droneT = 0.6 / p.drone;
         ev(g, 'bolt', { x: p.x + Math.cos(g.t * 2) * 1.6, y: p.y + 2.3, z: p.z + Math.sin(g.t * 2) * 1.6, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, drone: true });
-        hitEnemy(g, t, 8 * dmgMul(g), false, false, p);
+        hitEnemy(g, t, 8 * dmgMul(g), false, false, p, 'drone');
       }
     }
 
@@ -674,7 +749,7 @@
     for (const s of g.shots) {
       s.life -= dt; s.vy -= s.grav * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (blocked(g, s.x, s.y, s.z)) { s.life = 0; if (s.kind === 'anchor') openWell(g, s.x - s.vx * dt, s.z - s.vz * dt, s.radius, s.dmg); else if (s.kind !== 'enemy') explode(g, s.x, s.y, s.z, s.radius, s.dmg); continue; }
+      if (blocked(g, s.x, s.y, s.z)) { s.life = 0; if (s.kind !== 'enemy') land(g, s, s.x - s.vx * dt, s.y, s.z - s.vz * dt); continue; }
       if (s.kind === 'enemy') {
         if (!p.dead && Math.hypot(s.x - p.x, s.z - p.z) < 0.7 && s.y > p.y && s.y < p.y + 2.1) { hurtPlayer(g, s.dmg, s.x - s.vx, s.z - s.vz); s.life = 0; }
         else if (s.z > CORE_Z - 2.5 && (s.core || Math.abs(s.x) < 5)) { hurtCore(g, s.dmg); s.life = 0; }
@@ -683,13 +758,13 @@
       } else {
         const touch = g.enemies.some((e) => e.hp > 0 && Math.hypot(s.x - e.x, s.z - e.z, s.y - e.y - e.h * 0.5) < e.r + 0.25) ||
           (w.hp > 0 && Math.hypot(s.x - w.x, s.z - w.z) < 2.8 && s.y < 10);
-        if (touch || s.y <= 0 || s.life <= 0) { s.life = 0; if (s.kind === 'anchor') openWell(g, s.x, s.z, s.radius, s.dmg); else explode(g, s.x, Math.max(0.3, s.y), s.z, s.radius, s.dmg); }
+        if (touch || s.y <= 0 || s.life <= 0) { s.life = 0; land(g, s, s.x, Math.max(0.3, s.y), s.z); }
       }
     }
     g.shots = g.shots.filter((s) => s.life > 0);
     for (const s of g.strikes) { s.t -= dt; if (s.t <= 0) { explode(g, s.x, 0.5, s.z, s.radius, s.dmg); ev(g, 'strike', { x: s.x, z: s.z, r: s.radius }); } }
     g.strikes = g.strikes.filter((s) => s.t > 0);
-    g.enemies = g.enemies.filter((e) => e.hp > 0);
+    g.enemies = g.enemies.filter((e) => e.hp > 0 && !e.gone);
   }
 
   // 승리한 뒤 끝없이 이어지는 웨이브에 도전
@@ -702,32 +777,7 @@
   }
 
   /* ---- 업적과 누적 기록 ---- */
-  const ACHIEVEMENTS = [
-    { id: 'win', name: '첫 승리', desc: '적 둥지를 파괴', ok: (g) => g.endless || !!(g.over && g.over.win) },
-    { id: 'boss', name: '거대 사냥꾼', desc: '한 판에 거대 개체 4마리 처치', ok: (g) => g.stats.bosses >= 4 },
-    { id: 'head', name: '명사수', desc: '한 판에 약점 처치 50회', ok: (g) => g.stats.heads >= 50 },
-    { id: 'combo', name: '폭풍', desc: '30연속 처치', ok: (g) => g.bestCombo >= 30 },
-    { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', ok: (g) => g.stats.elites >= 20 },
-    { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', ok: (g) => !!(g.over && g.over.win) && g.stats.deaths === 0 },
-    { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', ok: (g) => g.mapKey === 'canyon' && !!(g.over && g.over.win) },
-    { id: 'city', name: '도심 수호자', desc: '네온 도심에서 승리', ok: (g) => g.mapKey === 'city' && !!(g.over && g.over.win) },
-    { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', ok: (g) => g.wave >= 25 },
-    { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', ok: (g) => !!g.over && rating(g).grade === 'SSS' },
-    { id: 'thousand', name: '천 마리 학살', desc: '누적 1000 처치', ok: (g, total) => total.kills >= 1000 },
-  ];
-  // 판이 끝날 때 호출. 무한 모드로 이어 한 판은 두 번 세지 않는다
-  function record(prev, g) {
-    const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, prev);
-    const before = g.recorded || { kills: 0, counted: false };
-    if (!before.counted) { t.games++; if (g.over && g.over.win) t.wins++; }
-    t.kills += g.stats.kills - before.kills;
-    t.bestWave = Math.max(t.bestWave, g.wave);
-    g.recorded = { kills: g.stats.kills, counted: true };
-    const fresh = ACHIEVEMENTS.filter((a) => !t.got.includes(a.id) && a.ok(g, t));
-    t.got = t.got.concat(fresh.map((a) => a.id));
-    return { total: t, fresh };
-  }
-
+  const record = (prev, g) => GOALS.record(prev, g, rating);
   function rating(g) {
     if (!g.over) return null;
     const st = g.stats;
@@ -743,7 +793,7 @@
   /* 밸런스 검증용 자동 조종: 가장 가까운 적을 조준해 쏜다 */
   function bot(g, skill) {
     const p = g.p;
-    if (g.choice) { choose(g, 0); return {}; }
+    if (g.choice) { const i = g.choice.findIndex((k) => k.tier === 'evo'); choose(g, Math.max(0, i)); return {}; }
     let t = null, bd = 60;
     // 장막에 가린 적은 뒤로 미룬다 (장막충이 있으면 그쪽이 먼저 잡힌다)
     for (const e of g.enemies) { const d = Math.hypot(e.x - p.x, e.z - p.z) - (e.type === 'bomber' ? 6 : 0) + (veiled(g, e, p) ? 12 : 0); if (d < bd) { bd = d; t = e; } }
@@ -754,7 +804,13 @@
     const bunch = !!t && !tower && t.type !== 'boss' && (hidden || g.enemies.filter((e) => e.type !== 'boss' && Math.hypot(e.x - t.x, e.z - t.z) < 6).length >= 3);
     const anchor = bunch && !g.wells.length && unlocked(g, 5) && p.ammo[5] > 0;
     if (anchor || (unlocked(g, 5) && p.ammo[5] <= 0 && !g.enemies.length)) { switchWeapon(g, 5); if (p.ammo[5] <= 0) reload(g); }
-    else for (let i = 4; i >= 0; i--) if (unlocked(g, i) && (i !== 1 || bd < 10) && (i !== 3 || bd > 7)) { switchWeapon(g, i); break; }
+    else {
+      // 무리와 거대 개체에게 센 정도가 다르다 (tools/fps-weapons.js 로 잰 값). 진화한 무기는 절반만큼 더 세다
+      const power = t && t.type === 'boss' ? [1, 1.2, 1.4, 1.2, 1.5] : [1, 1.1, 1.5, 3, 6];
+      let best = 0, top = -1;
+      for (let i = 0; i < 5; i++) { const s = power[i] * (p.evo[WEAPONS[i].id] ? 1.5 : 1); if (unlocked(g, i) && (i !== 1 || bd < 10 || arm(g, 1).flat) && (i !== 3 || bd > 7) && s > top) { top = s; best = i; } }
+      switchWeapon(g, best);
+    }
     for (const pad of g.pads) if (pad.lv < 2 && padOpen(g, pad)) { build(g, pad); break; }
     let fire = false;
     if (aim) {
@@ -774,6 +830,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS, record, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

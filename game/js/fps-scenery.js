@@ -45,7 +45,7 @@
     m.renderOrder = -1.9; m.frustumCulled = false; kit.group.add(m);
   }
   function planet(kit, r, at, look, ring) {
-    const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), kit.planetMaterial(look)); m.position.set(...at); m.renderOrder = -1.8; m.frustumCulled = false; m.rotation.z = 0.35; kit.group.add(m);
+    const m = new T.Mesh(new T.SphereGeometry(r, 40, 24), kit.planetMaterial(look)); m.position.set(...at); m.renderOrder = -1.8; m.frustumCulled = false; m.rotation.z = 0.35; kit.group.add(m);
     if (ring) {
       const b = new T.Mesh(new T.RingGeometry(r * ring.from, r * ring.to, 96, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, uniforms: { tone: { value: kit.raw(ring.color) }, a: { value: r * ring.from }, b: { value: r * ring.to } }, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'uniform vec3 tone; uniform float a; uniform float b; varying vec2 q; void main(){ float t = (length(q) - a) / (b - a); float k = 0.45 + 0.35 * sin(t * 34.0) + 0.2 * sin(t * 91.0 + 1.0); k *= smoothstep(0.0, 0.06, t) * smoothstep(1.0, 0.9, t) * (1.0 - 0.85 * smoothstep(0.02, 0.0, abs(t - 0.62))); gl_FragColor = vec4(tone, k * 0.75); }' }));
@@ -80,7 +80,7 @@
   /* ---------------- 소행성 평원: 달 표면에 놓인 활주로 기지 ---------------- */
   function field(kit, side) {
     const r = rng(5);
-    kit.sides(side, (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, 78, 56);
+    kit.sides(side, (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, 58, 40);
     const rock = kit.rockMaterial({ scale: 0.16 }), tone = (c, k) => c.setRGB(0.32 * k, 0.29 * k, 0.36 * k);
     scatter(kit, rockGeo(3, 1, 0.5), rock, 100, false, (d, i, c) => {
       const s = i % 2 ? 1 : -1, big = r() < 0.4, k = big ? 2.6 + r() * 3.6 : 0.4 + r() * 1.2, x = big ? 23 + r() * 20 : 17 + r() * 9; tone(c, 0.55 + r() * 0.4);

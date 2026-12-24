@@ -8,7 +8,7 @@
       ['reload', '장전', 'KeyR'], ['nade', '수류탄', 'KeyG'], ['ult', '궤도 폭격', 'KeyQ'], ['build', '포탑 짓기·강화', 'KeyE']];
     F.WEAPONS.forEach((w, i) => list.push(['w' + (i + 1), w.name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), '보급: ' + it.name, 'Key' + 'ZXCV'[i]]));
-    list.push(['pause', '일시정지', 'KeyP']);
+    list.push(['pause', '일시정지', 'KeyP'], ['skip', '안내 건너뛰기', 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));
   }
   // 바꿀 수 없는 보조 키. 같은 키를 다른 동작에 주면 그쪽이 우선이다
@@ -113,10 +113,14 @@
         $('refund').disabled = !META.UPGRADES.some((u) => META.level(prof, u.id));
       },
       records() {
-        const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, ctx.totals()), best = store.get('nf_fps_best');
-        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? best.split(' ')[0] + ' · ' + num(store.get('nf_fps_score') || 0) + '점' : '없음'], ['모은 파편', num(prof.earned)]]);
-        $('achT').textContent = `업적 ${t.got.length}/${F.ACHIEVEMENTS.length}`;
-        $('achList').innerHTML = F.ACHIEVEMENTS.map((a) => `<div class="ach${t.got.includes(a.id) ? ' got' : ''}"><b>${a.name}</b>${a.desc}${t.got.includes(a.id) ? ' · 달성' : ''}</div>`).join('');
+        const t = F.totals(ctx.totals()), best = store.get('nf_fps_best');
+        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['약점 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? best.split(' ')[0] + ' · ' + num(store.get('nf_fps_score') || 0) + '점' : '없음'], ['모은 파편', num(prof.earned)]]);
+        const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
+        $('achT').textContent = `업적 ${list.filter(has).length}/${list.length}`;
+        $('achList').innerHTML = list.map((a) => {
+          const got = has(a), [n, max] = !got && a.at ? a.at(t) : [0, 0];
+          return `<div class="ach${got ? ' got' : ''}"><b>${a.name}</b>${a.desc}<em>${got ? '달성' : (max ? `${num(n)}/${num(max)} · ` : '') + `파편 ${a.pay}`}</em></div>`;
+        }).join('');
       },
       help() { labels(); },
       pause() { $('pauseMain').hidden = false; $('pauseAsk').hidden = true; },
@@ -133,10 +137,20 @@
     }
 
     /* 레벨업 카드 */
+    // 이 카드가 어떤 진화·결합의 재료인지. 곧 열리는 것부터 두 개까지
+    function hintLine(h) {
+      const what = `${h.name} ${F.TIERS[h.tier].name}`;
+      return h.opens ? `<em class="open">고르면 ${what} 열림</em>` : `<em>${what} · ${h.locked ? `Lv.${h.locked}부터` : h.missing.length ? h.missing.join(', ') + '도 필요' : `${h.have}/${h.want}`}</em>`;
+    }
+    function cardHtml(g, k, i) {
+      const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
+      const foot = evo ? `<em>${from}은 한 번만 진화합니다</em>` : F.hints(g, k.id).slice(0, 2).map(hintLine).join('');
+      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small><b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
+    }
     function choice(g) {
       $('choiceT').textContent = `레벨 ${g.p.level - g.pendingLevels + 1} 달성`;
       const list = $('cards');
-      list.innerHTML = g.choice.map((k, i) => { const n = g.p.perks[k.id] || 0; return `<button class="card" disabled><kbd>${i + 1}</kbd><b>${k.name}</b><span>${k.desc}</span>${pips(n, k.max)}</button>`; }).join('');
+      list.innerHTML = g.choice.map((k, i) => cardHtml(g, k, i)).join('');
       [...list.children].forEach((b, i) => { b.onclick = () => on.pick(i); });
       const re = $('reroll'); $('rerollRow').hidden = !(g.rerolls > 0 || g.rerolled);
       re.disabled = true; re.innerHTML = `다시 뽑기 · ${g.rerolls || 0}회 남음<kbd>4</kbd>`;
@@ -159,9 +173,10 @@
       show('result');
     }
     function pause(g) {
-      const perks = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : ''));
+      const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
       $('pauseInfo').textContent = `${g.daily ? '오늘의 작전 · ' : ''}${place(g.mapKey, g.diffKey)} · ${g.endless ? '무한 ' : ''}웨이브 ${g.wave} · ${clock(g.t)}`;
       $('pausePerks').textContent = (g.daily ? `조건: ${g.daily.mutators.map((m) => `${m.name}(${m.good}, ${m.bad})`).join(' · ')}. ` : '') + (perks.length ? '강화: ' + perks.join(' · ') : '아직 고른 강화가 없습니다.');
+      $('guideOff').hidden = !on.guiding();
       show('pause');
     }
 
@@ -172,7 +187,7 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => on.start({ daily: today() }), again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), sortieGo: () => on.start({}), dailyGo: () => on.start({ daily: today() }), again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
     for (const id in press) $(id).onclick = press[id];
     $('quit').onclick = () => { $('quitPay').textContent = `지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
     $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };

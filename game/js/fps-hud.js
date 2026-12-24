@@ -3,12 +3,12 @@
   'use strict';
   const BOSS = { colossus: '수정 거상' }, bossName = (e) => BOSS[e.variant] || '공허의 모체';
 
-  // ctx: { F, K, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
+  // ctx: { F, K, S, store } — K 는 지금 쓰는 장치의 단추 이름을 알려 준다
   function create(ctx) {
-    const { F, K, store } = ctx, $ = (id) => root.document.getElementById(id);
-    const notice = root.NF_FPS_GUIDE.notices();
+    const { F, K, S, store } = ctx, $ = (id) => root.document.getElementById(id);
+    const G = root.NF_FPS_GUIDE, notice = G.notices(), guide = G.guide(F);
     const slots = [...root.document.querySelectorAll('.wp')], tips = new Set((store.get('nf_hints') || '').split(','));
-    let shown = null, tiles = '', bottom = 0, measured = 0;
+    let shown = null, lesson = '', tiles = '', bottom = 0, measured = 0;
     const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
     const width = (id, k) => { $(id).style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; };
 
@@ -28,10 +28,12 @@
     }
 
     function waveLine(g) {
+      if (!g.wave && g.hold) return '첫 웨이브 대기 중';
       if (!g.wave) return `첫 웨이브까지 ${Math.max(0, Math.ceil(g.waveT))}초`;
       const head = g.endless ? `무한 웨이브 ${g.wave}` : `웨이브 ${g.wave}/${F.STAGES.length * F.WAVES_PER_STAGE}`, left = g.enemies.length + g.queue.length;
       if (g.tower.open) return `${head} · ${g.tower.hive ? '적 둥지를' : '방어탑을'} 부수세요`;
       const last = !g.endless && g.wave >= (g.stage + 1) * F.WAVES_PER_STAGE;
+      if (g.hold) return `${head} · 보급 시간`;
       return !last && !g.queue.length && g.enemies.length <= 2 ? `${head} · 다음까지 ${Math.max(0, Math.ceil(g.waveT))}초` : `${head} · 남은 적 ${left}`;
     }
 
@@ -44,37 +46,54 @@
       width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0);
     }
 
-    // 배운 강화: 많이 올린 것부터 짧은 이름과 단계로
+    // 웨이브 사이의 임무: 무엇을, 얼마나, 무엇을 받는지 한 줄로
+    function drawTask(g) {
+      const v = F.taskView(g); $('task').hidden = !v || g.p.dead > 0; if (!v) return;
+      text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? '다음 웨이브부터' : Math.ceil(v.left) + '초'); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
+    }
+
+    // 배운 강화: 진화와 결합을 앞에, 나머지는 많이 올린 것부터 짧은 이름과 단계로
     function drawPerks(g) {
-      const key = JSON.stringify(g.p.perks);
+      const key = JSON.stringify([g.p.perks, g.p.evo]);
       if (key === tiles) return;
       tiles = key;
-      const list = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.PERKS.find((k) => k.id === id), n]).sort((a, b) => b[1] - a[1]);
-      $('perks').innerHTML = list.map(([k, n]) => `<span title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
+      const rank = { evo: 100, combo: 50 }, list = Object.values(g.p.evo).map((id) => [F.card(id), 1]).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.card(id), n]));
+      list.sort((a, b) => (rank[b[0].tier] || 0) + b[1] - (rank[a[0].tier] || 0) - a[1]);
+      $('perks').innerHTML = list.map(([k, n]) => `<span class="${k.tier}" title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
     }
 
     function drawNotice(g, dt) {
-      const now = dt ? notice.tick(dt) : notice.now;
+      const now = dt ? notice.tick(dt) : notice.now, v = now ? null : guide.view(g);
+      if (v) { // 알림이 없을 때 첫 판 안내가 그 자리에 머문다
+        const say = G.say(v.id, K, S.get('autoFire')), by = K.hands() ? '' : !K.usePad ? K.name('skip') : v.id === 'supply' ? '' : K.name('shop4'), key = v.id + say + by;
+        if (key !== lesson) { lesson = key; $('notice').className = 'guide'; text('noticeTag', `안내 ${v.no}/${v.total}`); text('noticeText', say); $('skip').innerHTML = '건너뛰기' + (by && ` <i>${by}</i>`); }
+        text('noticeCount', v.goal > 1 && v.id !== 'move' ? `${v.have}/${v.goal}` : ''); width('noticeBar', v.have / v.goal); $('notice').hidden = false; shown = v; return;
+      }
       if (now === shown) return;
-      shown = now; const box = $('notice'); box.hidden = !now;
+      shown = now; lesson = ''; const box = $('notice'); box.hidden = !now;
       if (!now) return;
-      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text);
+      box.className = now.kind; text('noticeTag', now.kind === 'boss' ? '경고' : ''); text('noticeText', now.text); text('noticeCount', '');
     }
 
     return {
-      notice, bossName,
+      notice, guide, bossName,
       // 위쪽 묶음이 끝나는 높이: 목표 표시가 알림과 겹치지 않게 한다
       get bottom() { return bottom; },
-      reset() { notice.clear(); tiles = ''; $('dead').hidden = true; },
+      // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리. 정찰체는 화면 밖에 있을 때만 화살표로 알린다
+      goal(g) {
+        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave);
+        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
+      },
+      reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
       update(g, dt) {
-        const p = g.p, w = F.WEAPONS[p.weapon], tw = g.tower;
+        const p = g.p, w = F.arm(g, p.weapon), tw = g.tower;
         width('hpBar', p.hp / p.max); width('shBar', p.maxSh ? p.sh / p.maxSh : 0); text('hpText', `${Math.ceil(p.hp)} + ${Math.ceil(p.sh)}`);
-        text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
+        text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); $('ammo').classList.toggle('hot', p.ventT > 0); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
         text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
         text('wave', waveLine(g)); width('coreBar', g.core.hp / g.core.max);
         $('towerBox').hidden = g.endless; text('towerName', tw.hive ? '적 둥지' : `적 방어탑 ${g.stage + 1}/3`); width('towerBar', tw.hp / tw.max); $('towerBox').classList.toggle('shut', !tw.open);
-        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, t = ok ? F.WEAPONS[i].name.split(' ').pop() : 'Lv.' + F.WEAPONS[i].lv; if (s.textContent !== t) s.textContent = t; });
+        slots.forEach((b, i) => { const ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? 'Lv.' + a.lv : a.tag || a.name.split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
         $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : '수류탄';
         $('ult').lastElementChild.textContent = p.ult >= 100 ? '폭격' : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');
@@ -85,8 +104,8 @@
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`);
-        drawBoss(g); drawPerks(g);
-        if (dt) tip(g);
+        drawBoss(g); drawPerks(g); drawTask(g);
+        if (dt && !guide.view(g)) tip(g);
         drawNotice(g, dt);
         if ((measured -= dt) <= 0) { measured = 0.2; bottom = $('stack').getBoundingClientRect().bottom; }
       },

@@ -37,9 +37,13 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #notice{display:flex;align-items:center;justify-content:center;gap:calc(.6*var(--u));max-width:min(calc(100vw - 20px),calc(38*var(--u)));padding:calc(.3*var(--u)) calc(.9*var(--u));border:1px solid #4a55a0;border-radius:8px;background:#0b0f2ae0;font-size:calc(.95*var(--u));line-height:1.3;font-weight:800;text-align:center;word-break:keep-all;text-wrap:balance}
 #notice small{font-size:.8em;color:var(--warn);white-space:nowrap}#notice small:empty{display:none}
 #notice.boss{border-color:var(--warn);background:#3a0a22eb;font-size:calc(1.15*var(--u))}#notice.wave{font-size:calc(1.1*var(--u))}#notice.news{color:var(--gold)}#notice.tip{font-weight:700}
+#skip,#noticeBar{display:none}#notice.guide{position:relative;overflow:hidden;padding-right:calc(.3*var(--u));font-weight:700;border-color:var(--ally)}.guide small{color:var(--ally)!important}#noticeCount{color:var(--gold);font-variant-numeric:tabular-nums}#noticeCount:empty{display:none}
+.guide #skip{display:block;flex:none;padding:calc(.2*var(--u)) calc(.6*var(--u));font-size:.82em;color:var(--mute);border-color:#39427f}#skip i{font-style:normal;color:#fff}.guide #noticeBar{display:block;position:absolute;left:0;bottom:0;height:3px;background:var(--ally)}
+#task{position:relative;overflow:hidden;display:flex;align-items:center;gap:calc(.5*var(--u));padding:calc(.16*var(--u)) calc(.7*var(--u)) calc(.22*var(--u));border-radius:6px;background:#0b0f2ab8;font-size:calc(.8*var(--u));line-height:1.3;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#task small{font-size:.9em;color:var(--ally)}#task b{color:#fff}#task em{font-style:normal;color:var(--gold)}#taskBar{position:absolute;left:0;bottom:0;height:2px;background:var(--ally)}
 #mine{display:contents}
 #perks{position:fixed;left:10px;top:calc(2.7*var(--u) + 14px + var(--sat));width:min(18vw,calc(16*var(--u)));display:flex;flex-wrap:wrap;gap:3px;font-size:calc(.74*var(--u));line-height:1.35;font-weight:700}
-#perks span{padding:0 calc(.35*var(--u));background:#0b0f2ab8;border:1px solid #4a55a0;border-radius:4px;color:#d5dbff;white-space:nowrap}#perks b{margin-left:.3em;color:var(--gold)}
+#perks span{padding:0 calc(.35*var(--u));background:#0b0f2ab8;border:1px solid #4a55a0;border-radius:4px;color:#d5dbff;white-space:nowrap}#perks b{margin-left:.3em;color:var(--gold)}#perks .combo{border-color:#b88aff}#perks .evo{border-color:var(--gold);color:var(--gold)}
 #tl{top:calc(8px + var(--sat));left:10px;font-size:calc(.82*var(--u));width:min(18vw,calc(16*var(--u)));min-width:calc(7*var(--u))}
 #level{font-size:calc(1.25*var(--u));font-weight:900;color:var(--gold)}
 #purse{color:var(--gold);white-space:nowrap}
@@ -57,7 +61,7 @@ body{--u:1rem}body.touch{--u:min(1rem,4.6vmin)}
 #slots{bottom:calc(10px + var(--sab));left:50%;transform:translateX(-50%);display:flex;gap:calc(.3*var(--u));width:max-content}
 .wp,.skill{width:var(--slot);height:calc(2.9*var(--u));padding:2px 0;font-size:min(calc(.72*var(--u)),calc(var(--slot)*.24));display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
 .wp i,.skill i{font-size:calc(.62*var(--u));font-style:normal;color:var(--mute)}
-.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.locked{opacity:.45}
+.wp.on{border-color:var(--gold);background:#3a3470dd}.wp.evo span{color:var(--gold);font-weight:800}#ammo.hot{color:var(--gold)}.wp.locked{opacity:.45}
 .skill{border-color:var(--ally);font-weight:800}.skill.ready{background:#b8860bdd;border-color:var(--gold)}.skill.ready i{color:#fff}
 #shop{display:flex;gap:calc(.3*var(--u));font-size:calc(.74*var(--u))}
 body:not(.touch) #shop{position:fixed;left:50%;bottom:calc(3.7*var(--u) + 12px + var(--sab));transform:translateX(-50%)}
@@ -83,11 +87,11 @@ body.touch #ammo{font-size:calc(1.75*var(--u))}
 body.touch #shop button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25;min-height:max(44px,calc(2.75*var(--u)))}body.touch #shop em{margin:0}
 body.touch #combo{top:auto;right:auto;left:10px;text-align:left;bottom:calc(6.4*var(--u) + 12px + var(--sab))}body.touch #comboOver{display:block}
 body.touch #buildBtn{bottom:calc(5.7*var(--u) + 12px + var(--sab));font-size:calc(.86*var(--u));min-height:max(44px,calc(2.75*var(--u)))}
-body.touch #notice{font-size:calc(.9*var(--u));padding:calc(.22*var(--u)) calc(.8*var(--u))}body.touch #notice.boss{font-size:calc(1.05*var(--u))}
+body.touch #notice{font-size:calc(.9*var(--u));padding:calc(.22*var(--u)) calc(.8*var(--u))}body.touch #notice.boss{font-size:calc(1.05*var(--u))}body.touch #skip{min-height:44px;min-width:44px}body.touch #notice.guide{padding-block:1px}
 @media (orientation:landscape){body.touch #notice{max-width:calc(100vw - 13*var(--u))}body.touch #wname{display:none}}
 @media (max-width:1080px){body:not(.touch) #vital,body:not(.touch) #gunInfo{bottom:calc(3.7*var(--u) + 40px)}body:not(.touch) #vital{width:30vw}}
 @media (orientation:portrait){
-#stack{align-items:stretch;left:10px;right:10px}#top{width:calc(100% - max(44px,calc(2.75*var(--u))) - 8px)}#boss{width:auto}#notice,#shop{align-self:center}
+#stack{align-items:stretch;left:10px;right:10px}#top{width:calc(100% - max(44px,calc(2.75*var(--u))) - 8px)}#boss{width:auto}#notice,#shop,#task{align-self:center}
 body.touch #mine{position:static;width:auto;display:flex;gap:10px;align-items:flex-start}
 body.touch #vital{flex:none;width:calc(9.4*var(--u))}body.touch #perks{margin-top:4px;max-height:calc(3*(.74*var(--u)*1.35 + 5px))}
 #hud{--slot:calc((100vw - 22px)/8)}#slots{gap:2px}
@@ -144,9 +148,9 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .lab b{font-size:1rem;margin-right:.5rem}.lab .pips{margin:0}.lab p{font-size:.84rem;color:#c9d1f5}
 .lab button{min-width:6.2rem;font-size:.86rem}
 .pips{display:inline-flex;gap:3px;margin-left:.5rem;vertical-align:.1em}.pips i{width:.7rem;height:.32rem;border-radius:2px;background:#39427f}.pips i.on{background:var(--gold)}
-#achList{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.5rem}
+#achList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.6rem,100%),1fr));gap:.5rem}
 .ach{border:1px solid #333b78;border-radius:10px;padding:.5rem .8rem;font-size:.82rem;color:var(--mute)}.ach b{display:block;font-size:.98rem;color:#c9d1f5}
-.ach.got{border-color:var(--gold);background:#24224a;color:#dfe5ff}.ach.got b{color:var(--gold)}
+.ach.got{border-color:var(--gold);background:#24224a;color:#dfe5ff}.ach.got b{color:var(--gold)}.ach em{display:block;margin-top:.15rem;font-style:normal;font-variant-numeric:tabular-nums;color:var(--gold)}.ach.got em{color:var(--mute)}
 #keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.3rem 1rem}
 #keys div{display:flex;align-items:center;gap:.6rem;font-size:.88rem}
 kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:center;border:1px solid #4a55a0;border-radius:5px;background:#1a2050;padding:.1rem .4rem;white-space:nowrap}
@@ -160,26 +164,29 @@ kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:c
 .screen .card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45rem;min-height:10rem;padding:.8rem;background:#1a1f52;font-weight:500}
 @media (hover:hover){.screen button:hover:enabled{border-color:#8fa0f0}.screen button.go:hover:enabled{filter:brightness(1.12)}.screen button.plain:hover{color:#fff;border-color:transparent}.screen .card:hover:enabled{border-color:var(--gold)}}
 body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{display:none}#reroll kbd{min-width:0;margin-left:.6rem;color:var(--mute)}.card span,.sheet p{text-wrap:balance}
-.card kbd{min-width:1.8rem;color:var(--mute)}.card b{font-size:1.12rem;color:var(--gold)}.card span{font-size:.9rem}.card .pips{margin:0}
+.card{--tier:#8b96cf}.card.rare{--tier:var(--ally)}.card.combo{--tier:#c39bff}.card.evo{--tier:var(--gold)}
+.screen .card{border-color:color-mix(in srgb,var(--tier) 55%,#1a1f52)}.screen .card.evo{background:#2b2a4c;border-color:var(--gold)}
+.card kbd{min-width:1.6rem;margin-right:.5rem;color:var(--mute)}.screen .card>small{display:flex;align-items:center;font-size:.82rem;font-weight:800;color:var(--tier)}.card b{font-size:1.12rem;color:#fff}.card span{font-size:.9rem}.card .pips{margin:0}
+.card .mix{display:grid;gap:.15rem;margin-top:.1rem;font-size:.78rem;line-height:1.35;color:var(--mute)}.mix:empty{display:none}.mix em{font-style:normal}.mix .open{color:var(--gold);font-weight:700}
 #grade{font-size:3.4rem;line-height:1;font-weight:900;color:var(--gold);min-width:4.2rem;text-align:center}
 #result header{justify-content:flex-start}#resultSub{color:var(--mute);font-size:.86rem}
 .split{display:grid;grid-template-columns:1.2fr 1fr;gap:0 2rem}
 #payLines{list-style:none}#payLines li{display:flex;justify-content:space-between;border-bottom:1px solid #262d5e;padding:.2rem 0;font-size:.9rem}
 #payLines b{color:var(--gold);font-variant-numeric:tabular-nums}
 #unlocked{color:var(--gold);font-weight:700;font-size:.9rem;margin-top:.6rem}
-#toast{position:fixed;z-index:70;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1a2050;border:1px solid var(--gold);border-radius:8px;padding:.6rem 1.1rem;font-weight:700;font-size:.92rem;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 6px 24px #0008}
+#toast{word-break:keep-all;position:fixed;z-index:70;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1a2050;border:1px solid var(--gold);border-radius:8px;padding:.6rem 1.1rem;font-weight:700;font-size:.92rem;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 6px 24px #0008}
 @media (orientation:portrait){
 #menu{align-items:flex-end;padding-left:16px;padding-right:16px;background:linear-gradient(0deg,#060818fa,#060818eb 48%,#06081800 78%)}
 .col{width:min(30rem,100%);margin:0 auto}
 .sheet>footer button{flex:1 1 auto}.sheet>footer .gap{display:none}
 .split{grid-template-columns:1fr}
 }
-@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem}.card kbd{display:none}}
+@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.screen .card{min-height:6.2rem;gap:.2rem;padding:.5rem}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #start{font-size:1.1rem;padding:.35rem 1rem}#nav{grid-template-columns:repeat(3,1fr);gap:.4rem}#nav button{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}
-.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.25rem;padding:.4rem}
+.sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(3,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
 #pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
 }
@@ -196,8 +203,9 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     </div>
     <div class="gauge" id="boss" hidden><div id="bossBar"></div><span id="bossName"></span><em id="bossState"></em></div>
     <div id="mine"><div class="panel" id="vital"><div id="hpText"></div><div class="bar"><div id="shBar"></div></div><div class="bar" style="height:.8rem;margin-top:2px"><div id="hpBar"></div></div></div><div id="perks"></div></div>
+    <div id="task" hidden><small>임무</small><span id="taskText"></span><b id="taskTime"></b><em id="taskPay"></em><div id="taskBar"></div></div>
     <div id="shop" hidden></div>
-    <div id="notice" role="status" hidden><small id="noticeTag"></small><span id="noticeText"></span></div>
+    <div id="notice" role="status" hidden><small id="noticeTag"></small><span id="noticeText"></span><b id="noticeCount"></b><button id="skip"></button><div id="noticeBar"></div></div>
   </div>
   <div class="panel" id="tl"><span id="level">Lv.1</span> · <b id="purse">◆ <span id="credits">0</span></b><div class="bar"><div id="xpBar"></div></div></div>
   <div class="panel" id="tr"><button id="pauseBtn" aria-label="일시정지"></button><span id="fps" hidden></span></div>
@@ -263,7 +271,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     <h3 id="howT">조작</h3>
     <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
@@ -304,7 +312,7 @@ THE SOFTWARE.</pre>
 <section class="screen" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseT" hidden><div class="sheet">
   <header><h2 id="pauseT">일시정지</h2></header>
   <div class="body">
-    <div id="pauseMain"><p id="pauseInfo"></p><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="quit">작전 중단</button></div></div>
+    <div id="pauseMain"><p id="pauseInfo"></p><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="guideOff" hidden>첫 판 안내 끄기</button><button id="quit">작전 중단</button></div></div>
     <div id="pauseAsk" hidden><p>작전을 중단하고 첫 화면으로 나갈까요?</p><p class="note" id="quitPay"></p><div class="stack"><button class="go" id="quitNo">계속 싸우기</button><button id="quitYes">중단하기</button></div></div>
   </div>
 </div></section>
@@ -341,15 +349,19 @@ THE SOFTWARE.</pre>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>
 <script>window.NF_LINEAR = true; // 모델 색을 선형으로 변환 (물 빠진 색 방지)</script>
-<script src="js/models.js"></script>
 <script src="js/look.js"></script>
 <script src="js/bloom.js"></script>
 <script src="js/fps-kit.js"></script>
+<script src="js/fps-fx.js"></script>
 <script src="js/fps-guns.js"></script>
 <script src="js/fps-scenery.js"></script>
 <script src="js/fps-world.js"></script>
 <script src="js/fps-models.js"></script>
+<script src="js/fps-props.js"></script>
+<script src="js/fps-cards.js"></script>
+<script src="js/fps-goals.js"></script>
 <script src="js/fps-sim.js"></script>
+<script src="js/fps-battle.js"></script>
 <script src="js/fps-meta.js"></script>
 <script src="js/fps-ui.js"></script>
 <script src="js/fps-guide.js"></script>
