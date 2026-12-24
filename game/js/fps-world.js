@@ -9,19 +9,19 @@
   const LOOKS = {
     field: {
       env: { sky: '#262c4c', horizon: '#74709c', ground: '#1c1a24', key: '#ffeedd', rim: '#7fd8f5' },
-      hemi: ['#b9c4f0', '#3a3446', 0.55], sun: ['#ffe2c4', 2.5], sunAt: [-20, 30, 6], exposure: 1.05, fog: [34, 175], dust: ['#8fa8ff', 0.05],
+      hemi: ['#b9c4f0', '#3a3446', 0.55], sun: ['#ffe2c4', 2.5], sunAt: [-20, 30, 6], exposure: 1.05, fog: [34, 175],
       grade: { contrast: 0.25, sat: 1.05, shade: '#eceeff', light: '#fffaf2' },
       stages: [['#0b1030', '#2a2450', '#8a4fc0'], ['#06182c', '#143446', '#2fae98'], ['#1c1026', '#3e2230', '#d8743a'], ['#1a0820', '#3a1030', '#e02a6a']],
     },
     canyon: {
       env: { sky: '#332a38', horizon: '#94705f', ground: '#2a1a18', key: '#ffe2bc', rim: '#ff9a5a' },
-      hemi: ['#b0a2c6', '#5a2c1c', 0.55], sun: ['#ffd8b4', 2.3], sunAt: [-14, 26, -10], exposure: 1.05, fog: [26, 160], dust: ['#ff9a4a', 0.9],
+      hemi: ['#b0a2c6', '#5a2c1c', 0.55], sun: ['#ffd8b4', 2.3], sunAt: [-14, 26, -10], exposure: 1.05, fog: [26, 160],
       grade: { contrast: 0.25, sat: 1.05, shade: '#fbeef0', light: '#fff8ec' },
       stages: [['#1c1220', '#5a3024', '#ff7a24'], ['#1e0e16', '#64281a', '#ff5a14'], ['#1c0c22', '#4e2034', '#f03a5a'], ['#200810', '#6a2210', '#ff6a08']],
     },
     city: {
       env: { sky: '#1c2036', horizon: '#74507c', ground: '#16161e', key: '#ffe4f0', rim: '#62d0f5' },
-      hemi: ['#98a6e0', '#46304a', 0.5], sun: ['#c4d0f6', 1.35], sunAt: [16, 32, 4], exposure: 1.12, fog: [30, 165], dust: ['#a8c4ff', 0],
+      hemi: ['#98a6e0', '#46304a', 0.5], sun: ['#c4d0f6', 1.35], sunAt: [16, 32, 4], exposure: 1.12, fog: [30, 165],
       grade: { contrast: 0.28, sat: 1.06, shade: '#e9ecff', light: '#fff8fc' },
       stages: [['#0a0c26', '#241a48', '#c03aa0'], ['#081226', '#152c52', '#2a9ad0'], ['#120a26', '#381a4c', '#e0567a'], ['#160614', '#3a0f30', '#f0306a']],
     },
@@ -315,7 +315,7 @@
         apply();
       },
       setQuality(v) { K.high = v; apply(); },
-      dustColor: () => LOOKS[key].dust,
+      snap() { first = true; }, // 다음 장면에서 하늘과 안개를 서서히 바꾸지 않고 바로 맞춘다
       sunAt: () => LOOKS[key].sunAt,
       update(dt, stage) {
         time.value += dt; const t = themes[stage % 4], k = first ? 1 : Math.min(1, dt * 0.6); if (!t) return; first = false;
