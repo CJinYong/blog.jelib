@@ -1,0 +1,67 @@
+// 규칙 검증: node --test
+const test = require('node:test');
+const assert = require('node:assert');
+const S = require('../js/sim.js');
+const make = (o) => { const g = S.createGame(Object.assign({ faction: 'iron', enemy: 'spore', seed: 3 }, o)); g.sides[1].isAI = false; return g; };
+const run = (g, sec) => { for (let i = 0; i < sec * 30; i++) S.step(g, 1 / 30); };
+const core = (g, t) => g.ents.find((e) => e.kind === 'core' && e.team === t);
+
+test('바깥 탑 → 안쪽 탑 → 본진 순서로만 피해를 받는다', () => {
+  const g = make(), hero = g.sides[0].hero;
+  const [c, inner, outer] = g.forts.filter((f) => f.team === 1);
+  S.damage(g, hero, c, 100); S.damage(g, hero, inner, 100);
+  assert.equal(c.hp, c.maxHp); assert.equal(inner.hp, inner.maxHp);
+  S.damage(g, hero, outer, 1e6); S.damage(g, hero, inner, 1e6); S.damage(g, hero, c, 1e6);
+  assert.equal(g.over.winner, 0);
+});
+
+test('광석이 모자라면 생산·건설이 거절되고 남의 자리에는 못 짓는다', () => {
+  const g = make();
+  g.sides[0].gold = 0;
+  assert.equal(S.command(g, 0, { type: 'unit', i: 0 }), false);
+  assert.equal(S.command(g, 0, { type: 'build', slot: 0, i: 0 }), false);
+  g.sides[0].gold = 1000;
+  assert.equal(S.command(g, 0, { type: 'build', slot: g.slots.find((s) => s.team === 1).id, i: 0 }), false);
+  assert.equal(S.command(g, 0, { type: 'build', slot: 0, i: 0 }), true);
+  assert.equal(S.command(g, 0, { type: 'build', slot: 0, i: 0 }), false);
+});
+
+test('지휘관이 막타를 치면 광석을 4배로 받는다', () => {
+  const g = make();
+  const a = S.spawnUnit(g, 1, g.sides[1].f.units[0], 1000, 380), b = S.spawnUnit(g, 1, g.sides[1].f.units[0], 1000, 380);
+  const before = g.sides[0].gold;
+  S.damage(g, { team: 0, kind: 'unit' }, a, 1e5);
+  const byUnit = g.sides[0].gold - before;
+  S.damage(g, g.sides[0].hero, b, 1e5);
+  assert.ok(g.sides[0].gold - before - byUnit >= byUnit * 3.5);
+});
+
+test('궁극기는 4레벨부터, 사용 후에는 재사용 대기', () => {
+  const g = make(), h = g.sides[0].hero;
+  assert.equal(S.command(g, 0, { type: 'skill', i: 3 }), false);
+  h.level = 4;
+  assert.equal(S.command(g, 0, { type: 'skill', i: 3 }), true);
+  assert.equal(S.command(g, 0, { type: 'skill', i: 3 }), false);
+});
+
+test('수풀 속 적은 가까이 가기 전에는 보이지 않는다', () => {
+  const g = make(), e = S.spawnUnit(g, 1, g.sides[1].f.units[0], S.BUSHES[0].x, S.BUSHES[0].y);
+  assert.equal(S.visibleTo(g, 0, e), false);
+  g.sides[0].hero.x = e.x + 50; g.sides[0].hero.y = e.y;
+  assert.equal(S.visibleTo(g, 0, e), true);
+});
+
+test('귀환하면 본진으로, 쓰러지면 잠시 뒤 부활', () => {
+  const g = make(), h = g.sides[0].hero;
+  h.x = 1200; S.command(g, 0, { type: 'recall' }); run(g, 4.2);
+  assert.ok(h.x < 400);
+  S.damage(g, g.sides[1].hero, h, 1e6);
+  assert.ok(h.dead > 0); run(g, 12);
+  assert.equal(h.dead, 0); assert.ok(h.hp > 0);
+});
+
+test('AI끼리 대전하면 승부가 난다', () => {
+  const g = S.createGame({ faction: 'iron', enemy: 'crystal', autoplay: true, difficulty: 'hard', seed: 5 });
+  while (!g.over && g.t < 1500) { S.step(g, 1 / 20); g.fx.length = 0; }
+  assert.ok(g.over); assert.ok(core(g, g.over.winner) && S.rating(g).grade);
+});

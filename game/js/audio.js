@@ -1,0 +1,43 @@
+/* 성운 전선 — WebAudio로 합성한 효과음과 배경음 */
+(function (root) {
+  'use strict';
+  let ac = null, out = null, muted = false, timer = null, beat = 0;
+  const last = {};
+  function init() {
+    if (ac) { ac.resume(); return; }
+    const C = root.AudioContext || root.webkitAudioContext;
+    if (!C) return;
+    ac = new C(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(ac.destination);
+    timer = setInterval(music, 300);
+  }
+  function tone(freq, dur, type, vol, slide, delay) {
+    if (!ac || muted) return;
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur);
+  }
+  function play(name) {
+    const now = Date.now();
+    if (now - (last[name] || 0) < 70) return;
+    last[name] = now;
+    if (name === 'shot') tone(520, 0.06, 'square', 0.025, 0.4);
+    else if (name === 'blast') tone(130, 0.4, 'sawtooth', 0.18, 0.25);
+    else if (name === 'beam') tone(900, 0.25, 'sawtooth', 0.09, 0.2);
+    else if (name === 'gold') { tone(988, 0.07, 'sine', 0.1); tone(1319, 0.12, 'sine', 0.1, 0, 0.07); }
+    else if (name === 'level') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.12, 0, i * 0.08));
+    else if (name === 'build') { tone(220, 0.1, 'square', 0.08, 2); tone(440, 0.12, 'triangle', 0.1, 0, 0.09); }
+    else if (name === 'banner') [392, 392, 587].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.07, 0, i * 0.15));
+    else if (name === 'deny') tone(120, 0.12, 'square', 0.07);
+  }
+  function music() {
+    const roots = [110, 87.3, 130.8, 98], r = roots[Math.floor(beat / 16) % 4];
+    if (beat % 4 === 0) tone(r, 1.0, 'triangle', 0.07);
+    const step = [1, 1.5, 2, 2.4, 3, 2, 1.5, 2.4][beat % 8];
+    tone(r * step * 2, 0.22, 'sine', 0.025);
+    beat++;
+  }
+  function toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : 0.5; return muted; }
+  root.NF_AUDIO = { init, play, toggle };
+})(window);

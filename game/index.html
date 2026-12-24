@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>성운 전선 — 3종족 라인 공성 디펜스</title>
+<meta name="claude:search" content="성운 전선은 세 SF 종족 중 하나를 골라 지휘관을 조종하고 병력과 방어탑으로 한 줄 전선을 밀어 적 본진을 부수는 실시간 전략 게임입니다. 라인 공성, 타워 디펜스, AI 대전 장르이며 어두운 우주 배경에 도형 그래픽으로 그려집니다.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#05070f;color:#e8ecff;font-family:system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:#1b2040;border:1px solid #3d4580;border-radius:8px;cursor:pointer;padding:6px 10px}
+button:disabled{opacity:.4}
+#game{position:fixed;inset:0;width:100vw;height:100vh;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding-top:calc(6px + env(safe-area-inset-top))!important;display:flex;gap:10px;align-items:center;padding:6px 10px;background:#090c1cdd;font-size:13px;flex-wrap:wrap}
+#top .res{font-size:18px;font-weight:800;color:#ffd24a}
+.base{flex:1;min-width:70px;height:8px;background:#222844;border-radius:4px;overflow:hidden}
+.base div{height:100%;width:100%}
+#clock{font-weight:700;font-variant-numeric:tabular-nums}
+#bottom{position:fixed;bottom:0;left:0;right:0;background:#090c1cee;padding:4px 6px calc(6px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;justify-content:center;flex-wrap:wrap}
+.group{display:flex;gap:4px}
+.act{position:relative;width:62px;height:58px;padding:2px;overflow:hidden;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+.act i{position:absolute;top:1px;left:4px;font-size:10px;color:#8f9ad8;font-style:normal}
+.act b{font-size:11px;margin-top:6px;white-space:nowrap}
+.act span{color:#ffd24a;font-size:10px}
+.act em{position:absolute;left:0;right:0;bottom:0;background:#000a;pointer-events:none}
+.act.off{opacity:.45}
+#skills .act{border-color:#4ee1ff}
+#minimap{width:200px;height:44px;background:#0d1126;border:1px solid #3d4580;border-radius:6px;touch-action:none}
+#info{width:100%;display:flex;justify-content:center;gap:14px;font-size:12px;color:#aab3e8;flex-wrap:wrap}
+#banner{position:fixed;top:calc(var(--top,40px) + 10px);left:50%;transform:translateX(-50%);background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:14px;max-width:92vw;text-align:center;pointer-events:none}
+#build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px}
+#build em{color:#ffd24a;font-style:normal;float:right;margin-left:10px}
+#build small{color:#aab3e8}
+.screen{position:fixed;inset:0;overflow:auto;background:radial-gradient(circle at 50% 0,#1d2250,#05070f 70%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 12px}
+.screen.dim{background:#05070fd9;justify-content:center}
+h1{font-size:34px;letter-spacing:4px;background:linear-gradient(90deg,#4ea1ff,#c58bff,#8be04e);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:13px;color:#aab3e8;margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px}
+.opt.on{border-color:#ffd24a;background:#2a2f5e;box-shadow:0 0 12px #ffd24a55}
+#factions .opt{width:232px;display:flex;flex-direction:column;gap:4px;text-align:left;font-size:13px;padding:10px}
+#factions b{font-size:18px}
+#factions small{color:#aab3e8}
+.big{font-size:18px;font-weight:800;padding:12px 40px;background:#3947b8;border-color:#8f9aff}
+.help{max-width:700px;font-size:12.5px;color:#b9c1ee;line-height:1.7;background:#0d112699;border-radius:10px;padding:10px 14px}
+#grade{font-size:110px;font-weight:900;line-height:1;color:#ffd24a;text-shadow:0 0 30px #ffd24a88}
+#detail{text-align:center;line-height:1.8;font-size:14px}
+@media (max-height:500px){
+#top{padding:3px 8px;gap:8px}#top button{padding:2px 8px}
+#bottom{gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-top:14px}
+.act{width:54px;height:46px;flex:none}.act b{font-size:10px;margin-top:8px}
+#minimap{width:90px;height:34px;flex:none}
+#info{position:absolute;top:0;left:0;font-size:10px;line-height:13px;flex-wrap:nowrap}
+.group{flex:none;gap:3px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div id="top">
+    <span class="res">◆ <span id="gold">0</span></span><span id="income"></span>
+    <div class="base"><div id="myBase" style="background:#4ee1ff"></div></div>
+    <span id="clock">00:00</span>
+    <div class="base"><div id="foeBase" style="background:#ff5d6c"></div></div>
+    <span id="enemyName"></span>
+    <button id="speedBtn">1배속</button><button id="muteBtn">소리 켬</button><button id="pauseBtn">일시정지</button>
+  </div>
+  <div id="banner" hidden></div>
+  <div id="bottom">
+    <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
+    <div class="group" id="skills"></div>
+    <canvas id="minimap" width="400" height="88"></canvas>
+    <div class="group" id="army"></div>
+  </div>
+  <div id="build" hidden></div>
+</div>
+<div class="screen" id="menu">
+  <h1>성운 전선</h1>
+  <p>세 종족의 라인 공성전 — 막고, 밀고, 적 본진을 부숴라</p>
+  <h2>내 종족</h2><div class="row" id="factions"></div>
+  <h2>상대 종족</h2><div class="row" id="enemies"></div>
+  <h2>난이도</h2><div class="row" id="diffs"></div>
+  <button class="big" id="start">출격</button>
+  <p id="best"></p>
+  <div class="help">
+    <b>조작</b> 땅 클릭/터치: 지휘관 이동 · 적 클릭: 공격 · 화면 끌기/미니맵: 둘러보기 · Space: 지휘관 보기<br>
+    <b>단축키</b> Q W E R: 스킬(마우스 방향) · B: 귀환 · S: 정지 · 1~3: 병력 · 4: 채굴 · 5: 무기 · P: 일시정지<br>
+    <b>전략</b> 지휘관이 마지막 일격(막타)을 치면 광석 4배 · <b>+</b> 자리에 방어탑 건설 · 타워는 병력을 앞세워 공략 ·
+    타워 앞에서 적 지휘관을 때리면 타워가 나를 노림 · 수풀에 숨으면 적에게 안 보임 · 위쪽 고대 수호자를 잡으면 거상과 강화 획득 · 8분부터 총력전
+  </div>
+</div>
+<div class="screen dim" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
+<div class="screen dim" id="result" hidden><div id="grade">S</div><h2 id="verdict"></h2><div id="detail"></div><button class="big" id="again">다시 하기</button><button id="toMenu">메뉴로</button></div>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
