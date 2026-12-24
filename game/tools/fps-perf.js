@@ -89,7 +89,7 @@ function inject(opt) {
 /* ---------------- 장면 ---------------- */
 // 적을 세워 두고 늘 같은 자리에서 본다
 function setup([map, scene, quality]) {
-  const D = window.NF_DEBUG, F = window.NF_FPS, W = window.__perf; if (W.seed) W.seed(4242); D.ui.picked.map = map; if (quality) window.NF_SETTINGS.set('quality', quality); window.NF_SETTINGS.set('guide', false); if (D.world && D.world.setMap) D.world.setMap({ mapKey: map, map: F.MAPS[map] }); document.getElementById('start').click(); // 전장을 먼저 바꿔 두면 바로 시작한다
+  const D = window.NF_DEBUG, F = window.NF_FPS, W = window.__perf; if (W.seed) W.seed(4242); D.ui.picked.map = map; if (quality) window.NF_SETTINGS.set('quality', quality); window.NF_SETTINGS.set('guide', false); if (D.world && D.world.setMap) D.world.setMap({ mapKey: map, map: F.MAPS[map] }); document.getElementById('start').click(); if (D.cine) D.cine.clear(); // 전장을 먼저 바꿔 두면 바로 시작한다. 시작 장면은 건너뛴다
   const g = D.game; g.waveT = 1e9; g.core.cool = 1e9; g.p.z = 0; g.p.yaw = 0; g.p.pitch = -0.03; g.wave = 6; g.p.level = 8; g.p.credits = 400; g.p.max = g.p.hp = 1e6; g.allies.forEach((a) => { a.cool = 1e9; });
   const put = (t, x, z, o) => { const e = F.spawnEnemy(g, t, x, z); return Object.assign(e, { hp: 1e6, max: 1e6, spd: 0.001, cool: 99, stomp: 99, sum: 99, nova: 99, lane: x, elite: null, dir: -Math.PI / 2, shieldCd: 99 }, o); };
   if (scene === 'battle' || scene === 'crowd' || scene === 'allies') { [['crawler', -3, -9], ['crawler', 2.6, -12], ['spitter', -6, -15], ['ram', 5.5, -17], ['wisp', 0.5, -11], ['charger', -1, -19], ['bomber', 7.5, -11], ['veil', -9, -24], ['crawler', 3, -26], ['spitter', 0, -30]].forEach((a) => put(...a)); g.pads[0].lv = 2; g.pads[1].lv = 3; }

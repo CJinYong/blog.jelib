@@ -54,7 +54,7 @@
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
-    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt) });
+    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
     let open = null, toastT = 0, opened = 0, posted = ''; // posted: 화면에 보여 준 오늘의 작전의 날짜
 
@@ -71,7 +71,7 @@
 
     function show(id) {
       if (open) $(open).hidden = true;
-      open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
+      d.body.classList.toggle('opens', !open && !!id); open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
       if (draw[id]) { reread(); draw[id](); }
       $(id).hidden = false;
@@ -143,7 +143,7 @@
     const PAD_ONLY = { fire: ko('사격'), aim: ko('정조준'), weaponPrev: ko('이전 무기'), weaponNext: ko('다음 무기') }, padName = (id) => PAD_ONLY[id] || actions(F).find((a) => a.id === 'fps.' + id).name;
     /* 조작 안내: 지금 쓰는 장치(터치·키보드·게임패드)에 맞춰 적는다 */
     function labels() {
-      const pad = K.usePad;
+      const pad = K.usePad; $('foeHint').textContent = pad ? ko('오른쪽 스틱으로 돌려 보기') : ko('끌어서 돌려 보기');
       $('how').textContent = touch && !pad ? ko('왼쪽을 끌면 이동, 오른쪽을 끌면 조준합니다. 사격 버튼은 누른 채 끌어도 조준됩니다. 가로 화면이 편합니다.')
         : pad ? ko('왼쪽 스틱으로 이동, 오른쪽 스틱으로 조준합니다. 메뉴에서는 A 선택, B 뒤로입니다.') : ko('마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다');
       const list = pad ? Object.entries(PADS).map(([b, id]) => [b === 'ls' ? ko('왼쪽 스틱 누르기') : b === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b], padName(id)]) : touch ? [] : actions(F).map((a) => [LANG.word(S.keyName(S.key(a.id))), a.name]);
@@ -200,7 +200,7 @@
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
-      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result')); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
+      if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));

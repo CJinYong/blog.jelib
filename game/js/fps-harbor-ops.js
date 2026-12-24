@@ -73,13 +73,13 @@
     const FLOW = {
       /* 부표: 탐조등 빛이 닿아 있는 동안 차오르고, 떠나면 조금씩 식는다. 깨어난 부표는 둘레의 적을 눈부시게 한다 */
       beacon(g, ph, dt) {
-        const o = g.op; let left = 0;
+        const o = g.op, left = () => o.marks.filter((m) => !m.on).length;
         for (const m of o.marks) {
-          if (m.on) continue; left++; m.now = g.sites.some((s) => s.kind === 'light' && HARBOR.shone(s, m.x, m.z, 1.2)); m.k = clamp(m.k + (m.now ? dt / BUOY.need : -dt * BUOY.fade), 0, 1); if (m.k < 1) continue;
-          m.on = true; left--; o.lit = (o.lit || 0) + 1; o.base = Math.min(o.def.z, m.z + 24); o.focus = Math.min(o.focus == null ? 0 : o.focus, m.z - 14); for (const e of g.enemies) if (e.hp > 0 && near(e, m.x, m.z, BUOY.near) && e.type !== 'boss') { e.held = Math.max(e.held, 2.5); e.lit = 2.5; }
-          ev(g, 'opMark', { kind: 'buoy', id: m.id, x: m.x, z: m.z, r: BUOY.near }); say(g, left ? ko`부표가 깨어났습니다. ${left}곳 남았습니다` : ko('부표가 모두 깨어났습니다. 남은 적을 물리치세요'), 'wave');
+          if (m.on) continue; m.now = g.sites.some((s) => s.kind === 'light' && HARBOR.shone(s, m.x, m.z, 1.2)); m.k = clamp(m.k + (m.now ? dt / BUOY.need : -dt * BUOY.fade), 0, 1); if (m.k < 1) continue;
+          m.on = true; m.now = false; o.lit = (o.lit || 0) + 1; o.base = Math.min(o.def.z, m.z + 24); o.focus = Math.min(o.focus == null ? 0 : o.focus, m.z - 14); for (const e of g.enemies) if (e.hp > 0 && near(e, m.x, m.z, BUOY.near) && e.type !== 'boss') { e.held = Math.max(e.held, 2.5); e.lit = 2.5; }
+          ev(g, 'opMark', { kind: 'buoy', id: m.id, x: m.x, z: m.z, r: BUOY.near }); say(g, left() ? ko`부표가 깨어났습니다. ${left()}곳 남았습니다` : ko('부표가 모두 깨어났습니다. 남은 적을 물리치세요'), 'wave');
         }
-        if (left) refill(g, ph.waves, dt); else if (!g.queue.length && !C.alive(g)) C.next(g);
+        if (left()) refill(g, ph.waves, dt); else if (!g.queue.length && !C.alive(g)) C.next(g);
       },
       /* 얼음 기둥: 서 있는 수만큼 배가 조여 든다. 모두 깨고 적을 물리치면 다음 기둥이 자란다 */
       rounds(g, ph, dt) {
@@ -143,9 +143,11 @@
   /* 화면에 적을 것: 지금 할 일 한 줄, 위쪽 두 막대, 가리킬 곳. 다른 작전이면 null */
   function hud(F) {
     const foes = (g) => ko`남은 적 ${g.enemies.filter((e) => !e.still).length + g.queue.length}`, ray = (g) => g.enemies.find((e) => e.variant === 'ray' && e.hp > 0), far = (g, x, z) => Math.hypot(g.p.x - x, g.p.z - z);
+    // 이 탐조등의 빛이 닿는, 아직 잠든 부표 가운데 가장 가까운 것
+    const asleep = (g, s) => g.op.marks.filter((m) => !m.on && Math.hypot(s.x - m.x, s.z - m.z) < HARBOR.LIGHT.len).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0], mine = (g) => g.sites.find((s) => s.kind === 'light' && s.held);
     function line(g) {
       const o = g.op, ph = o.def.phases[o.n]; if (!ph) return null;
-      if (ph.beacon) { const n = o.marks.filter((m) => m.on).length, cur = o.marks.find((m) => m.now); return n >= o.marks.length ? `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${foes(g)}` : `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${cur ? ko`비추는 중 ${pct(cur.k)}%` : g.sites.some((s) => s.held) ? ko('부표를 비추세요') : ko('탐조등 곁에 서세요')}`; }
+      if (ph.beacon) { const n = o.marks.filter((m) => m.on).length, cur = o.marks.find((m) => m.now), s = mine(g); return n >= o.marks.length ? `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${foes(g)}` : `${ko`깨운 부표 ${n}/${o.marks.length}`} · ${cur ? ko`비추는 중 ${pct(cur.k)}%` : !s ? ko('탐조등 곁에 서세요') : asleep(g, s) ? ko('부표를 비추세요') : ko('다음 탐조등으로 가세요')}`; }
       if (ph.rounds) { const head = ko`웨이브 ${Math.max(1, o.k)}/${ph.rounds.length}`; return `${head} · ${o.pillars ? ko`얼음 기둥 ${o.pillars}` : o.wait > 0 && !g.hold ? ko`다음 얼음까지 ${Math.ceil(o.wait)}초` : foes(g)}`; }
       if (ph.hunt) { const e = ray(g); return o.chase > 0 ? ko`달아난 가오리를 쫓으세요 · ${Math.ceil(o.chase)}초` : e ? `${ko`사냥터 ${o.leg + 1}/${ph.hunt.length}`} · ${foes(g)}` : foes(g); }
       if (ph.carry) { const n = o.marks.filter((m) => m.on).length, m = o.marks.find((q) => !q.on), head = ko`화톳불 ${n}/${o.marks.length}`; return !o.ember.held ? `${head} · ${ko('떨어진 불씨를 집으세요')}` : m && m.now ? `${head} · ${ko`불 붙이는 중 ${pct(m.k)}%`}` : m && far(g, m.x, m.z) < m.r ? `${head} · ${ko('둘레의 적을 먼저 물리치세요')}` : m ? `${head} · ${ko`다음 화톳불까지 ${Math.round(far(g, m.x, m.z))}m`}` : `${head} · ${foes(g)}`; }
@@ -160,7 +162,7 @@
     // 가리킬 곳. away 이면 화면 밖일 때만 알린다
     function goal(g) {
       const o = g.op, ph = o.def.phases[o.n], at = (x, z, name, y, away) => ({ x, y: y || 2.4, z, name, away: !!away }); if (!ph) return null;
-      if (ph.beacon) { if (g.sites.some((s) => s.held)) { const m = o.marks.filter((q) => !q.on).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return m ? at(m.x, m.z, ko('부표'), 3) : null; } const s = g.sites.filter((q) => q.kind === 'light' && q.state !== 'broken' && o.marks.some((m) => !m.on && Math.hypot(q.x - m.x, q.z - m.z) < HARBOR.LIGHT.len)).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return s && o.marks.some((m) => !m.on) ? at(s.x, s.z, ko('탐조등'), 3.4) : null; }
+      if (ph.beacon) { const on = mine(g), m = on && asleep(g, on); if (m) return at(m.x, m.z, ko('부표'), 3); const s = g.sites.filter((q) => q.kind === 'light' && q !== on && q.state !== 'broken' && asleep(g, q)).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return s ? at(s.x, s.z, ko('탐조등'), 3.4) : null; }
       if (ph.rounds) { const e = g.enemies.filter((q) => q.type === 'spike' && q.hp > 0).sort((a, b) => far(g, a.x, a.z) - far(g, b.x, b.z))[0]; return e ? at(e.x, e.z, ko('얼음 기둥'), 3.2) : at(o.wards[0].x, o.wards[0].z, o.wards[0].name, 4, true); }
       if (ph.hunt) return o.chase > 0 ? at(0, o.den, ko('가오리의 숨구멍'), 2) : null;
       if (ph.carry || ph.kindle) { if (o.done) return null; if (!o.ember.held) return at(o.ember.x, o.ember.z, ko('떨어진 불씨'), 1.4); const m = o.marks.find((q) => !q.on); return m && far(g, m.x, m.z) > m.r ? at(m.x, m.z, m.kind === 'altar' ? ko('등대의 불받이') : ko('화톳불'), 2.6) : null; }
