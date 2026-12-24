@@ -176,6 +176,11 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 .group{flex:none;gap:3px}
 }
 @media (max-height:500px) and (max-width:760px){.act b{font-size:.5938rem!important;letter-spacing:-.06em!important;white-space:normal;line-height:1.02;text-align:center}}
+/* 세로 휴대폰: 위는 두 줄(정보와 체력 막대), 작은 지도는 가득, 버튼은 엄지가 닿는 아래에 모은다 */
+@media (max-width:600px) and (min-height:501px){#top{row-gap:3px;padding-bottom:7px}#top::after{content:"";order:4;flex:1 0 100%;height:0}#enemyName{display:none}#clock{order:1;margin-inline:auto;font-size:.95rem}#speedBtn{order:2}#pauseBtn{order:3;min-width:40px}#top button{min-height:32px;padding:3px 10px}.base{order:5;height:7px}#minimap{order:1;width:100%;height:46px}#skills{order:2}#army{order:3}#film{order:4}#bottom{row-gap:6px}#info{order:0}}
+@media (max-width:400px) and (min-height:501px){#film .fr{gap:4px}#film button{padding-inline:7px;font-size:.88rem}#army.seven .act span{white-space:nowrap;font-size:.56rem;letter-spacing:-.05em}}
+@media (max-width:600px) and (min-height:740px){.act{height:4.9rem}#minimap{height:56px}#bottom{row-gap:8px}}
+@media (min-width:901px) and (max-width:1200px){.brief .mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:7px 4px}}
 /* 지휘관이 위태로울 때 화면 가장자리 */
 #low{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 42%,#ff143333 72%,#ff1433b3 100%)}#low.on{opacity:1}body:not(.calm) #low.on{animation:low 1.1s ease-in-out infinite}@keyframes low{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#low.on{animation:none!important}}
 /* 전투 기록과 다시 보기 */

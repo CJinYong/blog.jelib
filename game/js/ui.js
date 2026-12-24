@@ -246,7 +246,7 @@
     onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
-    focus: (on) => { document.body.classList.toggle('pad', on); if (g) buildButtons(); if (on && !g) menu.draw(true); },
+    focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
   pad.menu = window.NF_PAD.menu;
   const tag = (id) => (pad.on && pad.label(id)) || keyOf(id);
@@ -309,7 +309,11 @@
     view.cw = window.innerWidth; view.ch = window.innerHeight;
     view.top = $('top').offsetHeight || 40; view.bottom = $('bottom').offsetHeight || 130;
     document.documentElement.style.setProperty('--top', view.top + 'px'); document.documentElement.style.setProperty('--bottom', view.bottom + 'px');
-    R.resize(view);
+    const w = mm.clientWidth, k = Math.max(0.7, Math.min(1.2, w / 200)); if (w) { mm.width = Math.round(w * 2 / k); mm.height = Math.round(mm.clientHeight * 2 / k); } // 작은 지도의 점은 어느 화면에서나 비슷한 크기로
+    fit(); R.resize(view);
+  }
+  function fit() { // 버튼보다 긴 이름은 글자를 줄여 맞춘다
+    for (const { b } of buttons) { const t = b.querySelector('b'); t.style.fontSize = ''; const room = b.clientWidth - 5, w = t.offsetWidth; if (room > 0 && w > room) t.style.fontSize = Math.max(8, parseFloat(getComputedStyle(t).fontSize) * room / w).toFixed(1) + 'px'; }
   }
   const clampCam = () => { view.cam = Math.max(330, Math.min(S.W - 330, view.cam)); };
 
@@ -386,10 +390,10 @@
   function togglePause() {
     if (film) { film.hold = true; reel.draw(); return; }
     if (!g || g.over) return;
-    paused = !paused; $('pause').hidden = !paused; closeBuild(); if (!paused) return;
+    paused = !paused; $('pause').hidden = !paused; $('btip').hidden = true; closeBuild(); if (!paused) return;
     keepRun();
     $('cash').hidden = !(run.mode === 'horde' && g.waveN);
-    $('pauseGoals').innerHTML = run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''; $('resume').focus();
+    $('pauseGoals').innerHTML = `<span>${ko`상대 ${$('enemyName').textContent}`}</span>` + (run.title ? '<br>' : '') + (run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''); $('resume').focus();
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
@@ -488,7 +492,7 @@
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = META.summary(g, run), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
-    $('result').hidden = false; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
+    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = true; A.setIntensity(0);
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = ko`${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ko` · 새 기록! (이전 ${pay.old})` : ko(' · 첫 기록!')) : ko` · 최고 ${p.horde[r.map]}번째`}`; }
     else if (r.hold) $('verdict').textContent = r.win ? ko`방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : ko`패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
@@ -560,7 +564,7 @@
     const h = g.sides[0].hero;
     view.alpha = Math.max(0, Math.min(1, acc * 30)); const hp = R.at(h, view);
     if (film && !drag && !outro) lookAt(dt * 6); else if (view.follow && !drag && !outro) view.cam += (hp.x - view.cam) * Math.min(1, dt * 6);
-    { const off = view.follow && !outro ? hp.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
+    { const eye = !film || film.eye === 0 ? hp : film.eye === 1 ? R.at(g.sides[1].hero, view) : { y: S.LANE_Y }, off = view.follow && !outro ? eye.y - S.LANE_Y : 0, want = Math.sign(off) * Math.max(0, Math.min(200, (Math.abs(off) - 55) * 1.05)); view.lift = (view.lift || 0) + (want - (view.lift || 0)) * Math.min(1, dt * 3); }
     clampCam();
     R.draw(g, view, outro ? dt * 0.85 : film ? (film.hold ? 0 : dt * film.speed * crawl) : paused || g.sides[0].offer ? 0 : dt * speed * crawl);
     // 느린 기기는 자동으로 화질을 낮춘다
@@ -579,7 +583,7 @@
     else if (k === 'shake' && ok3d) R.options({ shake: v.shake }); else if (k === 'flash') { document.body.classList.toggle('calm', v.flash); if (ok3d) R.options({ calm: v.flash }); }
     else if (k === 'uiScale') { document.documentElement.style.fontSize = 16 * v.uiScale + 'px'; resize(); }
     else if (k === 'palette') { const c = SET.colors(), root = document.documentElement.style; root.setProperty('--ally', c.ally); root.setProperty('--enemy', c.enemy); $('myBase').style.background = c.ally; $('foeBase').style.background = c.enemy; if (ok3d && palette !== v.palette) { palette = v.palette; R.setTeams(c.ally, c.enemy); } }
-    else if (k === 'keys' && g) buildButtons();
+    else if (k === 'keys' && g) { buildButtons(); fit(); }
     else if (k === 'lang' && v.lang !== LANG.lang) { keepRun(true); location.reload(); }
   });
   $('call').onclick = () => act('call');

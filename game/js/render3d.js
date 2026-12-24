@@ -167,7 +167,7 @@
   }
   function distance(view) {
     const tan = Math.tan(20 * Math.PI / 180);
-    const byH = (500 + (game ? game.map.half - 120 : 0) * 1.1) / (2 * tan), byW = (view.cw < view.ch ? 560 : 860) / (2 * tan * (view.cw / view.ch));
+    const byH = (500 + (game ? game.map.half - 120 : 0) * 1.1) / (2 * tan), byW = (view.cw < view.ch ? 500 : 860) / (2 * tan * (view.cw / view.ch));
     return Math.min(1500, Math.max(byH, byW)) * view.zoom;
   }
   const unitsPerPixel = (view) => (2 * distance(view) * Math.tan(20 * Math.PI / 180)) / view.ch;
@@ -512,7 +512,8 @@
     x.textAlign = 'center'; drawNums(x, view);
     for (const f of view.fx) {
       if (f.type !== 'gold' && f.type !== 'level') continue;
-      const p = project(view, f.x, f.y, 50 + (1 - f.t / f.max) * 40);
+      if (f.row === undefined) { const used = view.fx.filter((o) => o !== f && o.type === 'gold' && o.row >= 0 && Math.abs(o.x - f.x) < 60 && Math.abs(o.y - f.y) < 40).map((o) => o.row); f.row = 0; while (f.type === 'gold' && used.includes(f.row)) f.row++; } // 한꺼번에 받은 광석은 층층이 쌓아 겹치지 않게
+      const p = project(view, f.x, f.y, 50 + (1 - f.t / f.max) * 40); p.y -= f.row * 17;
       x.globalAlpha = Math.min(1, f.t * 3); x.fillStyle = '#ffd24a'; x.strokeStyle = '#000'; x.lineWidth = 3;
       const text = f.type === 'gold' ? '+' + f.v : 'LEVEL UP'; x.font = `900 ${f.type === 'gold' ? 17 : 21}px sans-serif`;
       x.strokeText(text, p.x, p.y); x.fillText(text, p.x, p.y); x.globalAlpha = 1;
