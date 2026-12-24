@@ -646,11 +646,13 @@
   function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); coreLight.visible = boomLight.visible = high; for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
 
   /* ---------------- 메뉴 연결 ---------------- */
+  let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
       start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
-      map: () => title(),
+      // 전장을 새로 만드는 동안 화면이 멈추므로 먼저 알리고 시작한다. 이미 보이는 전장을 다시 고르면 할 일이 없다
+      map() { clearTimeout(mapT); if (g.mapKey === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { if (demo) title(); }, 60); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
