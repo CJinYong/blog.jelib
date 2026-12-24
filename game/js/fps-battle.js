@@ -27,7 +27,7 @@
     const geo = { dome: new T.SphereGeometry(1, 24, 6, 0, TAU, 0, H), ball: new T.SphereGeometry(1, 18, 10), quad: new T.PlaneGeometry(2, 2), beam: new T.CylinderGeometry(1, 1, 1, 12, 1, true), gem: new T.OctahedronGeometry(0.3) };
     geo.quad.rotateX(-H);
     const uni = (tone, k, more) => Object.assign({ time, tM, tone: { value: col(tone) }, k: { value: k } }, more);
-    const enemies = new Map(), allies = new Map(), freeAllies = [], corpses = [], effects = [], hazards = [], wells = [], domes = [], pickups = { heal: [], other: [] }, drones = [], pads = [], ruins = [];
+    const enemies = new Map(), corpses = [], effects = [], hazards = [], wells = [], domes = [], pickups = { heal: [], other: [] }, drones = [], pads = [], ruins = [];
     const spares = []; let warnTone = null;
     let tower = null, towerKey = '', shell = null, core = null, coreHurt = 0;
 
@@ -186,11 +186,6 @@
     }
 
     /* ---------------- 아군·구조물 ---------------- */
-    function syncAllies(dt) {
-      const seen = new Set(); for (const a of g.allies) { seen.add(a.id); let v = allies.get(a.id); if (!v) { v = freeAllies.pop() || PROP.ally(); Object.assign(v, { w: Math.random() * 6, on: 0, kick: 0, px: a.x, pz: a.z, cool: a.cool }); allies.set(a.id, v); scene.add(v.root); fx.one('flash', a.x, 1, a.z, '#4ab0ff', { size: 1.2, life: 0.3 }); }
-        const moved = Math.hypot(a.x - v.px, a.z - v.pz); v.px = a.x; v.pz = a.z; if (moved < 3) v.w += moved * 2.6; v.on += (clamp(moved / Math.max(dt, 0.001) / 1.2) - v.on) * Math.min(1, dt * 9); if (a.cool > v.cool + 0.2) v.kick = 1; v.cool = a.cool; v.kick = Math.max(0, v.kick - dt * 6); v.root.position.set(a.x, 0, a.z); v.root.rotation.y = a.dir || H; const far = Math.hypot(a.x - g.p.x, a.z - g.p.z); v.mesh.castShadow = far < 18; v.detail(far); if (v.seen || far < 18) v.pose(now + a.id, v.w, v.on, v.kick); }
-      for (const [id, v] of allies) if (!seen.has(id)) { scene.remove(v.root); allies.delete(id); freeAllies.push(v); const p = v.root.position; fx.spray('spark', p.x, 1, p.z, '#7ac0ff', 12, { speed: 5, life: 0.5, size: 0.02, grav: 10 }); fx.spray('smoke', p.x, 0.8, p.z, '#5a6070', 3, { speed: 1, life: 1, size: 0.6, drag: 2 }); }
-    }
     const stock = [[], [], []]; // 포탑은 단계별로 모아 두었다 다시 쓴다
     const putBack = (o) => { if (o.turret) { scene.remove(o.turret.root); stock[o.lv - 1].push(o.turret); o.turret = null; } };
     function syncPads(dt) {
@@ -202,7 +197,7 @@
     function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light(GEM, uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
     // 포탑 발사: 총신이 물러나고 총구에 불꽃
     function bolt(e) {
-      const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.06 : 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
+      if (!e.drone && !e.turret && squad.shot(e)) return; const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.06 : 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
       if (e.turret) { g.pads.forEach((p, i) => { if (Math.abs(p.x - e.x) < 0.1 && Math.abs(p.z - e.z) < 0.1 && pads[i] && pads[i].turret) pads[i].turret.kick = 1; }); fx.one('flash', e.x + d.x * 1.7, e.y - 0.15, e.z + d.z * 1.7, c, { size: 0.7, life: 0.09 }); } else fx.one('flash', e.x + d.x * 0.5, e.y, e.z + d.z * 0.5, c, { size: 0.3, life: 0.07 });
       fx.spray('spark', e.tx, e.ty, e.tz, c, 3, { speed: 5, life: 0.25, size: 0.014, grav: 8 });
     }
@@ -251,6 +246,7 @@
 
     // 새 적과 전장 장치의 장면은 따로 둔 파일이 맡는다 (fps-boss.js, fps-sites.js, fps-ops-view.js)
     const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
+    const squad = root.NF_FPS_ALLIES.create(tools); // 아군의 모형과 몸짓은 fps-allies.js
     const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES, root.NF_FPS_OPS_VIEW].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
     // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
@@ -266,12 +262,12 @@
       laser(e) { const a = V(e.x, 3.2, e.z + 0.8), b = V(e.x, 0.4, F.CORE_Z); beam(a, b, 1.2, '#ff3a7a', 0.5); beam(a, b, 0.4, '#ffffff', 0.4); for (let z = e.z + 3; z < F.CORE_Z; z += 3) { fx.spray('fire', e.x, 0.3, z, '#ff5a3a', 1, { speed: 1, life: 0.6, size: 1, up: 1.4 }); fx.stain(e.x, z, 1.3, '#140a0e', 7); } fx.one('flash', a.x, a.y, a.z, '#ff6a9a', { size: 3, life: 0.3 }); ctx.shake(0.5, 0.3); },
       well(e) { fx.wave(e.x, 0.1, e.z, e.r, '#8a4aff', 0.6); fx.one('flash', e.x, 1.2, e.z, '#a05aff', { size: 2.4, life: 0.25 }); fx.spray('spark', e.x, 1.2, e.z, '#b88aff', 26, { speed: 9, life: 0.5, size: 0.022, drag: 3 }); },
       implode(w) { fx.one('flash', w.x, 1.2, w.z, '#b87aff', { size: calm() ? 1.4 : 3.4, life: 0.22 }); fx.wave(w.x, 0.1, w.z, w.r * 1.1, '#a06aff', 0.5); fx.spray('spark', w.x, 1.2, w.z, '#d0b0ff', 34, { speed: 13, life: 0.6, size: 0.026, grav: 5, drag: 1.6 }); },
-      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); for (const x of extra) x.sync(dt); syncWells(dt); syncAllies(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
+      sync(dt) { now += dt; time.value = now; fx.begin(); syncEnemies(dt); syncHazards(); for (const x of extra) x.sync(dt); syncWells(dt); squad.sync(dt); syncPads(dt); syncTower(dt); syncRuins(dt); syncShots(dt); blobs(); },
       update(dt) { for (let i = effects.length - 1; i >= 0; i--) { const e = effects[i]; e.t += dt; if (e.t >= e.life) { effects.splice(i, 1); e.end(); } else e.step(e.t / e.life); } fx.update(dt); },
       shadow: K.herdShadow,
       // 새 판: 앞 판의 물체를 모두 거두어 다시 쓸 수 있게 둔다
       reset(next) {
-        g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; for (const v of allies.values()) { scene.remove(v.root); freeAllies.push(v); } allies.clear();
+        g = next; for (const v of enemies.values()) { dropDome(v.dome); v.dome = null; MOB.release(v); } enemies.clear(); for (const c of corpses) MOB.release(c.v); corpses.length = 0; squad.reset();
         for (const e of effects.splice(0)) if (e.step.length) e.end(); for (const o of pads) { putBack(o); scene.remove(o.mark); } pads.length = 0; for (const q of ruins.splice(0)) clearRuin(q.v); for (const v of drones) v.root.visible = false; for (const m of [...hazards, ...wells]) m.visible = false; towerKey = ''; coreHurt = 0; for (const x of extra) if (x.reset) x.reset(); fx.clear();
       },
       // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다 (null 이면 기본 색)

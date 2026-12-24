@@ -348,20 +348,21 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     prepare();
     const o = Object.assign({ scale: 2, bump: 0.01 }, opt);
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, skinning: !!o.skin, envMapIntensity: o.env == null ? 1 : o.env });
-    const u = m.userData.u = { uNoise: { value: kit.noise }, uSlope: { value: kit.slope }, uRim: { value: lin(o.rim || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uEdge: { value: lin(o.edge || '#ff8a3a') }, uPower: { value: 1 }, uDetail: { value: new T.Vector2(o.scale, o.bump) } };
+    const u = m.userData.u = { uNoise: { value: kit.noise }, uSlope: { value: kit.slope }, uRim: { value: lin(o.rim || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uEdge: { value: lin(o.edge || '#ff8a3a') }, uPower: { value: 1 }, uThin: { value: 0 }, uDetail: { value: new T.Vector2(o.scale, o.bump) } };
     if (o.many) { o.dissolve = o.rim = true; u.uBones = bonesTex; } const key = `kit:${o.dissolve ? 1 : 0}:${o.rim ? 1 : 0}:${o.many ? 1 : 0}`;
     m.customProgramCacheKey = () => key + (kit.high ? 'h' : 'l');
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u, air);
       const head = (kit.high ? '#define HQ\n' : '') + (o.rim ? '#define RIM\n' : '') + (o.dissolve ? '#define GONE\n' : '');
-      const own = o.many ? 'varying vec4 vFx;\nvarying vec4 vFlash;\nvarying float vFx2;\n' : '';
+      const own = o.many ? 'varying vec4 vFx;\nvarying vec4 vFlash;\nvarying vec2 vFx2;\n' : '';
       sh.vertexShader = 'attribute vec4 surf;\nvarying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\n' + own + (o.many ? MANY : '') + swap(sh.vertexShader, o.many ? [['#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n readBone(); objectNormal = vec3(dot(bx.xyz, objectNormal), dot(by.xyz, objectNormal), dot(bz.xyz, objectNormal));'],
-        ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal; vFx = vec4(iB.rgb, iA.y); vFlash = iC; vFx2 = iA.z; ' + PLACE]] : [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
-      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\n' + own + (o.many ? '#define uRim vFx.rgb\n#define uGone vFx.a\n#define uFlash vFlash\n#define uPower vFx2\n' : 'uniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform float uPower;\n') + 'uniform vec3 uEdge;\nuniform vec2 uDetail;\nuniform vec3 uSkyUp;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyLow;\n' + swap(sh.fragmentShader, [
+        ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal; vFx = vec4(iB.rgb, iA.y); vFlash = iC; vFx2 = iA.zw; ' + PLACE]] : [...SKIN, ['#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf; vOP = position; vON = normal;']]);
+      sh.fragmentShader = head + 'varying vec4 vSurf;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform sampler2D uNoise;\nuniform sampler2D uSlope;\n' + own + (o.many ? '#define uRim vFx.rgb\n#define uGone vFx.a\n#define uFlash vFlash\n#define uPower vFx2.x\n#define uThin vFx2.y\n' : 'uniform vec3 uRim;\nuniform vec4 uFlash;\nuniform float uGone;\nuniform float uPower;\nuniform float uThin;\n') + 'uniform vec3 uEdge;\nuniform vec2 uDetail;\nuniform vec3 uSkyUp;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyLow;\n' + swap(sh.fragmentShader, [
         ...(kit.soft ? [['#include <cube_uv_reflection_fragment>', softEnv()]] : []),
         ['#include <color_fragment>', `#include <color_fragment>
   float glowK = vSurf.z * 4.0, worn = 0.0, edgeK = 0.0;
   vec4 nz = vec4(0.5);
+  if (uThin > 0.0) { float seeK = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.6); if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < uThin * (1.0 - seeK)) discard; }
   #if defined(HQ) || defined(GONE)
   #ifndef HQ
     if (uGone > 0.0) {
@@ -430,7 +431,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   }
 
   /* ---------------- 무리: 같은 종류·같은 단계의 모델을 한 번에 그린다 ----------------
-     모델은 뼈와 값(u)만 갖고, 장면에 붙어 있는 동안 매 화면 여기서 모아 그린다. 뼈 행렬은 그림 한 장에 이어 적고, 하나마다 다른 테두리 빛·번쩍임·녹아내림은 정점 값으로 보낸다.
+     모델은 뼈와 값(u)만 갖고, 장면에 붙어 있는 동안 매 화면 여기서 모아 그린다. 뼈 행렬은 그림 한 장에 이어 적고, 하나마다 다른 테두리 빛·번쩍임·녹아내림과 비쳐 보임(uThin 0~1, 윤곽만 남는다)은 정점 값으로 보낸다.
      화면 밖에 있는 것은 빼고, 그림자는 그림자용 단계로 따로 모은다 */
   const MAX = 96, herd = { scene: null, kinds: new Map(), all: [], data: null, on: true };
   function herdMesh(kind, n, shade) {
@@ -438,7 +439,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     for (const k of shade ? ['position', 'skinIndex'] : ['position', 'normal', 'color', 'surf', 'skinIndex']) g.setAttribute(k, base.attributes[k]); ['iA', 'iB', 'iC'].forEach((k, i) => g.setAttribute(k, new T.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
     const m = new T.Mesh(g, kind.mat); m.name = kind.key + n; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = m.userData.shade = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
   }
-  const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
+  const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 3] = u.uThin.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
   const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();
   function gather(shadows, camera) {
     if (!herd.data) { herd.data = new T.DataTexture(new Float32Array(384 * 4 * 6), 384, 6, T.RGBAFormat, T.FloatType); bonesTex.value = herd.data; }
@@ -474,7 +475,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     if (herd.on && herd.scene) {
       let k = herd.kinds.get(key); if (!k) for (let n = 0; n <= 4; n++) kit.todo[n].push(() => n <= last() && o.shape(n)); if (!k) herd.kinds.set(key, k = { key, max, shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
       const list = [], by = {}; for (const [name, parent, at, rot] of o.bones) { const b = new T.Object3D(); b.position.set(...(at || [0, 0, 0])); if (rot) b.rotation.set(...rot); b.userData.home = b.position.clone(); by[name] = b; list.push(b); (parent ? by[parent] : group).add(b); }
-      v = { root: group, mesh: { castShadow: o.shadow !== false }, bones: by, herd: { list, kind: k, first: 0 }, seen: true, u: { uRim: { value: lin((o.look && o.look.rim) || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uPower: { value: 1 } } }; herd.all.push(v);
+      v = { root: group, mesh: { castShadow: o.shadow !== false }, bones: by, herd: { list, kind: k, first: 0 }, seen: true, u: { uRim: { value: lin((o.look && o.look.rim) || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uPower: { value: 1 }, uThin: { value: 0 } } }; herd.all.push(v);
     } else {
       const mat = material(Object.assign({ skin: true }, o.look)), r = rig(o.shape(2), o.bones, mat, o.shadow !== false); group.add(r.mesh); v = { root: group, mesh: r.mesh, bones: r.bones, seen: true, u: mat.userData.u };
     }

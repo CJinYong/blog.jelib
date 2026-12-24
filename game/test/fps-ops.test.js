@@ -148,3 +148,8 @@ test('별의 지금 값은 판정과 어긋나지 않는다: 80%로 보이면 80
 test('30초 경고는 보호막이 켜져 있을 때 쏘라고 하지 않는다', () => {
   const g = still(begin('c2')); g.op.calling = true; g.tower.open = false; F.spawnEnemy(g, 'ram', 0, -40).held = 99; g.op.clock = 30.01; g.ev.length = 0; run(g, 0.1); const said = texts(g).find((t) => t.includes('30')); assert.ok(said && !said.includes('쏘세요'), said);
 });
+
+test('도중에 화면을 떠났다 와도(미리 정산해도) 이기면 별을 모두 받고, 파편은 두 번 받지 않는다', () => {
+  const s = M.load(null), g = still(begin('f1')); g.stats.kills = 40; const early = M.reward(F, s, g); assert.equal(early.shards, 5); assert.deepEqual(s.ops, {}); g.stats.kills = 80; g.pads[0].lv = g.pads[1].lv = 1; g.over = { win: true, time: 60 };
+  const r = M.reward(F, s, g); assert.equal(s.ops.f1, 7); assert.equal(r.haul.add, 7); assert.equal(early.shards + r.shards, 10 + O.REWARD.win + 3 * O.REWARD.star); assert.equal(r.lines.reduce((n, l) => n + l[1], 0), r.shards, '내역을 더하면 받은 파편과 같다'); assert.equal(s.shards, early.shards + r.shards);
+});
