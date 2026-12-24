@@ -3,19 +3,19 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = node ? require('./data.js') : root.NF_DATA;
-  const S = node ? require('./sim.js') : root.NF_SIM;
+  const S = node ? require('./sim.js') : root.NF_SIM, { ko } = node ? require('./lane-lang.js') : root.NF_LANG;
   const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
   /* 연구: 이긴 만큼 조금씩 강해진다. 다 올려도 난이도 한 단계를 넘지 않는 크기로 둔다 */
   const RESEARCH = [
-    { id: 'stock', name: '초기 비축', key: 'gold', per: 30, max: 5, base: 50, text: (v) => `시작 광석 +${v}`, icon: 'M12 3l8 6-8 12L4 9zM4 9h16M9 9l3 12 3-12' },
-    { id: 'mine', name: '채굴 효율', key: 'income', per: 0.3, max: 5, base: 60, text: (v) => `수입 +${v.toFixed(1)}/초`, icon: 'M4 20L14 10M9 4c5-1 9 2 11 7M6 8l10 10' },
-    { id: 'train', name: '병사 훈련', key: 'hp', per: 0.02, max: 5, base: 60, text: (v) => `병사 체력 +${Math.round(v * 100)}%`, icon: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 21v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3' },
-    { id: 'plate', name: '지휘관 장갑', key: 'heroHp', per: 0.03, max: 5, base: 50, text: (v) => `지휘관 체력 +${Math.round(v * 100)}%`, icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z' },
-    { id: 'blade', name: '지휘관 무기', key: 'heroDmg', per: 0.03, max: 5, base: 50, text: (v) => `지휘관 공격력 +${Math.round(v * 100)}%`, icon: 'M19 3L9 13M19 3l1 4L12 15M6 12l6 6M8 16l-4 5' },
-    { id: 'wall', name: '방벽 공학', key: 'towerHp', per: 0.03, max: 5, base: 50, text: (v) => `모든 건물 체력 +${Math.round(v * 100)}%`, icon: 'M4 21V8h3V5h3v3h4V5h3v3h3v13zM4 13h16M10 21v-4h4v4' },
-    { id: 'chrono', name: '전투 연산', key: 'cdr', per: 0.02, max: 5, base: 60, text: (v) => `스킬 대기 시간 -${Math.round(v * 100)}%`, icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l4 2' },
-    { id: 'insight', name: '전술 통찰', key: 'rerolls', per: 1, max: 2, base: 300, text: (v) => `카드 다시 뽑기 +${v}`, icon: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5' },
+    { id: 'stock', name: ko('초기 비축'), key: 'gold', per: 30, max: 5, base: 50, text: (v) => ko`시작 광석 +${v}`, icon: 'M12 3l8 6-8 12L4 9zM4 9h16M9 9l3 12 3-12' },
+    { id: 'mine', name: ko('채굴 효율'), key: 'income', per: 0.3, max: 5, base: 60, text: (v) => ko`수입 +${v.toFixed(1)}/초`, icon: 'M4 20L14 10M9 4c5-1 9 2 11 7M6 8l10 10' },
+    { id: 'train', name: ko('병사 훈련'), key: 'hp', per: 0.02, max: 5, base: 60, text: (v) => ko`병사 체력 +${Math.round(v * 100)}%`, icon: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 21v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3' },
+    { id: 'plate', name: ko('지휘관 장갑'), key: 'heroHp', per: 0.03, max: 5, base: 50, text: (v) => ko`지휘관 체력 +${Math.round(v * 100)}%`, icon: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z' },
+    { id: 'blade', name: ko('지휘관 무기'), key: 'heroDmg', per: 0.03, max: 5, base: 50, text: (v) => ko`지휘관 공격력 +${Math.round(v * 100)}%`, icon: 'M19 3L9 13M19 3l1 4L12 15M6 12l6 6M8 16l-4 5' },
+    { id: 'wall', name: ko('방벽 공학'), key: 'towerHp', per: 0.03, max: 5, base: 50, text: (v) => ko`모든 건물 체력 +${Math.round(v * 100)}%`, icon: 'M4 21V8h3V5h3v3h4V5h3v3h3v13zM4 13h16M10 21v-4h4v4' },
+    { id: 'chrono', name: ko('전투 연산'), key: 'cdr', per: 0.02, max: 5, base: 60, text: (v) => ko`스킬 대기 시간 -${Math.round(v * 100)}%`, icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l4 2' },
+    { id: 'insight', name: ko('전술 통찰'), key: 'rerolls', per: 1, max: 2, base: 300, text: (v) => ko`카드 다시 뽑기 +${v}`, icon: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5' },
   ];
   const item = (id) => RESEARCH.find((r) => r.id === id);
   const level = (p, id) => p.research[id] || 0;
@@ -49,7 +49,7 @@
   const boost = (p) => { const b = {}; for (const r of RESEARCH) if (level(p, r.id)) b[r.key] = r.per * level(p, r.id); return b; };
 
   /* 계급 */
-  const RANKS = ['훈련병', '정찰병', '분대장', '소대장', '중대장', '대대장', '연대장', '여단장', '사단장', '군단장', '함대 사령관', '성운 원수'];
+  const RANKS = [ko('훈련병'), ko('정찰병'), ko('분대장'), ko('소대장'), ko('중대장'), ko('대대장'), ko('연대장'), ko('여단장'), ko('사단장'), ko('군단장'), ko('함대 사령관'), ko('성운 원수')];
   function rank(xp) {
     let lv = 1, now = xp, need = 200;
     while (now >= need) { now -= need; lv++; need = 200 + (lv - 1) * 120; }
@@ -57,19 +57,19 @@
   }
 
   /* 원정 목표 */
-  const mmss = (t) => `${Math.floor(t / 60)}분${t % 60 ? ' ' + (t % 60) + '초' : ''}`;
+  const mmss = (t) => (t % 60 ? ko`${Math.floor(t / 60)}분 ${t % 60}초` : ko`${Math.floor(t / 60)}분`);
   const GOAL = {
-    time: [(v) => `${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? `잃은 방어탑 ${v}개 이하` : '방어탑을 하나도 잃지 않기'), (r, v) => r.lost <= v],
-    deaths: [(v) => (v ? `지휘관 사망 ${v}번 이하` : '지휘관이 쓰러지지 않기'), (r, v) => r.deaths <= v], lastHits: [(v) => `막타 ${v}번`, (r, v) => r.lastHits >= v],
-    kills: [(v) => `적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => `고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
-    core: [(v) => `본진 체력 ${v}% 이상 지키기`, (r, v) => r.core >= v], calls: [(v) => `다음 물결을 ${v}번 일찍 부르기`, (r, v) => r.calls >= v],
-    wells: [(v) => `거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => `${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
+    time: [(v) => ko`${mmss(v)} 안에 승리`, (r, v) => r.time <= v], lost: [(v) => (v ? ko`잃은 방어탑 ${v}개 이하` : ko('방어탑을 하나도 잃지 않기')), (r, v) => r.lost <= v],
+    deaths: [(v) => (v ? ko`지휘관 사망 ${v}번 이하` : ko('지휘관이 쓰러지지 않기')), (r, v) => r.deaths <= v], lastHits: [(v) => ko`막타 ${v}번`, (r, v) => r.lastHits >= v],
+    kills: [(v) => ko`적 ${v}명 처치`, (r, v) => r.kills >= v], bosses: [(v) => ko`고대 수호자 ${v}번 처치`, (r, v) => r.bosses >= v],
+    core: [(v) => ko`본진 체력 ${v}% 이상 지키기`, (r, v) => r.core >= v], calls: [(v) => ko`다음 물결을 ${v}번 일찍 부르기`, (r, v) => r.calls >= v],
+    wells: [(v) => ko`거점 ${v}곳을 쥐고 승리`, (r, v) => r.wells >= v], grade: [(v) => ko`${v}등급 이상`, (r, v) => GRADES.indexOf(r.grade) >= GRADES.indexOf(v)],
   };
   const goalText = ([k, v]) => GOAL[k][0](v), goalMet = (r, [k, v]) => GOAL[k][1](r, v);
   // 전투 중 보여 줄 상태: done 이룸, fail 놓침, open 진행 중
   function goalState(r, [k, v]) {
-    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: '잃은 방어탑', deaths: '지휘관 사망', lastHits: '막타', kills: '처치', bosses: '수호자', wells: '거점', calls: '일찍 부르기' }[k];
-    if (k === 'core') return { state: met ? 'open' : 'fail', text: `본진 체력 ${r.core}% (${v}% 이상)` };
+    const met = goalMet(r, [k, v]), cap = k === 'time' || k === 'lost' || k === 'deaths', name = { lost: ko('잃은 방어탑'), deaths: ko('지휘관 사망'), lastHits: ko('막타'), kills: ko('처치'), bosses: ko('수호자'), wells: ko('거점'), calls: ko('일찍 부르기') }[k];
+    if (k === 'core') return { state: met ? 'open' : 'fail', text: ko`본진 체력 ${r.core}% (${v}% 이상)` };
     return { state: k === 'grade' ? 'open' : cap ? (met ? 'open' : 'fail') : met && k !== 'wells' ? 'done' : 'open', text: name ? `${name} ${cap ? r[k] : Math.min(r[k], v)}/${v}` : goalText([k, v]) };
   }
   const stage = (id) => STAGES.find((s) => s.id === id);
@@ -94,33 +94,33 @@
   const flag = (k) => (p) => [p.flags[k] || 0, 1], stat = (k, n) => (p) => [p.stats[k], n], allWins = (o, src) => (p) => [Object.keys(src).filter((k) => p[o][k]).length, Object.keys(src).length];
   const topWave = (p) => Math.max(0, ...Object.values(p.horde));
   const ACHIEVEMENTS = [
-    { id: 'first', name: '첫 승전보', desc: '한 번 이기기', pay: 50, at: stat('wins', 1) },
-    { id: 'win10', name: '노련한 지휘관', desc: '10번 이기기', pay: 100, at: stat('wins', 10) },
-    { id: 'win50', name: '전선의 전설', desc: '50번 이기기', pay: 300, at: stat('wins', 50) },
-    { id: 'streak3', name: '연승 가도', desc: '세 판 이어서 이기기', pay: 80, at: stat('bestStreak', 3) },
-    { id: 'streak7', name: '멈출 수 없다', desc: '일곱 판 이어서 이기기', pay: 200, at: stat('bestStreak', 7) },
-    { id: 'threefold', name: '세 갈래 길', desc: '세 종족으로 모두 이기기', pay: 120, at: allWins('factionWins', FACTIONS) },
-    { id: 'traveler', name: '전장 순례', desc: '모든 전장에서 이기기', pay: 80, at: allWins('mapWins', MAPS) },
-    { id: 'hero', name: '영웅의 이름', desc: '영웅 난이도에서 이기기', pay: 120, at: (p) => [(p.diffWins.hard || 0) + (p.diffWins.nightmare || 0), 1] },
-    { id: 'nightmare', name: '악몽을 넘어', desc: 'SSS 악몽 난이도에서 이기기', pay: 250, at: (p) => [p.diffWins.nightmare || 0, 1] },
-    { id: 'gradeS', name: 'S급 지휘', desc: 'S등급 이상 받기', pay: 60, at: (p) => [p.best.grade || 0, 5] },
-    { id: 'gradeSSS', name: 'SSS급 지휘', desc: 'SSS등급 받기', pay: 250, at: (p) => [p.best.grade || 0, 7] },
-    { id: 'fast', name: '번개 공세', desc: '6분 안에 이기기', pay: 100, at: (p) => [p.best.fast && p.best.fast <= 360 ? 1 : 0, 1] },
-    { id: 'perfect', name: '철벽', desc: '방어탑을 하나도 잃지 않고 이기기', pay: 120, at: flag('perfect') },
-    { id: 'nodeath', name: '불사신', desc: '지휘관이 쓰러지지 않고 이기기', pay: 100, at: flag('nodeath') },
-    { id: 'comeback', name: '역전의 명수', desc: '방어탑 2개를 모두 잃고도 이기기', pay: 120, at: flag('comeback') },
-    { id: 'wells', name: '거점의 주인', desc: '두 거점을 모두 쥔 채 이기기', pay: 60, at: flag('wells') },
-    { id: 'legend', name: '전설을 쥐다', desc: '전설 카드를 고른 판에서 이기기', pay: 60, at: flag('legend') },
-    { id: 'hits60', name: '마지막 한 방', desc: '한 판에서 막타 60번', pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
-    { id: 'hits1000', name: '광석 사냥꾼', desc: '막타 모두 1,000번', pay: 200, at: stat('lastHits', 1000) },
-    { id: 'kills2000', name: '전쟁 기계', desc: '적 모두 2,000명 처치', pay: 200, at: stat('kills', 2000) },
-    { id: 'boss10', name: '수호자 사냥꾼', desc: '고대 수호자 10번 처치', pay: 120, at: stat('bosses', 10) },
-    { id: 'daily5', name: '매일의 전장', desc: '오늘의 작전 5번 승리', pay: 150, at: stat('dailies', 5) },
-    { id: 'horde10', name: '굳건한 방벽', desc: '무한 방어에서 10번째 물결까지 버티기', pay: 80, at: (p) => [topWave(p), 10] },
-    { id: 'horde20', name: '무너지지 않는 전선', desc: '무한 방어에서 20번째 물결까지 버티기', pay: 200, at: (p) => [topWave(p), 20] },
-    { id: 'horde30', name: '성운의 방패', desc: '무한 방어에서 30번째 물결까지 버티기', pay: 400, at: (p) => [topWave(p), 30] },
-    { id: 'stars15', name: '별을 모으는 자', desc: '원정 별 15개', pay: 120, at: (p) => [starCount(p), 15] },
-    { id: 'stars45', name: '성운의 주인', desc: '원정의 별을 모두 모으기', pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
+    { id: 'first', name: ko('첫 승전보'), desc: ko('한 번 이기기'), pay: 50, at: stat('wins', 1) },
+    { id: 'win10', name: ko('노련한 지휘관'), desc: ko('10번 이기기'), pay: 100, at: stat('wins', 10) },
+    { id: 'win50', name: ko('전선의 전설'), desc: ko('50번 이기기'), pay: 300, at: stat('wins', 50) },
+    { id: 'streak3', name: ko('연승 가도'), desc: ko('세 판 이어서 이기기'), pay: 80, at: stat('bestStreak', 3) },
+    { id: 'streak7', name: ko('멈출 수 없다'), desc: ko('일곱 판 이어서 이기기'), pay: 200, at: stat('bestStreak', 7) },
+    { id: 'threefold', name: ko('세 갈래 길'), desc: ko('세 종족으로 모두 이기기'), pay: 120, at: allWins('factionWins', FACTIONS) },
+    { id: 'traveler', name: ko('전장 순례'), desc: ko('모든 전장에서 이기기'), pay: 80, at: allWins('mapWins', MAPS) },
+    { id: 'hero', name: ko('영웅의 이름'), desc: ko('영웅 난이도에서 이기기'), pay: 120, at: (p) => [(p.diffWins.hard || 0) + (p.diffWins.nightmare || 0), 1] },
+    { id: 'nightmare', name: ko('악몽을 넘어'), desc: ko('SSS 악몽 난이도에서 이기기'), pay: 250, at: (p) => [p.diffWins.nightmare || 0, 1] },
+    { id: 'gradeS', name: ko('S급 지휘'), desc: ko('S등급 이상 받기'), pay: 60, at: (p) => [p.best.grade || 0, 5] },
+    { id: 'gradeSSS', name: ko('SSS급 지휘'), desc: ko('SSS등급 받기'), pay: 250, at: (p) => [p.best.grade || 0, 7] },
+    { id: 'fast', name: ko('번개 공세'), desc: ko('6분 안에 이기기'), pay: 100, at: (p) => [p.best.fast && p.best.fast <= 360 ? 1 : 0, 1] },
+    { id: 'perfect', name: ko('철벽'), desc: ko('방어탑을 하나도 잃지 않고 이기기'), pay: 120, at: flag('perfect') },
+    { id: 'nodeath', name: ko('불사신'), desc: ko('지휘관이 쓰러지지 않고 이기기'), pay: 100, at: flag('nodeath') },
+    { id: 'comeback', name: ko('역전의 명수'), desc: ko('방어탑 2개를 모두 잃고도 이기기'), pay: 120, at: flag('comeback') },
+    { id: 'wells', name: ko('거점의 주인'), desc: ko('두 거점을 모두 쥔 채 이기기'), pay: 60, at: flag('wells') },
+    { id: 'legend', name: ko('전설을 쥐다'), desc: ko('전설 카드를 고른 판에서 이기기'), pay: 60, at: flag('legend') },
+    { id: 'hits60', name: ko('마지막 한 방'), desc: ko('한 판에서 막타 60번'), pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
+    { id: 'hits1000', name: ko('광석 사냥꾼'), desc: ko('막타 모두 1,000번'), pay: 200, at: stat('lastHits', 1000) },
+    { id: 'kills2000', name: ko('전쟁 기계'), desc: ko('적 모두 2,000명 처치'), pay: 200, at: stat('kills', 2000) },
+    { id: 'boss10', name: ko('수호자 사냥꾼'), desc: ko('고대 수호자 10번 처치'), pay: 120, at: stat('bosses', 10) },
+    { id: 'daily5', name: ko('매일의 전장'), desc: ko('오늘의 작전 5번 승리'), pay: 150, at: stat('dailies', 5) },
+    { id: 'horde10', name: ko('굳건한 방벽'), desc: ko('무한 방어에서 10번째 물결까지 버티기'), pay: 80, at: (p) => [topWave(p), 10] },
+    { id: 'horde20', name: ko('무너지지 않는 전선'), desc: ko('무한 방어에서 20번째 물결까지 버티기'), pay: 200, at: (p) => [topWave(p), 20] },
+    { id: 'horde30', name: ko('성운의 방패'), desc: ko('무한 방어에서 30번째 물결까지 버티기'), pay: 400, at: (p) => [topWave(p), 30] },
+    { id: 'stars15', name: ko('별을 모으는 자'), desc: ko('원정 별 15개'), pay: 120, at: (p) => [starCount(p), 15] },
+    { id: 'stars45', name: ko('성운의 주인'), desc: ko('원정의 별을 모두 모으기'), pay: 500, at: (p) => [starCount(p), STAGES.length * 3] },
   ];
 
   /* 전투 결과 요약과 정산 */
@@ -136,33 +136,33 @@
   // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
   function advice(r) {
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
-    if (r.deaths >= 3) return `지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
-    if (!r.eco && min > 3) return '채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.';
-    if (r.foeBosses > r.bosses) return '적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.';
-    if (r.lastHits < min * 4) return `막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
-    if (map.fire && !r.wells) return '화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.';
-    if (map.wells.length && !r.wells) return '광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.';
-    if (d.unit / sum < 0.2) return `준 피해 가운데 병력의 몫이 ${Math.round(d.unit / sum * 100)}%뿐입니다. 광석이 남지 않게 병력을 꾸준히 내보내세요.`;
-    if (d.hero / sum < 0.15) return `준 피해 가운데 지휘관의 몫이 ${Math.round(d.hero / sum * 100)}%뿐입니다. 스킬을 아끼지 말고 병사가 몰린 곳에 쓰세요.`;
-    if (back > 0.5) return '전투의 절반 넘게 전선이 우리 쪽에 있었습니다. 첫 충돌이 벌어지기 전에 병력을 모아 물결과 함께 내보내세요.';
-    return r.built < 2 ? '방어탑이 적었습니다. + 자리에 두 개쯤 세우면 지휘관이 자리를 비워도 버팁니다.' : '연구소에서 성운석으로 연구하면 다음 전투가 쉬워집니다.';
+    if (r.deaths >= 3) return ko`지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
+    if (!r.eco && min > 3) return ko('채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.');
+    if (r.foeBosses > r.bosses) return ko('적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.');
+    if (r.lastHits < min * 4) return ko`막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
+    if (map.fire && !r.wells) return ko('화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.');
+    if (map.wells.length && !r.wells) return ko('광맥 거점을 하나도 쥐지 못했습니다. 병사를 한쪽 길로 몰아 한 곳부터 차지하세요.');
+    if (d.unit / sum < 0.2) return ko`준 피해 가운데 병력의 몫이 ${Math.round(d.unit / sum * 100)}%뿐입니다. 광석이 남지 않게 병력을 꾸준히 내보내세요.`;
+    if (d.hero / sum < 0.15) return ko`준 피해 가운데 지휘관의 몫이 ${Math.round(d.hero / sum * 100)}%뿐입니다. 스킬을 아끼지 말고 병사가 몰린 곳에 쓰세요.`;
+    if (back > 0.5) return ko('전투의 절반 넘게 전선이 우리 쪽에 있었습니다. 첫 충돌이 벌어지기 전에 병력을 모아 물결과 함께 내보내세요.');
+    return r.built < 2 ? ko('방어탑이 적었습니다. + 자리에 두 개쯤 세우면 지휘관이 자리를 비워도 버팁니다.') : ko('연구소에서 성운석으로 연구하면 다음 전투가 쉬워집니다.');
   }
   const DIFF_PAY = { easy: 0.7, normal: 1, hard: 1.4, nightmare: 1.9 };
   // 무한 방어: 버틴 물결만큼 받는다. 승패가 없으므로 연승과 등급 기록은 그대로 둔다
   function settleHorde(p, r, lines, pay, before, had) {
     const st = p.stats, old = p.horde[r.map] || 0, d = DIFF_PAY[r.difficulty] || 1, record = r.wave > old; st.games++; for (const k of ['kills', 'lastHits', 'bosses', 'time']) st[k] += r[k];
-    pay(`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay('새 기록', (r.wave - old) * 6); }
+    pay(ko`${r.wave}번째 물결까지 버팀`, (r.wave * 5 + Math.max(0, r.wave - 10) * 3) * d); if (record) { p.horde[r.map] = r.wave; if (old) pay(ko('새 기록'), (r.wave - old) * 6); }
     const fresh = grant(p, pay), xp = Math.round(r.wave * 9 * d); p.xp += xp;
     return { joined: null, lines, shards: p.shards - had, xp, newStars: 0, bits: 0, fresh, record, old, rankUp: rank(p.xp).level > before };
   }
-  function grant(p, pay) { const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; }); for (const a of fresh) { p.done[a.id] = 1; pay(`도전 과제 「${a.name}」`, a.pay); } return fresh; }
+  function grant(p, pay) { const fresh = ACHIEVEMENTS.filter((a) => { if (p.done[a.id]) return false; const [n, max] = a.at(p); return n >= max; }); for (const a of fresh) { p.done[a.id] = 1; pay(ko`도전 과제 「${a.name}」`, a.pay); } return fresh; }
   function settle(p, r) {
     const st = p.stats, before = rank(p.xp).level, lines = [], pay = (name, n) => { n = Math.round(n); if (n > 0) { lines.push([name, n]); p.shards += n; } }, had = p.shards;
     if (r.mode === 'horde') return settleHorde(p, r, lines, pay, before, had);
     st.games++; for (const k of ['kills', 'lastHits', 'towers', 'bosses', 'time']) st[k] += r[k];
     const grade = Math.max(0, GRADES.indexOf(r.grade)), d = DIFF_PAY[r.difficulty] || 1;
-    pay(r.win ? '승리' : '참전', (r.win ? 50 : 15 + Math.min(15, r.time / 40)) * d);
-    if (r.win) pay(`${r.grade}등급`, grade * 7 * d);
+    pay(r.win ? ko('승리') : ko('참전'), (r.win ? 50 : 15 + Math.min(15, r.time / 40)) * d);
+    if (r.win) pay(ko`${r.grade}등급`, grade * 7 * d);
     p.best.score = Math.max(p.best.score || 0, r.score); p.best.lastHits = Math.max(p.best.lastHits || 0, r.lastHits); p.best.kills = Math.max(p.best.kills || 0, r.kills); p.best.grade = Math.max(p.best.grade || 0, grade);
     for (const k in p.best) if (!p.best[k]) delete p.best[k];
     let newStars = 0;
@@ -173,9 +173,9 @@
       const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
       for (const k in f) if (f[k]) p.flags[k] = 1;
       if (r.mode === 'stage' && stage(r.stage)) {
-        const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(`새 별 ${newStars}개`, newStars * 40);
+        const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(ko`새 별 ${newStars}개`, newStars * 40);
       }
-      if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay('오늘의 작전 첫 승리', 120); }
+      if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay(ko('오늘의 작전 첫 승리'), 120); }
     } else st.streak = 0;
     const fresh = grant(p, pay);
     const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류

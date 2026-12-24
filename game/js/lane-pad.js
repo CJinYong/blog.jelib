@@ -8,7 +8,7 @@
   function create(pad, api) {
     let moving = false, movedAt = -1e9, last = null;
     const self = {
-      on: false, aim: null, label: (id) => pad.label(id), rumble: (p, ms) => self.on && pad.rumble(p, ms), menu() {},
+      on: false, aim: null, label: (id) => (typeof window !== 'undefined' && window.NF_LANG ? window.NF_LANG.word : String)(pad.label(id)), rumble: (p, ms) => self.on && pad.rumble(p, ms), menu() {},
       tick(now) {
         const s = pad.poll(now), prev = last; last = s;
         if (s.connected !== self.on) { self.on = s.connected; api.focus(self.on); }

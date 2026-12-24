@@ -38,7 +38,7 @@ button:disabled{opacity:.4}
 #banner{background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:0.875rem;max-width:92vw;text-align:center;pointer-events:none}
 #hint{background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:0.8125rem;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
 @media (max-height:500px){#hint{font-size:0.6875rem;padding:4px 10px}}
-#build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px}
+#build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px;width:max-content;max-width:94vw}
 #build em{color:#ffd24a;font-style:normal;margin-left:10px;white-space:nowrap}
 #build small{color:#aab3e8}
 .deck{position:fixed;top:calc(var(--top,40px) + 8px);display:flex;gap:5px;z-index:1}
@@ -133,7 +133,7 @@ h2{font-size:1.35rem}
 /* 결과 */
 #grade{font-size:6rem;font-weight:900;line-height:1;color:#ffd24a;text-shadow:0 0 30px #ffd24a66}
 #rstars{display:flex;flex-direction:column;gap:5px;font-size:.95rem}#rstars:empty,#reward:empty{display:none}
-#detail{text-align:center;line-height:1.7;font-size:.9rem;color:#c4ccf4}
+#detail{text-align:center;text-wrap:balance;line-height:1.7;font-size:.9rem;color:#c4ccf4}
 #detail .advice{margin:8px auto 0;max-width:380px;background:#1b2150;border-radius:10px;padding:8px 12px;color:#fff;line-height:1.5;word-break:keep-all}
 #reward{width:min(380px,92vw);background:#0d1126;border:1px solid #2f3770;border-radius:12px;padding:10px 14px;font-size:.9rem;display:flex;flex-direction:column;gap:5px}#reward div{display:flex;justify-content:space-between;gap:12px}#reward .sum{border-top:1px solid #2f3770;padding-top:7px;margin-top:3px;font-weight:800;font-size:1rem}
 #report{width:min(380px,92vw);background:#0d1126;border:1px solid #2f3770;border-radius:12px;padding:10px 14px;font-size:.85rem;display:flex;flex-direction:column;gap:7px;color:#c4ccf4}#report:empty{display:none}
@@ -164,16 +164,19 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-height:500px){
 #mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{display:none}#profile{align-self:center}#back[hidden]+#cta{grid-column:1/-1}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#nav button{padding:6px 10px;font-size:.88rem;gap:8px;background:#141a3ccc}
 #mpage header{padding-bottom:6px}#pback{height:36px;min-height:0}.nodes{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#pbody.two{grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;align-items:stretch;padding-bottom:8px}#pbody.two .chapters,#pbody.two .brief{position:static;min-height:0;overflow:auto;align-self:stretch}#pbody.two .chapters{padding:3px 6px 14px 3px}#pbody.two .chapters>*{flex-shrink:0}#pbody.two .brief>*{flex-shrink:0}#pbody.two .go{bottom:-6px;box-shadow:0 -6px 18px 4px #0d1126,0 9px 0 3px #0d1126}.mini .opt{gap:4px;font-size:.85rem}
-#grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/5;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1/-1;grid-row:5}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
+#grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/6;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1;grid-row:5;gap:6px;align-self:end}#result .row>button{min-width:104px}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
 }
 @media (max-height:500px){
 #top{padding:3px 8px;gap:8px}#top button{padding:2px 8px}
 #bottom{gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-top:14px}
-.act{width:clamp(3rem,calc((100vw - 156px)/13),4.6rem);height:3.5rem;flex:none}.act b{font-size:0.625rem}.act .art{height:58%}.act svg.art{height:36%;top:10%}
+.act{width:clamp(2.75rem,calc((100vw - 168px)/13),4.6rem);height:3.5rem;flex:none}.act span{white-space:nowrap;letter-spacing:-.04em}.goaled #banner{max-width:calc(100vw - 340px)}.act b{font-size:0.625rem}.act .art{height:58%}.act svg.art{height:36%;top:10%}
 #minimap{width:90px;height:34px;flex:none}
 #info{position:absolute;top:0;left:0;font-size:0.625rem;line-height:13px;flex-wrap:nowrap}
 .group{flex:none;gap:3px}
 }
+@media (max-height:500px) and (max-width:760px){.act b{font-size:.5938rem!important;letter-spacing:-.06em!important;white-space:normal;line-height:1.02;text-align:center}}
+/* 영어는 낱말이 길어, 좁은 단추에서 두 줄로 나눈다 */
+:lang(en) .act b{white-space:normal;text-align:center;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}:lang(en) .mini .opt{white-space:normal;line-height:1.15;text-align:center}:lang(en) .dr{grid-template-columns:3rem 1fr 3.6rem}
 </style>
 </head>
 <body>
@@ -229,6 +232,8 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.NF_LINEAR = true;</script>
 <script src="js/data.js"></script>
+<script src="js/lane-en.js"></script>
+<script src="js/lane-lang.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/lane-meta.js"></script>
 <script src="js/lane-save.js"></script>

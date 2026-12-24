@@ -1,14 +1,15 @@
 /* 성운 전선 — 타이틀, 원정, 오늘의 작전, 연구소, 도전 과제 화면 */
 (function (root) {
   'use strict';
+  const ko = root.NF_LANG.ko;
   const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
   const NAV = [
-    ['stages', '원정', 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', '오늘의 작전', 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', '빠른 전투', 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
-    ['horde', '무한 방어', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
-    ['lab', '연구소', 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['feats', '도전 과제', 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', '도움말', 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
+    ['stages', ko('원정'), 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', ko('오늘의 작전'), 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', ko('빠른 전투'), 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
+    ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
+    ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
   const TITLE = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
@@ -23,9 +24,9 @@
   }
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
-  const holdHtml = (s) => `<ul class="rules"><li><b>방어전</b> 물결 ${s.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없고, 다섯 번째마다 결전 병기가 옵니다</li></ul>`;
-  const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return `<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
-  const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : `${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
+  const holdHtml = (s) => ko`<ul class="rules"><li><b>방어전</b> 물결 ${s.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없고, 다섯 번째마다 결전 병기가 옵니다</li></ul>`;
+  const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return ko`<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
+  const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : ko`${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
@@ -43,18 +44,18 @@
     }
     // 고른 종족의 지휘관 둘. 잠긴 쪽은 여는 방법을 알려 준다
     function heroRow(p, full) {
-      const box = el(`<div class="row heroes${full ? ' full' : ''}" role="group" aria-label="지휘관"></div>`);
+      const box = el(`<div class="row heroes${full ? ' full' : ''}" role="group" aria-label="${ko('지휘관')}"></div>`);
       const fill = () => {
         box.textContent = ''; const f = FACTIONS[pick.faction], cur = M.heroOpen(p, pick.heroes[f.heroes[0].faction]) ? pick.heroes[pick.faction] : f.heroes[0].id;
         for (const h of f.heroes) {
-          const open = M.heroOpen(p, h.id), src = opt.face(pick.faction, h.id), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<span><b>${h.name}</b><em>${open ? h.role : `${f.name}(으)로 한 번 이기면 합류`}</em>${full && open ? `<small>${h.tip}</small><small>${h.trait}</small><small>${h.skills.map((k) => k.name).join(' · ')}</small>` : ''}</span>`, () => { pick.heroes[pick.faction] = h.id; opt.savePick(); opt.sound('click'); fill(); }, 'opt' + (h.id === cur ? ' on' : ''));
+          const open = M.heroOpen(p, h.id), src = opt.face(pick.faction, h.id), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<span><b>${h.name}</b><em>${open ? h.role : ko`${f.name}(으)로 한 번 이기면 합류`}</em>${full && open ? `<small>${h.tip}</small><small>${h.trait}</small><small>${h.skills.map((k) => k.name).join(' · ')}</small>` : ''}</span>`, () => { pick.heroes[pick.faction] = h.id; opt.savePick(); opt.sound('click'); fill(); }, 'opt' + (h.id === cur ? ' on' : ''));
           b.disabled = !open; b.title = open ? h.tip : ''; b.setAttribute('aria-pressed', String(h.id === cur)); box.appendChild(b);
         }
       };
       fill(); box.fill = fill; return box;
     }
     const factionRow = (heroes) => options(Object.entries(FACTIONS).map(([k, f]) => [k, `<span style="color:${f.color}">${svg(EMBLEM[k])}</span><b>${f.name}</b>`]), 'faction', 'mini', () => heroes.fill());
-    const team = (p) => { const h = heroRow(p); return [label('내 종족'), factionRow(h), h]; };
+    const team = (p) => { const h = heroRow(p); return [label(ko('내 종족')), factionRow(h), h]; };
     const go = (text, ctx) => btn(text, () => opt.start(ctx), 'big go');
     const label = (t) => el(`<h3>${t}</h3>`);
 
@@ -67,81 +68,81 @@
           const all = STAGES.filter((s) => s.chapter === c), got = all.reduce((a, s) => a + M.bitCount(p.stars[s.id] || 0), 0);
           const sec = el(`<section><h3>${c} <small>${star(1)} ${got}/${all.length * 3}</small></h3><div class="nodes"></div></section>`);
           for (const s of all) {
-            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}</i><b>${open ? s.name : '잠김'}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
+            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}</i><b>${open ? s.name : ko('잠김')}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
             b.disabled = !open; b.dataset.id = s.id; if (s.id === sel) b.setAttribute('aria-current', 'true'); sec.lastChild.appendChild(b);
           }
           list.appendChild(sec);
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
-          <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? '방어 성공' : '승리'}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go('출격', { mode: 'stage', stage: cur.id }));
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">${ko`상대 ${FACTIONS[cur.enemy].name}`}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
+          <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? ko('방어 성공') : ko('승리')}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go(ko('출격'), { mode: 'stage', stage: cur.id }));
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
-        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${guardHtml(r.map, true)}${rulesHtml(r.rules)}
-          <p class="note">${won ? '오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.' : '오늘 처음 이기면 성운석 120개를 더 받습니다.'}</p></div>`));
-        body.lastChild.append(...team(p), go('출격', { mode: 'daily', day: r.day }));
+        body.append(el(`<div class="brief"><h3 class="t">${ko`${m}월 ${d}일 작전`}</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">${ko`상대 ${FACTIONS[r.enemy].name}`}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${guardHtml(r.map, true)}${rulesHtml(r.rules)}
+          <p class="note">${won ? ko('오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.') : ko('오늘 처음 이기면 성운석 120개를 더 받습니다.')}</p></div>`));
+        body.lastChild.append(...team(p), go(ko('출격'), { mode: 'daily', day: r.day }));
       },
       free(body, p) {
-        const heroes = heroRow(p, true); body.append(label('내 종족'), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
-          label('지휘관'), heroes,
-          label('전장'), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map', 'maps'),
-          label('상대 종족'), options([['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
-          label('난이도'), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), go('출격', { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
+        const heroes = heroRow(p, true); body.append(label(ko('내 종족')), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
+          label(ko('지휘관')), heroes,
+          label(ko('전장')), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map', 'maps'),
+          label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
+          label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), go(ko('출격'), { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
       },
       horde(body, p) {
         const box = el('<div class="brief"></div>'), info = el('<div></div>'), fill = () => {
           const m = MAPS[pick.map], best = p.horde[m.id] || 0, next = [...HORDE.grades].reverse().find((q) => q[1] > best);
-          info.innerHTML = `<p class="story">적이 끝없이 몰려옵니다. 적 본진은 부술 수 없으니, 본진이 무너질 때까지 몇 번째 물결을 막는지 겨룹니다.</p>
-            <p class="facts"><span>${m.name}</span><span class="rec">${best ? `최고 ${best}번째 물결` : '아직 기록 없음'}</span><span>${next ? `${next[1]}번째까지 버티면 ${next[0]}` : '모든 등급 달성'}</span></p>
+          info.innerHTML = ko`<p class="story">적이 끝없이 몰려옵니다. 적 본진은 부술 수 없으니, 본진이 무너질 때까지 몇 번째 물결을 막는지 겨룹니다.</p>
+            <p class="facts"><span>${m.name}</span><span class="rec">${best ? ko`최고 ${best}번째 물결` : ko('아직 기록 없음')}</span><span>${next ? ko`${next[1]}번째까지 버티면 ${next[0]}` : ko('모든 등급 달성')}</span></p>
             <ul class="rules"><li><b>물결</b> ${HORDE.every}초마다 오고, 다섯 번째마다 결전 병기가 이끕니다</li><li><b>건설</b> 전선 너머의 자리에도 방어탑을 지을 수 있습니다</li><li><b>서두르기</b> 적을 거의 다 쓰러뜨리면 다음 물결을 일찍 불러 광석을 더 받습니다</li></ul>`;
         };
         fill(); body.classList.add('two', 'hordes');
-        const maps = el('<div class="chapters"></div>'); maps.append(label('전장'), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${p.horde[m.id] ? `최고 ${p.horde[m.id]}번째 물결` : '기록 없음'}</span>`]), 'map', 'maps', fill),
-          label('상대 종족'), options([['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'), label('난이도'), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'));
-        box.append(info, ...team(p), go('방어 시작', { mode: 'horde' })); body.append(maps, box);
+        const maps = el('<div class="chapters"></div>'); maps.append(label(ko('전장')), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${p.horde[m.id] ? ko`최고 ${p.horde[m.id]}번째 물결` : ko('기록 없음')}</span>`]), 'map', 'maps', fill),
+          label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'), label(ko('난이도')), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'));
+        box.append(info, ...team(p), go(ko('방어 시작'), { mode: 'horde' })); body.append(maps, box);
       },
       lab(body, p) {
-        body.append(el('<p class="note">전투에서 모은 성운석으로 연구합니다. 효과는 모든 전투에 이어집니다.</p>')); const grid = el('<div class="grid"></div>'); body.append(grid);
+        body.append(el(ko('<p class="note">전투에서 모은 성운석으로 연구합니다. 효과는 모든 전투에 이어집니다.</p>'))); const grid = el('<div class="grid"></div>'); body.append(grid);
         for (const r of M.RESEARCH) {
           const lv = M.level(p, r.id), full = lv >= r.max, c = full ? 0 : M.cost(r.id, lv);
-          const card = el(`<div class="lab${full ? ' full' : ''}"><span class="face">${svg(r.icon)}</span><div><b>${r.name}</b><span class="pips">${Array.from({ length: r.max }, (_, i) => `<i${i < lv ? ' class="on"' : ''}></i>`).join('')}</span><p>${lv ? r.text(r.per * lv) : '아직 연구하지 않음'}</p>${full ? '' : `<small>다음: ${r.text(r.per * (lv + 1))}</small>`}</div></div>`);
-          const b = btn(full ? '완료' : `${svg(GEM)} ${c}`, () => { if (opt.edit((q) => M.buy(q, r.id))) { opt.sound('unlock'); draw(true); const same = [...$('pbody').querySelectorAll('.lab button')][M.RESEARCH.indexOf(r)]; if (same && !same.disabled) same.focus(); } else opt.sound('deny'); }, 'buy');
-          b.disabled = full || p.shards < c; b.setAttribute('aria-label', full ? `${r.name} 연구 완료` : `${r.name} 연구, 성운석 ${c}개`); card.appendChild(b); grid.appendChild(card);
+          const card = el(`<div class="lab${full ? ' full' : ''}"><span class="face">${svg(r.icon)}</span><div><b>${r.name}</b><span class="pips">${Array.from({ length: r.max }, (_, i) => `<i${i < lv ? ' class="on"' : ''}></i>`).join('')}</span><p>${lv ? r.text(r.per * lv) : ko('아직 연구하지 않음')}</p>${full ? '' : ko`<small>다음: ${r.text(r.per * (lv + 1))}</small>`}</div></div>`);
+          const b = btn(full ? ko('완료') : `${svg(GEM)} ${c}`, () => { if (opt.edit((q) => M.buy(q, r.id))) { opt.sound('unlock'); draw(true); const same = [...$('pbody').querySelectorAll('.lab button')][M.RESEARCH.indexOf(r)]; if (same && !same.disabled) same.focus(); } else opt.sound('deny'); }, 'buy');
+          b.disabled = full || p.shards < c; b.setAttribute('aria-label', full ? ko`${r.name} 연구 완료` : ko`${r.name} 연구, 성운석 ${c}개`); card.appendChild(b); grid.appendChild(card);
         }
       },
       feats(body, p) {
-        const done = M.ACHIEVEMENTS.filter((a) => p.done[a.id]).length; body.append(el(`<p class="note">${M.ACHIEVEMENTS.length}개 중 ${done}개 달성 · 전투 ${p.stats.games}번, 승리 ${p.stats.wins}번, 막타 ${p.stats.lastHits}번</p>`));
+        const done = M.ACHIEVEMENTS.filter((a) => p.done[a.id]).length; body.append(el(ko`<p class="note">${M.ACHIEVEMENTS.length}개 중 ${done}개 달성 · 전투 ${p.stats.games}번, 승리 ${p.stats.wins}번, 막타 ${p.stats.lastHits}번</p>`));
         const grid = el('<div class="grid"></div>'); body.append(grid);
         for (const a of [...M.ACHIEVEMENTS].sort((x, y) => (p.done[x.id] || 0) - (p.done[y.id] || 0))) {
           const [n, max] = a.at(p), ok = p.done[a.id], k = Math.min(1, n / max);
-          grid.append(el(`<div class="feat${ok ? ' full' : ''}"><span class="face">${svg(ok ? 'M5 13l5 5L20 6' : NAV.find((q) => q[0] === 'feats')[2])}</span><div><b>${a.name}</b><p>${a.desc}</p><span class="bar"><i style="width:${(ok ? 1 : k) * 100}%"></i></span></div><em>${ok ? '달성' : `${svg(GEM)} ${a.pay}`}</em></div>`));
+          grid.append(el(`<div class="feat${ok ? ' full' : ''}"><span class="face">${svg(ok ? 'M5 13l5 5L20 6' : NAV.find((q) => q[0] === 'feats')[2])}</span><div><b>${a.name}</b><p>${a.desc}</p><span class="bar"><i style="width:${(ok ? 1 : k) * 100}%"></i></span></div><em>${ok ? ko('달성') : `${svg(GEM)} ${a.pay}`}</em></div>`));
         }
       },
       help(body) {
-        body.append(el(`<div class="help"><p><b>이기는 법</b> 적 방어탑 두 개를 차례로 부수고 본진을 파괴하세요. 앞 탑이 서 있으면 뒤 건물은 다치지 않습니다.</p>
+        body.append(el(ko`<div class="help"><p><b>이기는 법</b> 적 방어탑 두 개를 차례로 부수고 본진을 파괴하세요. 앞 탑이 서 있으면 뒤 건물은 다치지 않습니다.</p>
           <p><b>광석</b> 지휘관이 마지막 일격(막타)을 넣으면 네 배로 받습니다. 채굴 강화와 광맥 거점이 수입을 늘립니다.</p>
           <p><b>탑 공략</b> 병사를 앞세우세요. 탑 앞에서 적 지휘관을 때리면 탑이 나를 노립니다. 5분까지는 탑이 피해를 덜 받습니다.</p>
           <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 수호자를 잡으면 거상 하나와 60초 동안 이어지는 힘을 얻습니다.</p>${Object.keys(MAPS).map((m) => guardHtml(m)).join('')}
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다.</p>
           <p><b>결전 병기</b> 5분부터 종족마다 하나씩 부를 수 있는 거대한 병력입니다. 한 번에 하나만 거느리고, 쓰러지면 다시 부릅니다.</p>
           <p><b>무한 방어</b> 끝없이 몰려오는 적을 막는 방식입니다. 물결을 많이 막을수록 등급과 성운석이 올라갑니다.</p>
-          <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn('길잡이와 함께 첫 전투 해 보기', () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
+          <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn(ko('길잡이와 함께 첫 전투 해 보기'), () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
       },
     };
     const GEM = 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z';
     function profile(p) {
       const r = M.rank(p.xp);
-      $('profile').innerHTML = `<span class="lv">${r.level}</span><div><b>${r.name}</b><span class="bar"><i style="width:${r.now / r.need * 100}%"></i></span></div><span class="gems" title="성운석">${svg(GEM)} ${p.shards.toLocaleString('ko-KR')}</span><span class="gems" title="원정 별">${star(1)} ${M.starCount(p)}</span>`;
+      $('profile').innerHTML = `<span class="lv">${r.level}</span><div><b>${r.name}</b><span class="bar"><i style="width:${r.now / r.need * 100}%"></i></span></div><span class="gems" title="${ko('성운석')}">${svg(GEM)} ${p.shards.toLocaleString()}</span><span class="gems" title="${ko('원정 별')}">${star(1)} ${M.starCount(p)}</span>`;
     }
     function draw(keep) {
       const p = opt.prof(), menu = $('menu'), body = $('pbody'), top = body.scrollTop; profile(p);
       menu.classList.toggle('open', !!page); $('mpage').hidden = !page;
       for (const b of $('nav').children) { const on = b.dataset.page === page; b.classList.toggle('on', on); if (b.dataset.page) b.setAttribute('aria-current', String(on)); }
-      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? '원정 이어서' : '첫 전투'}</small><b>${n.no} ${n.name}</b>` : '<small>원정 완료</small><b>빠른 전투</b>';
+      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? ko('원정 이어서') : ko('첫 전투')}</small><b>${n.no} ${n.name}</b>` : ko('<small>원정 완료</small><b>빠른 전투</b>');
       c.onclick = () => { if (!n) return show('free'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
-      const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = `<small>싸우던 판 이어하기</small><b>${old.extra.run.title || '빠른 전투'} · ${old.g.rules.horde ? `물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
+      const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = ko`<small>싸우던 판 이어하기</small><b>${old.extra.run.title || ko('빠른 전투')} · ${old.g.rules.horde ? ko`물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
       $('nav').querySelector('[data-page=daily]').classList.toggle('dot', p.stats.games > 0 && p.day !== today());
       $('nav').querySelector('[data-page=lab]').classList.toggle('dot', M.RESEARCH.some((r) => M.level(p, r.id) < r.max && p.shards >= M.cost(r.id, M.level(p, r.id))));
       if (!page) return;
@@ -150,7 +151,7 @@
     }
     function show(to, brief) { page = to; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
     for (const [id, name, icon] of NAV) { const b = btn(svg(icon) + `<span>${name}</span>`, () => show(id)); b.dataset.page = id; $('nav').appendChild(b); }
-    $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + '<span>설정</span>', () => { opt.sound('click'); opt.settings(); }));
+    $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + ko('<span>설정</span>'), () => { opt.sound('click'); opt.settings(); }));
     $('pback').onclick = () => { const from = page; show(null); const b = from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
     return { draw, show, back() { if (page) $('pback').onclick(); }, select(id) { sel = id; }, get page() { return page; } };
   }
