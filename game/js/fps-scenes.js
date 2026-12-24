@@ -267,7 +267,7 @@
     function win(g, text, done) { card(text.where, text.name, ''); run({ kind: 'win', plan: victory(g, calm() ? 'calm' : 'full', tall()), g, skip: true, stay: true, low: 0.13, done }); }
     /* 이야기의 i 번째 글에 맞는 장면. 없는 이야기이거나 그 전장이 아니면 아무것도 하지 않는다 */
     function tell(name, i, g) {
-      if (!name) { if (on && on.plan.kind === 'tale') clear(); return false; } const plan = tale(name, i, calm() ? 'calm' : 'full', tall()); if (!plan || !g || (name === 'n4' && g.mapKey !== 'city') || (name === 'h4' && g.mapKey !== 'harbor')) return false;
+      if (!name) { if (on && on.plan.kind === 'tale') { clear(); curtain(300); } return false; } const plan = tale(name, i, calm() ? 'calm' : 'full', tall()); if (!plan || !g || (name === 'n4' && g.mapKey !== 'city') || (name === 'h4' && g.mapKey !== 'harbor')) return false;
       run({ kind: 'tale', plan, g, stay: true, low: tall() ? 0.3 : 0.22 }); $('cine').hidden = true; return true;
     }
     // 다른 곳에서 도는 장면(코어를 잃었을 때)도 같은 방법으로 건너뛴다

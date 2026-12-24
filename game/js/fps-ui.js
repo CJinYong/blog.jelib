@@ -71,7 +71,7 @@
 
     function show(id) {
       if (open) $(open).hidden = true;
-      open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
+      d.body.classList.toggle('opens', !open && !!id); open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
       if (draw[id]) { reread(); draw[id](); }
       $(id).hidden = false;
