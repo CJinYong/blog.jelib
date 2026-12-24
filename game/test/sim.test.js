@@ -105,3 +105,11 @@ test('붕괴가 시작되면 건물이 쏘지 않고, 18분에는 부순 탑과 
   assert.equal(g.over.winner, 1); assert.equal(g.over.judged, true);
   const h = make(); h.sides[0].stats.kills = 5; h.cardN = 9; h.t = S.END_T - 0.1; run(h, 1); assert.equal(h.over.winner, 0);
 });
+
+test('같은 편 병사는 모델이 겹치지 않을 만큼 벌어지고, 서로 밀며 떨지 않는다', () => {
+  const g = S.createGame({ faction: 'iron', enemy: 'spore', seed: 2 }); g.sides[1].isAI = false; g.waveT = 1e9; g.cardN = 9; g.sides[0].hero.x = 200; g.sides[1].hero.x = 3100; for (const f of g.forts) f.range = 0;
+  const wall = S.spawnUnit(g, 1, { id: 'dummy', hp: 1e6, dmg: 0, range: 10, atk: 1, spd: 0, armor: 'light', r: 14, cost: 60 }, 1700, 380), u = Array.from({ length: 5 }, (_, i) => S.spawnUnit(g, 0, g.sides[0].f.units[0], 1500, 372 + i * 4));
+  for (let i = 0; i < 30 * 8; i++) S.step(g, 1 / 30); assert.ok(wall.hitT < 2, '사격 중');
+  let near = 1e9; for (const a of u) for (const b of u) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)); assert.ok(near > 1.15, '간격 ' + near.toFixed(2));
+  const at = u.map((a) => [a.x, a.y]); for (let i = 0; i < 30; i++) S.step(g, 1 / 30); u.forEach((a, i) => assert.ok(Math.hypot(a.x - at[i][0], a.y - at[i][1]) < 5, '제자리에서 쏜다'));
+});

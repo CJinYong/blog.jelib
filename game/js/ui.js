@@ -62,7 +62,7 @@
   /* ---- 전투 시작 ---- */
   let run = { mode: 'free' };
   const RUN = 'nf_lane_run', LOG = 'nf_lane_log';
-  const titleOf = (r) => { if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
+  const titleOf = (r) => { if (r.dared) return ko('도전장'); if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
   /* 원정 이야기: 한 번 누르면 글이 다 나오고, 한 번 더 누르면 다음으로 간다 */
   const STORY = window.NF_LANE_STORY; let tale = null;
   function tell(c, parts, then) { tale = { c, parts: parts.slice(), then, at: 0 }; A.play('banner'); page(); }
@@ -92,10 +92,10 @@
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
     run.title = titleOf(run);
-    if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
+    if (run.dare) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(run.dare.o))); run.goals = null; run.rules = run.dare.rules; } else if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') o.rules = { horde: true };
-    const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
-    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
+    const mine = pick.heroes[o.faction]; if (!run.dare) o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
+    if (!run.dare) o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; run.made = o; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
     const open = () => { opening = false; g = next; enter(); banner(startText(), 4.5); if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g); };
     if (quick) return open();
     opening = true; A.init(); versus(next); setTimeout(() => { open(); vsT = SHOW; }, 60); // 대진 화면이 먼저 보인 다음에 무거운 준비를 한다
@@ -534,14 +534,21 @@
   }
   /* 결과 그림: 만들어서 먼저 보여 주고, 저장하거나 보낼 곳은 누른 사람이 고른다 */
   let shot = null, shotFrom = null;
-  async function openShot(f, r) {
+  const DARE = window.NF_LANE_DARE; let dareCode = '';
+  async function openShot(f, r, code) {
+    dareCode = code || ''; $('dareCopy').hidden = !dareCode; $('dareText').hidden = true; $('dareText').value = dareCode;
     shotFrom = document.activeElement; const cv = document.createElement('canvas'), face = new Image(); face.src = R.portrait(r.faction, 'hero', { hero: r.hero, skin: META.skinOf(prof(), r.hero), size: 640 }); try { await face.decode(); } catch (e) { /* 초상화가 없어도 나머지는 그린다 */ }
     window.NF_LANE_CARD.paint(cv, f, face.naturalWidth ? face : null, getComputedStyle(document.body).fontFamily); const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); if (!blob || $('result').hidden) return;
     if (shot) URL.revokeObjectURL(shot.url); shot = { url: URL.createObjectURL(blob), name: f.file, file: typeof File === 'function' ? new File([blob], f.file, { type: 'image/png' }) : null };
     $('shotImg').src = shot.url; $('shotImg').alt = `${f.where}, ${f.verdict}, ${f.grade}, ${f.score}`; $('shotSave').href = shot.url; $('shotSave').download = shot.name; let can = false; try { can = !!(shot.file && navigator.canShare && navigator.canShare({ files: [shot.file] })); } catch (e) { /* 보내기를 막아 둔 곳 */ }
-    $('shotSend').hidden = !can; $('shotNote').textContent = touchUi ? ko('저장이 되지 않으면 그림을 길게 눌러 저장하세요') : ko('저장이 되지 않으면 그림을 오른쪽 클릭해 저장하세요'); $('shot').hidden = false; $(can ? 'shotSend' : 'shotSave').focus({ preventScroll: true });
+    $('shotSend').hidden = !can; $('shotNote').textContent = (touchUi ? ko('저장이 되지 않으면 그림을 길게 눌러 저장하세요') : ko('저장이 되지 않으면 그림을 오른쪽 클릭해 저장하세요')) + '. ' + ko('도전장을 받은 친구는 같은 조건으로 싸워 내 점수에 도전합니다.'); $('shot').hidden = false; $(can ? 'shotSend' : 'shotSave').focus({ preventScroll: true });
   }
   function closeShot() { $('shot').hidden = true; if (shotFrom && shotFrom.isConnected) shotFrom.focus({ preventScroll: true }); }
+  $('dareCopy').onclick = async () => {
+    const t = $('dareText'), msg = `${ko('성운 전선 도전장! 빠른 전투의 도전장 받기에 붙여 넣으세요')}\n${dareCode}`; let ok = false; A.play('click');
+    try { await navigator.clipboard.writeText(msg); ok = true; } catch (e) { t.hidden = false; t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch (e2) { /* 막아 둔 곳 */ } }
+    if (ok) t.hidden = true; $('shotNote').textContent = ok ? ko('도전장을 복사했습니다. 친구에게 붙여 넣어 보내세요') : ko('복사하지 못했습니다. 위의 글을 직접 골라 복사하세요');
+  };
   $('shotClose').onclick = closeShot; $('shotSend').onclick = () => { navigator.share({ files: [shot.file], title: shot.name.replace(/\.png$/, '') }).catch(() => {}); };
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
@@ -557,8 +564,9 @@
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
     const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n ? '' : 'big';
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
-    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); $('shotBtn').onclick = () => openShot(f, r); } $('result').classList.toggle('slim', !$('report').firstChild);
-    if (r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
+    const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) }, run.dare ? { dared: 1 } : null)); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); const code = run.made ? DARE.write(run, run.made, r) : ''; $('shotBtn').onclick = () => openShot(f, r, code); }
+    { const d = run.dare, e = $('rdare'); e.hidden = !d; if (d) { const v = DARE.judge(d, r), horde = d.mode === 'horde', his = horde ? ko`물결 ${d.wave}` : ko`${d.score.toLocaleString()}점`, mine = horde ? ko`물결 ${r.wave}` : ko`${r.score.toLocaleString()}점`; e.classList.toggle('won', v > 0); e.textContent = (v > 0 ? ko('도전 성공') : v ? ko('도전 실패') : ko('무승부')) + ' · ' + ko`상대 ${his}, 나 ${mine}`; } } $('result').classList.toggle('slim', !$('report').firstChild);
+    if (!run.dare && r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
     A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : 'again').focus({ preventScroll: true }));
   }
 

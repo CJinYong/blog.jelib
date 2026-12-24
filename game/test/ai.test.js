@@ -35,3 +35,11 @@ test('어떤 성향끼리 붙어도 판이 끝난다', () => {
 });
 
 test('원정 단계마다 적의 성향이 정해져 있다', () => { const M = require('../js/lane-meta.js'); for (const s of D.STAGES) { assert.ok(D.STYLES[s.style], s.id); assert.equal(S.createGame(Object.assign({ faction: 'iron' }, M.stageGame(s))).sides[1].style, s.style); } });
+
+test('발밑을 겨눈 공격은 어느 편이든 제 본진 쪽으로 피한다', () => {
+  for (const team of [0, 1]) {
+    const g = S.createGame({ faction: 'iron', enemy: 'iron', seed: 4, autoplay: true }), h = g.sides[team].hero; h.x = 1600; h.y = 380; let away = 0;
+    for (let i = 0; i < 90 && !away; i++) { g.pending = [{ team: 2, x: h.x, y: h.y, radius: 62, t: 9, t0: 9, dmg: 0 }]; S.step(g, 1 / 30); if (h.order && h.order.type === 'move') away = Math.sign(h.order.x - 1600); }
+    assert.equal(away, team ? 1 : -1, '편 ' + team);
+  }
+});

@@ -11,7 +11,7 @@
     ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
     ['heroes', ko('지휘관실'), 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-5 3-7 8-7s8 2 8 7M9 17l3 2 3-2'], ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
-  const TITLE = Object.assign({ about: ko('만든 사람과 라이선스'), move: ko('기록 옮기기') }, Object.fromEntries(NAV.map((n) => [n[0], n[1]])));
+  const TITLE = Object.assign({ about: ko('만든 사람과 라이선스'), move: ko('기록 옮기기'), dare: ko('도전장 받기') }, Object.fromEntries(NAV.map((n) => [n[0], n[1]])));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
   const stars = (bits) => [1, 2, 4].map((b) => star(bits & b)).join('');
 
@@ -53,7 +53,7 @@ THE SOFTWARE.`;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
   function create(opt) {
-    const { pick } = opt; let page = null, sel = null;
+    const { pick } = opt; let page = null, sel = null, dared = '';
     const el = (html) => { const t = document.createElement('div'); t.innerHTML = html.trim(); return t.firstChild; };
     const btn = (html, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.innerHTML = html; b.onclick = fn; return b; };
     function options(entries, key, cls, after) {
@@ -118,6 +118,18 @@ THE SOFTWARE.`;
         box.append(label(ko('이 기기의 기록')), el(`<p class="now">${brief(p)}</p>`), out, copy, did, label(ko('다른 기기에서 가져오기')), el(`<p>${ko('다른 기기에서 복사한 코드를 붙여 넣으세요. 이 기기의 기록은 가져온 기록으로 바뀝니다. 설정과 전투 기록은 옮기지 않습니다.')}</p>`), inp, told, swap);
         const old = opt.older(); if (old) box.append(label(ko('바꾸기 전 기록')), el(`<p>${brief(old)}</p>`), btn(ko('바꾸기 전으로 되돌리기'), () => { opt.swap(old); opt.sound('unlock'); draw(); })); body.append(box);
       },
+      /* 도전장: 친구가 보낸 코드를 넣으면 같은 판이 열린다 */
+      dare(body) {
+        body.classList.add('one'); const box = el('<div class="move"></div>'), inp = document.createElement('textarea'), told = document.createElement('p'), card = document.createElement('div'); told.setAttribute('role', 'status'); inp.setAttribute('aria-label', ko('도전장 코드')); inp.placeholder = 'NFD1.'; inp.spellcheck = false; inp.autocomplete = 'off'; inp.value = dared;
+        const read = () => {
+          dared = inp.value; const d = dared.trim() ? root.NF_LANE_DARE.read(dared) : null; card.textContent = ''; card.className = ''; told.className = dared.trim() && !d ? 'bad' : ''; told.textContent = !dared.trim() || d ? '' : ko('도전장이 맞지 않습니다. 처음부터 끝까지 빠짐없이 붙여 넣었는지 보세요'); if (!d) return;
+          const { o } = d, h = HEROES[o.heroes[0]], horde = d.mode === 'horde', time = ko`${Math.floor(d.time / 60)}분 ${d.time % 60}초`; card.className = 'brief';
+          card.append(el(`<h3 class="t">${opt.titleOf({ mode: d.mode, stage: d.ref, day: d.ref }) || ko('빠른 전투')}</h3>`), el(mapArt(MAPS[o.map])), el(`<p class="facts"><span style="color:${FACTIONS[o.faction].color}">${ko`내 지휘관 ${h.name}`}</span><span style="color:${FACTIONS[o.enemy].color}">${ko`상대 ${FACTIONS[o.enemy].name}`}</span><span>${MAPS[o.map].name}</span><span>${DIFFICULTY[o.difficulty].name}</span></p>`),
+            el(`<p class="goal"><b>${horde ? ko`물결 ${d.wave}` : d.score.toLocaleString()}</b><span>${horde ? ko('이만큼 버티면 비깁니다. 더 버티세요') : ko`${d.grade}등급 · ${d.win ? ko('승리') : ko('패배')} · ${time}. 이 점수를 넘으세요`}</span></p>`), el(`<div>${rulesHtml(d.rules)}</div>`), el(`<p class="note">${ko('보낸 사람과 같은 지휘관, 같은 연구, 같은 적으로 싸웁니다. 원정 별과 무한 방어 최고 기록에는 들어가지 않습니다.')}</p>`));
+          if (!d.same) card.append(el(`<p class="note bad">${ko('보낸 사람의 게임 버전이 달라 전투가 조금 다르게 흐를 수 있습니다.')}</p>`)); card.append(go(ko('도전하기'), { mode: horde ? 'horde' : 'free', dared: 1, dare: d }));
+        };
+        inp.oninput = read; box.append(el(`<p>${ko('전투가 끝난 뒤 결과 공유에서 도전장을 복사해 친구에게 보낼 수 있습니다. 받은 도전장은 여기에 붙여 넣으세요.')}</p>`), inp, told, card); body.append(box); read();
+      },
       stages(body, p) {
         if (!sel || !M.unlocked(p, sel)) sel = (nextStage(p) || STAGES[STAGES.length - 1]).id;
         const list = el('<div class="chapters"></div>'), info = el('<div class="brief"></div>'); body.append(list, info); body.classList.add('two');
@@ -144,7 +156,7 @@ THE SOFTWARE.`;
         body.lastChild.append(...team(p), go(ko('출격'), { mode: 'daily', day: r.day }));
       },
       free(body, p) {
-        const heroes = heroRow(p, true); body.append(label(ko('내 종족')), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
+        const heroes = heroRow(p, true), dare = btn(ko('도전장 받기'), () => { opt.sound('click'); show('dare'); }, 'toDare'); body.append(dare, label(ko('내 종족')), options(Object.entries(FACTIONS).map(([k, f]) => [k, `<b style="color:${f.color}">${svg(EMBLEM[k])} ${f.name}</b><span>${f.tagline}</span><small>${f.passive}</small>`]), 'faction', 'wide', () => heroes.fill()),
           label(ko('지휘관')), heroes,
           label(ko('전장')), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${m.desc}</span>`]), 'map', 'maps'),
           label(ko('상대 종족')), options([['random', ko('무작위')], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
@@ -220,8 +232,8 @@ THE SOFTWARE.`;
     function show(to, brief) { page = to; if (to !== 'heroes') look = null; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
     for (const [id, name, icon] of NAV) { const b = btn(svg(icon) + `<span>${name}</span>`, () => show(id)); b.dataset.page = id; $('nav').appendChild(b); }
     $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + ko('<span>설정</span>'), () => { opt.sound('click'); opt.settings(); }));
-    $('aboutBtn').onclick = () => show('about'); $('moveBtn').onclick = () => show('move');
-    $('pback').onclick = () => { const from = page; show(null); const b = from === 'about' ? $('aboutBtn') : from === 'move' ? $('moveBtn') : from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
+    $('aboutBtn').onclick = () => show('about'); $('moveBtn').onclick = () => show('move'); $('dareBtn').onclick = () => show('dare');
+    $('pback').onclick = () => { const from = page; show(null); const b = from === 'about' ? $('aboutBtn') : from === 'move' ? $('moveBtn') : from === 'dare' ? $('dareBtn') : from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
     return { draw, show, back() { if (page) $('pback').onclick(); }, select(id) { sel = id; }, get page() { return page; } };
   }
   root.NF_LANE_MENU = { create, star, stars, svg, today, nextStage, GEM: 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z' };

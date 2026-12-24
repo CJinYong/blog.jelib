@@ -7,7 +7,7 @@
 
   function facts(r, verdict, pay) {
     const st = r.mode === 'stage' ? STAGES.find((s) => s.id === r.stage) : null, horde = r.mode === 'horde', h = HEROES[r.hero], pad = (n) => String(n).padStart(2, '0');
-    const where = [st ? `${st.no} ${st.name}` : horde ? ko('무한 방어') : r.mode === 'daily' ? ko('오늘의 작전') : ko('빠른 전투'), MAPS[r.map].name, horde ? '' : DIFFICULTY[r.difficulty].name].filter(Boolean).join(' · ');
+    const where = [st ? `${st.no} ${st.name}` : r.dared ? ko('도전장') : horde ? ko('무한 방어') : r.mode === 'daily' ? ko('오늘의 작전') : ko('빠른 전투'), MAPS[r.map].name, horde ? '' : DIFFICULTY[r.difficulty].name].filter(Boolean).join(' · ');
     const tiles = [[ko('시간'), `${Math.floor(r.time / 60)}:${pad(r.time % 60)}`], horde || r.hold ? [ko('물결'), String(r.wave)] : [ko('부순 방어탑'), String(r.towers)], [ko('막타'), String(r.lastHits)], [ko('처치'), String(r.kills)]];
     const picked = r.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean);
     const f = { title: TITLE, where, verdict, grade: String(r.grade), win: !!(r.win || horde), hero: h.name, faction: FACTIONS[r.faction].name, foe: FACTIONS[r.enemy].name, color: FACTIONS[r.faction].color, score: r.score.toLocaleString(), tiles,

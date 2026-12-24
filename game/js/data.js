@@ -181,9 +181,9 @@
     frost: {
       id: 'frost', guardian: 'warden', name: '서리 협곡', theme: 'frost', desc: '빙벽 사이 좁은 길목을 두고 다툰다. 눈보라가 치면 탑의 사거리가 줄어드니, 화로를 쥐고 그때를 노려라',
       half: 150, towers: [500, 1030], slotX: [380, 500, 790, 930, 1210], slotY: 192, pit: { x: 1600, y: 100 },
-      bushes: [{ x: 1392, y: 296, r: 42 }, { x: 1808, y: 464, r: 42 }, { x: 1600, y: 592, r: 40 }],
+      bushes: [{ x: 1392, y: 296, r: 42 }, { x: 1808, y: 296, r: 42 }, { x: 1600, y: 592, r: 40 }],
       rocks: [{ x: 1600, y: 268, rx: 170, ry: 58 }, { x: 1600, y: 492, rx: 170, ry: 58 }],
-      wells: [{ x: 1400, y: 440 }, { x: 1800, y: 320 }], fire: true, storm: { first: 70, every: 80, dur: 16, warn: 6 },
+      wells: [{ x: 1400, y: 440 }, { x: 1800, y: 440 }], fire: true, storm: { first: 70, every: 80, dur: 16, warn: 6 },
     },
   };
   /* 적 지휘관의 성향. towers: 처음 몇 개 + 몇 초마다 하나, eco: 채굴 목표와 간격(초), arms: 무기 강화 간격(초),

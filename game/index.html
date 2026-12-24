@@ -87,7 +87,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #ffd24a;outline-offset
 #pbody .big{padding-inline:14px;max-width:100%;height:auto;white-space:normal;line-height:1.25;flex-shrink:0}
 .big{font-size:1.1rem;font-weight:800;padding:11px 34px;background:#3947b8;border-color:#8f9aff}
 @media (max-width:480px){#result>.row{display:grid;grid-template-columns:1fr 1fr;width:min(380px,92vw)}#result>.row>button{min-width:0}#result>.row>.big{grid-column:1/-1}}
-#shot{z-index:7;background:#05070ff2;gap:12px}#shotImg{width:min(94vw,1000px,calc((100dvh - 130px)*1.905));aspect-ratio:1200/630;border-radius:12px;border:1px solid #2f3770}#shotNote{color:#c4ccf4;font-size:.9rem;text-align:center}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#shot{z-index:7;background:#05070ff2;gap:12px}#shotImg{width:min(94vw,1000px,calc((100dvh - 160px)*1.905));aspect-ratio:1200/630;border-radius:12px;border:1px solid #2f3770}#shotNote{color:#c4ccf4;font-size:.9rem;line-height:1.5;text-align:center;max-width:640px;text-wrap:pretty}#dareText{width:min(640px,94vw);height:74px;font:12px/1.4 ui-monospace,Consolas,monospace;color:#dfe5ff;background:#0a0e22;border:1px solid #3d4580;border-radius:8px;padding:8px;word-break:break-all;resize:none}#rdare{padding:8px 14px;border-radius:10px;background:#1c2350;border:1px solid #3d4580;color:#e6eaff;font-weight:700;line-height:1.5}#rdare.won{background:#4a3a0c;border-color:#ffd24a;color:#ffe9a8}#rdare[hidden]{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 /* 타이틀 */
 #menu{position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:minmax(290px,340px) minmax(0,1fr);background:linear-gradient(90deg,#05070ff2 0,#05070fd0 300px,#05070f00 620px),linear-gradient(0deg,#05070fcc,#05070f00 30%);transition:background-color .25s}
 #menu.open{background-color:#05070fc4}
@@ -155,12 +155,13 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 #menu{grid-template-columns:minmax(0,1fr);background:linear-gradient(0deg,#05070ff5,#05070f99 60%,#05070f55)}#menu.open{background:#05070fe6}#menu.open #mhome{display:none}
 #mpage{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-top:max(12px,env(safe-area-inset-top))}
 }
-@media (max-width:900px) and (min-height:501px){#mhome{padding-inline:22px;justify-content:flex-end;padding-bottom:max(22px,env(safe-area-inset-bottom))}#mhome h1{margin-top:auto}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{background:#141a3ccc}#pbody.two{display:flex}#pbody.two .chapters{align-self:stretch}#pbody.two .brief,.go{position:static}.brief{align-self:stretch}#pbody.one .brief{max-width:none}}
+@media (max-width:900px) and (min-height:501px){#mhome{padding-inline:22px;justify-content:flex-start;padding-bottom:max(22px,env(safe-area-inset-bottom))}#mhome h1{margin-top:auto}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{background:#141a3ccc}#pbody.two{display:flex}#pbody.two .chapters{align-self:stretch}#pbody.two .brief,.go{position:static}.brief{align-self:stretch}#pbody.one .brief{max-width:none}}
 @media (max-width:720px) and (min-height:501px){.goaled #notice{top:calc(var(--top,40px) + 96px)}.act{width:calc((100vw - 34px)/6);max-width:4.8rem;height:4.2rem}.act b{letter-spacing:-.04em}#army.seven .act{width:calc((100vw - 38px)/7)}#army.seven .act b{font-size:.6875rem;letter-spacing:-.08em}#army.seven img.art{height:60%}}
 @media (min-width:721px) and (min-height:501px){.act{width:clamp(3.5rem,calc((100vw - 310px)/13),5.6rem)}}
 @media (min-width:1500px) and (min-height:760px){.act{height:5.3rem}.act b{font-size:.875rem}.act span,.act i{font-size:.8rem}#top{font-size:.95rem}#info{font-size:.85rem}}
 @media (max-width:1100px) and (min-width:721px) and (min-height:501px){.act b{font-size:.6875rem;letter-spacing:-.03em}}
 @media (max-width:400px){#nav button{gap:8px;padding-inline:11px}}
+@media (max-width:400px) and (max-height:640px){#mhome{gap:8px;padding-top:14px;padding-bottom:12px}#mhome h1{font-size:2.3rem}#nav button{min-height:40px;padding-block:6px}.links button{min-height:30px;padding-block:4px}}
 @media (max-width:350px){#nav button{gap:6px;padding-inline:8px;font-size:.88rem}.coats{gap:4px}.coats button{padding-inline:2px}.coats span{font-size:.74rem;letter-spacing:-.04em}.coats small{font-size:.7rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}.links button{min-height:28px;padding-block:3px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){.brief{gap:7px;padding:10px 14px}.brief>div:not(.row){gap:5px}.brief .note,.brief .story,.brief .goals,.brief .rules{font-size:.8rem;line-height:1.42}.brief h3.t{font-size:1.05rem!important}}
@@ -168,7 +169,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-width:600px){.heroes.full{flex-direction:column}.heroes.full .opt{max-width:none;flex:none}.brief .heroes b{font-size:.88rem}.brief .heroes img{width:2.8rem;height:2.8rem}}
 @media (max-width:480px){.mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:8px 4px}.grid{grid-template-columns:1fr}.nodes{grid-template-columns:repeat(3,minmax(0,1fr))}.node{padding:9px;min-height:88px}.node b{font-size:.85rem}}
 @media (max-height:500px){
-#mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{display:none}#profile{align-self:center}#back[hidden]+#cta{grid-column:1/-1}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#nav button{padding:6px 8px;font-size:.84rem;gap:6px;background:#141a3ccc}
+#mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{display:none}#profile{align-self:center}#back[hidden]+#cta{grid-column:1/-1}#nav .dot::after{top:5px;right:6px;width:8px;height:8px}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#nav button{padding:6px 8px;font-size:.84rem;gap:6px;background:#141a3ccc}
 #mpage header{padding-bottom:6px}#pback{height:36px;min-height:0}.nodes{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#pbody.two{grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;align-items:stretch;padding-bottom:8px}#pbody.two .chapters,#pbody.two .brief{position:static;min-height:0;overflow:auto;align-self:stretch}#pbody.two .chapters{padding:3px 6px 14px 3px}#pbody.two .chapters>*{flex-shrink:0}#pbody.two .brief>*{flex-shrink:0}#pbody.two .go{bottom:-6px;box-shadow:0 -6px 18px 4px #0d1126,0 9px 0 3px #0d1126}.mini .opt{gap:4px;font-size:.85rem}
 #grade{font-size:3.2rem}.screen{gap:6px;padding:8px}#result{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);column-gap:18px;align-content:safe center;justify-items:center}#result>*{margin:0!important;grid-column:1}#report{grid-column:1/-1!important;grid-row:6;width:100%;max-width:440px}#reward{grid-column:2!important;grid-row:1/6;align-self:center;font-size:.85rem;gap:2px;width:100%;max-width:400px}#result .row{grid-column:1;grid-row:5;gap:6px;align-self:end}#result .row>button{min-width:0;flex:1 1 40%;padding-inline:8px;white-space:nowrap}#result .row>#next{white-space:normal;line-height:1.15;font-size:.95rem;padding-block:4px}#result .row{width:100%;max-width:420px}#result .row:has(#next:not([hidden]))>button{flex-basis:30%}#detail,#rstars{font-size:.85rem;gap:1px;line-height:1.5}.screen>button,.screen .row>button{min-width:120px;min-height:38px;padding:6px 14px}
 }
@@ -197,7 +198,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-height:500px){.roster .node img{width:3.2rem}.dossier{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}.arts{grid-template-columns:1fr}}
 /* 여는 화면 */
 #load{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 42%,#18204c,#05070f 62%);text-align:center}#loadBox{display:grid;gap:18px;width:min(280px,70vw)}#loadBox h1{font-size:2.6rem}#loadBar{width:0;transition:width .15s}#loadFail{display:grid;gap:14px;justify-items:center;max-width:460px;line-height:1.6}#loadFail button{min-width:190px;min-height:48px}
-.links{display:flex;gap:16px;align-self:flex-start;justify-self:start;grid-column:1/-1}.links button{background:none;border:0;padding:8px 2px;min-height:36px;font-size:.8rem;color:#aab3e8;text-decoration:underline;text-underline-offset:3px}
+.links{display:flex;flex-wrap:wrap;gap:0 16px;align-self:flex-start;justify-self:start;grid-column:1/-1}.links button{background:none;border:0;padding:8px 2px;min-height:36px;font-size:.8rem;color:#aab3e8;text-decoration:underline;text-underline-offset:3px}
 .about{max-width:640px}.about p{line-height:1.7;margin:6px 0 14px}.about pre{white-space:pre-wrap;font:400 .78rem/1.6 ui-monospace,Menlo,Consolas,monospace;color:#c4ccf4;background:#0b0f24;border:1px solid #2a3164;border-radius:10px;padding:14px;user-select:text;-webkit-user-select:text}
 /* 대진 화면 */
 #story{position:fixed;inset:0;z-index:7;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 78% 30%,color-mix(in srgb,var(--c) 52%,#05070f),#05070f 62%),#05070f;display:flex;align-items:flex-end}
@@ -208,6 +209,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-height:500px){#story h2{font-size:1.5rem;margin-bottom:4px}#story p{font-size:.95rem;line-height:1.55;margin-top:3px}#story .txt{padding-bottom:26px;width:min(600px,72vw)}#story img{height:88vh;top:0}#story img:first-child{height:64vh}#storyGo{bottom:18px;min-height:42px;min-width:120px}}
 @media (max-width:600px) and (min-height:501px){#story img{height:min(46vh,96vw);right:-8vw;top:7vh}#story img:first-child{height:36vh;right:44vw;top:13vh}#story h2{font-size:1.8rem}#story p{font-size:1.04rem}#storyGo{left:24px;right:24px}#story .txt{padding-bottom:116px}}
 .move{display:flex;flex-direction:column;gap:12px;max-width:680px}.move textarea{width:100%;min-height:92px;font:13px/1.45 ui-monospace,Consolas,monospace;color:#dfe5ff;background:#0a0e22;border:1px solid #3d4580;border-radius:8px;padding:9px;word-break:break-all;resize:vertical}.move textarea:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}.move p{color:#c4ccf4;line-height:1.6}.move .now{color:#fff;font-weight:700}.move .bad{color:#ffb0b6}.move .good{color:#8ff0c0}
+.move .brief{width:100%}.move .goal{display:flex;align-items:baseline;gap:10px;color:#fff;font-weight:700}.move .goal b{font-size:1.7rem;color:#ffd24a}.toDare{align-self:flex-start;justify-self:start;min-height:36px;padding:6px 14px;font-size:.92rem;background:none;border-color:#5a66c8}
 .chapters h3 button{margin-left:auto;margin-right:10px;padding:3px 10px;min-height:30px;font-size:.8rem;font-weight:600;background:none;border-color:#3d4580;color:#c4ccf4}
 #versus{position:fixed;inset:0;z-index:6;overflow:hidden;background:#05070f;display:grid;grid-template-columns:1fr 1fr;--skew:7vw}
 #versus section{position:relative;display:flex;align-items:flex-end;min-width:0;padding:0 5vw max(8vh,86px)}#versus .me{--c:var(--ally,#4ee1ff);justify-content:flex-start}#versus .foe{--c:var(--enemy,#ff5d6c);justify-content:flex-end;text-align:right}
@@ -278,7 +280,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
     <button id="back" type="button" hidden></button>
     <button id="cta" type="button"></button>
     <nav id="nav" aria-label="메뉴"></nav>
-    <div class="links"><button id="moveBtn" type="button">기록 옮기기</button><button id="aboutBtn" type="button">만든 사람과 라이선스</button></div>
+    <div class="links"><button id="dareBtn" type="button">도전장 받기</button><button id="moveBtn" type="button">기록 옮기기</button><button id="aboutBtn" type="button">만든 사람과 라이선스</button></div>
   </div>
   <section id="mpage" aria-labelledby="ptitle" hidden>
     <header><button id="pback" type="button" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2 id="ptitle"></h2></header>
@@ -287,12 +289,12 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 </div>
 <div class="screen dim" id="pause" role="dialog" aria-modal="true" aria-label="일시정지" hidden><h2>일시정지</h2><div id="pauseGoals"></div><button class="big" id="resume">계속하기</button><button id="setBtn">설정</button><button id="cash" hidden>여기서 마치고 보상 받기</button><button id="retry">처음부터 다시</button><button id="quit">메뉴로</button></div>
 <div class="screen dim" id="result" role="dialog" aria-modal="true" aria-label="전투 결과" hidden>
-  <div id="grade"></div><h2 id="verdict"></h2><div id="rstars"></div><div id="detail"></div>
+  <div id="grade"></div><h2 id="verdict"></h2><div id="rdare" hidden></div><div id="rstars"></div><div id="detail"></div>
   <div id="reward"></div>
   <div id="report"></div>
-  <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="shotBtn" type="button">결과 그림</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
+  <div class="row"><button class="big" id="next"></button><button class="big" id="again">다시 하기</button><button id="filmBtn" type="button">다시 보기</button><button id="shotBtn" type="button">결과 공유</button><button id="toLab">연구소</button><button id="toMenu">메뉴로</button></div>
 </div>
-<div class="screen" id="shot" role="dialog" aria-modal="true" aria-label="결과 그림" hidden><img id="shotImg" alt=""><p id="shotNote"></p><div class="row"><button id="shotSend" type="button" class="big">보내기</button><a id="shotSave" class="btn">그림 저장</a><button id="shotClose" type="button">닫기</button></div></div>
+<div class="screen" id="shot" role="dialog" aria-modal="true" aria-label="결과 공유" hidden><img id="shotImg" alt=""><p id="shotNote" role="status"></p><textarea id="dareText" readonly hidden aria-label="도전장 코드"></textarea><div class="row"><button id="shotSend" type="button" class="big">보내기</button><button id="dareCopy" type="button">도전장 복사</button><a id="shotSave" class="btn">그림 저장</a><button id="shotClose" type="button">닫기</button></div></div>
 <div id="fps" hidden></div>
 <div id="load"><div id="loadBox"><h1>성운 전선</h1><i class="bar"><i id="loadBar"></i></i></div><div id="loadFail" role="alert" hidden><h2 id="loadT"></h2><p id="loadWhy"></p><button id="loadRetry" type="button" class="big"></button></div></div>
 <script>
@@ -331,6 +333,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 <script src="js/lane-crowd.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/lane-replay.js"></script>
+<script src="js/lane-dare.js"></script>
 <script src="js/lane-report.js"></script>
 <script src="js/lane-card.js"></script>
 <script src="js/lane-film.js"></script>

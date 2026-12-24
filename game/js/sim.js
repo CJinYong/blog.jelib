@@ -326,7 +326,7 @@
   }
   function moveToward(g, e, x, y, dt) {
     for (const L of g.map.blocks) if ((e.y - L.y) * (y - L.y) <= 0 && Math.abs(e.x - L.x) < L.rx + 90 && crosses(L, e.x, e.y, x, y, Math.min(18, e.r))) { // 건너편이면 가까운 쪽 끝으로 돌아간다
-      const end = L.rx + 40, cost = (v) => Math.abs(e.x - L.x - v) + Math.abs(x - L.x - v), way = cost(-end) < cost(end) ? -1 : 1;
+      const end = L.rx + 40, cost = (v) => Math.abs(e.x - L.x - v) + Math.abs(x - L.x - v), way = cost(-end) < cost(end) || (cost(-end) === cost(end) && e.team === 0) ? -1 : 1;
       if ((e.x - L.x) * way < L.rx + 24) step1(g, e, L.x + way * end, L.y, dt); else step1(g, e, e.x, L.y + (y > L.y ? 12 : -12), dt);
       return false;
     }
@@ -741,7 +741,7 @@
 
     // 이동
     const zone = g.pending.concat(g.zones.map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && Math.hypot(h.x - p.x, h.y - p.y) < p.radius + 30);
-    if (zone && rand(g) < skill) { const away = h.x >= zone.x ? 1 : -1; command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
+    if (zone && rand(g) < skill) { const away = Math.abs(h.x - zone.x) < 6 ? -d : Math.sign(h.x - zone.x); command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
     const home = { x: BASE_X[team] + d * 80, y: LANE_Y };
     if (hpf < st.brave || (h.retreat && hpf < 0.85)) {
       h.retreat = true;
@@ -884,12 +884,13 @@
     // 겹침 분리, 용암 밖으로 밀어내기
     const mob = g.ents.filter((e) => !isBuilding(e) && living(e));
     mob.sort((a, b) => a.x - b.x);
-    for (let i = 0; i < mob.length; i++) for (let j = i + 1; j < mob.length && mob[j].x - mob[i].x < 40; j++) {
+    for (let i = 0; i < mob.length; i++) for (let j = i + 1; j < mob.length && mob[j].x - mob[i].x < 72; j++) {
       const a = mob[i], b = mob[j];
       if (a.team !== b.team) continue;
-      const min = (a.r + b.r) * 0.8, dy = b.y - a.y, d = Math.hypot(b.x - a.x, dy);
-      if (d >= min) continue;
-      const push = (min - d) * 0.25, ny = d > 0.01 ? dy / d : 1, nx = d > 0.01 ? (b.x - a.x) / d : 0;
+      // 겹치면 세게, 그 밖에서는 모델이 뭉개져 보이지 않을 만큼 살살 벌린다(걷는 힘보다 약해서 싸움을 막지 않는다)
+      const min = (a.r + b.r) * 0.8, wide = a.kind === 'unit' && b.kind === 'unit' && a.spd > 0 && b.spd > 0 ? min * 1.7 : min, dy = b.y - a.y, d = Math.hypot(b.x - a.x, dy);
+      if (d >= wide) continue;
+      const push = Math.max(0, min - d) * 0.25 + (wide > min ? (wide - Math.max(d, min)) * 0.05 : 0), ny = d > 0.01 ? dy / d : 1, nx = d > 0.01 ? (b.x - a.x) / d : 0;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
     }
     for (const L of g.map.blocks) for (const e of mob) shore(L, e, Math.min(18, e.r));
