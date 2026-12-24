@@ -667,8 +667,9 @@
     if (g.op) starNews(); for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', ko`업적 달성: ${a.name}`); A.play('unlock'); }
   }
   // 도중에 그만둔 판도 누적 처치와 업적, 파편에 남긴다
+  function drop() { if (!live() || g.over) return 0; settle(); return (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); }
   function leave() {
-    if (live() && !g.over) { settle(); const n = (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); if (n) ui.toast(ko`작전을 중단하고 파편 ${n}개를 받았습니다`); }
+    const n = drop(); if (n) ui.toast(ko`작전을 중단하고 파편 ${n}개를 받았습니다`);
     if (LANG.differs(S.get('lang'))) { window.location.reload(); return; }
     paused = false; unlock(); hadLock = false; title(); ui.show('menu'); cine.curtain();
   }
@@ -779,7 +780,7 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
+      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, redo: () => { drop(); start(lastStart); }, endless: goEndless, menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,

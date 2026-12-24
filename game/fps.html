@@ -254,8 +254,8 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}.sheet>footer button{padding-inline:min(1rem,1.6vw);font-size:min(1rem,2.5vw)}.land h3{flex-wrap:wrap;gap:0 .5rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
 #maps{grid-template-columns:repeat(2,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
-#pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}
-.facts{gap:.05rem .9rem;margin:.35rem 0}.facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 .4rem}.facts dt{font-size:.76rem}.facts dd{font-size:.92rem}#resultTalkBox{margin:.35rem 0;padding:.3rem .7rem;line-height:1.4}#resultRows{margin:.35rem 0}#result .split{gap:0 1.2rem}#result header{flex-wrap:nowrap}#result header p{font-size:min(.78rem,2.1vw)}#resultTalkBox{font-size:min(1rem,2.7vw)}#result .rows li{font-size:min(1rem,2.7vw)}
+#pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}#pauseMain .stack{grid-template-columns:repeat(3,1fr)}#pauseMain .stack button{padding-inline:.4rem}
+.facts{gap:.05rem .9rem;margin:.35rem 0}.facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 .4rem}#dailyFacts>div{display:block}.facts dt{font-size:.76rem}.facts dd{font-size:.92rem}#resultTalkBox{margin:.35rem 0;padding:.3rem .7rem;line-height:1.4}#resultRows{margin:.35rem 0}#result .split{gap:0 1.2rem}#result header{flex-wrap:nowrap}#result header p{font-size:min(.78rem,2.1vw)}#resultTalkBox{font-size:min(1rem,2.7vw)}#result .rows li{font-size:min(1rem,2.7vw)}
 }
 </style>
 </head>
@@ -444,8 +444,8 @@ THE SOFTWARE.</pre>
 <section class="screen" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseT" hidden><div class="sheet">
   <header><h2 id="pauseT">일시정지</h2></header>
   <div class="body">
-    <div id="pauseMain"><p id="pauseInfo"></p><div id="pauseOp" hidden><p id="pauseGoal"></p><ul class="rows" id="pauseStars"></ul></div><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="guideOff" hidden>첫 판 안내 끄기</button><button id="quit">작전 중단</button></div></div>
-    <div id="pauseAsk" hidden><p>작전을 중단하고 첫 화면으로 나갈까요?</p><p class="note" id="quitPay"></p><div class="stack"><button class="go" id="quitNo">계속 싸우기</button><button id="quitYes">중단하기</button></div></div>
+    <div id="pauseMain"><p id="pauseInfo"></p><div id="pauseOp" hidden><p id="pauseGoal"></p><ul class="rows" id="pauseStars"></ul></div><p class="note" id="pausePerks"></p><div class="stack"><button class="go" id="resume" data-focus>계속하기</button><button data-open="settings" id="pauseSettings">설정</button><button data-open="help">조작 방법</button><button id="guideOff" hidden>첫 판 안내 끄기</button><button id="redo">처음부터 다시</button><button id="quit">작전 중단</button></div></div>
+    <div id="pauseAsk" hidden><p id="askText">작전을 중단하고 첫 화면으로 나갈까요?</p><p class="note" id="quitPay"></p><div class="stack"><button class="go" id="quitNo">계속 싸우기</button><button id="quitYes">중단하기</button></div></div>
   </div>
 </div></section>
 <section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
