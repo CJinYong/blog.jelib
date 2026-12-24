@@ -16,6 +16,10 @@
     gate: '철문게의 문에 치였습니다. 문이 열리면 물러나거나 옆으로 도세요', digger: '땅거미에게 물렸습니다. 솟은 직후 비틀거릴 때 쏘세요', burrow: '발밑에서 땅거미가 솟았습니다. 흙이 도는 원에서 벗어나세요',
   };
 
+  // 결과 화면에 적는 짧은 이름. 여기 없으면 그 적의 이름
+  const BY = { boss: '거대 개체의 탄막', slam: '지면 강타', laser: '거상의 광선', tower: '적 방어탑', pool: '바닥 웅덩이', ember: '나방의 불씨', fire: '남은 불길', net: '나방의 빛줄', swoop: '나방의 덮치기', dark: '정전', shell: '포대의 포격', vent: '솟은 용암', coil: '변압기 감전', burrow: '솟은 땅거미' };
+  const byName = (why) => BY[why] || NAMES[why] || '알 수 없음';
+
   /* ---------------- 전장마다 다른 거대 개체의 차례 ---------------- */
   const BOSSES = { city: ['moth', 'colossus', null] };
   // 4, 8, 12… 번째 웨이브의 거대 개체. null 은 공허의 모체
@@ -229,6 +233,6 @@
     return { born, guard, weak, struck, died, jolt, knock, unearth, step: (g, e, dt) => { if (e.variant === 'moth') moth(g, e, dt); else if (e.type === 'gate') gate(g, e, dt); else if (e.type === 'digger') return digger(g, e, dt); else return false; return true; }, fires, strike, settle, escape };
   }
 
-  const api = { NAMES, nameOf, WHY, BOSSES, bossOf, MOTH, GATE, DIG, perches, make };
+  const api = { NAMES, nameOf, byName, WHY, BOSSES, bossOf, MOTH, GATE, DIG, perches, make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_FOES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

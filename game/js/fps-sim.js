@@ -76,7 +76,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0, flanks: 0, spent: 0 }, hold: false, task: null,
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0, flanks: 0, spent: 0, moths: 0, why: {} }, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: START_CREDITS, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -236,7 +236,7 @@
     // 가끔 보급품을 떨어뜨린다
     if (e.type === 'boss' || e.type === 'ram' || rand(g) < 0.05) g.pickups.push({ x: e.x, z: e.z, t: 14, kind: rand(g) < 0.6 ? 'heal' : 'charge' });
     if (perk(g, 'leech') && !g.p.dead) g.p.hp = Math.min(g.p.max, g.p.hp + 4 * perk(g, 'leech'));
-    if (e.type === 'boss') { g.stats.bosses++; FOE.died(g, e); }
+    if (e.type === 'boss') { g.stats.bosses++; if (e.variant === 'moth') g.stats.moths++; FOE.died(g, e); }
     ev(g, 'kill', { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: e.r, kind: e.type });
     if (perk(g, 'blast') && !noBlast) {
       ev(g, 'boom', { x: e.x, y: e.y + 1, z: e.z, r: 3 });
@@ -296,7 +296,7 @@
     ev(g, 'hurt', { x: fromX, z: fromZ, why: why || null });
     const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a; g.stats.hpLost += dmg - a;
     if (a > 0 && p.sh <= 0 && perk(g, 'nova') && p.novaCd <= 0) nova(g);
-    if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; p.rise = null; if (p.spare) { p.spare = 0; p.dead = 1.6; p.rise = { x: p.x, z: p.z }; } p.why = why || null; g.stats.deaths++; }
+    if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; p.rise = null; if (p.spare) { p.spare = 0; p.dead = 1.6; p.rise = { x: p.x, z: p.z }; } p.why = why || null; g.stats.deaths++; if (why) g.stats.why[why] = (g.stats.why[why] || 0) + 1; }
   }
   function nova(g) {
     const p = g.p; p.novaCd = 8;
@@ -907,6 +907,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { weak: FOE.weak, guard: FOE.guard, escape: FOE.escape, nameOf: FOES.nameOf, byName: FOES.byName, WHY: FOES.WHY, CORE_Z, HALF, LANE, START_CREDITS, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, SHOP, price, shopOpen, buy, DEPOT: DEP.DEPOT, depotCost: DEP.cost, modLevel: DEP.mod, refit, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, trace, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

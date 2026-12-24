@@ -29,6 +29,11 @@
     { id: 'fort', name: '철벽', desc: '3단계 포탑 4기 완성', pay: 25, ok: (g) => g.pads.filter((p) => p.lv >= 3).length >= 4 },
     { id: 'endless', name: '끝없는 전선', desc: '무한 모드에서 웨이브 25 도달', pay: 40, ok: (g) => g.wave >= 25 },
     { id: 'task', name: '첫 임무', desc: '웨이브 사이 임무 완료', pay: 10, ok: (g) => g.stats.tasks >= 1 },
+    { id: 'moth', name: '등불 사냥꾼', desc: '등불 나방 처치', pay: 20, ok: (g) => g.stats.moths >= 1 },
+    { id: 'dark', name: '꺼지지 않는 빛', desc: '정전에 맞지 않고 등불 나방 처치', pay: 25, ok: (g) => g.stats.moths >= 1 && !g.stats.darkHits },
+    { id: 'gear', name: '전장의 주인', desc: '한 판에 장치로 적 30마리 처치', pay: 20, ok: (g) => g.stats.gear >= 30 },
+    { id: 'flank', name: '빗장 따기', desc: '한 판에 철문게 8마리를 옆이나 뒤에서 처치', pay: 20, ok: (g) => g.stats.flanks >= 8 },
+    { id: 'spend', name: '큰손', desc: '한 판에 보급과 정비로 광석 8000 사용', pay: 20, ok: (g) => g.stats.spent >= 8000 },
     Object.assign({ id: 'task30', name: '해결사', desc: '누적 임무 30회', pay: 30 }, sum('tasks', 30)),
     Object.assign({ id: 'thousand', name: '천 마리 학살', desc: '누적 1000마리 처치', pay: 20 }, sum('kills', 1000)),
     Object.assign({ id: 'eagle', name: '매의 눈', desc: '머리를 맞혀 누적 1000마리 처치', pay: 30 }, sum('heads', 1000)),
@@ -36,7 +41,7 @@
   ];
 
   /* ---------------- 누적 기록 ---------------- */
-  const SUMS = ['kills', 'heads', 'bosses', 'elites', 'tasks'];
+  const SUMS = ['kills', 'heads', 'bosses', 'elites', 'tasks', 'gear'];
   // 예전 저장이나 깨진 저장도 안전하게 읽는다
   function totals(raw) {
     const r = raw && typeof raw === 'object' ? raw : {}, t = { got: Array.isArray(r.got) ? [...new Set(r.got.filter((x) => typeof x === 'string'))] : [] };

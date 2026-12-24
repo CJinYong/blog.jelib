@@ -44,7 +44,7 @@
   const num = (n) => Math.round(n).toLocaleString('ko-KR');
   const pct = (v) => Math.round(v * 100) + '%';
   const clock = (t) => `${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
-  const facts = (list) => list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const facts = (list) => list.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const pips = (n, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
@@ -118,7 +118,7 @@
       },
       records() {
         const t = F.totals(ctx.totals()), best = bestRun();
-        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['머리 처치', num(t.heads)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? `${best.grade} · ${num(best.score)}점` : '없음'], ['모은 파편', num(prof.earned)]]);
+        $('totals').innerHTML = facts([['출격', num(t.games)], ['승리', num(t.wins)], ['누적 처치', num(t.kills)], ['머리 처치', num(t.heads)], ['장치 처치', num(t.gear)], ['완료한 임무', num(t.tasks)], ['최고 웨이브', num(t.bestWave)], ['최고 기록', best ? `${best.grade} · ${num(best.score)}점` : '없음'], ['모은 파편', num(prof.earned)]]);
         const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
         $('achT').textContent = `업적 ${list.filter(has).length}/${list.length}`;
         $('achList').innerHTML = list.map((a) => {
@@ -174,13 +174,15 @@
       const again = $('depot').querySelector(`[data-k="${keep}"]`); (again.disabled ? $('depotClose') : again).focus({ preventScroll: true });
     }
 
+    // 가장 여러 번 쓰러뜨린 공격. 같으면 먼저 당한 것
+    const worst = (why) => { const l = Object.entries(why).sort((a, b) => b[1] - a[1])[0]; return l ? `${F.byName(l[0])} ${l[1]}번` : ''; };
     /* 결과: { g, rating, pay, fresh, newBest } */
     function result(o) {
       const g = o.g, r = o.rating, s = g.stats;
       $('grade').textContent = r.grade;
       $('verdict').textContent = r.endless ? `무한 모드 웨이브 ${g.wave}에서 종료` : r.win ? '적 둥지를 파괴했습니다' : '코어가 파괴되었습니다';
       $('resultSub').textContent = (g.daily ? '오늘의 작전 · ' : '') + place(g.mapKey, g.diffKey) + (o.newBest ? ' · 최고 점수 갱신' : '');
-      $('detail').innerHTML = facts([['점수', num(r.score)], ['시간', clock(g.t)], ['웨이브', g.wave], ['레벨', g.p.level], ['처치', num(s.kills)], ['머리 처치', num(s.heads)], ['최대 연속 처치', g.bestCombo], ['쓰러진 횟수', s.deaths]]);
+      $('detail').innerHTML = facts([['점수', num(r.score)], ['시간', clock(g.t)], ['웨이브', g.wave], ['레벨', g.p.level], ['처치', num(s.kills)], ['머리 처치', num(s.heads)], ['최대 연속 처치', g.bestCombo], ['장치 처치', num(s.gear)], ['쓴 광석', num(s.spent)], ['쓰러진 횟수', s.deaths]].concat(worst(s.why) ? [['가장 많이 쓰러진 까닭', worst(s.why), true]] : [], s.moths ? [['나방을 떨어뜨린 횟수', s.falls, true]] : []));
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = o.fresh.length ? '새 업적: ' + o.fresh.map((a) => a.name).join(', ') : '';
