@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KINDS = [['hero', '지휘관', '#c98500'], ['unit', '병력', '#199e70'], ['fort', '방어탑', '#9085e9']]; // 어두운 바탕에서 색각 이상에도 구분되는지 확인한 색
-  const DEEDS = { tower: '방어탑 파괴', boss: '고대 수호자 처치', hero: '지휘관 처치' };
+  const DEEDS = { tower: '방어탑 파괴', boss: '수호자 처치', hero: '지휘관 처치' };
   const clock = (t) => `${Math.floor(t / 60)}분 ${Math.round(t % 60)}초`.replace(/ 60초/, ' 59초');
   const big = (n) => (n < 10000 ? Math.round(n).toLocaleString('ko-KR') : (n / 10000).toFixed(1).replace('.0', '') + '만');
   const place = (v) => (Math.abs(v - 0.5) < 0.04 ? '전장 한가운데' : v > 0.5 ? `적 진영 쪽 ${Math.round((v - 0.5) * 200)}%` : `우리 진영 쪽 ${Math.round((0.5 - v) * 200)}%`);

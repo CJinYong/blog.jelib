@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const T = root.THREE, S = root.NF_SIM, M = root.NF_MODELS, W3 = root.NF_WORLD, C = W3.C;
+  const { GUARDIANS } = window.NF_DATA;
   const TEAM = ['#39d6ff', '#ff4a56', '#ffb84a'];
   // 상대 진영은 같은 종족이라도 한눈에 구별되는 붉은 계열로 칠한다
   const FOE = { iron: '#b5403a', spore: '#c0602a', crystal: '#d8407c' }, ALLY = { iron: '#3f86d8', spore: '#6fb53a', crystal: '#a56bf0' };
@@ -174,7 +175,7 @@
     const sx = fx.shake * (Math.random() - 0.5), sy = fx.shake * (Math.random() - 0.5);
     if (view.cine) { // 타이틀: 낮은 곳에서 천천히 흔들리며 바라본다
       const a = Math.sin(time * 0.05) * 0.42, r = 640 * view.zoom; camera.position.set(tx + Math.sin(a) * r, 235 + Math.sin(time * 0.07) * 40, Math.cos(a) * r); camera.lookAt(tx, 38, -30);
-    } else { camera.position.set(tx + sx, d * 0.8 + sy, d * 0.6 - 5); camera.lookAt(tx + sx, sy, -5); }
+    } else { const oz = (view.lift || 0) - 5; camera.position.set(tx + sx, d * 0.8 + sy, d * 0.6 + oz); camera.lookAt(tx + sx, sy, oz); } // lift: 지휘관이 전선 위아래로 벗어나면 따라간다
     camera.updateMatrixWorld();
     sun.position.set(tx - 300, 700, 380); sun.target.position.set(tx, 0, 0);
   }
@@ -207,17 +208,21 @@
       if (src) { src.aim = Math.atan2(-(tz - z), tx - x); src.aimT = 0.6; src.recoil = 1; src.shots = (src.shots || 0) + 1; src.group.updateMatrixWorld(true); }
       const h = dst ? (dst.building ? 26 : 9 + dst.scale * 7) : 16, dir = Math.atan2(tz - z, tx - x), gap = dst ? (dst.building ? 22 : 6) : 0, b = new T.Vector3(tx - Math.cos(dir) * gap, h, tz - Math.sin(dir) * gap);
       if (f.type === 'slash') {
-        fx.burst(b.x, b.y, b.z, key === 'crystal' ? '#e6ccff' : '#ffe0b0', f.big ? 16 : 5, f.big ? 130 : 85, 0.25, 120, 6);
-        fx.swipe(x + Math.cos(dir) * 8, z + Math.sin(dir) * 8, -dir, f.big ? 46 : 21, key === 'boss' ? '#ffb347' : col);
+        fx.burst(b.x, b.y, b.z, key === 'crystal' ? '#e6ccff' : src && src.type === 'warden' ? '#d8f4ff' : '#ffe0b0', f.big ? 16 : 5, f.big ? 130 : 85, 0.25, 120, 6);
+        fx.swipe(x + Math.cos(dir) * 8, z + Math.sin(dir) * 8, -dir, f.big ? 46 : 21, key === 'boss' ? (src ? GUARDIANS[src.type].color : '#ffb347') : col);
         if (f.big) { fx.shockwave(tx, tz, 50, '#ffb347', 0.35); fx.puff(tx, 3, tz, '#5d5566', 5, { size: 16, grow: 30, life: 0.8 }); fx.jolt(5); }
         return;
       }
       const a = new T.Vector3(x, 22, z); if (src) muzzleOf(src, a);
       const c = (SHOT[key] || SHOT.crystal).col[f.team] || col, sub = src && src.type;
+      if (sub === 'magma') { fx.shoot('glob', a, b, '#ff7a2a', true); return; }
       if (key === 'crystal') fx.shoot(sub === 'stasis' ? 'arc' : 'beam', a, b, sub === 'stasis' ? '#8ff6ff' : c, f.big || (src && src.building));
       else if (key === 'spore') fx.shoot('glob', a, b, sub === 'web' ? '#7affc4' : c, f.big);
       else if (sub === 'emp') fx.shoot('arc', a, b, '#8ff4ff');
       else fx.shoot(f.big ? 'shell' : 'tracer', a, b, c, src && (src.building || src.hero));
+    } else if (f.type === 'cast') { // 수호자가 기술을 준비한다
+      const r = rec.get(f.id), c = GUARDIANS[f.look].color; if (r) r.recoil = 1; fx.shockwave(x, z, 90, c, 0.5); fx.jolt(3);
+      for (let i = 0; i < 30; i++) { const a = Math.random() * TAU; fx.spark.emit({ x: x + Math.cos(a) * 46, y: 10 + Math.random() * 60, z: z + Math.sin(a) * 46, vx: -Math.cos(a) * 60, vy: 40, vz: -Math.sin(a) * 60, life: 0.7, size: 12, color: c, power: 1.6 }); }
     } else if (f.type === 'beam') castLine(f, key, col, x, z);
     else if (f.type === 'hook') { // 견인 사슬
       const r = rec.get(game.sides[f.team].hero.id), a = new T.Vector3(x, 26, z), b = new T.Vector3(X(f.tx), 18, Z(f.ty)); if (r) { r.recoil = 1; r.aim = Math.atan2(-(b.z - z), b.x - x); r.aimT = 0.6; }
@@ -232,7 +237,7 @@
     else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
     else if (f.type === 'card') { for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 34, y: 3 + i * 1.2, z: z + Math.sin(a) * 34, vy: 60, life: 1, size: 10, color: col, power: 1.6 }); } fx.shockwave(x, z, 110, col, 0.8); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 260, z), 18, col, 0.6); }
     else if (f.type === 'die') {
-      const color = side ? (f.team === 0 ? ALLY : FOE)[key] : '#8a7a60', y = Math.min(40, f.r);
+      const color = side ? (f.team === 0 ? ALLY : FOE)[key] : { magma: '#4a3630', warden: '#a9e2f7' }[game.map.guardian] || '#8a7a60', y = Math.min(40, f.r);
       if (f.kind === 'unit' || f.kind === 'hero') {
         const n = f.kind === 'hero' ? 26 : Math.round(4 + f.r * 0.4);
         if (key === 'crystal') { fx.shards.throw(x, y, z, color, n + 5, 110, 4 + f.r * 0.12); fx.burst(x, y, z, '#ecd9ff', 14, 120, 0.5, 60, 9); fx.flash(x, y, z, color, 46, 0.16); }
@@ -259,6 +264,12 @@
   }
   // 광역 기술
   function castBlast(f, key, col, x, z) {
+    if (f.look === 'golem') { // 지진
+      fx.shockwave(x, z, f.r * 1.25, '#ffcf8a', 0.5); fx.shockwave(x, z, f.r * 0.7, '#ffb347', 0.35); fx.chunks.throw(x, 4, z, '#6a5d50', 20, 170, 7); fx.puff(x, 4, z, '#7a6a58', 12, { size: 22, grow: 46, spread: f.r * 0.5, speed: 60, rise: 16, life: 1.2, alpha: 0.5 }); fx.scorch.put(x, z, f.r * 1.9, 10); fx.jolt(9); return;
+    }
+    if (f.look === 'warden') { // 서리 고리
+      fx.shockwave(x, z, f.r * 1.1, '#bff2ff', 0.6); fx.shockwave(x, z, f.r * 0.6, '#7fd8ff', 0.45); fx.flash(x, 24, z, '#bff2ff', f.r * 1.6, 0.22); fx.spikes(x, z, 26, f.r * 0.92, '#8fdcff', 46); fx.puff(x, 6, z, '#cfeaf6', 14, { size: 26, grow: 50, spread: f.r * 0.6, speed: 50, rise: 14, life: 1.3, alpha: 0.4 }); fx.burst(x, 16, z, '#e6faff', 40, 200, 0.7, 60, 9); fx.jolt(7); return;
+    }
     if (key === 'boss') { // 용암 분출
       const low = new T.Vector3(x, 0, z); fx.laser(low, new T.Vector3(x, 150, z), f.r * 0.42, '#ff6a1a', 0.5); fx.explosion(x, z, f.r * 0.8, '#ff7a2a', { smoke: '#2a1a1a' }); fx.jolt(5);
       for (let i = 0; i < 46; i++) { const a = Math.random() * TAU, k = 20 + Math.random() * 70; fx.spark.emit({ x, y: 6, z, vx: Math.cos(a) * k, vz: Math.sin(a) * k, vy: 170 + Math.random() * 190, life: 1.3, size: 13, gravity: 420, color: i % 3 ? '#ff5a14' : '#ffb84a', power: 1.7 }); }
@@ -304,7 +315,7 @@
   const look = (hid) => { const h = window.NF_DATA.HEROES[hid]; return h && window.NF_DATA.FACTIONS[h.faction].heroes[0] !== h ? hid : true; }; // 첫 지휘관은 true
   function born(e, g) {
     const side = g.sides[e.team], color = side && (e.team === 0 ? ALLY[side.key] : foeTint || FOE[side.key]), building = e.armor === 'building', type = e.type || (building ? (e.kind === 'core' ? CORE0 : TYPE0)[side.key] : undefined);
-    const r = e.kind === 'boss' ? M.boss() : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid));
+    const r = e.kind === 'boss' ? M.boss(e.type) : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid));
     Object.assign(r, { building, type, key: side ? side.key : 'boss', kind: e.kind, hero: e.kind === 'hero', yaw: e.team === 1 ? Math.PI : 0, px: e.x, py: e.y, walk: Math.random() * 6, speed: 0, aimT: 0, recoil: 0, flash: 0, vital: e.hp + e.sh, scale: r.group.scale.x, born: e.kind === 'unit' || e.kind === 'turret' ? 0 : 1, shots: 0 });
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
@@ -343,15 +354,17 @@
     if (r.cape) { r.cape.rotation.z = -0.1 - going * 0.5 + Math.sin(time * 5) * 0.05 * (0.4 + going); r.cape.rotation.x = Math.sin(time * 3.1) * 0.05; }
     for (const [o, axis, v] of r.spinners) o.rotation[axis] += v * dt * (1 + kick * 2);
     if (e.stunT > 0 && Math.random() < dt * 30) fx.burst(x, 26 * k, z, '#bfefff', 2, 30, 0.35);
-    if (e.dotT > 0 && Math.random() < dt * 12) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 10 + Math.random() * 14 * k, z: z + Math.random() * 16 - 8, vy: 26, life: 0.7, size: 7, color: Math.random() < 0.5 ? '#c46bff' : '#b6e03a', power: 1.3 });
+    if (e.dotT > 0 && Math.random() < dt * 12) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 10 + Math.random() * 14 * k, z: z + Math.random() * 16 - 8, vy: 26, life: 0.7, size: 7, color: e.dotKind === 'burn' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffc04a') : Math.random() < 0.5 ? '#c46bff' : '#b6e03a', power: 1.3 });
+    const gift = g.sides[e.team], power = gift && gift.buffT > 0 && gift.buff; // 수호자의 힘을 얻은 쪽은 그 색 불티가 오른다
+    if (power && Math.random() < dt * (r.hero ? 26 : 7)) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 5, z: z + Math.random() * 22 - 11, vy: 52 + Math.random() * 30, life: 0.7, size: 9, color: GUARDIANS[power].color, power: 1.5 });
     if (e.slowT > 0 && Math.random() < dt * 8) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 4, z: z + Math.random() * 16 - 8, vy: 14, life: 0.6, size: 7, color: '#7fdcff' });
     if (r.hero) {
       if (e.guardT > 0 && Math.random() < dt * 60) { const a = time * 7 + Math.floor(Math.random() * 6) * TAU / 6; fx.spark.emit({ x: x + Math.cos(a) * 30, y: 8 + Math.random() * 40, z: z + Math.sin(a) * 30, vy: 10, life: 0.35, size: 13, color: Math.random() < 0.5 ? '#ffffff' : '#c99bff', power: 1.6 }); }
       if (e.mode && Math.random() < dt * 40) fx.spark.emit({ x: x + Math.random() * 40 - 20, y: 10 + Math.random() * 40, z: z + Math.random() * 40 - 20, vy: 60, life: 0.5, size: 10, color: '#ffb347', power: 1.6 });
-      const haste = e.hasteT > 0, buff = g.sides[e.team].buffT > 0;
+      const haste = e.hasteT > 0;
       r.mark.position.x = x; r.mark.position.z = z; r.mark.rotation.z = time * 0.6; r.mark.scale.setScalar(1 + Math.sin(time * 3) * 0.03);
       if (e.recallT > 0) { if (Math.random() < dt * 90) { const a = time * 9 + Math.random(); fx.spark.emit({ x: x + Math.cos(a) * 26, y: 3, z: z + Math.sin(a) * 26, vy: 120, life: 0.9, size: 9, color: '#8ff4ff', power: 1.5 }); } if (Math.random() < dt * 3) fx.shockwave(x, z, 44, '#8ff4ff', 0.5); }
-      if ((haste || buff) && Math.random() < dt * 34) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 6, z: z + Math.random() * 22 - 11, vy: 74, life: 0.6, size: 10, color: haste ? '#ffd24a' : '#ff9b3a', power: 1.5 });
+      if (haste && Math.random() < dt * 34) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 6, z: z + Math.random() * 22 - 11, vy: 74, life: 0.6, size: 10, color: '#ffd24a', power: 1.5 });
     }
   }
 
@@ -429,7 +442,7 @@
     while (telegraphs.length < g.pending.length) { const m = new T.Group(); m.add(ringMesh(0.94, 1, '#ffffff', 0.95), new T.Mesh(new T.CircleGeometry(1, 40), addMat('#ffffff', 0.28))); m.children[1].rotation.x = -Math.PI / 2; scene.add(m); telegraphs.push(m); }
     telegraphs.forEach((m, i) => {
       const p = g.pending[i]; m.visible = !!p; if (!p) return;
-      const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
+      const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(p.look ? GUARDIANS[p.look].color : TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
     });
     if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     drawOverlay(g, view);

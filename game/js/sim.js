@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function (root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES, HEROES, GUARDIANS } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -202,6 +202,8 @@
     const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
     if (m.siege && isBuilding(tgt) && (hero || src.kind === 'unit')) amount *= 1 + m.siege;
     if (m.boss && tgt.kind === 'boss') amount *= 1 + m.boss;
+    if (!isBuilding(tgt) && powerOf(g, tgt.team) === 'warden') amount *= 0.8;
+    if (isBuilding(tgt) && src && (hero || src.kind === 'unit') && powerOf(g, src.team) === 'magma') amount *= 1.25;
     if (m.comeback && g.sides[1 - src.team].stats.towers > g.sides[src.team].stats.towers) amount *= 1 + m.comeback;
     if (m.overcharge && src.sh > 0) amount *= 1 + m.overcharge;
     if (tgt.tough) amount *= 1 - tgt.tough;
@@ -225,6 +227,11 @@
     if (tgt.hp <= 0 && !tgt.gone && !tgt.dead) kill(g, src, tgt);
   }
 
+  // 지금 누리고 있는 수호자의 힘
+  function powerOf(g, team) { const s = g.sides[team]; return s && s.buffT > 0 ? s.buff : ''; }
+  // 불붙이기: 더 센 독이 돌고 있으면 그대로 둔다
+  function ignite(o, dps, sec, team) { if (isBuilding(o) || o.kind === 'boss' || !living(o) || (o.dotT > 0 && o.dot > dps)) return; o.dotT = sec; o.dot = dps; o.dotTeam = team; o.dotKind = 'burn'; }
+
   function gainXp(g, team, x, y, xp) {
     const h = g.sides[team].hero;
     if (!h || h.dead || Math.hypot(h.x - x, h.y - y) > 520) return;
@@ -243,7 +250,7 @@
   // 스킬에 딸린 중독·감속
   function afflict(o, sk, lv, team) {
     if (isBuilding(o) || o.kind === 'boss' || !living(o)) return;
-    if (sk.dot) { o.dotT = sk.dotT; o.dot = sk.dot + (sk.dotUp || 0) * (lv - 1); o.dotTeam = team; }
+    if (sk.dot) { o.dotT = sk.dotT; o.dot = sk.dot + (sk.dotUp || 0) * (lv - 1); o.dotTeam = team; o.dotKind = 'dot'; }
     if (sk.slow) { o.slowT = Math.max(o.slowT, sk.slowT || 0.3); o.slow = sk.slow; }
   }
   // 남아 있는 구역(늪, 구름, 지휘관을 따라다니는 파편)
@@ -281,9 +288,9 @@
     } else if (e.kind === 'boss') {
       g.bossT = g.rules.bossEvery || 120;
       if (side) {
-        side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0));
+        side.stats.bosses++; side.gold += 250; side.buffT = 60 * (1 + (side.mods.bossBuff || 0)); side.buff = e.type;
         spawnColossus(g, team);
-        g.fx.push({ type: 'banner', t: 3.5, team, text: side.f.name + ' — 고대 수호자 처치!' });
+        g.fx.push({ type: 'banner', t: 3.5, team, text: `${side.f.name} — ${GUARDIANS[e.type].name} 처치! ${GUARDIANS[e.type].power}을 얻었습니다` });
       }
     } else {
       if (e.kind === 'tower' && side) {
@@ -319,7 +326,7 @@
   function step1(g, e, x, y, dt) {
     const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
     if (d < 2) return true;
-    const sp = e.spd * (g.rules.speed || 1) * (e.cold ? 0.8 : 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.12 : 1);
+    const sp = e.spd * (g.rules.speed || 1) * (e.cold ? 0.8 : 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (e.hasteT > 0 ? 1.3 : 1) * (powerOf(g, e.team) === 'golem' ? 1.12 : 1);
     const step = Math.min(d, sp * dt);
     e.x += (dx / d) * step; e.y += (dy / d) * step;
     if (Math.abs(dx) > 1) e.face = dx > 0 ? 1 : -1;
@@ -333,7 +340,7 @@
     if (e.cool > 0) return true;
     e.cool = e.atk * (e.hasteT > 0 ? 0.6 : 1);
     e.revealT = g.t + 1.2;
-    const buff = g.sides[e.team] && g.sides[e.team].buffT > 0 ? 1.2 : 1;
+    const power = isBuilding(e) ? '' : powerOf(g, e.team), buff = powerOf(g, e.team) === 'golem' ? 1.2 : 1;
     let amount = e.dmg * buff * (e.mode ? 1 + e.mode.power : 1);
     if (e.hideT > 0) { e.hideT = 0; amount *= 1 + e.ambush; g.fx.push({ type: 'crit', x: tgt.x, y: tgt.y, t: 0.5, team: e.team }); }
     const crit = e.kind === 'hero' && g.sides[e.team].mods.crit;
@@ -343,6 +350,8 @@
     const hits = e.splash ? g.ents.filter((o) => dist(o, tgt) <= e.splash && canHit(g, e, o)) : [tgt];
     for (const o of hits) {
       if (e.slow_) { o.slowT = 1.4; o.slow = o.kind === 'hero' ? e.slow_ * 0.6 : e.slow_; }
+      if (power === 'warden' && !isBuilding(o) && o.kind !== 'boss' && !(o.slowT > 0 && o.slow > 0.22)) { o.slowT = 1.2; o.slow = 0.22; }
+      if (power === 'magma') ignite(o, amount / e.atk * 0.22, 3, e.team);
       damage(g, e, o, amount * multiplier(e, o) * (o === tgt ? 1 : 0.6));
     }
     return true;
@@ -392,9 +401,18 @@
     if (t && !tryAttack(g, e, t)) moveToward(g, e, t.x, t.y, dt);
   }
 
+  // 수호자의 기술: 바닥에 예고가 차오른 뒤 터진다. 불덩이(volley)는 발밑과 그 둘레에 잇달아 떨어진다
+  function guardianCast(g, e, foe) {
+    const d = GUARDIANS[e.type], at = d.around ? e : foe; e.castT = d.every;
+    for (let i = 0; i < (d.volley || 1); i++) {
+      const a = rand(g) * Math.PI * 2, r = i ? 70 : 0, t = d.warn + i * 0.35;
+      g.pending.push({ team: 2, look: e.type, x: at.x + Math.cos(a) * r, y: clamp(at.y + Math.sin(a) * r, 40, H - 40), t, t0: t, radius: d.radius, dmg: e.dmg * d.blow, ...d.hit });
+    }
+    g.fx.push({ type: 'cast', x: e.x, y: e.y, t: 0.5, team: 2, id: e.id, look: e.type });
+  }
   function thinkBoss(g, e, dt) {
     const foe = e.foe && living(e.foe) && dist(e, e.foe) < 260 ? e.foe : null;
-    if (foe) { if (!tryAttack(g, e, foe)) moveToward(g, e, foe.x, foe.y, dt); return; }
+    if (foe) { if ((e.castT -= dt) <= 0) guardianCast(g, e, foe); if (!tryAttack(g, e, foe)) moveToward(g, e, foe.x, foe.y, dt); return; }
     e.foe = null;
     moveToward(g, e, g.map.pit.x, g.map.pit.y, dt);
     e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05 * dt);
@@ -547,7 +565,7 @@
     else if ((g.stormWait -= dt) <= 0) { g.stormT = st.dur; g.stormN++; g.fx.push({ type: 'storm', phase: 'start', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: g.stormN === 1 }); }
     else if (before > st.warn && g.stormWait <= st.warn) g.fx.push({ type: 'storm', phase: 'warn', x: W / 2, y: LANE_Y, t: 0.5, team: 2, first: !g.stormN });
     for (const e of g.ents) {
-      const warm = g.wells.some((w) => w.owner === e.team && Math.hypot(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm;
+      const warm = g.wells.some((w) => w.owner === e.team && Math.hypot(e.x - w.x, e.y - w.y) < WARM); e.cold = g.stormT > 0 && !warm && powerOf(g, e.team) !== 'warden';
       if (warm && living(e) && !isBuilding(e)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
     }
   }
@@ -726,8 +744,8 @@
     if (!g.ents.some((e) => e.kind === 'boss' && living(e))) {
       g.bossT -= dt;
       if (g.bossT <= 0) {
-        add(g, { team: 2, kind: 'boss', x: g.map.pit.x, y: g.map.pit.y, hp: 2600 + g.t * 3, dmg: 65 + g.t / 12, range: 70, atk: 1.4, spd: 70, armor: 'heavy', r: 38 });
-        g.fx.push({ type: 'banner', t: 3.5, team: 2, text: '고대 수호자가 깨어났습니다 (전장 위쪽)' });
+        const d = GUARDIANS[g.map.guardian]; add(g, { team: 2, kind: 'boss', type: d.id, x: g.map.pit.x, y: g.map.pit.y, hp: d.hp + g.t * 3, dmg: d.dmg + g.t / 15, range: d.range, atk: d.atk, spd: d.spd, armor: 'heavy', r: 38, castT: 3.5 });
+        g.fx.push({ type: 'banner', t: 3.5, team: 2, text: `${d.wake} 깨어났습니다 (전장 위쪽)` });
       }
     }
 
@@ -757,9 +775,11 @@
       const src = { team: p.team, kind: p.team < 2 ? 'hero' : 'lava' }, hero = p.team < 2 ? g.sides[p.team].hero : src;
       for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && Math.hypot(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
         if (p.stun && !isBuilding(o) && o.kind !== 'boss') o.stunT = p.stun;
+        if (p.slow && !isBuilding(o) && !(o.slowT > 0 && o.slow > p.slow)) { o.slowT = 2; o.slow = p.slow; }
+        if (p.burn) ignite(o, p.burn + g.t / 40, 3, p.team);
         damage(g, hero.dead ? src : hero, o, isBuilding(o) ? p.dmg * 0.3 : p.dmg);
       }
-      g.fx.push({ type: 'blast', x: p.x, y: p.y, r: p.radius, t: 0.45, team: p.team });
+      g.fx.push({ type: 'blast', x: p.x, y: p.y, r: p.radius, t: 0.45, team: p.team, look: p.look });
     }
     g.pending = g.pending.filter((p) => p.t > 0);
     if (g.zones.length) thinkZones(g, dt);
@@ -776,7 +796,7 @@
       }
       if (!living(e)) continue;
       e.cool -= dt; e.hitT += dt; e.slowT -= dt; e.stunT -= dt;
-      if (e.dotT > 0) { e.dotT -= dt; damage(g, { team: e.dotTeam, kind: 'dot' }, e, e.dot * dt); if (!living(e)) continue; }
+      if (e.dotT > 0) { e.dotT -= dt; damage(g, { team: e.dotTeam, kind: e.dotKind || 'dot' }, e, e.dot * dt); if (!living(e)) continue; }
       if (e.life && (e.life -= dt) <= 0) { e.hp = 0; e.gone = true; g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind }); continue; } // 이동 포탑의 수명
       const key = e.team < 2 ? g.sides[e.team].key : null, m = e.team < 2 ? g.sides[e.team].mods : NONE;
       if (e.sh < e.maxSh && e.hitT > 5 - (m.shDelay && !isBuilding(e) ? m.shDelay : 0)) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
