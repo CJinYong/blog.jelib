@@ -62,7 +62,7 @@
 
   // 전장이 바뀔 때만 지형을 새로 만든다
   function setWorld(g) {
-    const info = { theme: 'plain', bushes: S.BUSHES, pit: S.PIT, slots: g.slots }, key = info.theme;
+    const info = Object.assign({}, g.map, { slots: g.slots }), key = g.map.id;
     if (world && world.key === key) return;
     if (world) world.dispose();
     world = W3.build(scene, renderer, info); world.key = key;
@@ -88,12 +88,31 @@
       scene.remove(m);
       m.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     }
-    telegraphs = [];
+    telegraphs = []; buildWells(g);
     slotMeshes = g.slots.map((sl) => {
       const grp = new T.Group(), col = sl.team === 0 ? TEAM[0] : TEAM[1];
       grp.add(ringMesh(22, 26, col, sl.team === 0 ? 0.8 : 0.2));
       if (sl.team === 0) for (const rot of [0, Math.PI / 2]) { const bar = new T.Mesh(new T.PlaneGeometry(22, 5), addMat(col, 0.8)); bar.rotation.set(-Math.PI / 2, 0, rot); grp.add(bar); }
       grp.position.set(X(sl.x), 2, Z(sl.y)); scene.add(grp); return grp;
+    });
+  }
+
+  /* 광맥 거점: 주인 색 고리와 차지하는 정도를 보여 주는 호 */
+  let wells = [];
+  function buildWells(g) {
+    for (const w of wells) { scene.remove(w.grp); w.ring.geometry.dispose(); w.ring.material.dispose(); w.arc.geometry.dispose(); w.arc.material.dispose(); w.beam.geometry.dispose(); w.beam.material.dispose(); }
+    wells = g.wells.map((w) => {
+      const m = M.well(), grp = new T.Group(), ring = ringMesh(76, 80, '#ffffff', 0.5), arc = ringMesh(66, 73, '#ffffff', 0.95), beam = new T.Mesh(new T.CylinderGeometry(3, 9, 150, 10, 1, true), addMat('#ffffff', 0.16));
+      ring.position.y = 2.4; arc.position.y = 2.6; beam.position.y = 95; grp.add(m.group, ring, arc, beam); grp.position.set(X(w.x), 0, Z(w.y)); scene.add(grp); return { grp, ring, arc, beam, ore: m.ore };
+    });
+  }
+  function drawWells(g) {
+    g.wells.forEach((w, i) => {
+      const o = wells[i], c = w.owner < 0 ? '#ffd24a' : TEAM[w.owner], k = Math.abs(w.hold);
+      o.ring.material.color.copy(C(c)); o.beam.material.color.copy(C(c)); o.beam.visible = w.owner >= 0; o.ring.material.opacity = w.busy ? 0.4 + Math.sin(time * 14) * 0.3 : 0.5;
+      o.arc.visible = k > 0.01 && k < 1; o.arc.material.color.copy(C(TEAM[w.hold < 0 ? 0 : 1])); o.arc.geometry.setDrawRange(0, Math.round(48 * k) * 6);
+      o.ore.rotation.y = time * 0.8; o.ore.position.y = 26 + Math.sin(time * 1.6 + i) * 3;
+      if (w.owner >= 0 && Math.random() < 0.12) fx.spark.emit({ x: X(w.x) + Math.random() * 24 - 12, y: 14, z: Z(w.y) + Math.random() * 24 - 12, vy: 46, life: 1.1, size: 7, color: '#ffd24a', power: 1.4 });
     });
   }
 
@@ -109,7 +128,7 @@
   }
   function distance(view) {
     const tan = Math.tan(20 * Math.PI / 180);
-    const byH = 500 / (2 * tan), byW = (view.cw < view.ch ? 560 : 860) / (2 * tan * (view.cw / view.ch));
+    const byH = (500 + (game ? game.map.half - 120 : 0) * 1.1) / (2 * tan), byW = (view.cw < view.ch ? 560 : 860) / (2 * tan * (view.cw / view.ch));
     return Math.min(1500, Math.max(byH, byW)) * view.zoom;
   }
   const unitsPerPixel = (view) => (2 * distance(view) * Math.tan(20 * Math.PI / 180)) / view.ch;
@@ -132,7 +151,7 @@
   }
 
   /* ---- 규칙에서 온 사건을 효과로 ---- */
-  const flashMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6, emissive: C('#ffb890'), emissiveIntensity: 0.55 });
+  const flashMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6, emissive: C('#ffb890'), emissiveIntensity: 0.32 });
   flashMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   function lit(r, on) { // 맞은 순간 하얗게 번쩍인다
     if (!!r.lit === on) return; r.lit = on;
@@ -162,6 +181,7 @@
     } else if (f.type === 'beam') castLine(f, key, col, x, z);
     else if (f.type === 'blast') castBlast(f, key, col, x, z);
     else if (f.type === 'pop') { const c = key === 'crystal' ? '#c99bff' : key === 'spore' ? '#c8f531' : '#ffa040'; fx.shockwave(x, z, f.r * 1.2, c, 0.32); fx.burst(x, 14, z, c, 12, 110, 0.4, 200, 8); }
+    else if (f.type === 'well') { fx.shockwave(x, z, 120, col, 0.7); fx.burst(x, 22, z, '#ffd24a', 34, 130, 0.8, 120, 9); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 240, z), 14, col, 0.6); }
     else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
     else if (f.type === 'card') { for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 34, y: 3 + i * 1.2, z: z + Math.sin(a) * 34, vy: 60, life: 1, size: 10, color: col, power: 1.6 }); } fx.shockwave(x, z, 110, col, 0.8); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 260, z), 18, col, 0.6); }
     else if (f.type === 'die') {
@@ -191,6 +211,11 @@
   }
   // 광역 기술
   function castBlast(f, key, col, x, z) {
+    if (key === 'boss') { // 용암 분출
+      const low = new T.Vector3(x, 0, z); fx.laser(low, new T.Vector3(x, 150, z), f.r * 0.42, '#ff6a1a', 0.5); fx.explosion(x, z, f.r * 0.8, '#ff7a2a', { smoke: '#2a1a1a' }); fx.jolt(5);
+      for (let i = 0; i < 46; i++) { const a = Math.random() * TAU, k = 20 + Math.random() * 70; fx.spark.emit({ x, y: 6, z, vx: Math.cos(a) * k, vz: Math.sin(a) * k, vy: 170 + Math.random() * 190, life: 1.3, size: 13, gravity: 420, color: i % 3 ? '#ff5a14' : '#ffb84a', power: 1.7 }); }
+      fx.chunks.throw(x, 8, z, '#3a2422', 9, 170, 6); fx.scorch.put(x, z, f.r * 2.1, 12); return;
+    }
     if (f.r < 60) { fx.shockwave(x, z, f.r * 1.4, col, 0.5); for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, d = Math.random() * f.r * 0.6; fx.spark.emit({ x: x + Math.cos(a) * d, y: 4, z: z + Math.sin(a) * d, vy: 60 + Math.random() * 50, life: 0.9, size: 9, color: '#9cff6a', power: 1.4 }); } return; }
     if (key === 'spore') { fx.explosion(x, z, f.r * 0.55, '#c8f531', { smoke: '#46661e' }); fx.shockwave(x, z, f.r, '#c8f531', 0.55); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; fx.burst(x + Math.cos(a) * f.r * 0.6, 8, z + Math.sin(a) * f.r * 0.6, '#b6e03a', 7, 120, 0.7, 300, 10); } fx.scorch.put(x, z, f.r * 1.7, 8); fx.jolt(6); }
     else if (key === 'crystal') { fx.shockwave(x, z, f.r, '#c99bff', 0.6); if (f.r < 160) fx.spikes(x, z, Math.round(f.r / 5), f.r * 0.9, '#9a55ff', 62); fx.burst(x, 20, z, '#ecd9ff', 40, 150, 0.8, 40, 10); fx.flash(x, 26, z, '#c99bff', f.r * 2, 0.24); fx.jolt(6); }
@@ -270,7 +295,7 @@
       r.born = Math.min(1, r.born + dt * (r.building ? 1.1 : 3.5));
       // 반동은 1에서 0으로, 맞으면 잠깐 번쩍
       if (r.recoil > 0) { r.kick = 1; r.recoil = 0; } r.kick = Math.max(0, (r.kick || 0) - dt * (r.attack === 'melee' ? 4.2 : 6));
-      const vital = e.hp + e.sh; if (vital < r.vital - e.maxHp * 0.012 && !fx.opt.calm && e.kind !== 'core') r.flash = 0.07; r.vital = vital; r.flash -= dt; lit(r, r.flash > 0);
+      const vital = e.hp + e.sh; if (vital < r.vital - e.maxHp * 0.012 && !fx.opt.calm && e.kind !== 'core' && r.flash < -0.3) r.flash = 0.06; r.vital = vital; r.flash -= dt; lit(r, r.flash > 0);
       blobs.put(X(e.x), Z(e.y), (r.building ? (e.kind === 'core' ? 190 : e.kind === 'tower' ? 128 : 88) : e.r * 4.2) * r.born);
       r.aimT -= dt; let want = r.yaw;
       if (r.aimT > 0) want = r.aim; else if (moved > 0.05) want = Math.atan2(-dy, dx);
@@ -293,7 +318,7 @@
     time += dt;
     aimCamera(view);
     world.update(time); world.setBorder(border(g));
-    sync(g, view, dt);
+    sync(g, view, dt); drawWells(g);
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f); }
     fx.update(dt);
 
@@ -344,7 +369,10 @@
   function minimap(ctx, g, view, w, h) {
     ctx.clearRect(0, 0, w, h);
     const sx = w / S.W, sy = h / S.H;
-    ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - S.LANE_HALF) * sy, w, S.LANE_HALF * 2 * sy);
+const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) * sy, w, m.half * 2 * sy);
+    if (m.lake) { ctx.fillStyle = '#d2491a'; ctx.beginPath(); ctx.ellipse(m.lake.x * sx, m.lake.y * sy, m.lake.rx * sx, m.lake.ry * sy, 0, 0, TAU); ctx.fill(); }
+    for (const q of g.wells) { ctx.fillStyle = q.owner < 0 ? '#ffd24a' : TEAM[q.owner]; ctx.strokeStyle = '#0b0f22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x * sx, q.y * sy - 11); ctx.lineTo(q.x * sx + 9, q.y * sy); ctx.lineTo(q.x * sx, q.y * sy + 11); ctx.lineTo(q.x * sx - 9, q.y * sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const p of g.pending) if (p.team > 1) { ctx.fillStyle = '#ffb84a88'; ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, p.radius * sx * 1.6, 0, TAU); ctx.fill(); }
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e)) continue;
       const s = e.kind === 'unit' ? 6 : e.kind === 'hero' ? 14 : e.kind === 'core' ? 22 : 11;
@@ -356,5 +384,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { get scene() { return scene; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);
