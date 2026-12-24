@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
-  const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES } = node ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES } = node ? require('./data.js') : root.NF_DATA;
   const S = node ? require('./sim.js') : root.NF_SIM;
   const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -74,14 +74,14 @@
   function unlocked(p, id) { const i = STAGES.findIndex((s) => s.id === id); return i === 0 || (i > 0 && !!((p.stars[STAGES[i - 1].id] || 0) & 1)); }
   const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
   const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
-  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, boost: [null, s.foe] }, ruleGame(s.rules));
+  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], boost: [null, s.foe] }, ruleGame(s.rules));
 
   /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
   function daily(day) {
     let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
     const next = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h ^= h >>> 13; h >>>= 0; return h % n; }, of = (o) => Object.keys(o)[next(Object.keys(o).length)];
     const a = next(MUTATORS.length), b = (a + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
-    return { day, map: of(MAPS), enemy: of(FACTIONS), difficulty: ['normal', 'normal', 'hard'][next(3)], rules: [MUTATORS[a].id, MUTATORS[b].id], seed: next(1e6) };
+    return { day, map: of(MAPS), enemy: of(FACTIONS), difficulty: ['normal', 'normal', 'hard'][next(3)], rules: [MUTATORS[a].id, MUTATORS[b].id], style: of(STYLES), seed: next(1e6) };
   }
 
   /* 도전 과제: at 은 [지금 값, 목표 값] */

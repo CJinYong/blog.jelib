@@ -20,10 +20,13 @@ button:disabled{opacity:.4}
 #clock{font-weight:700;font-variant-numeric:tabular-nums}
 #bottom{position:fixed;bottom:0;left:0;right:0;background:#090c1cee;padding:4px 6px calc(6px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;justify-content:center;flex-wrap:wrap}
 .group{display:flex;gap:4px}
-.act{position:relative;width:3.9rem;height:3.65rem;padding:2px;overflow:hidden;font-size:0.6875rem;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
-.act i{position:absolute;top:1px;left:4px;font-size:0.625rem;color:#8f9ad8;font-style:normal}
-.act b{font-size:0.6875rem;margin-top:6px;white-space:nowrap}
-.act span{color:#ffd24a;font-size:0.625rem}
+.act{position:relative;width:4.5rem;height:4.4rem;padding:2px;overflow:hidden;font-size:0.6875rem;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+.act i{z-index:1;text-shadow:0 0 3px #000;position:absolute;top:1px;left:4px;font-size:0.625rem;color:#8f9ad8;font-style:normal}
+.act b{font-size:0.6875rem;margin-top:auto;white-space:nowrap;position:relative;text-shadow:0 1px 2px #000,0 0 5px #000}
+.act .art{position:absolute;left:50%;top:0;height:66%;transform:translateX(-50%);pointer-events:none}.act img.art{height:74%}.act svg.art{height:42%;top:12%;fill:none;stroke:#bfeaff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#army .act svg.art{stroke:#ffdf8a}
+#build button{display:flex;align-items:center;gap:10px;text-align:left}#build button:last-child{justify-content:center}#build .art{width:3.1rem;height:3.1rem;margin:-3px 0 -3px -4px}#build span{flex:1;min-width:0}#build b,#build small{display:block}
+.act.me{border-color:#ffd24a!important;background:#2a2a48}.act.me .art{height:74%;top:-2px}.act .hp{position:absolute;left:0;right:0;bottom:0;height:4px;transform-origin:left;z-index:1}.act.me span{margin-bottom:3px}
+.act span{color:#ffd24a;font-size:0.625rem;position:relative;text-shadow:0 1px 2px #000,0 0 5px #000}
 .act em{position:absolute;left:0;right:0;bottom:0;background:#000a;pointer-events:none}
 .act.off{opacity:.45}
 #skills .act{border-color:#4ee1ff}
@@ -34,7 +37,7 @@ button:disabled{opacity:.4}
 #hint{background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:0.8125rem;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
 @media (max-height:500px){#hint{font-size:0.6875rem;padding:4px 10px}}
 #build{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;background:#101430f5;border:1px solid #ffd24a;border-radius:12px;padding:10px;min-width:250px}
-#build em{color:#ffd24a;font-style:normal;float:right;margin-left:10px}
+#build em{color:#ffd24a;font-style:normal;margin-left:10px;white-space:nowrap}
 #build small{color:#aab3e8}
 .deck{position:fixed;top:calc(var(--top,40px) + 8px);display:flex;gap:5px;z-index:1}
 #myCards{left:8px}#foeCards{right:8px}
@@ -42,7 +45,10 @@ button:disabled{opacity:.4}
 .chip svg,.card svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #foeCards .chip{background:#260d18d9}
 #tip{position:fixed;top:calc(var(--top,40px) + 44px);max-width:min(280px,80vw);background:#0b0f22f5;border:1px solid var(--c,#6a74c4);border-radius:10px;padding:8px 12px;font-size:0.8125rem;line-height:1.5;z-index:2;pointer-events:none}
+body.pad :focus{outline:3px solid #ffd24a;outline-offset:2px}
 #tip b{display:block;color:var(--c)}
+#btip{position:fixed;max-width:min(300px,86vw);background:#0b0f22f5;border:1px solid #6a74c4;border-radius:10px;padding:8px 12px;font-size:.84rem;line-height:1.5;z-index:4;pointer-events:none;word-break:keep-all}#btip b{display:block;font-size:.95rem;color:#ffd24a}#btip small{display:block;color:#aab3e8;font-size:.76rem}
+#hint b{color:#ffd24a;margin-right:4px}
 #draft{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 45%,#0a0e20b8,#04060eea 75%);padding:12px;overflow:auto}
 #draft h3{font-size:1.375rem;letter-spacing:1px;text-align:center}#draft h3 span{color:var(--c)}
 #draft .hand{display:flex;gap:16px;justify-content:center}
@@ -125,7 +131,8 @@ h2{font-size:1.35rem}
 #mpage{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-top:max(12px,env(safe-area-inset-top))}
 }
 @media (max-width:900px) and (min-height:501px){#mhome{padding-inline:22px;justify-content:flex-end;padding-bottom:max(22px,env(safe-area-inset-bottom))}#mhome h1{margin-top:auto}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{background:#141a3ccc}#pbody.two{display:flex}#pbody.two .chapters{align-self:stretch}#pbody.two .brief,.go{position:static}.brief{align-self:stretch}#pbody.one .brief{max-width:none}}
-@media (max-width:720px) and (min-height:501px){.goaled #notice{top:calc(var(--top,40px) + 96px)}.act{width:min(3.9rem,calc((100vw - 38px)/6))}.act b{letter-spacing:-.04em}}
+@media (max-width:720px) and (min-height:501px){.goaled #notice{top:calc(var(--top,40px) + 96px)}.act{width:calc((100vw - 34px)/6);max-width:4.8rem;height:4.2rem}.act b{letter-spacing:-.04em}}
+@media (min-width:721px) and (min-height:501px){.act{width:clamp(3.5rem,calc((100vw - 300px)/12),4.5rem)}}
 @media (max-width:480px){.mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:8px 4px}.grid{grid-template-columns:1fr}.nodes{grid-template-columns:repeat(3,minmax(0,1fr))}.node{padding:9px;min-height:88px}.node b{font-size:.85rem}}
 @media (max-height:500px){
 #mhome{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:8px;align-content:center;padding:12px max(18px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left))}#mhome h1{font-size:2.2rem}.tag{margin:0;align-self:end}#nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#nav button{padding:6px 10px;font-size:.88rem;gap:8px;background:#141a3ccc}
@@ -135,7 +142,7 @@ h2{font-size:1.35rem}
 @media (max-height:500px){
 #top{padding:3px 8px;gap:8px}#top button{padding:2px 8px}
 #bottom{gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-top:14px}
-.act{width:3.4rem;height:2.9rem;flex:none}.act b{font-size:0.625rem;margin-top:8px}
+.act{width:clamp(3rem,calc((100vw - 150px)/12),4.6rem);height:3.5rem;flex:none}.act b{font-size:0.625rem}.act .art{height:58%}.act svg.art{height:36%;top:10%}
 #minimap{width:90px;height:34px;flex:none}
 #info{position:absolute;top:0;left:0;font-size:0.625rem;line-height:13px;flex-wrap:nowrap}
 .group{flex:none;gap:3px}
@@ -163,7 +170,7 @@ h2{font-size:1.35rem}
   </div>
   <div id="build" hidden></div>
   <ul id="goals" hidden></ul>
-  <div class="deck" id="myCards"></div><div class="deck" id="foeCards"></div><div id="tip" hidden></div>
+  <div class="deck" id="myCards"></div><div class="deck" id="foeCards"></div><div id="tip" hidden></div><div id="btip" role="tooltip" hidden></div>
   <div id="draft" role="dialog" aria-label="전술 카드 선택" hidden><h3></h3><div class="hand"></div><div class="tools"><button id="rerollBtn"></button><button id="peekBtn">전장 살펴보기</button></div></div>
   <button id="peek" hidden>전술 카드 고르기</button>
 </div>
@@ -201,6 +208,8 @@ h2{font-size:1.35rem}
 <script src="js/render3d.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/gamepad.js"></script>
+<script src="js/lane-pad.js"></script>
 <script src="js/lane-menu.js"></script>
 <script src="js/ui.js"></script>
 </body>

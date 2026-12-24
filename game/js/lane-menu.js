@@ -1,7 +1,7 @@
 /* 성운 전선 — 타이틀, 원정, 오늘의 작전, 연구소, 도전 과제 화면 */
 (function (root) {
   'use strict';
-  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES } = D;
+  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
@@ -22,6 +22,7 @@
   }
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
+  const styleHtml = (k) => `<p class="note"><b>적 지휘관은 ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`;
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
@@ -57,12 +58,12 @@
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${rulesHtml(cur.rules)}
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">상대 ${FACTIONS[cur.enemy].name}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${styleHtml(cur.style)}${rulesHtml(cur.rules)}
           <ul class="goals"><li>${star(bits & 1)} 승리</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), label('내 종족'), factionRow(), go('출격', { mode: 'stage', stage: cur.id }));
       },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
-        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${rulesHtml(r.rules)}
+        body.append(el(`<div class="brief"><h3 class="t">${m}월 ${d}일 작전</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">상대 ${FACTIONS[r.enemy].name}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style)}${rulesHtml(r.rules)}
           <p class="note">${won ? '오늘의 상을 받았습니다. 다시 싸울 수 있고, 내일 새 작전이 열립니다.' : '오늘 처음 이기면 성운석 120개를 더 받습니다.'}</p></div>`));
         body.lastChild.append(label('내 종족'), factionRow(), go('출격', { mode: 'daily', day: r.day }));
       },

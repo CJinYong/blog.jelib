@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function (root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, CARDS, MAPS } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
+  const { FACTIONS, DIFFICULTY, CARDS, MAPS, STYLES } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -25,7 +25,8 @@
       g.sides.push({
         team, key, f: FACTIONS[key], isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0 },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, units: 0 },
+        style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
       s.gold += b.gold || 0; s.rerolls += b.rerolls || 0; for (const k of ['income', 'cdr']) if (b[k]) s.mods[k] = b[k];
@@ -38,6 +39,7 @@
       }));
       spawnHero(g, team);
     });
+    const ids = Object.keys(STYLES); for (const s of g.sides) if (!s.style) s.style = ids[Math.floor(rand(g) * ids.length)];
     return g;
   }
 
@@ -394,7 +396,7 @@
     if (c.type === 'unit') {
       const def = s.f.units[c.i];
       if (!def || s.gold < def.cost || (s.unitCd[def.id] || 0) > 0) return false;
-      s.gold -= def.cost; s.unitCd[def.id] = unitCd(s, def);
+      s.gold -= def.cost; s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1;
       for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
       return true;
     }
@@ -513,6 +515,27 @@
   }
 
   /* ---- AI ---- */
+  function weighted(g, list) { let r = rand(g) * list.reduce((a, b) => a + b, 0); for (let i = 0; i < list.length; i++) if ((r -= list[i]) < 0) return i; return list.length - 1; }
+  // 전장을 보고 다음에 뽑을 병력을 고른다. 실력이 좋을수록 상황에 맞춘다
+  function pickUnit(g, team) {
+    const s = g.sides[team], d = dirOf(team), foes = g.ents.filter((e) => e.team === 1 - team && living(e) && e.kind === 'unit'), mine = g.ents.filter((e) => e.team === team && living(e) && e.kind === 'unit');
+    const heavy = foes.filter((e) => e.armor === 'heavy').length, light = foes.length - heavy, invade = foes.filter((e) => (e.x - W / 2) * d < -250).length, fort = g.forts.filter((f) => f.team !== team && f.hp > 0 && vulnerable(g, f))[0];
+    const siege = !!fort && mine.some((e) => Math.abs(e.x - fort.x) < 620), w = s.f.units.map((u, i) => {
+      let k = STYLES[s.style].units[i];
+      const like = (v) => { k *= Math.max(0.05, 1 + (v - 1) * s.diff.skill); };
+      if (u.splash && light >= 5) like(light >= 8 ? 2.6 : 1.8);
+      if (u.vsHeavy && heavy >= 3) like(2.6);
+      if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);
+      if (invade > 3 && u.cd <= 6) like(1.5);
+      if (mine.length < 4 && i === 2) k *= 0.2;
+      return k;
+    });
+    return weighted(g, w);
+  }
+  function pickTower(g, team, slots) {
+    const s = g.sides[team], light = g.ents.filter((e) => e.team === 1 - team && e.kind === 'unit' && e.armor === 'light' && living(e)).length, slow = slots.some((q) => q.ent && q.ent.slow_);
+    return weighted(g, s.f.towers.map((t) => (t.splash ? 1 + (light > 5 ? 1.6 : 0) * s.diff.skill : t.slow ? (slow ? 0.25 : 0.9) : 1.2)));
+  }
   function thinkAI(g, team) {
     const s = g.sides[team], h = s.hero, d = dirOf(team), enemy = g.sides[1 - team];
     const skill = s.diff.skill;
@@ -520,24 +543,25 @@
     const mine = g.ents.filter((e) => e.team === team && living(e));
     const invaders = foes.filter((e) => !isBuilding(e) && (e.x - W / 2) * d < -250);
 
-    const slots = g.slots.filter((sl) => sl.team === team);
+    const st = STYLES[s.style], slots = g.slots.filter((sl) => sl.team === team);
     const turrets = slots.filter((sl) => sl.ent).length;
-    const wantTurrets = Math.min(5, 1 + Math.floor(g.t / 100) + (invaders.length > 5 ? 1 : 0));
-    if (s.eco < 2 && g.t > 20 + s.eco * 70 && invaders.length < 4) command(g, team, { type: 'eco' });
+    const wantTurrets = Math.min(5, st.towers[0] + Math.floor(g.t / st.towers[1]) + (invaders.length > 5 ? 1 : 0));
+    if (s.eco < st.eco[0] && g.t > 20 + s.eco * st.eco[1] && invaders.length < 4) command(g, team, { type: 'eco' });
     else if (turrets < wantTurrets) {
       const front = slots.filter((sl) => !sl.ent && g.ents.some((t) => t.team === team && t.kind === 'tower' && living(t) && Math.abs(t.x - sl.x) < 320));
       const sl = front[front.length - 1] || slots.find((x) => !x.ent);
-      if (sl) command(g, team, { type: 'build', slot: sl.id, i: Math.floor(rand(g) * 3) });
-    } else if (g.t > 200 && s.atkUp < Math.floor(g.t / 200)) command(g, team, { type: 'weapon' });
+      if (sl) command(g, team, { type: 'build', slot: sl.id, i: pickTower(g, team, slots) });
+    } else if (g.t > st.arms && s.atkUp < Math.floor(g.t / st.arms)) command(g, team, { type: 'weapon' });
     else {
       const up = slots.find((sl) => sl.ent && sl.ent.lv < 3);
-      if (up && rand(g) < 0.12) command(g, team, { type: 'upgradeTower', slot: up.id });
-      const heavy = foes.filter((e) => e.kind === 'unit' && e.armor === 'heavy').length;
-      const army = mine.filter((e) => e.kind === 'unit').length;
-      let pick = rand(g) < 0.45 ? 0 : rand(g) < 0.55 ? 1 : 2;
-      if (heavy > 3 && s.key === 'spore' && rand(g) < skill) pick = 1;
-      if (army < 4 && pick === 2) pick = 0;
-      command(g, team, { type: 'unit', i: pick });
+      if (up && rand(g) < (st.towers[0] > 1 ? 0.24 : 0.12)) command(g, team, { type: 'upgradeTower', slot: up.id });
+      // 모으는 성향은 광석을 쌓았다가 한꺼번에 내보낸다. 밀리는 중이면 바로 쓴다
+      if (st.sync) s.push = invaders.length > 3 || g.waveT < 8 || g.waveT > 21 || s.gold > 420; // 물결과 함께 몰려간다
+      else if (!st.save || invaders.length > 3 || s.gold >= st.save + g.t * 0.25) s.push = true; else if (s.gold < 110) s.push = false;
+      if (s.push) {
+        if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
+        if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
+      }
     }
 
     // 갈림길: 적이 적은 쪽으로 몰아가거나 고르게 나눈다
@@ -557,7 +581,7 @@
       if (h.skillCd[i] > 0 || h.level < (sk.minLv || 1) || rand(g) > skill * 0.6) return;
       const heroNear = !eh.dead && dist(eh, h) < (sk.range || 200) && visibleTo(g, team, eh);
       const pool = near((sk.range || 200) * 0.9, (e) => e.kind === 'unit');
-      const aim = heroNear ? eh : pool[0];
+      const crowd = (e) => pool.filter((o) => dist(o, e) < (sk.radius || 60)).length, aim = heroNear ? eh : skill > 0.5 && pool.length > 1 ? pool.reduce((a, b) => (crowd(b) > crowd(a) ? b : a)) : pool[0];
       if (sk.type === 'heal' && hpf < 0.6) command(g, team, { type: 'skill', i });
       else if (sk.type === 'haste' && danger.length > 1) command(g, team, { type: 'skill', i });
       else if (sk.type === 'shield' && danger.length > 1) command(g, team, { type: 'skill', i });
@@ -574,7 +598,7 @@
     const zone = g.pending.find((p) => p.team !== team && Math.hypot(h.x - p.x, h.y - p.y) < p.radius + 30);
     if (zone && rand(g) < skill) { const away = h.x >= zone.x ? 1 : -1; command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
     const home = { x: BASE_X[team] + d * 80, y: LANE_Y };
-    if (hpf < 0.28 || (h.retreat && hpf < 0.85)) {
+    if (hpf < st.brave || (h.retreat && hpf < 0.85)) {
       h.retreat = true;
       if (dist(h, home) < 120) return;
       if (!danger.length && Math.abs(h.x - home.x) > 700) command(g, team, { type: 'recall' });
@@ -587,10 +611,10 @@
     if (threat && (tanks < 2 || h.aggroT > 0 && hpf < 0.6)) { command(g, team, { type: 'move', x: threat.x - d * (threat.range + 110), y: LANE_Y }); return; }
 
     const boss = g.ents.find((e) => e.kind === 'boss' && living(e));
-    if (boss && hpf > 0.75 && h.level >= 5 && !invaders.length && (eh.dead || rand(g) < 0.15 || h.order && h.order.id === boss.id)) {
+    if (boss && hpf > 0.75 && h.level >= st.boss && !invaders.length && (eh.dead || rand(g) < (st.boss < 5 ? 0.35 : 0.15) || h.order && h.order.id === boss.id)) {
       command(g, team, { type: 'attack', id: boss.id }); return;
     }
-    if (!eh.dead && dist(eh, h) < h.range + 130 && visibleTo(g, team, eh) && hpf > eh.hp / eh.maxHp + 0.1 - skill * 0.1 && !threat) {
+    if (!eh.dead && dist(eh, h) < h.range + 130 && visibleTo(g, team, eh) && hpf > eh.hp / eh.maxHp + (s.style === 'hunter' ? -0.08 : 0.1 - skill * 0.1) && !threat) {
       command(g, team, { type: 'attack', id: eh.id }); return;
     }
     const low = near(h.range + 80, (e) => e.kind === 'unit' && e.hp < h.dmg * 1.1)[0];
@@ -677,7 +701,7 @@
       e.cool -= dt; e.hitT += dt; e.slowT -= dt; e.stunT -= dt;
       const key = e.team < 2 ? g.sides[e.team].key : null, m = e.team < 2 ? g.sides[e.team].mods : NONE;
       if (e.sh < e.maxSh && e.hitT > 5 - (m.shDelay && !isBuilding(e) ? m.shDelay : 0)) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
-      if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025 * (1 + (m.regen || 0)) * dt);
+      if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.032 * (1 + (m.regen || 0)) * dt);
       if (key === 'iron' && e.kind === 'turret' && e.hitT > 4 && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
       if (m.repair && isBuilding(e) && g.t < COLLAPSE_T) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
       if (e.kind === 'hero') {
@@ -720,6 +744,6 @@
     return { win, score, grade };
   }
 
-  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd };
+  const api = { W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, towerCost, unitCd, skillCd, pickUnit };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
