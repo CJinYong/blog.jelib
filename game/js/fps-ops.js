@@ -109,7 +109,7 @@
         { hold: ['crawler 18, digger 4, charger 4', 'boss:colossus 1, crawler 16, wisp 5'], dark: true, say: ko('거리의 불이 꺼졌습니다. 변압기를 쏘아 앞을 밝히세요') },
         { tower: 1, limit: 130, every: 10, dark: false, say: ko('적 둥지가 드러났습니다. 시간 안에 부수세요'), stream: ['crawler 8, spitter 4', 'crawler 7, digger 2, charger 2', 'gate 2, crawler 6', 'crawler 9, bomber 5'], call: ['crawler 15, spitter 6, charger 3', 'gate 4, crawler 12, wisp 4', 'crawler 18, ram 3, bomber 6, charger 3'] }],
       stars: [['left', 25], ['deaths', 2]] },
-  ].concat(ICE.OPEN ? ICE.OPS : []);
+  ].concat(ICE.OPS);
   OPS.forEach((o, i) => { o.no = i; o.part = i % 4 + 1; o.stars = [{ clear: true, text: o.goal }].concat(o.stars.map(([kind, n]) => ({ kind, n, text: STARS[kind].text(n) }))); });
   const byId = (id) => OPS.find((o) => o.id === id) || null;
 
@@ -273,7 +273,7 @@
 
   /* ---------------- 진행: 어디까지 열렸는가 ----------------
      stars { 작전 id: 비트 }, got 이미 달성한 업적(자유 출격에서 이긴 전장을 알 수 있다) */
-  const BEAT = { field: 'plain', canyon: 'canyon', city: 'city', harbor: 'harbor' }, MAPS = ['field', 'canyon', 'city'].concat(ICE.OPEN ? ['harbor'] : []), EACH = OPS.length / MAPS.length;
+  const BEAT = { field: 'plain', canyon: 'canyon', city: 'city', harbor: 'harbor' }, MAPS = ['field', 'canyon', 'city', 'harbor'], EACH = OPS.length / MAPS.length;
   function progress(stars, got) {
     const won = MAPS.reduce((m, id, i) => ((got || []).includes(BEAT[id]) ? i + 1 : m), 0), free = Math.min(OPS.length, won * EACH + (won ? 1 : 0)); // 전장에서 이긴 적이 있으면 그 전장의 작전은 모두 열려 있다
     const has = (o) => stars[o.id] || 0, open = (o) => o.no === 0 || o.no < free || !!(has(OPS[o.no - 1]) & 1), skip = Math.min(OPS.length - EACH, won * EACH);
@@ -283,14 +283,14 @@
 
   /* ---------------- 겉모습 ----------------
      별을 모으면 고를 수 있다. 능력에는 영향이 없다 */
-  const NEW = (list) => (ICE.OPEN ? list : []);
   const LOOKS = {
     paint: [
       { id: 'plain', name: ko('기본 도장'), need: 0 }, { id: 'ember', name: ko('노을 주황'), need: 3, color: '#b8501e', plate: '#e08a4a' }, { id: 'moss', name: ko('이끼 초록'), need: 8, color: '#3c6b46', plate: '#7fa878' },
       { id: 'ice', name: ko('서리 하늘'), need: 14, color: '#4f86a8', plate: '#b4dcec' }, { id: 'rose', name: ko('새벽 분홍'), need: 21, color: '#a0476a', plate: '#e59ab4' }, { id: 'dawn', name: ko('등대 황금'), need: 30, color: '#b78a22', plate: '#f4dc92' },
-    ].concat(NEW([{ id: 'aurora', name: ko('오로라 청록'), need: 39, color: '#17635f', plate: '#8fe6cc' }, { id: 'snow', name: ko('첫눈 하양'), need: 45, color: '#a9bcc6', plate: '#2f6f80' }])),
-    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }].concat(NEW([{ id: 'north', name: ko('북쪽 별'), need: 33 }])),
-    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }].concat(NEW([{ id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }])),
+      { id: 'aurora', name: ko('오로라 청록'), need: 39, color: '#17635f', plate: '#8fe6cc' }, { id: 'snow', name: ko('첫눈 하양'), need: 45, color: '#a9bcc6', plate: '#2f6f80' },
+    ],
+    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }, { id: 'north', name: ko('북쪽 별'), need: 33 }],
+    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }, { id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }],
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
   const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => x.need <= all).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다

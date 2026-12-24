@@ -76,6 +76,7 @@
       $(id).hidden = false;
       const body = $(id).querySelector('.body'); if (body) body.scrollTop = 0;
       const f = $(id).querySelector('[data-focus]') || $(id); if (f.focus) f.focus({ preventScroll: true });
+      const land = body && f.closest && f.closest('.land'); if (land) { const r = land.getBoundingClientRect(), b = body.getBoundingClientRect(); if (r.bottom > b.bottom) body.scrollTop = Math.min(r.bottom - b.bottom + 8, r.top - b.top - 4); } // 다음 작전이 있는 전장이 바로 보이게
     }
     function go(id) { if (id === 'settings') { settings.open(); return; } stack.push([open, d.activeElement]); show(id); }
     function back() {
