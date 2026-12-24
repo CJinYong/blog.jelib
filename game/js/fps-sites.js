@@ -97,7 +97,7 @@
     // 장치의 바닥 표시와 움직임. 다음에 쓸 표시 번호를 돌려준다
     function devices(g, now, dt, n) {
       const show = (id, x, z, r, fill, len, tone, power) => { const m = marks[n] || mark(), u = m.material.uniforms; n++; m.visible = true; u.kind.value = id; u.fill.value = fill; u.len.value = len; u.tone.value.copy(pal.set(tone)); u.k.value = power; m.rotation.set(0, 0, 0); m.position.set(x, 0.09 + n * 0.004, z); m.scale.set(r, 1, r); return m; };
-      spark -= dt; const fly = spark <= 0; if (fly) spark = 0.06; for (const v of units) { const s = v.site; v.detail(Math.hypot(s.x - g.p.x, s.z - g.p.z)); v.pose(s, now, dt); v.root.visible = s.z - g.p.z < 14 && g.p.z - s.z < 95; } let j = 0;
+      spark -= dt; const fly = spark <= 0; if (fly) spark = 0.06; for (const v of units) { const s = v.site; v.detail(Math.hypot(s.x - g.p.x, s.z - g.p.z)); v.pose(s, now, dt); if (s.kind === 'battery') K.veil(v, dt, g, s.x, s.z, 1.1, 2.9, s.own > 0); v.root.visible = s.z - g.p.z < 14 && g.p.z - s.z < 95; } let j = 0;
       for (const s of g.sites) {
         const d = Math.hypot(s.x - g.p.x, s.z - g.p.z); if (d > 75 || s.kind === 'light') continue; // 탐조등은 fps-harbor-view.js 가 그린다
         if (s.kind === 'battery') {
