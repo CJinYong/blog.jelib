@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const T = root.THREE, K = root.NF_KIT, TAU = Math.PI * 2;
+  // 코앞에서 화면을 크게 차지하는 빛·연기·화염·섬광은 옅게 한다 (c.a). 폭발 한가운데서도 적과 조준점이 보이게
   // 조각 종류: 0 불꽃 줄기, 1 빛 알갱이, 2 연기, 3 화염, 4 땅 자국, 5 땅 고리, 6 흙덩이, 7 끈적한 방울, 8 섬광
   const KIND = { spark: 0, glow: 1, smoke: 2, fire: 3, stain: 4, wave: 5, dirt: 6, goo: 7, flash: 8 };
   const VERT = `attribute vec4 a0; attribute vec4 a1; attribute vec4 a2; attribute vec4 a3; uniform float time; varying vec2 u; varying vec4 c; varying vec4 k;
@@ -12,7 +13,7 @@
       u = position.xy; c = vec4(a2.rgb, 1.0); k = vec4(kind, n, seed, t); float s = a2.w;
       if (kind == 2.0) s *= 0.45 + 1.25 * sqrt(n); else if (kind == 3.0) s *= 0.55 + 0.75 * sqrt(n); else if (kind == 1.0) s *= 1.0 - n * 0.75; else if (kind == 5.0) s *= 0.15 + 0.95 * (1.0 - pow(1.0 - n, 2.6)); else if (kind == 8.0) s *= 0.7 + 0.5 * n; else if (kind == 7.0) s *= 1.0 - n * 0.4;
       if (flat_) { float a = seed * 6.2831853, q = cos(a), w = sin(a); vec2 r = mat2(q, w, -w, q) * position.xy * s; gl_Position = projectionMatrix * viewMatrix * vec4(p.x + r.x, p.y, p.z + r.y, 1.0); return; }
-      vec4 m = viewMatrix * vec4(p, 1.0);
+      vec4 m = viewMatrix * vec4(p, 1.0); if (kind == 1.0 || kind == 2.0 || kind == 3.0 || kind == 8.0) c.a = 1.0 - 0.85 * smoothstep(0.28, 1.1, s / max(0.4, -m.z));
       if (kind == 0.0 || kind == 7.0) { vec3 w = (viewMatrix * vec4(v, 0.0)).xyz; float l = length(w.xy); vec2 d = l > 0.001 ? w.xy / l : vec2(0.0, 1.0); float len = s * (1.0 + min(l * (kind == 0.0 ? 0.9 : 0.12), kind == 0.0 ? 14.0 : 1.6)); m.xy += d * position.y * len + vec2(d.y, -d.x) * position.x * s * (1.0 - n * 0.6); }
       else { float a = seed * 6.2831853 + (kind == 2.0 || kind == 6.0 ? (seed - 0.5) * t * (kind == 6.0 ? 14.0 : 1.3) : 0.0), q = cos(a), w = sin(a); m.xy += mat2(q, w, -w, q) * position.xy * s; }
       gl_Position = projectionMatrix * m; }`;
@@ -21,13 +22,13 @@
       if (kd == 0.0) { float w = smoothstep(1.0, 0.0, abs(u.x)) * smoothstep(1.0, 0.1, abs(u.y)); col = mix(c.rgb, vec3(1.0, 0.95, 0.85), smoothstep(0.5, 1.0, w) * f * 0.7) * w * f * 2.0; }
       else if (kd == 1.0) { float w = pow(1.0 - d, 2.0); col = (c.rgb + vec3(0.5) * smoothstep(0.55, 1.0, w)) * w * f * 1.6; }
       else if (kd == 2.0) { float m = puff(u * 0.20 + k.z * 7.0 + n * 0.05), w = smoothstep(1.0, 0.15, d + (0.5 - m) * 1.1) * smoothstep(1.0, 0.72, d); a = w * smoothstep(0.0, 0.14, n) * f * 0.42; col = c.rgb * lit * (0.45 + 1.1 * m + 0.25 * u.y) * a; }
-      else if (kd == 3.0) { float m = puff(u * 0.17 + k.z * 5.0 - vec2(0.0, n * 0.10)), w = (1.0 - d + (m - 0.5) * (1.4 - 0.7 * n) - n * 0.62) * smoothstep(1.0, 0.6, d); float b = smoothstep(0.0, 0.34 + 0.2 * n, w); vec3 h = mix(c.rgb * vec3(0.55, 0.32, 0.25), c.rgb * 1.15, smoothstep(0.05, 0.55, w)); h = mix(h, vec3(1.0, 0.90, 0.66), smoothstep(0.5, 1.0, w) * f); a = b * (0.35 + 0.5 * smoothstep(0.0, 0.5, n)) * smoothstep(1.0, 0.7, n); col = h * b * smoothstep(1.0, 0.35, n) * 1.05; }
+      else if (kd == 3.0) { float m = puff(u * 0.17 + k.z * 5.0 - vec2(0.0, n * 0.10)), w = (1.0 - d + (m - 0.5) * (1.4 - 0.7 * n) - n * 0.62) * smoothstep(1.0, 0.6, d); float b = smoothstep(0.0, 0.34 + 0.2 * n, w); vec3 h = mix(c.rgb * vec3(0.5, 0.26, 0.2), c.rgb * vec3(1.0, 0.86, 0.8), smoothstep(0.05, 0.6, w)); h = mix(h, vec3(1.0, 0.84, 0.52), smoothstep(0.55, 1.05, w) * f); a = b * (0.74 + 0.18 * smoothstep(0.0, 0.5, n)) * smoothstep(1.0, 0.7, n); col = h * b * smoothstep(1.0, 0.35, n) * 0.95; }
       else if (kd == 4.0) { vec4 m = texture2D(tM, u * 0.30 + k.z * 9.0); float w = smoothstep(1.0, 0.45, d + (0.5 - m.r) * 1.2); float hot = smoothstep(0.12, 0.0, n) ; a = w * smoothstep(1.0, 0.6, n) * 0.72; col = c.rgb * a * (0.35 + 0.35 * m.g) + c.rgb * hot * w * 0.8; }
       else if (kd == 5.0) { float r = smoothstep(0.62, 0.95, d) * smoothstep(1.0, 0.95, d); float m = texture2D(tM, vec2(atan(u.y, u.x) * 0.32, d * 0.4 + k.z)).r; col = (c.rgb * r * (0.6 + 0.8 * m) + vec3(1.0) * smoothstep(0.90, 0.95, d) * smoothstep(1.0, 0.965, d) * 0.45) * f * f * 1.8; }
       else if (kd == 6.0) { vec2 q = abs(u); if (q.x + q.y * 0.7 > 0.95) discard; a = smoothstep(1.0, 0.7, n); col = c.rgb * lit * (0.55 + 0.5 * step(0.0, u.x + u.y * 0.4)) * a; }
       else if (kd == 7.0) { float w = smoothstep(1.0, 0.6, d); a = w * smoothstep(1.0, 0.7, n) * 0.9; col = c.rgb * (0.55 + 0.9 * smoothstep(0.6, 0.0, length(u - vec2(-0.2, 0.3)))) * a; }
       else { float w = pow(1.0 - d, 3.0); float ray = pow(max(0.0, 1.0 - abs(u.x) * 6.0), 2.0) * (1.0 - abs(u.y)) + pow(max(0.0, 1.0 - abs(u.y) * 6.0), 2.0) * (1.0 - abs(u.x)); col = (c.rgb * (w * 1.5 + ray * 0.7) + vec3(1.0) * w * w * 0.7) * f * f * 1.2; }
-      gl_FragColor = vec4(col, a); }`;
+      gl_FragColor = vec4(col, a) * c.a; }`;
 
   function quads(n) {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
