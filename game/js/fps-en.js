@@ -541,7 +541,7 @@
     '처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.': 'Kills earn ore. Spend it on turrets at the glowing markers along both sides of the front.',
     '웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.': 'A supply shop opens between waves. You can buy Charge Strike once per wave.',
     '남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.': 'Put spare ore into your weapons, turrets, troops and core at the workshop. You cannot afford everything in one run.',
-    '전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 적에게도 똑같이 작동합니다.': 'Each battlefield has its own devices. Field guns on the plain are repaired when you stand by them, magma erupts from cracked ground in the gorge, and transformers in the district discharge when shot. They work the same way for enemies.',
+    '전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 항구의 탐조등은 곁에 서면 보는 쪽을 비춥니다.': 'Each battlefield has its own devices. Field guns on the plain are repaired when you stand by them, magma erupts from cracked ground in the gorge, and transformers in the district discharge when shot. Harbor searchlights shine where you look while you stand by them.',
     '가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.': 'Short missions come up now and then. Complete them for ore; there is no penalty for missing one.',
     '카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.': 'Collect the upgrades listed on a card to evolve a weapon. Each weapon has two evolutions, and you can take only one.',
     '붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.': 'Red circles and strips mark where an attack will land. Yellow lines show a charge.',

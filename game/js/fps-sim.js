@@ -36,7 +36,7 @@
       pools: [[0, -24, 2.6], [8, -54, 3], [-8, -62, 3], [2, -86, 2.8]].map(([x, z, r]) => ({ x, z, r })),
     },
   };
-  if (HARBOR.OPEN) MAPS.harbor = HARBOR.MAP;
+  MAPS.harbor = HARBOR.MAP;
   const DIFF = {
     easy: { name: ko('신병'), hp: 0.7, dmg: 0.55, score: 0.6 },
     normal: { name: ko('정예'), hp: 1, dmg: 1, score: 1 },
@@ -175,7 +175,7 @@
     const d = ENEMIES[type]; lot = lot || g;
     const grow = growth(might(g));
     const variant = type === 'boss' ? g.op ? g.op.giant : FOES.bossOf(g.mapKey, g.wave, WAVES_PER_STAGE) : null;
-    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? (1 + g.stage * 0.8) * (g.op ? g.op.def.giant || 1 : g.map.giant) : 1) * (variant === 'moth' ? FOES.MOTH.hp : variant === 'ray' ? HARBOR.RAY.hp : 1);
+    const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? (1 + g.stage * 0.8) * (g.op ? g.op.def.giant || 1 : g.map.giant) : g.op ? 1 : g.map.tough || 1) * (variant === 'moth' ? FOES.MOTH.hp : variant === 'ray' ? HARBOR.RAY.hp : 1);
     const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(lot) * d.rate, h: d.h, r: d.r, lane: (rand(lot) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
     if (type !== 'boss' && type !== 'veil' && type !== 'spike' && g.wave >= 3 && rand(lot) < Math.min(0.2, 0.04 + might(g) * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
     FOE.born(g, e);

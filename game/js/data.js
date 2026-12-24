@@ -17,9 +17,9 @@
         { id: 'emp', name: '전자기탑', cost: 190, hp: 650, dmg: 18, range: 200, atk: 0.9, slow: 0.45, desc: '적 감속' },
       ],
       hero: {
-        name: '세라 대령', hp: 825, dmg: 49, range: 170, atk: 0.85, spd: 112, hpUp: 105, dmgUp: 7,
+        name: '세라 대령', hp: 815, dmg: 48, range: 170, atk: 0.85, spd: 112, hpUp: 105, dmgUp: 7,
         skills: [
-          { key: 'Q', name: '관통탄', type: 'line', cd: 7, dmg: 130, up: 22, range: 420, width: 32 },
+          { key: 'Q', name: '관통탄', type: 'line', cd: 7, dmg: 122, up: 21, range: 420, width: 32 },
           { key: 'W', name: '전투 각성', type: 'haste', cd: 14, dur: 5 },
           { key: 'E', name: '전술 구르기', type: 'dash', cd: 9, range: 160, dmg: 0, up: 0 },
           { key: 'R', name: '궤도 폭격', type: 'area', cd: 55, dmg: 320, up: 45, range: 460, radius: 140, delay: 0.9, minLv: 4 },
@@ -41,7 +41,7 @@
         { id: 'web', name: '점액 둥지', cost: 160, hp: 800, dmg: 12, range: 195, atk: 0.8, slow: 0.55, desc: '강한 감속' },
       ],
       hero: {
-        name: '군락모 베스카', hp: 1050, dmg: 64, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
+        name: '군락모 베스카', hp: 1065, dmg: 65, range: 70, atk: 0.9, spd: 116, hpUp: 130, dmgUp: 7,
         skills: [
           { key: 'Q', name: '산성 폭발', type: 'area', cd: 7, dmg: 120, up: 20, range: 300, radius: 90, delay: 0.35 },
           { key: 'W', name: '탈피', type: 'heal', cd: 15, frac: 0.28 },
@@ -65,7 +65,7 @@
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '섭정 네리스', hp: 700, sh: 180, dmg: 58, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '섭정 네리스', hp: 700, sh: 180, dmg: 55, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -79,7 +79,7 @@
   const HEROES = {
     sera: Object.assign(FACTIONS.iron.hero, { id: 'sera', faction: 'iron', short: '세라', trait: '저격: 가장 먼 거리에서 공격합니다', role: '원거리 화력', tip: '긴 사거리로 줄을 꿰뚫고 궤도 폭격으로 전선을 엽니다' }),
     rowan: {
-      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1370, dmg: 74, range: 55, atk: 1.0, spd: 112, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.4, vsBuilding: 1.9, trait: '중장갑: 받는 피해 −40%, 건물에 1.9배 피해, 넓게 휘두르기',
+      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1400, dmg: 76, range: 55, atk: 1.0, spd: 112, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.4, vsBuilding: 1.9, trait: '중장갑: 받는 피해 −40%, 건물에 1.9배 피해, 넓게 휘두르기',
       skills: [
         { key: 'Q', name: '견인 사슬', type: 'hook', cd: 10, dmg: 90, up: 17, range: 330, width: 24, stun: 0.7 },
         { key: 'W', name: '이동 포탑', type: 'sentry', cd: 16, range: 220, radius: 40, life: 14 },
@@ -99,9 +99,9 @@
     },
     neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
     irion: {
-      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1130, sh: 175, dmg: 73, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.3, trait: '흡혈: 입힌 피해의 30%만큼 체력을 되찾습니다',
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1140, sh: 175, dmg: 74, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.3, trait: '흡혈: 입힌 피해의 30%만큼 체력을 되찾습니다',
       skills: [
-        { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 90, up: 16, radius: 70, reset: true },
+        { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 94, up: 16, radius: 70, reset: true },
         { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
         { key: 'E', name: '쐐기 파편', type: 'line', cd: 9, dmg: 70, up: 14, range: 270, width: 34, slow: 0.45, slowT: 2 },
         { key: 'R', name: '천 개의 파편', type: 'storm', cd: 55, dmg: 85, up: 13, radius: 130, dur: 4.5, minLv: 4 },
@@ -198,11 +198,11 @@
   /* 적 지휘관의 성향. towers: 처음 몇 개 + 몇 초마다 하나, eco: 채굴 목표와 간격(초), arms: 무기 강화 간격(초),
      units: 병력 셋의 비중, save: 모았다가 한꺼번에 내보낼 광석, brave: 물러나는 체력, boss: 수호자를 노리는 레벨, sync: 병력 물결에 맞춰 함께 내보낸다 */
   const STYLES = {
-    balanced: { name: '균형형', tip: '고르게 막고 밀어붙입니다. 빈틈을 먼저 만드는 쪽이 이깁니다.', towers: [1, 100], eco: [2, 70], arms: 200, units: [4.5, 3, 2.5], save: 0, brave: 0.28, boss: 5 },
+    balanced: { name: '균형형', tip: '고르게 막고 밀어붙입니다. 빈틈을 먼저 만드는 쪽이 이깁니다.', towers: [1, 100], eco: [3, 70], arms: 185, units: [3.7, 3.4, 2.9], save: 90, brave: 0.31, boss: 5 },
     rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 115], eco: [3, 92], arms: 175, units: [3.6, 3.7, 3.2], save: 0, sync: true, brave: 0.28, boss: 7 },
     fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 64], eco: [2, 82], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
-    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 150], eco: [4, 84], arms: 270, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
-    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 62], arms: 160, units: [4, 3.5, 3], save: 0, brave: 0.33, boss: 5 },
+    eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 190], eco: [4, 64], arms: 360, units: [3.8, 3.4, 2.6], save: 260, brave: 0.34, boss: 6 },
+    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [3, 62], arms: 175, units: [3.4, 3.6, 3], save: 120, brave: 0.36, boss: 5 },
   };
 
   /* 지휘관 장비: 본진에 있거나 쓰러져 있을 때 산다. 서로 다른 세 가지까지, 같은 것을 한 번 더 사면 2단계. mods 는 단계마다 더해지는 몫, desc 는 그때까지의 합 */

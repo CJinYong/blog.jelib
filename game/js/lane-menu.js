@@ -2,18 +2,26 @@
 (function (root) {
   'use strict';
   const ko = root.NF_LANG.ko;
-  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = D;
+  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, L = root.NF_LANE_LEAGUE, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
   const NAV = [
     ['stages', ko('원정'), 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', ko('오늘의 작전'), 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', ko('빠른 전투'), 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
+    ['league', ko('성운 리그'), 'M12 2l8 4.500v9L12 22l-8-6.500v-9zM8 12l4-5 4 5M8 16l4-5 4 5'],
     ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
     ['heroes', ko('지휘관실'), 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-5 3-7 8-7s8 2 8 7M9 17l3 2 3-2'], ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
   const TITLE = Object.assign({ about: ko('만든 사람과 라이선스'), move: ko('기록 옮기기'), dare: ko('도전장 받기') }, Object.fromEntries(NAV.map((n) => [n[0], n[1]])));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
   const stars = (bits) => [1, 2, 4].map((b) => star(bits & b)).join('');
+
+  /* 리그 문양: 여섯모 방패에 리그 글자, 아래에는 단계만큼 마름모가 켜진다. S 부터 날개, SSS 는 왕관까지 */
+  let crests = 0;
+  function crest(q) {
+    const id = 'crest' + ++crests, n = q.id.length, i = L.TIERS.findIndex((t) => t.id === q.id), lit = q.top ? 3 : 4 - (q.step || 3), wing = 'M24 40L4 28l3 14-5 2 7 9-3 5 16 10z';
+    return `<svg class="crest" viewBox="0 0 120 124" role="img" aria-label="${ko`${q.id} 리그 문양`}" style="--c:${q.color}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${q.color}" stop-opacity=".95"/><stop offset="1" stop-color="${q.color}" stop-opacity=".25"/></linearGradient></defs>${i >= 4 ? `<path class="w" d="${wing}"/><path class="w" d="${wing}" transform="matrix(-1 0 0 1 120 0)"/>` : ''}${q.id === 'SSS' ? '<path class="k" d="M42 16l-3-15 11 7 10-8 10 8 11-7-3 15z"/>' : ''}<path class="o" d="M60 14l38 20v42L60 104 22 76V34z"/><path d="M60 23l30 16v33L60 94 30 72V39z" fill="url(#${id})"/><text x="60" y="${n === 1 ? 72 : n === 2 ? 69 : 66}" font-size="${n === 1 ? 46 : n === 2 ? 34 : 25}">${q.id}</text>${[0, 1, 2].map((k) => `<path class="d${k < lit ? ' on' : ''}" d="M${42 + k * 18} 107l6 6-6 6-6-6z"/>`).join('')}</svg>`;
+  }
 
   // 전장 약도: 규칙에 쓰는 좌표를 그대로 그린다
   function mapArt(m) {
@@ -52,6 +60,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.`;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
+  const GEM = 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z';
   function create(opt) {
     const { pick } = opt; let page = null, sel = null, dared = '';
     const el = (html) => { const t = document.createElement('div'); t.innerHTML = html.trim(); return t.firstChild; };
@@ -150,6 +159,15 @@ THE SOFTWARE.`;
           <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? ko('방어 성공') : ko('승리')}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go(ko('출격'), { mode: 'stage', stage: cur.id }));
         const aid = M.aidLevel(p, cur.id); if (aid) info.append(btn(ko('지원받아 출격'), () => opt.start({ mode: 'stage', stage: cur.id, aid }), 'aided'), el(`<p class="note">${M.aidText(aid)}</p>`)); // 연달아 진 단계에서만
       },
+      league(body, p) {
+        const l = p.league, q = L.at(l.pts), m = L.match(l.pts, l.n), h = HEROES[m.hero], f = FACTIONS[m.enemy], old = opt.saved(), wait = l.open && old && old.extra.run.mode === 'league' && !old.extra.run.dare; body.classList.add('two', 'league');
+        const mine = el(`<div class="standing" style="--c:${q.color}">${crest(q)}<h3 class="t">${q.name}</h3><span class="bar"><i style="width:${q.top ? 100 : q.into / q.need * 100}%"></i></span><p class="note">${q.top ? ko('정상입니다. 점수가 오를수록 상대도 끝없이 세집니다.') : ko`다음 단계까지 ${q.need - q.into}점`}${l.streak >= 2 ? ` · ${ko`${l.streak}연승 중, 이기면 10점 더`}` : ''}</p>
+          <ol class="ladder">${L.TIERS.map((t, i) => `<li class="${i < q.tier ? 'did' : i === q.tier ? 'now' : ''}" style="--c:${t.color}"><b>${t.id}</b><small>${i <= L.at(l.best).tier ? `<span role="img" aria-label="${i ? ko('받음') : ko('시작')}">${svg('M5 12l5 5 9-11')}</span>` : `${svg(GEM)}${t.pay}`}</small></li>`).join('')}</ol>${l.log ? `<p class="form" role="img" aria-label="${ko`지난 ${l.log.length}판 가운데 ${l.log.split('W').length - 1}승`}">${[...l.log].map((c) => `<i class="${c}">${c === 'W' ? ko('승') : ko('패')}</i>`).join('')}</p>` : ''}
+          <p class="note">${ko('연구의 힘 없이 실력으로 겨룹니다. 이기면 25점에 등급과 연승만큼 더, 지면 20점(S 리그부터 25점)을 잃습니다. 한 번 오른 리그에서는 내려가지 않습니다.')}</p></div>`);
+        const src = opt.face(m.enemy, m.hero, { team: 1, size: 480 }), info = el(`<div class="brief"><h3 class="t">${ko('다음 상대')}</h3><div class="rival">${src ? `<img src="${src}" alt="">` : ''}<div><b>${h.name}</b><p class="facts"><span style="color:${f.color}">${f.name}</span><span>${MAPS[m.map].name}</span><span>${DIFFICULTY[m.difficulty].name}</span></p><p class="note">${h.tip}</p></div></div>${styleHtml(m.style, m.enemy, m.hero)}${guardHtml(m.map, true)}${rulesHtml(m.rules)}</div>`);
+        if (wait) info.append(el(`<p class="note warn">${ko('끝내지 않은 리그 전투가 있습니다. 새로 출격하면 그 판은 진 것으로 칩니다.')}</p>`), btn(ko('싸우던 판 이어하기'), opt.resume, 'big go')); else if (l.open) info.append(el(`<p class="note warn">${ko('끝내지 않고 떠난 리그 전투가 있어, 출격하면 그 판을 진 것으로 치고 다음 상대를 만납니다.')}</p>`));
+        info.append(...team(p)); const b = go(wait ? ko('새 상대와 싸우기') : ko('출격'), { mode: 'league' }); if (wait) b.className = 'aided'; info.append(b); body.append(mine, info);
+      },
       daily(body, p) {
         const r = M.daily(today()), won = p.day === r.day, [, m, d] = r.day.split('-').map(Number); body.classList.add('one');
         body.append(el(`<div class="brief"><h3 class="t">${ko`${m}월 ${d}일 작전`}</h3>${mapArt(MAPS[r.map])}<p class="facts"><span>${MAPS[r.map].name}</span><span style="color:${FACTIONS[r.enemy].color}">${ko`상대 ${FACTIONS[r.enemy].name}`}</span><span>${DIFFICULTY[r.difficulty].name}</span></p>${styleHtml(r.style, r.enemy, r.hero)}${guardHtml(r.map, true)}${rulesHtml(r.rules)}
@@ -211,21 +229,21 @@ THE SOFTWARE.`;
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다. 같은 계열을 두 장, 세 장 모으면 효과가 더 붙습니다.</p>
           <p><b>지휘관 장비</b> 본진에 있거나 쓰러져 있을 때 광석으로 삽니다. 서로 다른 세 개까지, 같은 것을 한 번 더 사면 2단계가 됩니다. 귀환할 때와 앞에서 버틸 때를 고르는 것이 라인전의 핵심입니다.</p>
           <p><b>결전 병기</b> 5분부터 종족마다 하나씩 부를 수 있는 거대한 병력입니다. 한 번에 하나만 거느리고, 쓰러지면 다시 부릅니다.</p>
+          <p><b>성운 리그</b> 연구의 힘 없이 겨루는 등급전입니다. D에서 시작해 이길수록 C, B, A, S, SS, SSS로 오르고 상대도 강해집니다. 다음 상대를 보고 지휘관을 고르세요.</p>
           <p><b>무한 방어</b> 끝없이 몰려오는 적을 막는 방식입니다. 물결을 많이 막을수록 등급과 성운석이 올라갑니다.</p>
           <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn(ko('길잡이와 함께 첫 전투 해 보기'), () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
       },
     };
-    const GEM = 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z';
     function profile(p) {
       const r = M.rank(p.xp);
-      $('profile').innerHTML = `<span class="lv">${r.level}</span><div><b>${r.name}</b><span class="bar"><i style="width:${r.now / r.need * 100}%"></i></span></div><span class="gems" title="${ko('성운석')}">${svg(GEM)} ${p.shards.toLocaleString()}</span><span class="gems" title="${ko('원정 별')}">${star(1)} ${M.starCount(p)}</span>`;
+      $('profile').innerHTML = `<span class="lv">${r.level}</span><div><b>${r.name}</b><span class="bar"><i style="width:${r.now / r.need * 100}%"></i></span></div><span class="gems" title="${ko('성운석')}">${svg(GEM)} ${p.shards.toLocaleString()}</span><span class="gems" title="${ko('원정 별')}">${star(1)} ${M.starCount(p)}</span>${p.league.n ? `<span class="gems lg" title="${ko('성운 리그')}">${crest(L.at(p.league.pts))}</span>` : ''}`;
     }
     function draw(keep) {
       const p = opt.prof(), menu = $('menu'), body = $('pbody'), top = body.scrollTop; profile(p);
       menu.classList.toggle('open', !!page); $('mpage').hidden = !page;
       for (const b of $('nav').children) { const on = b.dataset.page === page; b.classList.toggle('on', on); if (b.dataset.page) b.setAttribute('aria-current', String(on)); }
-      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? ko('원정 이어서') : ko('첫 전투 시작 · 길잡이와 함께')}</small><b>${n.no} ${n.name}</b>` : ko('<small>원정 완료</small><b>빠른 전투</b>');
-      c.onclick = () => { if (!n) return show('free'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
+      const n = nextStage(p), c = $('cta'); c.innerHTML = n ? `<small>${p.stats.games ? ko('원정 이어서') : ko('첫 전투 시작 · 길잡이와 함께')}</small><b>${n.no} ${n.name}</b>` : `<small>${ko('원정 완료 · 다음 목표')}</small><b>${L.at(p.league.pts).name}</b>`;
+      c.onclick = () => { if (!n) return show('league'); if (p.stats.games) { sel = n.id; show('stages', true); } else opt.start({ mode: 'stage', stage: n.id }); };
       const old = opt.saved(), k = $('back'); k.hidden = !old; if (old) { const t = Math.floor(old.g.t); k.innerHTML = ko`<small>싸우던 판 이어하기</small><b>${old.extra.run.title || ko('빠른 전투')} · ${old.g.rules.horde ? ko`물결 ${old.g.waveN}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</b>`; k.onclick = opt.resume; }
       for (const b of $('nav').children) b.hidden = !!b.dataset.page && !M.navOpen(p, b.dataset.page); $('allBtn').hidden = M.navAll(p);
       $('nav').querySelector('[data-page=daily]').classList.toggle('dot', p.stats.games > 0 && p.day !== today());
@@ -242,5 +260,5 @@ THE SOFTWARE.`;
     $('pback').onclick = () => { const from = page; show(null); const b = from === 'about' ? $('aboutBtn') : from === 'move' ? $('moveBtn') : from === 'dare' ? $('dareBtn') : from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
     return { draw, show, back() { if (page) $('pback').onclick(); }, select(id) { sel = id; }, get page() { return page; } };
   }
-  root.NF_LANE_MENU = { create, star, stars, svg, today, nextStage, GEM: 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z' };
+  root.NF_LANE_MENU = { create, crest, star, stars, svg, today, nextStage, GEM };
 })(window);

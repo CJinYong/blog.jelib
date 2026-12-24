@@ -669,9 +669,9 @@
   }
   let shown = null; // 결과를 이미 보여 준 판
   // 마지막 작전에서 큰 등대가 켜지는 동안: 눈높이에서 떠올라 등대를 올려다본다
-  const rise = () => !!(g.op && g.op.done > 0 && !g.p.dead);
+  const rise = () => !!(g.op && g.op.ember && (g.op.done > 0 || g.over && g.over.win)); // 이야기를 읽는 동안에도 켜진 등대가 뒤에 남는다
   function dawnCam() {
-    const t = OPS.DAWN - g.op.done, q = Math.min(1, t / (setting('flash', false) ? 0.01 : 2)), k = q * q * (3 - 2 * q), mix = (a, b) => a + (b - a) * k, c = camera.position, to = [-4 + t * 0.5, 8 + t * 1.1, -132 - t * 2.4];
+    const t = OPS.DAWN - Math.max(0, g.op.done), q = Math.min(1, t / (setting('flash', false) ? 0.01 : 2)), k = q * q * (3 - 2 * q), mix = (a, b) => a + (b - a) * k, c = camera.position, to = [-4 + t * 0.5, 8 + t * 1.1, -132 - t * 2.4];
     camera.position.set(mix(c.x, to[0]), mix(c.y, to[1]), mix(c.z, to[2])); const x = -20 - camera.position.x, y = 40 - camera.position.y, z = -232 - camera.position.z; camera.rotation.set(mix(g.p.pitch, Math.atan2(y, Math.hypot(x, z)) * 0.9), mix(g.p.yaw, Math.atan2(-x, -z)), 0);
   }
   let ending = { t: 0 }; const fell = () => ending.lost && ending.g === g && !!g.over, fading = () => fell() && ending.t > 0; // 마지막 장면이 도는 동안
