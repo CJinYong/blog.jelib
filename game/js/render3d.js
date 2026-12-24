@@ -348,9 +348,10 @@
   /* ---- 매 프레임 ---- */
   const TYPE0 = { iron: 'gun', spore: 'thorn', crystal: 'prism' }, CORE0 = { iron: 'gun', spore: 'pod', crystal: 'prism' };
   const look = (hid) => { const h = window.NF_DATA.HEROES[hid]; return h && window.NF_DATA.FACTIONS[h.faction].heroes[0] !== h ? hid : true; }; // 첫 지휘관은 true
+  let worn = {}; const dress = (o) => { worn = o; }; // 내 지휘관이 입은 겉모습: { 지휘관: { id, color, dye } }
   function born(e, g) {
     const side = g.sides[e.team], color = side && (e.team === 0 ? ALLY[side.key] : foeTint || FOE[side.key]), building = e.armor === 'building', type = e.type || (building ? (e.kind === 'core' ? CORE0 : TYPE0)[side.key] : undefined);
-    const r = e.kind === 'boss' ? M.boss(e.type) : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid));
+    const r = e.kind === 'boss' ? M.boss(e.type) : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero' && look(e.hid), e.kind === 'hero' && e.team === 0 && worn[e.hid]);
     Object.assign(r, { building, type, key: side ? side.key : 'boss', kind: e.kind, team: e.team, hero: e.kind === 'hero', yaw: e.team === 1 ? Math.PI : 0, px: e.x, py: e.y, walk: Math.random() * 6, speed: 0, aimT: 0, recoil: 0, flash: 0, vital: e.hp + e.sh, scale: r.group.scale.x, born: e.kind === 'unit' || e.kind === 'turret' ? 0 : 1, shots: 0 });
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
@@ -549,8 +550,8 @@
   /* 초상화: 실제 모델을 작은 그림으로 찍어 버튼에 쓴다 */
   const shots = {};
   function portrait(key, type, o) {
-    const team = o && o.team || 0, hero = o && o.hero ? (o.hero === true ? true : look(o.hero)) : false, tower = !!(o && o.tower), N = o && o.size || 144, id = [key, type, team, hero, tower, TEAM[team], N].join(); if (shots[id]) return shots[id];
-    const m = tower ? M.building(key, 'turret', type, team ? foeTint || FOE[key] : ALLY[key], team) : M.mobile(key, type, team ? foeTint || FOE[key] : ALLY[key], team, hero), stage = new T.Scene(), big = N > 200, rt = new (big && renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(N, N, { stencilBuffer: true }), px = new Uint8Array(N * N * 4), box = new T.Box3(), size = new T.Vector3(), mid = new T.Vector3();
+    const team = o && o.team || 0, hero = o && o.hero ? (o.hero === true ? true : look(o.hero)) : false, tower = !!(o && o.tower), N = o && o.size || 144, skin = hero && !team ? (o.skin || worn[o.hero]) : null, id = [key, type, team, hero, tower, TEAM[team], N, skin ? skin.id : ''].join(); if (shots[id]) return shots[id];
+    const m = tower ? M.building(key, 'turret', type, team ? foeTint || FOE[key] : ALLY[key], team) : M.mobile(key, type, team ? foeTint || FOE[key] : ALLY[key], team, hero, skin), stage = new T.Scene(), big = N > 200, rt = new (big && renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(N, N, { stencilBuffer: true }), px = new Uint8Array(N * N * 4), box = new T.Box3(), size = new T.Vector3(), mid = new T.Vector3();
     rt.texture.encoding = T.sRGBEncoding; stage.environment = scene.environment; m.group.rotation.y = -0.62; stage.add(m.group); m.group.updateMatrixWorld(true); box.setFromObject(m.group); box.getSize(size); box.getCenter(mid);
     const key1 = new T.DirectionalLight('#fff2dc', 3), rim = new T.DirectionalLight(C(TEAM[team]), 2.6); key1.position.set(-3, 5, 6); rim.position.set(4, 3, -5); stage.add(key1, rim, new T.HemisphereLight('#aab8ff', '#30283a', 0.7));
     const r = Math.max(size.y, size.x * 0.8) * (big ? 0.6 : hero ? 0.47 : 0.56), cam = new T.OrthographicCamera(-r, r, r, -r, 1, 2000), up = hero && !big ? size.y * 0.1 : 0; cam.position.set(mid.x + 60, mid.y + up + 130, mid.z + 380); cam.lookAt(mid.x, mid.y + up, mid.z);
@@ -580,5 +581,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { FINALE, finale, before, at, number, bounty, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { dress, FINALE, finale, before, at, number, bounty, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

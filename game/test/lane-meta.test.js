@@ -86,3 +86,24 @@ test('길잡이를 마치면 성운석을 한 번만 준다', () => {
   const p = M.load(null), had = p.shards; assert.equal(M.guided(p), 40); assert.equal(p.shards, had + 40); assert.equal(M.guided(p), 0); assert.equal(p.shards, had + 40);
   assert.equal(M.load(JSON.stringify(p)).flags.guide, 1, '저장했다가 읽어도 남는다');
 });
+
+test('싸울수록 그 지휘관만 숙련되고, 지거나 무한 방어여도 오른다', () => {
+  const p = M.load(null), base = { mode: 'free', faction: 'iron', enemy: 'spore', map: 'plain', difficulty: 'normal', time: 400, kills: 10, lastHits: 5, towers: 2, bosses: 0, deaths: 1, lost: 0, wells: 0, cards: [], score: 5000, hero: 'sera' };
+  const won = M.settle(p, Object.assign({}, base, { win: true, grade: 'A' })).mastery, after = M.mastery(p, 'sera'); assert.equal(won.id, 'sera'); assert.ok(won.gain > 0); assert.equal(p.mastery.sera, won.gain); assert.equal(p.mastery.rowan, undefined); assert.equal(after.level, won.to);
+  const lost = M.settle(p, Object.assign({}, base, { win: false, grade: 'D' })).mastery; assert.ok(lost.gain > 0 && lost.gain < won.gain);
+  const wave = M.settle(p, Object.assign({}, base, { mode: 'horde', wave: 12, hero: 'rowan', grade: 'B', win: false })).mastery; assert.equal(wave.id, 'rowan'); assert.ok(p.mastery.rowan > 0);
+  assert.equal(M.settle(p, Object.assign({}, base, { win: true, grade: 'A', hero: 'nobody' })).mastery, null);
+});
+test('겉모습은 숙련도 3, 6, 10단계에 열리고, 열리기 전에는 입을 수 없다', () => {
+  const p = M.load(null); assert.deepEqual(Object.keys(M.SKINS).sort(), Object.keys(D.HEROES).sort());
+  for (const id in M.SKINS) { assert.deepEqual(M.SKINS[id].map((s) => s.at), [1, 3, 6, 10]); assert.equal(new Set(M.SKINS[id].map((s) => s.name)).size, 4); }
+  assert.equal(M.wear(p, 'sera', 1), false); assert.equal(M.skinOf(p, 'sera'), 0);
+  let n = 0, seen = []; while (M.mastery(p, 'sera').level < 10 && n++ < 200) { const m = M.settle(p, { mode: 'free', win: true, grade: 'A', faction: 'iron', enemy: 'spore', map: 'plain', difficulty: 'normal', time: 500, kills: 1, lastHits: 1, towers: 2, bosses: 0, deaths: 0, lost: 0, wells: 0, cards: [], score: 1, hero: 'sera' }).mastery; if (m.skin) seen.push(m.skin); }
+  assert.ok(n >= 15 && n <= 35, `정예에서 ${n}번 이기면 끝`); assert.deepEqual(seen, M.SKINS.sera.slice(1).map((s) => s.name)); assert.equal(M.mastery(p, 'sera').next, 0);
+  assert.equal(M.wear(p, 'sera', 3), true); assert.equal(M.skinOf(p, 'sera'), 3); assert.equal(M.skinOf(M.load(JSON.stringify(p)), 'sera'), 3);
+  assert.equal(M.skinOf(M.load({ skins: { sera: 3 } }), 'sera'), 0, '숙련도 없이 저장값만 고쳐도 입지 못한다'); assert.equal(M.skinOf(M.load({ skins: { sera: 99 }, mastery: { sera: 1e9 } }), 'sera'), 0); assert.equal(M.wear(p, 'nobody', 1), false);
+});
+test('겉모습의 색은 적의 색과 헷갈리지 않는다', () => {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  for (const id in M.SKINS) for (const s of M.SKINS[id].slice(1)) { assert.match(s.color, /^#[0-9a-f]{6}$/); for (const foe of ['#b5403a', '#c0602a', '#d8407c']) assert.ok(far(s.color, foe) > 95, `${id} ${s.name} ${Math.round(far(s.color, foe))}`); }
+});
