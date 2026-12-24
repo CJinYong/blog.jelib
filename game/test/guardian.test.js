@@ -8,10 +8,10 @@ const alone = (g) => { g.ents = g.ents.filter((e) => e.kind !== 'unit'); };
 const duel = (map) => { const g = make(map), b = wake(g), h = g.sides[0].hero; alone(g); g.wells.length = 0; h.x = b.x - 60; h.y = b.y + 40; h.hp = h.maxHp = 1e5; S.damage(g, h, b, 1); return { g, b, h }; };
 
 test('전장마다 정해진 수호자가 깨어난다', () => {
-  for (const [map, id] of [['plain', 'golem'], ['rift', 'magma'], ['frost', 'warden']]) { const g = make(map), b = wake(g); assert.equal(b.type, id); assert.equal(D.MAPS[map].guardian, id); assert.ok(g.fx.some((f) => f.type === 'banner' && f.text.includes(D.GUARDIANS[id].name)), '깨어났다고 알린다'); }
+  for (const [map, id] of [['plain', 'golem'], ['rift', 'magma'], ['frost', 'warden'], ['orbit', 'keeper']]) { const g = make(map), b = wake(g); assert.equal(b.type, id); assert.equal(D.MAPS[map].guardian, id); assert.ok(g.fx.some((f) => f.type === 'banner' && f.text.includes(D.GUARDIANS[id].name)), '깨어났다고 알린다'); }
 });
 test('싸우는 동안 예고가 있는 기술을 쓰고, 자리를 피하면 맞지 않는다', () => {
-  for (const map of ['plain', 'rift', 'frost']) {
+  for (const map of ['plain', 'rift', 'frost', 'orbit']) {
     const { g, h } = duel(map); let seen = null; run(g, 9, () => { h.order = null; const p = g.pending.find((q) => q.team === 2 && q.look); if (p && !seen) seen = { ...p }; });
     assert.ok(seen, map + ' 기술 예고'); assert.ok(seen.t0 >= 1, '피할 시간이 1초는 있다');
   }
@@ -21,7 +21,7 @@ test('바위 수호자의 지진은 기절, 서리 파수꾼의 고리는 감속
   assert.ok(hitBy('plain', 'golem').stunT > 0.3); assert.ok(hitBy('frost', 'warden').slowT > 1); assert.ok(hitBy('rift', 'magma').dotT > 1);
 });
 test('쓰러뜨리면 그 수호자의 힘을 얻고, 거상은 늘 함께 온다', () => {
-  for (const map of ['plain', 'rift', 'frost']) { const g = make(map), b = wake(g); S.damage(g, g.sides[0].hero, b, 1e6); assert.equal(g.sides[0].buff, D.MAPS[map].guardian); assert.ok(g.sides[0].buffT >= 60); assert.ok(g.ents.some((e) => e.type === 'colossus' && e.team === 0)); }
+  for (const map of ['plain', 'rift', 'frost', 'orbit']) { const g = make(map), b = wake(g); S.damage(g, g.sides[0].hero, b, 1e6); assert.equal(g.sides[0].buff, D.MAPS[map].guardian); assert.ok(g.sides[0].buffT >= 60); assert.ok(g.ents.some((e) => e.type === 'colossus' && e.team === 0)); }
 });
 const pair = (buff) => { const g = make('plain'); alone(g); g.waveT = 999; g.bossT = 999; const a = S.spawnUnit(g, 0, g.sides[0].f.units[0], 1500, 380), b = S.spawnUnit(g, 1, g.sides[1].f.units[0], 1560, 380); b.hp = b.maxHp = 9000; b.sh = b.maxSh = 0; b.dmg = 0; if (buff) { g.sides[0].buff = buff; g.sides[0].buffT = 60; } return { g, a, b }; };
 test('용암의 힘: 때린 적이 불타고 건물에 더 아프다. 불에 탄 처치는 막타로 치지 않는다', () => {

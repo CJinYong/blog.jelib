@@ -22,6 +22,20 @@
     /* 중력닻: 빨아들였다가 밀어낸다 */
     anchor: [(k) => { k.sweep(0.11, 0.24, 500, 3400, 'bandpass', 0, 0.09); k.noise(0.05, 0.2, 1500, 0.09); k.tone(58, 0.55, 'triangle', 0.55, 0.7, 0.08); k.tone(330, 0.5, 'sine', 0.2, 0.16, 0.08); k.tone(660, 0.36, 'sine', 0.06, 0.25, 0.09); k.sweep(0.6, 0.14, 2200, 160, 'bandpass', 0.1); }, 0.75],
 
+    /* 진화한 무기: 본래 총성 위에 얹는 한 겹. 이름은 진화의 이름과 같다 */
+    rifle_twin: [(k) => { k.sweep(0.024, 0.2, 4600, 2200, 'highpass', 0.024); k.tone(150, 0.07, 'triangle', 0.2, 0.4, 0.024); }, 2.2],
+    rifle_bounce: [(k) => { k.tone(f(24), 0.14, 'triangle', 0.05, 0, 0.012); k.tone(f(31), 0.12, 'sine', 0.035, 0, 0.05); k.tone(f(36), 0.1, 'sine', 0.02, 0, 0.09); }, 1.6, true],
+    shotgun_flame: [(k) => { k.sweep(0.5, 0.24, 500, 2200, 'bandpass', 0.02, 0.05); k.noise(0.45, 0.18, 700, 0.03); }, 3.2],
+    shotgun_slug: [(k) => { k.tone(62, 0.38, 'triangle', 0.42, 0.42); k.sweep(0.03, 0.16, 7000, 3600, 'highpass'); k.sweep(0.9, 0.08, 900, 140); }, 1.1],
+    rail_fork: [(k) => { k.tone(2350, 0.26, 'sawtooth', 0.055, 0.05, 0.022); k.tone(3900, 0.22, 'sawtooth', 0.04, 0.045, 0.044); }, 2.6],
+    rail_burst: [(k) => { k.noise(0.3, 0.24, 950, 0.07); k.tone(70, 0.4, 'triangle', 0.32, 0.4, 0.07); }, 1.1],
+    rocket_split: [(k) => { for (const d of [0.02, 0.07, 0.12]) { k.noise(0.04, 0.2, 2600, d); k.tone(300 + d * 900, 0.06, 'square', 0.05, 0.5, d); } }, 2.6],
+    rocket_pull: [(k) => { k.sweep(0.36, 0.22, 3000, 300, 'bandpass', 0, 0.24); k.tone(88, 0.5, 'sine', 0.24, 1.6); }, 1.2],
+    arc_storm: [(k) => { k.noise(0.3, 0.16, 480, 0.02); k.tone(56, 0.28, 'triangle', 0.2, 0.7); }, 1.1],
+    arc_lance: [(k) => { k.sweep(0.05, 0.18, 9000, 5000, 'highpass'); k.tone(f(19), 0.2, 'sawtooth', 0.045, 0.5); }, 2, true],
+    anchor_horizon: [(k) => { k.tone(44, 1.1, 'sine', 0.36, 0.8, 0.05); k.tone(f(-5), 0.9, 'sine', 0.08, 0, 0.1); }, 1, true],
+    anchor_twin: [(k) => { k.sweep(0.1, 0.16, 500, 3000, 'bandpass', 0.13, 0.08); k.tone(74, 0.45, 'triangle', 0.32, 0.7, 0.15); k.tone(415, 0.4, 'sine', 0.13, 0.16, 0.15); }, 1],
+
     /* 명중: 무기마다 다른 감촉 */
     hit: [(k) => { k.sweep(0.016, 0.13, 5200, 3200, 'highpass'); k.tone(1250, 0.03, 'triangle', 0.075, 0.6); }, 2.6],
     hitshot: [(k) => { k.noise(0.05, 0.22, 2300); k.tone(210, 0.08, 'triangle', 0.2, 0.45); k.tone(980, 0.03, 'square', 0.025, 0.6); }, 1.7],

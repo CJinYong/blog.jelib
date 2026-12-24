@@ -13,6 +13,8 @@
       close: [ko('화로에 심장의 불씨를 옮기자 얼음이 큰 소리로 갈라졌다.'), ko('그 소리를 우리만 들은 것은 아니었다. 닫혀 있던 관문들이 한꺼번에 열렸다.')] },
     { tone: '#c08a2a', cast: ['neris', 'sera'], open: [ko('관문에서 적이 끝없이 쏟아진다. 부술 본진도, 물러설 자리도 없다.'), ko('등불이 켜져 있는 동안은 아무도 길을 잃지 않는다. 그러니 꺼뜨리지 마라.')],
       close: [ko('동이 텄다. 마지막 물결이 재가 되어 가라앉고 관문이 하나둘 닫혔다.'), ko('전선은 아직 이어져 있고, 그 한가운데에 당신의 깃발이 서 있다.'), ko('여기까지 온 지휘관은 많지 않다. 고맙다.')] },
+    { tone: '#b83f92', cast: ['veska', 'irion'], open: [ko('마지막 관문이 닫히기 직전, 그 너머에서 불빛 하나가 깜박였다.'), ko('아무도 세운 적이 없다는 정거장이었다. 거기 달린 포는 지금도 스스로 겨눌 곳을 찾고 있었다.'), ko('발전기를 쥔 쪽이 하늘을 쥔다. 서둘러라.')],
+      close: [ko('정거장이 천천히 돌아앉으며 포구를 빈 하늘로 돌렸다.'), ko('이제 그 불은 누구도 겨누지 않는다. 길을 잃은 배들을 위한 등대가 되었다.')] },
   ];
   const flag = (c, part) => `c${c + 1}${part === 'open' ? 'a' : 'b'}`, chapters = [...new Set(STAGES.map((s) => s.chapter))], FLAGS = chapters.flatMap((_, c) => [flag(c, 'open'), flag(c, 'close')]);
   const edge = (c, part) => { const l = STAGES.filter((s) => s.chapter === chapters[c]); return part === 'open' ? l[0] : l[l.length - 1]; };

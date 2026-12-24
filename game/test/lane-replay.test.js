@@ -15,7 +15,7 @@ function play(o, sec, hand, cut) {
   }
   return { g, tape };
 }
-const GAMES = [[{ faction: 'iron', enemy: 'spore', map: 'plain', seed: 3 }, 420], [{ faction: 'spore', enemy: 'crystal', map: 'rift', seed: 8, difficulty: 'hard', heroes: ['veska', null] }, 420], [{ faction: 'crystal', enemy: 'iron', map: 'frost', seed: 5 }, 420], [{ faction: 'iron', enemy: 'crystal', map: 'rift', seed: 6, rules: { horde: true } }, 300]];
+const GAMES = [[{ faction: 'iron', enemy: 'spore', map: 'plain', seed: 3 }, 420], [{ faction: 'spore', enemy: 'crystal', map: 'rift', seed: 8, difficulty: 'hard', heroes: ['veska', null] }, 420], [{ faction: 'crystal', enemy: 'iron', map: 'frost', seed: 5 }, 420], [{ faction: 'iron', enemy: 'spore', map: 'orbit', seed: 9 }, 300], [{ faction: 'iron', enemy: 'crystal', map: 'rift', seed: 6, rules: { horde: true } }, 300]];
 
 test('무작위 명령으로 싸운 전투가 똑같이 되살아난다', () => {
   for (const [o, sec] of GAMES) { const { g, tape } = play(o, sec, rnd(o.seed * 77)); const r = P.player(JSON.parse(JSON.stringify(tape))); while (!r.done) r.step(); assert.equal(look(r.g), look(g), o.map); assert.ok(tape.s.length > 300, o.map); }

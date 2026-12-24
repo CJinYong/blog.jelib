@@ -38,6 +38,7 @@ button:disabled{opacity:.4}
 #notice{position:fixed;top:calc(var(--top,40px) + 10px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #banner{background:#111633e6;border:1px solid #6a74c4;padding:8px 18px;border-radius:20px;font-weight:700;font-size:0.875rem;max-width:92vw;text-align:center;pointer-events:none}
 .node i em{font-style:normal;font-weight:700;color:#ffb199;margin-left:4px}
+#gun{display:flex;align-items:center;gap:6px;padding:3px 14px 3px 12px;border-radius:20px;background:#0b0d20c4;border:1px solid #5a638a;font-size:.8125rem;color:#dfe5ff;font-variant-numeric:tabular-nums}#gun[hidden]{display:none}#gun i{width:9px;height:9px;transform:rotate(45deg);background:#5a638a;border-radius:2px}#gun i.a{background:var(--ally,#4ee1ff)}#gun i.e{background:var(--enemy,#ff5d6c)}#gun b{margin-left:4px;font-weight:700}#gun.to0{border-color:var(--ally,#4ee1ff)}#gun.to1{border-color:var(--enemy,#ff5d6c)}#gun.soon{animation:gun .8s ease-in-out infinite alternate}@keyframes gun{to{background:#3a2440ee}}@media (prefers-reduced-motion:reduce){#gun.soon{animation:none}}
 #wake{display:flex;align-items:center;gap:10px;width:min(460px,86vw);background:#0b0d20cc;border-radius:26px;padding:3px 16px 3px 3px}#wake[hidden]{display:none}#wake img{width:46px;height:46px;border-radius:50%;border:2px solid #ff5a2c;background:#2a1014;flex:none}#wake div{flex:1;min-width:0}#wake b{display:block;font-size:.9rem;color:#ffd9a0;margin-bottom:4px}#wake span{display:block;height:12px;border-radius:6px;background:#1a0c12;border:1px solid #ff8a5c;overflow:hidden}#wake i{display:block;height:100%;background:linear-gradient(90deg,#ff3d2c,#ffb347);transform-origin:left;transition:transform .15s linear}
 #hint{background:#1b2150f0;border:1px solid #ffd24a;padding:7px 14px;border-radius:12px;font-size:0.8125rem;width:max-content;max-width:88vw;text-align:center;pointer-events:none}
 @media (max-height:500px){#hint{font-size:0.6875rem;padding:4px 10px}}
@@ -142,7 +143,7 @@ h2{font-size:1.35rem}
 .note{font-size:.88rem;color:#b9c1ee;line-height:1.55}
 .opt{min-height:44px}.opt.on{border-color:#ffd24a;background:#2a2f5e}
 .wide .opt,.maps .opt{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:.85rem;line-height:1.45;padding:12px;flex:1 1 230px;max-width:360px}.maps .opt{flex-basis:240px;max-width:440px}
-.hordes .maps{display:grid;grid-template-columns:repeat(3,1fr)}.hordes .maps .opt{max-width:none;padding:9px}.hordes .maps b{font-size:.95rem}.hordes .rec{color:#ffd24a}
+#pbody .maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#pbody .maps .opt{max-width:none}.hordes .maps .opt{max-width:none;padding:9px}.hordes .maps b{font-size:.95rem}.hordes .rec{color:#ffd24a}
 .wide b{font-size:1.15rem}.maps b{font-size:1.05rem}.wide small{color:#aab3e8}.wide span,.maps span{color:#d3d9fa}
 .mapart{display:block;width:100%;background:#0b0e1c;border-radius:8px}
 .heroes{flex-wrap:nowrap!important}.heroes .opt{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:6px 10px 6px 6px}.heroes .opt:disabled{opacity:.6}.heroes .opt:disabled img{filter:brightness(.25)}.heroes img{width:3.4rem;height:3.4rem;flex:none}.heroes span{min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}.heroes em{font-style:normal;font-size:.78rem;color:#aab3e8;word-break:keep-all}.heroes.full .opt{align-items:flex-start;max-width:440px;padding:12px}.heroes.full img{width:6rem;height:6rem}.heroes.full b{font-size:1.1rem}.heroes.full em{color:#ffd24a;font-size:.85rem}.heroes small{color:#c4ccf4;font-size:.8rem;line-height:1.45;word-break:keep-all}
@@ -151,7 +152,7 @@ h2{font-size:1.35rem}
 #pbody.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:20px;align-items:start}#pbody.one .brief{max-width:460px}
 .chapters{display:flex;flex-direction:column;gap:16px;align-self:stretch}#pbody.two .chapters{align-self:start}.chapters h3{display:flex;align-items:center;justify-content:space-between;color:#fff!important}.chapters small{color:#ffd24a;font-size:.85rem}
 .nodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:8px}
-.node{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:10px;background:linear-gradient(160deg,#25306ae0,#12173ae0);text-align:left;min-height:84px}.node.hot{background:linear-gradient(160deg,#6a2f2ae0,#24121ce0);border-color:#7a4540}.node.ice{background:linear-gradient(160deg,#2c6480e0,#12283ae0);border-color:#4a88a4}
+.node{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:10px;background:linear-gradient(160deg,#25306ae0,#12173ae0);text-align:left;min-height:84px}.node.hot{background:linear-gradient(160deg,#6a2f2ae0,#24121ce0);border-color:#7a4540}.node.ice{background:linear-gradient(160deg,#2c6480e0,#12283ae0);border-color:#4a88a4}.node.dock6{background:linear-gradient(160deg,#5a3a78e0,#1e1636e0);border-color:#8560a4}
 .node i{font-style:normal;font-size:.8rem;color:#b9c1ee}.node b{font-size:.95rem;word-break:keep-all}.node .stars{margin-top:auto}.node.on{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a}.node:disabled{opacity:.5;cursor:default}
 .brief{display:flex;flex-direction:column;gap:10px;background:#0d1126e8;border:1px solid #2f3770;border-radius:14px;padding:14px}#pbody.two .brief{position:sticky;top:0}.brief>div:not(.row){display:flex;flex-direction:column;gap:9px}.brief h3.t{font-size:1.2rem!important;color:#fff!important;margin:0}
 .story{font-size:.92rem;line-height:1.55;color:#d3d9fa}.facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.88rem;font-weight:700}
@@ -197,7 +198,7 @@ body.outro #hud,body.tour #hud{opacity:0;pointer-events:none;transition:opacity 
 @media (max-width:350px){#nav button{gap:6px;padding-inline:8px;font-size:.88rem}.coats{gap:4px}.coats button{padding-inline:2px}.coats span{font-size:.74rem;letter-spacing:-.04em}.coats small{font-size:.7rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}.links button{min-height:28px;padding-block:3px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){.brief{gap:7px;padding:10px 14px}.brief>div:not(.row){gap:5px}.brief .note,.brief .story,.brief .goals,.brief .rules{font-size:.8rem;line-height:1.42}.brief h3.t{font-size:1.05rem!important}}
-@media (max-width:600px){.hordes .maps{grid-template-columns:1fr}.hordes .maps .opt{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.hordes .maps .mapart{grid-row:1/3}.hordes .maps b{align-self:end}.hordes .maps span{align-self:start}}
+@media (max-width:600px){#pbody .maps{grid-template-columns:1fr}.hordes .maps .opt{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.hordes .maps .mapart{grid-row:1/3}.hordes .maps b{align-self:end}.hordes .maps span{align-self:start}}
 @media (max-width:600px){.heroes.full{flex-direction:column}.heroes.full .opt{max-width:none;flex:none}.brief .heroes b{font-size:.88rem}.brief .heroes img{width:2.8rem;height:2.8rem}}
 @media (max-width:480px){.mini .opt{flex-direction:column;gap:3px;font-size:.85rem;padding:8px 4px}.grid{grid-template-columns:1fr}.nodes{grid-template-columns:repeat(3,minmax(0,1fr))}.node{padding:9px;min-height:88px}.node b{font-size:.85rem}}
 @media (max-height:500px){
@@ -289,7 +290,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   </div>
   <button id="call" type="button" hidden></button>
   <div id="combo" aria-hidden="true" hidden><b></b><span>연속 막타</span></div>
-  <div id="notice"><div id="wake" role="status" hidden><img alt=""><div><b></b><span><i></i></span></div></div><div id="banner" hidden></div><div id="hint" hidden></div><div id="guide" role="status" hidden><b></b><p></p><button id="guideOff" type="button">그만 보기</button><ol aria-hidden="true"></ol></div></div>
+  <div id="notice"><div id="gun" hidden><i></i><i></i><i></i><b></b></div><div id="wake" role="status" hidden><img alt=""><div><b></b><span><i></i></span></div></div><div id="banner" hidden></div><div id="hint" hidden></div><div id="guide" role="status" hidden><b></b><p></p><button id="guideOff" type="button">그만 보기</button><ol aria-hidden="true"></ol></div></div>
   <div id="bottom">
     <div id="info"><span id="heroInfo"></span><span id="score"></span></div>
     <div class="group" id="skills"></div>

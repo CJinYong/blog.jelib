@@ -196,7 +196,7 @@
       $('detail').innerHTML = facts((op ? [] : [[ko('점수'), num(r.score)], [ko('시간'), clock(g.t)], [ko('웨이브'), g.wave]]).concat([[ko('레벨'), g.p.level], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo], [ko('장치 처치'), num(s.gear)]], op ? [] : [[ko('쓴 광석'), num(s.spent)]], [[ko('쓰러진 횟수'), s.deaths]], worst(s.why) ? [[ko('가장 많이 쓰러진 까닭'), worst(s.why), true]] : [], s.moths ? [[ko('나방을 떨어뜨린 횟수'), s.falls, true]] : []));
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
-      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`);
+      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
@@ -217,10 +217,12 @@
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), toMap: () => { on.menu(); go('ops'); }, dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll(), quitYes: () => on.quit() };
+    const press = { start: () => on.start({}), toMap: () => { on.menu(); go('ops'); }, dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll() };
     for (const id in press) $(id).onclick = press[id];
-    $('quit').onclick = () => { $('quitPay').textContent = ko`지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
-    $('quitNo').onclick = () => { draw.pause(); $('quit').focus(); };
+    // 그만두기와 처음부터 다시는 같은 물음을 쓴다. 지금까지의 파편은 둘 다 받는다
+    const ask = (id, text, yes, then) => { $('askText').textContent = text; $('quitYes').textContent = yes; $('quitYes').onclick = then; $('quitNo').onclick = () => { draw.pause(); $(id).focus(); }; $('quitPay').textContent = ko`지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
+    $('quit').onclick = () => ask('quit', ko('작전을 중단하고 첫 화면으로 나갈까요?'), ko('중단하기'), () => on.quit());
+    $('redo').onclick = () => ask('redo', ko('지금 판을 끝내고 처음부터 다시 할까요?'), ko('다시 시작'), () => on.redo());
     $('refund').onclick = () => { const n = edit((s) => META.refund(s)); draw.lab(); toast(ko`파편 ${num(n)}개를 돌려받았습니다`); $('lab').querySelector('[data-focus]').focus(); };
 
     /* 키보드와 게임패드로 화면 움직이기 */

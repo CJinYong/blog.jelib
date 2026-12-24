@@ -2,7 +2,7 @@
    셰이더 안에는 한글 주석을 넣지 않는다 */
 (function (root) {
   'use strict';
-  const T = root.THREE, K = root.NF_KIT, F = root.NF_FPS, MOB = root.NF_FPS_MODELS, PROP = root.NF_PROPS, TAU = Math.PI * 2, H = Math.PI / 2;
+  const T = root.THREE, K = root.NF_KIT, F = root.NF_FPS, MOB = root.NF_FPS_MODELS, PROP = root.NF_PROPS, GLOW = root.NF_EVOS.glow, TAU = Math.PI * 2, H = Math.PI / 2;
   const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v) => Math.max(0, Math.min(1, v)), ease = (k) => k * k * (3 - 2 * k);
 
   /* ---------------- 빛으로 된 면의 재질 ---------------- */
@@ -51,9 +51,10 @@
       if (!soft) { fx.spray('smoke', x, y + r * 0.15, z, '#5a5458', Math.round(1 + (2 + r * 0.6) * many), { speed: r * 0.8, life: 0.9 + r * 0.07, size: r * 0.34, drag: 2.2, up: 2.4, jitter: r * 0.4, delay: 0.12 }); if (y < r * 1.4) { fx.stain(x, z, r * 0.7, '#0c0a0c', 10); fx.spray('dirt', x, 0.2, z, '#6a5c58', Math.round(3 + r * 1.4), { speed: r * 1.6, life: 1.1, size: 0.05 + r * 0.008, grav: 15, up: 3.5 }); } }
       const s = near(x, z, r); if (s > 0) ctx.shake(s, s * 0.6);
     }
-    function zap(a, b) {
-      let prev = a; for (let i = 1; i <= 5; i++) { const n = a.clone().lerp(b, i / 5); if (i < 5) n.add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.7)); beam(prev, n, 0.045, '#5ad0ff', 0.14); prev = n; }
-      fx.spray('spark', b.x, b.y, b.z, '#9ae8ff', 7, { speed: 6, life: 0.35, size: 0.016, grav: 6, drag: 3 }); fx.one('flash', b.x, b.y, b.z, '#4ab8ff', { size: 0.5, life: 0.12 });
+    // tone: 진화한 무기의 빛(fps-evos.js)
+    function zap(a, b, tone) {
+      let prev = a; for (let i = 1; i <= 5; i++) { const n = a.clone().lerp(b, i / 5); if (i < 5) n.add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.7)); beam(prev, n, 0.045, tone || '#5ad0ff', 0.14); prev = n; }
+      fx.spray('spark', b.x, b.y, b.z, tone || '#9ae8ff', 7, { speed: 6, life: 0.35, size: 0.016, grav: 6, drag: 3 }); fx.one('flash', b.x, b.y, b.z, tone || '#4ab8ff', { size: 0.5, life: 0.12 });
     }
     // 탄이 닿은 자리: 땅과 엄폐물에서 흙·불꽃·물방울이 튄다
     function ground(x, y, z, k) {
@@ -65,10 +66,11 @@
     const inRock = (x, z) => g.map.rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r + 0.35);
     const COLORS = { rifle: '#ffc46a', shotgun: '#ffb04a', rail: '#5ad8ff' };
     function shot(e, from) {
+      const tone = GLOW(e.evo);
       for (const end of e.ends) {
-        const b = V(end.x, end.y, end.z); if (e.weapon === 'arc') { zap(from, b); continue; }
-        const rail = e.weapon === 'rail'; beam(from, b, rail ? 0.1 : 0.016, COLORS[e.weapon] || '#ffc46a', rail ? 0.4 : 0.07);
-        if (rail) { const d = b.clone().sub(from), L = d.length(), n = Math.min(46, Math.round(L * 1.1)); d.normalize(); const sx = V(0, 1, 0).cross(d).normalize(), sy = d.clone().cross(sx); for (let i = 1; i < n; i++) { const p = from.clone().addScaledVector(d, i / n * L), a = i * 0.9, c = Math.cos(a), s = Math.sin(a); fx.one('glow', p.x + (sx.x * c + sy.x * s) * 0.12, p.y + (sx.y * c + sy.y * s) * 0.12, p.z + (sx.z * c + sy.z * s) * 0.12, '#7ae0ff', { v: [(sx.x * c + sy.x * s) * 0.5, (sx.y * c + sy.y * s) * 0.5, (sx.z * c + sy.z * s) * 0.5], life: 0.45 + i / n * 0.3, size: 0.075 }); } }
+        const b = V(end.x, end.y, end.z); if (e.weapon === 'arc') { zap(from, b, tone); continue; }
+        const rail = e.weapon === 'rail'; beam(from, b, rail ? 0.1 : 0.016, tone || COLORS[e.weapon] || '#ffc46a', rail ? 0.4 : 0.07);
+        if (rail) { const d = b.clone().sub(from), L = d.length(), n = Math.min(46, Math.round(L * 1.1)); d.normalize(); const sx = V(0, 1, 0).cross(d).normalize(), sy = d.clone().cross(sx); for (let i = 1; i < n; i++) { const p = from.clone().addScaledVector(d, i / n * L), a = i * 0.9, c = Math.cos(a), s = Math.sin(a); fx.one('glow', p.x + (sx.x * c + sy.x * s) * 0.12, p.y + (sx.y * c + sy.y * s) * 0.12, p.z + (sx.z * c + sy.z * s) * 0.12, tone || '#7ae0ff', { v: [(sx.x * c + sy.x * s) * 0.5, (sx.y * c + sy.y * s) * 0.5, (sx.z * c + sy.z * s) * 0.5], life: 0.45 + i / n * 0.3, size: 0.075 }); } }
         if (b.y < 0.3) ground(b.x, 0.06, b.z, rail ? 2.4 : 1); else if (b.y < 3.4 && inRock(b.x, b.z)) ground(b.x, b.y, b.z, rail ? 2.4 : 1);
       }
     }
@@ -219,7 +221,7 @@
     const SHOT = { enemy: ['#ff2a90', 0.42, 0.17], anchor: ['#9a4aff', 0.5, 0.2], rocket: ['#ff8a2a', 0.36, 0.13] };
     const out = (s) => (s.kind === 'enemy' ? 1 : Math.max(0.1, Math.min(1, Math.hypot(s.x - g.p.x, s.z - g.p.z) / 9))); // 내 탄은 코앞에서 눈을 가리지 않게 멀어지며 커진다
     function syncShots(dt) {
-      for (const s of g.shots) { const q = SHOT[s.kind] || ['#7ae04a', 0.34, 0.13], near_ = (1 + Math.sin(now * 30 + s.x) * 0.1) * out(s); fx.put('glow', s.x, s.y, s.z, q[1] * 1.5 * near_, q[0]); fx.put('glow', s.x, s.y, s.z, q[2] * 1.7 * out(s), '#ffffff'); if (s.kind === 'enemy') fx.put('flash', s.x, s.y, s.z, 0.75, q[0]);
+      for (const s of g.shots) { const base = SHOT[s.kind] || ['#7ae04a', 0.34, 0.13], tone = GLOW(s.tool), q = tone ? [tone, base[1], base[2]] : base, near_ = (1 + Math.sin(now * 30 + s.x) * 0.1) * out(s); fx.put('glow', s.x, s.y, s.z, q[1] * 1.5 * near_, q[0]); fx.put('glow', s.x, s.y, s.z, q[2] * 1.7 * out(s), '#ffffff'); if (s.kind === 'enemy') fx.put('flash', s.x, s.y, s.z, 0.75, q[0]);
         s.trail_ = (s.trail_ || 0) - dt; if (s.trail_ < 0) { s.trail_ = 0.022; fx.one('glow', s.x, s.y, s.z, q[0], { size: q[1] * 0.62 * out(s), life: s.kind === 'rocket' ? 0.24 : 0.32 }); if (s.kind === 'rocket') fx.one('smoke', s.x, s.y, s.z, '#8a8690', { size: 0.26, life: 0.9, v: [rnd(-0.3, 0.3), rnd(0, 0.5), rnd(-0.3, 0.3)] }); } }
       const used = { heal: 0, other: 0 };
       g.pickups.forEach((u, i) => { const kind = u.kind === 'heal' ? 'heal' : 'other', list = pickups[kind], n = used[kind]++; if (!list[n]) { list[n] = PROP.pickup(kind); scene.add(list[n].root); } const v = list[n]; v.detail(Math.hypot(u.x - g.p.x, u.z - g.p.z)); const show = u.t > 3 || Math.sin(now * 18) > 0; v.root.visible = show; v.root.position.set(u.x, 0.85 + Math.sin(now * 3 + i) * 0.12, u.z); v.root.rotation.y = now * 1.8 + i; if (show) { const c = kind === 'heal' ? '#1a8a4a' : '#9a6410'; fx.put('glow', u.x, 0.85, u.z, 1.1, c); fx.put('wave', u.x, 0.07, u.z, 3.4 + Math.sin(now * 4 + i) * 0.4, c); } });

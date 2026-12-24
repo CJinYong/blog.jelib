@@ -117,11 +117,11 @@
   /* 광맥 거점: 주인 색 고리와 차지하는 정도를 보여 주는 호 */
   let wells = [];
   function buildWells(g) {
-    for (const w of wells) { scene.remove(w.grp); w.ring.geometry.dispose(); w.ring.material.dispose(); w.arc.geometry.dispose(); w.arc.material.dispose(); w.beam.geometry.dispose(); w.beam.material.dispose(); if (w.warm) { w.warm.geometry.dispose(); w.warm.material.dispose(); } }
+    for (const w of wells) { scene.remove(w.grp); w.ring.geometry.dispose(); w.ring.material.dispose(); w.arc.geometry.dispose(); w.arc.material.dispose(); w.beam.geometry.dispose(); w.beam.material.dispose(); if (w.warm) { w.warm.geometry.dispose(); w.warm.material.dispose(); } if (w.orb) { w.orb.material.dispose(); w.wire.geometry.dispose(); w.wire.material.dispose(); } }
     wells = g.wells.map((w) => {
-      const m = M.well(g.map.fire), grp = new T.Group(), ring = ringMesh(76, 80, '#ffffff', 0.5), arc = ringMesh(66, 73, '#ffffff', 0.95), beam = new T.Mesh(new T.CylinderGeometry(3, 9, 150, 10, 1, true), addMat('#ffffff', 0.16));
-      ring.position.y = 2.4; arc.position.y = 2.6; beam.position.y = 95; grp.add(m.group, ring, arc, beam); let warm = null; if (g.map.fire) { warm = ringMesh(S.WARM - 3, S.WARM, '#ffffff', 0.3); warm.position.y = 2.5; grp.add(warm); }
-      grp.position.set(X(w.x), 0, Z(w.y)); scene.add(grp); return { grp, ring, arc, beam, warm, ore: m.ore };
+      const m = M.well(g.map.fire ? 'fire' : g.map.cannon ? 'gen' : ''), grp = new T.Group(), ring = ringMesh(76, 80, '#ffffff', 0.5), arc = ringMesh(66, 73, '#ffffff', 0.95), beam = new T.Mesh(new T.CylinderGeometry(3, 9, 150, 10, 1, true), addMat('#ffffff', 0.16));
+      ring.position.y = 2.4; arc.position.y = 2.6; beam.position.y = 95; grp.add(m.group, ring, arc, beam); let warm = null, orb = null, wire = null; if (g.map.cannon) { orb = new T.Mesh(fx.geo.ball, addMat('#ffffff', 0.5)); orb.position.y = 34; wire = new T.Mesh(new T.BoxGeometry(5, 1.4, Z(w.y) + 330), addMat('#ffffff', 0.5)); wire.position.set(0, 1.6, -(Z(w.y) + 330) / 2 - 26); grp.add(orb, wire); } if (g.map.fire) { warm = ringMesh(S.WARM - 3, S.WARM, '#ffffff', 0.3); warm.position.y = 2.5; grp.add(warm); }
+      grp.position.set(X(w.x), 0, Z(w.y)); scene.add(grp); return { grp, ring, arc, beam, warm, orb, wire, ore: m.ore };
     });
   }
   function drawWells(g) {
@@ -134,6 +134,11 @@
         for (let q = 0; q < 2; q++) if (Math.random() < n) { const a = Math.random() * TAU, d = Math.random() * 13; fx.spark.emit({ x: X(w.x) + Math.cos(a) * d, y: 27, z: Z(w.y) + Math.sin(a) * d, vx: g.stormT > 0 ? 40 : 0, vy: 50 + Math.random() * 50 * hot, life: 0.55 + Math.random() * 0.3, size: (13 + Math.random() * 9) * hot, color: Math.random() < 0.5 ? '#ff7a2a' : '#ffc05a', power: 1.4 }); }
         if (w.owner >= 0) { o.warm.visible = true; o.warm.material.color.copy(C(TEAM[w.owner])); o.warm.material.opacity = g.stormT > 0 ? 0.55 + Math.sin(time * 4) * 0.12 : 0.22; } else o.warm.visible = false;
         o.ore.rotation.y = time * 0.1; return;
+      }
+      if (g.map.cannon) { // 발전기: 주인 색으로 달아오르고, 쏠 때가 가까우면 빨라진다
+        const near = Math.max(0, 1 - g.cannonT / g.map.cannon.warn), on = w.owner >= 0, beat = 0.5 + 0.5 * Math.sin(time * (3 + near * 9)); o.ore.rotation.set(time * (on ? 1.1 : 0.3), time * (on ? 1.7 + near * 4 : 0.4), 0);
+        o.orb.material.color.copy(C(c)); o.orb.material.opacity = on ? 0.45 + 0.35 * beat : 0.16; o.orb.scale.setScalar(9 + (on ? 4 * beat + near * 5 : 0)); o.wire.material.color.copy(C(c)); o.wire.material.opacity = on ? 0.35 + near * 0.5 * beat : 0.07;
+        if (on && Math.random() < 0.1 + near * 0.4) fx.spark.emit({ x: X(w.x) + Math.random() * 20 - 10, y: 34, z: Z(w.y) + Math.random() * 20 - 10, vx: Math.random() * 60 - 30, vy: 40 + near * 90, vz: Math.random() * 60 - 30, life: 0.7, size: 7 + near * 4, color: c, power: 1.6 }); return;
       }
       o.ore.rotation.y = time * 0.8; o.ore.position.y = 26 + Math.sin(time * 1.6 + i) * 3;
       if (w.owner >= 0 && Math.random() < 0.12) fx.spark.emit({ x: X(w.x) + Math.random() * 24 - 12, y: 14, z: Z(w.y) + Math.random() * 24 - 12, vy: 46, life: 1.1, size: 7, color: '#ffd24a', power: 1.4 });
@@ -256,11 +261,12 @@
     else if (f.type === 'skill') castSelf(f, key, x, z);
     else if (f.type === 'pop') { shoveAll(x, z, f.r + 8, f.team, 1.2); const c = key === 'crystal' ? '#c99bff' : key === 'spore' ? '#c8f531' : '#ffa040'; fx.shockwave(x, z, f.r * 1.2, c, 0.32); fx.burst(x, 14, z, c, 12, 110, 0.4, 200, 8); }
     else if (f.type === 'well') { fx.shockwave(x, z, 120, col, 0.7); fx.burst(x, 22, z, '#ffd24a', 34, 130, 0.8, 120, 9); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 240, z), 14, col, 0.6); }
+    else if (f.type === 'cannon') { if (f.phase === 'aim') { const top = new T.Vector3(x, 1100, z), low = new T.Vector3(x, 0, z); fx.laser(top, low, 7, col, f.t); fx.laser(top, low, 2.4, '#ffffff', f.t); powerUp(f, col); } }
     else if (f.type === 'crit') { fx.flash(x, 24, z, '#fff0b0', 62, 0.16); fx.burst(x, 24, z, '#ffd24a', 14, 140, 0.35, 80, 9); }
     else if (f.type === 'card') { for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 2; fx.spark.emit({ x: x + Math.cos(a) * 34, y: 3 + i * 1.2, z: z + Math.sin(a) * 34, vy: 60, life: 1, size: 10, color: col, power: 1.6 }); } fx.shockwave(x, z, 110, col, 0.8); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 260, z), 18, col, 0.6); }
     else if (f.type === 'gear') { const c = kitCol[f.id]; for (let i = 0; i < 36; i++) { const a = i / 36 * TAU * 3, d = 46 - i * 0.7; fx.spark.emit({ x: x + Math.cos(a) * d, y: 4 + i * 1.6, z: z + Math.sin(a) * d, vx: -Math.cos(a) * 26, vy: 34, vz: -Math.sin(a) * 26, life: 0.9, size: 9, color: c, power: 1.7 }); } fx.shockwave(x, z, 80, c, 0.6); fx.flash(x, 26, z, c, 90, 0.2); }
     else if (f.type === 'die') {
-      const color = side ? (f.team === 0 ? ALLY : FOE)[key] : { magma: '#4a3630', warden: '#a9e2f7' }[game.map.guardian] || '#8a7a60', y = Math.min(40, f.r);
+      const color = side ? (f.team === 0 ? ALLY : FOE)[key] : { magma: '#4a3630', warden: '#a9e2f7', keeper: '#8a94a8' }[game.map.guardian] || '#8a7a60', y = Math.min(40, f.r);
       if (f.kind === 'unit' || f.kind === 'hero') {
         const n = f.kind === 'hero' ? 26 : Math.round(4 + f.r * 0.4);
         if (key === 'crystal') { fx.shards.throw(x, y, z, color, n + 5, 110, 4 + f.r * 0.12); fx.burst(x, y, z, '#ecd9ff', 14, 120, 0.5, 60, 9); fx.flash(x, y, z, color, 46, 0.16); }
@@ -276,6 +282,8 @@
       }
     } else if (f.type === 'level') { for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; fx.spark.emit({ x: x + Math.cos(a) * 24, y: 3, z: z + Math.sin(a) * 24, vy: 70 + Math.random() * 60, life: 0.9, size: 9, color: '#ffd24a', power: 1.6 }); } fx.shockwave(x, z, 76, '#ffd24a', 0.7); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, 190, z), 15, '#ffd24a', 0.55); }
   }
+  // 발전기에서 하늘로 솟는 빛: 이제 쏜다는 신호
+  function powerUp(f, col) { for (const w of game.wells) if (w.owner === f.team) { const a = X(w.x), b = Z(w.y); fx.laser(new T.Vector3(a, 34, b), new T.Vector3(a, 1100, b), 12, col, f.t * 0.8); fx.shockwave(a, b, 90, col, 0.6); fx.burst(a, 36, b, '#ffffff', 24, 160, 0.6, -80, 9); } }
   // 직선 기술
   function castLine(f, key, col, x, z) {
     const h = rec.get(game.sides[f.team].hero.id), a = new T.Vector3(x, 24, z), b = new T.Vector3(X(f.tx), 20, Z(f.ty)); if (h) { h.group.updateMatrixWorld(true); muzzleOf(h, a); h.recoil = 1; h.aim = Math.atan2(-(b.z - z), b.x - x); h.aimT = 0.6; }
@@ -316,6 +324,14 @@
     }
     if (f.look === 'warden') { // 서리 고리
       fx.shockwave(x, z, f.r * 1.1, '#bff2ff', 0.6); fx.shockwave(x, z, f.r * 0.6, '#7fd8ff', 0.45); fx.flash(x, 24, z, '#bff2ff', f.r * 1.6, 0.22); fx.spikes(x, z, 26, f.r * 0.92, '#8fdcff', 46); fx.puff(x, 6, z, '#cfeaf6', 14, { size: 26, grow: 50, spread: f.r * 0.6, speed: 50, rise: 14, life: 1.3, alpha: 0.4 }); fx.burst(x, 16, z, '#e6faff', 40, 200, 0.7, 60, 9); fx.jolt(7); return;
+    }
+    if (f.look === 'keeper') { // 번개 줄의 한 마디
+      const low = new T.Vector3(x, 0, z); fx.lightning(new T.Vector3(x + (Math.random() - 0.5) * 60, 210, z - 30), low, '#ff9be4', 0.22); fx.laser(new T.Vector3(x, 130, z), low, f.r * 0.22, '#ff6ad5', 0.25); fx.shockwave(x, z, f.r * 1.1, '#ff8ade', 0.4); fx.flash(x, 20, z, '#ffd6f3', f.r * 2, 0.18); fx.burst(x, 12, z, '#ffb0ea', 20, 170, 0.45, 160, 9); fx.scorch.put(x, z, f.r * 1.5, 8); fx.jolt(4); return;
+    }
+    if (f.look === 'cannon') { // 궤도포: 하늘에서 내리꽂히는 기둥
+      const top = new T.Vector3(x, 1100, z), low = new T.Vector3(x, 0, z); fx.laser(top, low, f.r * 0.62, col, 1.1); fx.laser(top, low, f.r * 0.34, '#ffffff', 0.8); fx.laser(top, low, f.r * 0.16, '#ffffff', 1.15);
+      for (const [k, t] of [[1.1, 0.5], [1.7, 0.75], [2.4, 1]]) fx.shockwave(x, z, f.r * k, k > 2 ? '#ffffff' : col, t); fx.flash(x, 40, z, '#ffffff', f.r * 4, 0.35); fx.explosion(x, z, f.r * 0.7, '#ffb060'); fx.explosion(x + 50, z - 26, f.r * 0.45, col, { y: 30 }); fx.explosion(x - 46, z + 24, f.r * 0.4, '#ffd9a0', { y: 20 });
+      fx.chunks.throw(x, 10, z, '#5a647c', 34, 260, 8); fx.burst(x, 20, z, '#ffffff', 60, 300, 0.7, 240, 11); fx.puff(x, 10, z, '#3a4052', 18, { size: 34, grow: 80, spread: f.r * 0.7, speed: 90, rise: 40, life: 2, alpha: 0.5 }); fx.scorch.put(x, z, f.r * 2.2, 24); fx.jolt(24); return;
     }
     if (key === 'boss') { // 용암 분출
       const low = new T.Vector3(x, 0, z); fx.laser(low, new T.Vector3(x, 150, z), f.r * 0.42, '#ff6a1a', 0.5); fx.explosion(x, z, f.r * 0.8, '#ff7a2a', { smoke: '#2a1a1a' }); fx.jolt(5);
@@ -517,7 +533,7 @@
     while (telegraphs.length < g.pending.length) { const m = new T.Group(); m.add(ringMesh(0.94, 1, '#ffffff', 0.95), new T.Mesh(new T.CircleGeometry(1, 40), addMat('#ffffff', 0.28))); m.children[1].rotation.x = -Math.PI / 2; scene.add(m); telegraphs.push(m); }
     telegraphs.forEach((m, i) => {
       const p = g.pending[i]; m.visible = !!p; if (!p) return;
-      const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(p.look ? GUARDIANS[p.look].color : TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
+      const k = 1 - Math.max(0, p.t) / p.t0; m.children.forEach((c) => c.material.color.copy(C(GUARDIANS[p.look] ? GUARDIANS[p.look].color : TEAM[p.team]))); m.position.set(X(p.x), 5, Z(p.y)); m.scale.set(p.radius, 1, p.radius); m.children[1].scale.setScalar(Math.max(0.01, k));
     });
     crowd.flush(camera);
     if (useBloom && bloom) bloom.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
@@ -590,9 +606,9 @@
     const sx = w / S.W, sy = h / S.H;
     const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) * sy, w, m.half * 2 * sy);
     if (m.lake) { ctx.fillStyle = '#d2491a'; ctx.beginPath(); ctx.ellipse(m.lake.x * sx, m.lake.y * sy, m.lake.rx * sx, m.lake.ry * sy, 0, 0, TAU); ctx.fill(); }
-    for (const q of m.rocks || []) { ctx.fillStyle = '#a9cbe8'; ctx.beginPath(); ctx.ellipse(q.x * sx, q.y * sy, q.rx * sx, q.ry * sy, 0, 0, TAU); ctx.fill(); }
+    for (const q of m.rocks || []) { ctx.fillStyle = m.cannon ? '#b4602a' : '#a9cbe8'; ctx.beginPath(); ctx.ellipse(q.x * sx, q.y * sy, q.rx * sx, q.ry * sy, 0, 0, TAU); ctx.fill(); }
     for (const q of g.wells) { ctx.fillStyle = q.owner < 0 ? (m.fire ? '#ff9a3c' : '#ffd24a') : TEAM[q.owner]; ctx.strokeStyle = '#0b0f22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x * sx, q.y * sy - 11); ctx.lineTo(q.x * sx + 9, q.y * sy); ctx.lineTo(q.x * sx, q.y * sy + 11); ctx.lineTo(q.x * sx - 9, q.y * sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    for (const p of g.pending) if (p.team > 1 || p.wake) { ctx.fillStyle = '#ffb84a88'; ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, p.radius * sx * 1.6, 0, TAU); ctx.fill(); }
+    for (const p of g.pending) if (p.team > 1 || p.wake || p.cannon) { ctx.fillStyle = p.cannon ? TEAM[p.team] + 'aa' : '#ffb84a88'; ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, p.radius * sx * (p.cannon ? 1.2 + 1.6 * Math.max(0, p.t / p.t0) : 1.6), 0, TAU); ctx.fill(); }
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !(view.all || S.visibleTo(g, 0, e))) continue;
       const s = e.kind === 'unit' ? 6 : e.kind === 'hero' ? (e.wake ? 24 : 14) : e.kind === 'core' ? 22 : 11;

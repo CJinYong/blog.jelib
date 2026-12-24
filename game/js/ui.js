@@ -51,7 +51,7 @@
   function runDemo(dt) {
     if (!ok3d || (window.NF_TEST && !window.NF_DEMO)) return;
     const of = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
-    if (!demo || demo.over || demo.t > 420) { const a = of(FACTIONS); let b = of(FACTIONS); if (a === b) b = Object.keys(FACTIONS).find((k) => k !== a); demo = S.createGame({ faction: a, enemy: b, map: demo && demo.map.id === 'rift' ? 'plain' : 'rift', autoplay: true, seed: Math.floor(Math.random() * 1e6) }); demoT = 0; cv.style.opacity = 0; }
+    if (!demo || demo.over || demo.t > 420) { const a = of(FACTIONS); let b = of(FACTIONS); if (a === b) b = Object.keys(FACTIONS).find((k) => k !== a); demo = S.createGame({ faction: a, enemy: b, map: demo ? { rift: 'orbit', orbit: 'plain' }[demo.map.id] || 'rift' : 'rift', autoplay: true, seed: Math.floor(Math.random() * 1e6) }); demoT = 0; cv.style.opacity = 0; }
     if (demo.t < 100) { for (let i = 0; i < 120; i++) S.step(demo, 1 / 20); demo.fx.length = 0; if (demo.t >= 100) { resize(); demoView.cam = 1600; } return; } // 싸움이 무르익은 때부터 보여 준다
     demoT += dt; while (demoT >= 1 / 30) { demoT -= 1 / 30; R.before(demo); S.step(demo, 1 / 30); for (const f of demo.fx) { f.max = f.t; demoView.fx.push(f); } demo.fx.length = 0; }
     for (const f of demoView.fx) f.t -= dt; demoView.fx = demoView.fx.filter((f) => f.t > 0);
@@ -505,7 +505,8 @@
     ['lasthit', () => g.t > 28, () => ko('지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다')],
     ['skill', () => g.t > 45, () => (pad.on ? ko('오른쪽 스틱으로 겨누고 X Y B 로 스킬을 씁니다. 스틱을 가만두면 자동으로 겨냥합니다') : touchUi ? ko('스킬 버튼을 누르면 자동으로 겨냥합니다. 누른 채 끌면 원하는 쪽으로 쏩니다') : ko`${['q', 'w', 'e', 'r'].map(keyOf).join(' ')} 스킬은 마우스가 가리키는 곳으로 나갑니다`)],
     ['siege', () => g.t > 70 && !g.rules.horde, () => ko('적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다')],
-    ['wells', () => g.wells.length && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],
+    ['cannon', () => g.map.cannon && g.t > 14, () => ko('발전기 곁에 병력을 두면 차지합니다. 위의 시계가 다 되면 더 많이 쥔 쪽을 위해 궤도포가 적의 맨 앞 탑을 칩니다')],
+    ['wells', () => g.wells.length && !g.map.cannon && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],
     ['path', () => g.map.lake && g.t > 60, () => (touchUi ? ko('진군로 버튼으로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다') : ko`${keyOf('path')} 키(진군로)로 병사를 북쪽이나 남쪽 길로 몰아 보낼 수 있습니다`)],
     ['finisher', (s) => S.finisherReady(g, s), () => { const f = g.sides[0].f.finisher; return ko`결전 병기 ${f.name}: 이제 광석 ${f.cost}(으)로 부를 수 있습니다. 한 번에 하나만 거느립니다`; }],
     ['gear', () => g.t > 30 && !$('gearBtn').hidden && canBuy(), () => (pad.on ? ko('본진입니다. A 를 눌러 지휘관 장비를 살 수 있습니다') : touchUi ? ko('본진입니다. 왼쪽 아래의 장비 버튼을 눌러 지휘관을 강하게 만드세요') : ko`본진입니다. ${keyOf('gear')} 키나 왼쪽 아래의 장비 버튼으로 지휘관을 강하게 만드세요`)],
@@ -568,8 +569,10 @@
       const core = g.ents.find((x) => x.kind === 'core' && x.team === team);
       $(id).style.width = (core ? Math.max(0, core.hp / core.maxHp * 100) : 0) + '%';
     }
+    { const c = g.map.cannon, e = $('gun'); if (e.hidden === !!c) e.hidden = !c; if (c) { // 궤도포: 발전기 셋의 주인과 남은 시간. 테두리는 지금 쏘면 누구 차례인지
+      const shot = g.pending.find((q) => q.cannon), lead = shot ? shot.team : S.powered(g); e.className = 'to' + lead + (shot || g.cannonT <= c.warn ? ' soon' : ''); g.wells.forEach((w, i) => { e.children[i].className = w.owner < 0 ? '' : w.owner ? 'e' : 'a'; }); const s = shot ? ko('궤도포 조준 중') : g.cannonT > 0 ? ko`궤도포 ${Math.ceil(g.cannonT)}초` : ko('궤도포 장전됨'); if (e.lastChild.textContent !== s) e.lastChild.textContent = s; } }
     const can = S.callable(g), call = $('call'); if (call.hidden === can) call.hidden = !can; if (can) call.innerHTML = ko`${pad.on ? `<i>${pad.label('path')}</i>` : touchUi ? '' : `<i>${keyOf('call')}</i>`}다음 물결 부르기 ◆+${S.callGold(g.waveT)}`;
-    $('score').textContent = (g.rules.horde ? ko`${S.lastWave(g) ? ko('마지막 물결: 남은 적을 모두 쓰러뜨리세요') : ko`다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초`} · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : ko`처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length ? ko` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ko` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ko` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
+    $('score').textContent = (g.rules.horde ? ko`${S.lastWave(g) ? ko('마지막 물결: 남은 적을 모두 쓰러뜨리세요') : ko`다음: ${S.hordePlan(g, g.waveN + 1).name} ${Math.ceil(g.waveT)}초`} · 처치 ${s.stats.kills} · 막타 ${s.stats.lastHits}` : ko`처치 ${s.stats.kills} · 막타 ${s.stats.lastHits} · 탑 ${s.stats.towers}:${e.stats.towers}`) + (g.wells.length && !g.map.cannon ? ko` · 거점 ${g.wells.filter((w) => w.owner === 0).length}:${g.wells.filter((w) => w.owner === 1).length}` : '') + (!g.map.storm ? '' : g.stormT > 0 ? ko` · 눈보라 ${Math.ceil(g.stormT)}초` : g.stormWait < 20 ? ko` · 눈보라까지 ${Math.ceil(g.stormWait)}초` : '');
     if (film) { $('heroInfo').textContent = sideText(s); $('score').textContent = sideText(e); return; }
     $('heroInfo').textContent = s.buffT > 0 ? ko`${GUARDIANS[s.buff].power} ${Math.ceil(s.buffT)}초` : '';
     for (const btn of buttons) {
@@ -690,7 +693,13 @@
             else banner(f.phase === 'start' ? ko('눈보라! 탑과 원거리 사거리 −25%, 이동 −20%') : ko('눈보라가 그쳤습니다'), 2.5);
             continue;
           }
-          if (f.type === 'well' && g.map.fire) { banner(f.team === 0 ? ko('화로를 차지했습니다. 곁의 아군은 회복하고 추위를 타지 않습니다') : ko('적이 화로를 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          if (f.type === 'cannon') { // 궤도포 예고·조준·침묵
+            const lead = S.powered(g); if (f.phase === 'warn') { banner(lead === 0 ? ko('곧 궤도포가 쏩니다. 지금은 우리가 앞섭니다. 발전기를 지키세요') : lead === 1 ? ko('곧 궤도포가 쏩니다. 지금은 적이 앞섭니다. 발전기를 빼앗으세요!') : ko('곧 궤도포가 쏩니다. 발전기를 하나만 더 차지하면 우리 차례입니다'), 3.5); A.play('warn', { gain: 0.6 }); continue; }
+            if (f.phase === 'idle') { banner(ko('양쪽의 발전기가 같아 궤도포가 침묵했습니다'), 2.5); continue; }
+            banner(f.team ? ko('적이 궤도포를 쏩니다! 원 밖으로 피하세요') : g.rules.horde ? ko('궤도포가 몰려 있는 적을 겨눕니다!') : ko('궤도포가 적의 맨 앞 건물을 겨눕니다!'), 3);
+          }
+          if (f.type === 'well' && g.map.cannon) { const n = [0, 1].map((t) => g.wells.filter((w) => w.owner === t).length); banner(f.team === 0 ? ko`발전기를 차지했습니다 (${n[0]} 대 ${n[1]})` : ko`적이 발전기를 차지했습니다 (${n[0]} 대 ${n[1]})`, 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          else if (f.type === 'well' && g.map.fire) { banner(f.team === 0 ? ko('화로를 차지했습니다. 곁의 아군은 회복하고 추위를 타지 않습니다') : ko('적이 화로를 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           else if (f.type === 'well') { banner(f.team === 0 ? ko('광맥 거점을 차지했습니다 (수입 +2/초)') : ko('적이 광맥 거점을 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           f.max = f.t; view.fx.push(f);
           NOISE.hear(g, f, ear);
