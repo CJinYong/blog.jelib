@@ -3,7 +3,7 @@
   'use strict';
   const T = root.THREE;
   // palette: { sky, horizon, ground, key, rim } — 전장 분위기에 맞춘 색
-  function environment(renderer, palette) {
+  function environment(renderer, palette, before) {
     const p = Object.assign({ sky: '#141a44', horizon: '#6a4fb0', ground: '#15131f', key: '#fff0d8', rim: '#5fd8ff' }, palette);
     const scene = new T.Scene();
     const dome = new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.ShaderMaterial({
@@ -24,6 +24,7 @@
     panel(p.rim, 2.5, 4, 20, -28, 4, -12);
     panel(p.horizon, 3, 34, 3, 0, 4, 32);
     const gen = new T.PMREMGenerator(renderer), target = gen.fromScene(scene, 0.03);
+    if (before) before(); // 만드는 데 쓴 셰이더를 버리기 전에 부른다(남겨 두면 다음 전장에서 다시 준비하지 않는다)
     gen.dispose();
     for (const m of made) { m.geometry.dispose(); m.material.dispose(); }
     return { texture: target.texture, dispose: () => target.dispose() };

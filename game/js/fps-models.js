@@ -233,7 +233,8 @@
   }
   function release(v) { if (v.root.parent) v.root.parent.remove(v.root); if (!pools.has(v.type)) pools.set(v.type, []); pools.get(v.type).push(v); }
   // 첫 등장 때 끊기지 않도록 모양과 셰이더를 미리 준비한다
-  function warm() { for (const t of Object.keys(DEF)) for (let n = 0; n < 4; n++) shape(t, n); }
+  // 모든 종류를 등록해, 모양을 틈틈이 만들 수 있게 한다(NF_KIT.shapeNext)
+  function warm() { Object.keys(DEF).map(enemy).forEach(release); }
 
   root.NF_FPS_MODELS = { enemy, release, warm, get types() { return Object.keys(DEF); }, DEF, shape, tools: { S, glow, BONE, DARK, eyes, spikes, legBones, legParts, gait, curl, splay } };
 })(window);

@@ -222,28 +222,34 @@
     const rest = { draw: 1, walk: 0, aim: 0, run: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0, yaw: 0, swayX: 0, swayY: 0, bolt: 0, total: 1, last: 0, heat: 0, land: 0, air: false, pump: 0, idle: 0, px: 0, py: 0, py0: 0, amp: 0 }, st = { ...rest };
     const rigOf = (id, tier, g) => { const pose = POSE[id], r = K.rig(g, BONES.map((n) => [n, n === 'body' ? null : 'body', n === 'lh' ? pose.lh : null]), mat); r.id = id; r.tier = tier; r.pose = pose; r.root = new T.Group(); r.root.add(r.mesh); r.mesh.frustumCulled = false; return r; };
     // 총 하나의 모양. 저화질은 1.5 mm 보다 작은 모서리와 나사를 뺀 간단한 모양이다
+    const nameOf = (id, tier) => id + tier + (K.high ? '' : '-');
     function shape(id, tier) {
-      const key = id + tier + (K.high ? '' : '-'), set = tier + (K.high ? '' : '-'); if (cache.has(key)) return cache.get(key);
-      // 지난 단계와 다른 화질의 모양은 지운다. 진화한 총(4단계)과 지금 단계의 총은 함께 들고 다닌다
-      if (tier < 4 && set !== base) { for (const [k, g] of cache) if (k.endsWith(base)) { trash.push(g); cache.delete(k); } base = set; }
+      const key = nameOf(id, tier); if (cache.has(key)) return cache.get(key);
+      if (job && job.key === key) { while (!job.it.next().done); job = null; return cache.get(key); }
+      const it = making(id, tier, key); while (!it.next().done); return cache.get(key);
+    }
+    // 모양 하나를 여러 번에 나누어 만든다
+    let job = null;
+    function* making(id, tier, key) {
       const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide);
-      const g = strip(rigOf(id, tier, K.build(p, 3, K.high ? 0.0003 : 0.0015))); cache.set(key, g); return g;
+      const r = rigOf(id, tier, K.build(p, 3, K.high ? 0.0003 : 0.0015)); yield; cache.set(key, yield* strip(r));
     }
     /* 총은 늘 같은 쪽에서 본다. 평소·달리기·조준·사격·장전·바꿔 들기 동작을 돌려 보며 부품마다 눈의 자리와 화면의 옆면을 모으고, 한 번도 보이지 않는 삼각형을 뺀다 */
     const seen = {}; // 총마다 한 번만 모은다. 단계가 올라도 동작은 같다
-    function look(r) {
-      const keep = [cur, old, oldT, { ...st }], m = new T.Matrix4(), v = new T.Vector3(), views = BONES.map(() => []), k = Math.tan(55 * Math.PI / 360) * 1.06, side = k * 2.4, l = [[1, 0, side], [-1, 0, side], [0, 1, k], [0, -1, k], [0, 0, 1]].map((q) => { const n = Math.hypot(...q); return q.map((x) => x / n); });
+    function* look(r) {
+      let keep = null; const hold = () => { keep = [cur, old, oldT, { ...st }]; cur = r; old = null; }, back = () => { [cur, old, oldT] = keep; Object.assign(st, keep[3]); }, m = new T.Matrix4(), v = new T.Vector3(), views = BONES.map(() => []), k = Math.tan(55 * Math.PI / 360) * 1.06, side = k * 2.4, l = [[1, 0, side], [-1, 0, side], [0, 1, k], [0, -1, k], [0, 0, 1]].map((q) => { const n = Math.hypot(...q); return q.map((x) => x / n); });
       const note = () => { r.root.updateMatrixWorld(true); BONES.forEach((n, i) => {
         const e = r.bones[n].matrixWorld.elements; if (Math.hypot(e[0], e[1], e[2]) < 0.01) return; // 숨긴 부품
         m.copy(r.bones[n].matrixWorld).invert(); v.set(0, 0, 0).applyMatrix4(m); const list = views[i], o = [v.x, v.y, v.z, e[2], e[6], e[10]]; if (list.some((q) => Math.abs(q[0] - o[0]) + Math.abs(q[1] - o[1]) + Math.abs(q[2] - o[2]) < 0.03 && Math.abs(q[3] - o[3]) + Math.abs(q[4] - o[4]) + Math.abs(q[5] - o[5]) < 0.05)) return;
         for (const [x, y, z] of l) o.push(x * e[0] + y * e[1] + z * e[2], x * e[4] + y * e[5] + z * e[6], x * e[8] + y * e[9] + z * e[10], x * e[12] + y * e[13] + z * e[14]); list.push(o); }); };
-      cur = r; old = null; const run = (o, n, more) => { Object.assign(st, rest, { draw: 0, amp: 0 }, more); for (let i = 0; i < n; i++) { const s = Object.assign({ dt: 0.05, time: 0, moving: false, sprint: false, aim: false, reloadT: 0, ammo: 1, side: 0, yaw: 0, pitch: 0, y: 0, narrow: false, dead: false, firing: false }, typeof o === 'function' ? o(i) : o); if (s.shoot) api.fire(r.id); api.update(s); note(); } };
-      run({}, 2); run({}, 8, { draw: 1 }); for (const narrow of [false, true]) for (const q of [-1, 1]) run({ moving: true, side: q, narrow }, 14, { swayX: q, swayY: q }); run({ moving: true, sprint: true }, 16); run((i) => ({ aim: true, moving: i > 8 }), 18); run((i) => ({ shoot: i % 4 === 0 }), 16); run((i) => ({ aim: true, shoot: i % 4 === 0 }), 16); for (const narrow of [false, true]) run((i) => ({ reloadT: Math.max(0, 2 - i * 0.05), narrow }), 44, { swayX: narrow ? 1 : -1 });
-      run({}, 1); for (let i = 0; i < 4; i++) { r.root.position.y -= 0.09; r.root.rotation.x -= 0.17; note(); } // 바꿔 들 때 내려가는 모습
-      [cur, old, oldT] = keep; Object.assign(st, keep[3]); return views;
+      const run = (o, n, more) => { Object.assign(st, rest, { draw: 0, amp: 0 }, more); for (let i = 0; i < n; i++) { const s = Object.assign({ dt: 0.05, time: 0, moving: false, sprint: false, aim: false, reloadT: 0, ammo: 1, side: 0, yaw: 0, pitch: 0, y: 0, narrow: false, dead: false, firing: false }, typeof o === 'function' ? o(i) : o); if (s.shoot) api.fire(r.id); api.update(s); note(); } };
+      const part = function* (f) { hold(); try { f(); } finally { back(); } yield; }; // 틈을 줄 때마다 지금 들고 있는 총으로 되돌린다
+      yield* part(() => { run({}, 2); run({}, 8, { draw: 1 }); }); for (const narrow of [false, true]) for (const q of [-1, 1]) yield* part(() => run({ moving: true, side: q, narrow }, 14, { swayX: q, swayY: q })); yield* part(() => run({ moving: true, sprint: true }, 16)); yield* part(() => run((i) => ({ aim: true, moving: i > 8 }), 18)); yield* part(() => run((i) => ({ shoot: i % 4 === 0 }), 16)); yield* part(() => run((i) => ({ aim: true, shoot: i % 4 === 0 }), 16)); for (const narrow of [false, true]) yield* part(() => run((i) => ({ reloadT: Math.max(0, 2 - i * 0.05), narrow }), 44, { swayX: narrow ? 1 : -1 }));
+      yield* part(() => { run({}, 1); for (let i = 0; i < 4; i++) { r.root.position.y -= 0.09; r.root.rotation.x -= 0.17; note(); } }); // 바꿔 들 때 내려가는 모습
+      return views;
     }
-    function strip(r) {
-      const views = seen[r.id] = seen[r.id] || look(r);
+    function* strip(r) {
+      const views = seen[r.id] = seen[r.id] || (yield* look(r));
       const bone = r.mesh.geometry.attributes.skinIndex.array, out = K.trim(r.mesh.geometry, (ax, ay, az, bx, by, bz, cx, cy, cz, at) => {
         const ux = bx - ax, uy = by - ay, uz = bz - az, wx = cx - ax, wy = cy - ay, wz = cz - az; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
         for (const o of views[bone[at * 4]]) {
@@ -255,9 +261,14 @@
     const drop = (m) => { if (!m) return; scene.remove(m.root); m.mesh.skeleton.dispose(); };
     const api = {
       get root() { return cur && cur.root; }, get pose() { return cur && cur.pose; }, state: st,
+      sample() { const m = new T.SkinnedMesh(K.stub(), mat); m.bind(new T.Skeleton([new T.Bone()], [new T.Matrix4()]), new T.Matrix4()); return m; }, // 셰이더를 미리 준비할 때 쓰는 본보기
+      // 아직 없는 총 모양을 조금씩 만든다. 할 일이 없으면 false
+      prepare(tier) { if (job) { if (job.it.next().done) job = null; return true; } const id = Object.keys(POSE).find((k) => !cache.has(nameOf(k, tier))); if (!id) return false; const key = nameOf(id, tier); job = { key, it: making(id, tier, key) }; return true; },
       has: (id, tier) => !!cur && cur.id === id && cur.tier === tier,
       set(id, tier) {
         drop(old); old = null; for (const g of trash) g.dispose(); trash = []; // 내려가던 총까지 치운 뒤라 이제 지워도 된다
+        // 지난 단계와 다른 화질의 모양은 지운다. 진화한 총(4단계)과 지금 단계의 총은 함께 들고 다닌다
+        const set = nameOf('', tier); if (tier < 4 && set !== base) { if (base) for (const [k, g] of cache) if (k.endsWith(base)) { trash.push(g); cache.delete(k); } base = set; }
         if (cur && cur.id !== id) { old = cur; oldT = 0.13; } else drop(cur);
         cur = rigOf(id, tier, shape(id, tier)); scene.add(cur.root); st.draw = 1; st.bolt = st.pump = 0; st.last = 0;
         return cur;

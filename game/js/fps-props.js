@@ -102,5 +102,7 @@
     }, { look: small, radius: 1, mid: 0, shadow: false });
   }
 
-  root.NF_PROPS = { ally, turret, core, tower, hive, pickup, drone };
+  // 모든 종류를 등록해, 모양을 틈틈이 만들 수 있게 한다(NF_KIT.shapeNext)
+  function warm() { for (const v of [ally(), turret(1), turret(2), turret(3), core(), tower(), hive(), pickup('heal'), pickup('other'), drone()]) K.forget(v); }
+  root.NF_PROPS = { ally, turret, core, tower, hive, pickup, drone, warm };
 })(window);

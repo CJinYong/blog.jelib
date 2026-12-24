@@ -196,8 +196,8 @@
         if (o.lv !== pad.lv) { putBack(o); o.lv = pad.lv; if (pad.lv) { o.turret = stock[pad.lv - 1].pop() || PROP.turret(pad.lv); o.turret.root.position.set(pad.x, 0, pad.z); o.turret.rise = 0; scene.add(o.turret.root); } }
         if (o.turret) { const v = o.turret; v.rise = Math.min(1, v.rise + dt * 2.2); v.root.position.y = -2.4 * (1 - ease(v.rise)); v.pose(now, pad.aim || 0, dt); const far = Math.hypot(pad.x - g.p.x, pad.z - g.p.z); v.mesh.castShadow = far < 34; v.detail(far); } });
     }
-    let siteMat = null, gemMat = null;
-    function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light('void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.5); gl_FragColor = vec4(tone * (0.45 + f) * k, 1.0); }', uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
+    const GEM = 'void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.5); gl_FragColor = vec4(tone * (0.45 + f) * k, 1.0); }'; let siteMat = null, gemMat = null;
+    function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light(GEM, uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
     // 포탑 발사: 총신이 물러나고 총구에 불꽃
     function bolt(e) {
       const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.06 : 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
@@ -241,7 +241,7 @@
     // 발밑 그림자: 몸이 땅에 붙어 보이게 한다 (한 번에 모아 그린다)
     function blobs() {
       const s = world.shadows; s.begin();
-      for (const e of g.enemies) { const v = enemies.get(e.id), b = v ? v.born : 1; s.put(e.x, e.z, e.r * 1.25 * b, e.r * b, e.dir, e.y); }
+      for (const e of g.enemies) { if (e.under) continue; const v = enemies.get(e.id), b = v ? v.born : 1; s.put(e.x, e.z, e.r * 1.25 * b, e.r * b, e.dir, e.y); }
       for (const c of corpses) { const k = 1 - c.v.u.uGone.value; if (k > 0.05) s.put(c.x, c.z, c.v.r * 1.2 * k, c.v.r * k, 0, Math.max(0, c.v.root.position.y - 1)); }
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
@@ -250,7 +250,11 @@
     const tools = { ctx, scene, fx, calm, geo, light, uni, beam, boom, zap, dust, near, toward, splash, crumble, finale, later, V, game: () => g, now: () => now, view: (id) => enemies.get(id), tone: () => warnTone || '#ff3a52' };
     const extra = [root.NF_FPS_BOSS, root.NF_FPS_SITES].filter(Boolean).map((m) => m.create(tools)); for (const x of extra) Object.assign(DEATH, x.death);
 
+    // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들. 따로 둔 파일은 samples() 로 재질을 보탠다
+    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), light(SITE, uni('#fff', 1)), light(GEM, uni('#fff', 1)), ...extra.flatMap((x) => (x.samples ? x.samples() : []))].map((m) => new T.Mesh(geo.quad, m));
+
     return {
+      samples,
       event(e) { return extra.some((x) => x.event && x.event(e)); },
       beam, boom, zap, shot, hit, arrive, enrage, bolt, towerFell, ring: (x, y, z, r, c, life) => fx.wave(x, y, z, r * 1.05, c, life * 1.2),
       coreHit() { coreHurt = 1; fx.spray('spark', rnd(-2, 2), 3, F.CORE_Z - 2.6, '#ffa04a', 9, { speed: 8, life: 0.6, size: 0.025, grav: 11, up: 2 }); fx.spray('fire', rnd(-2, 2), 2.4, F.CORE_Z - 2.8, '#ff7a2a', 2, { speed: 1, life: 0.4, size: 0.7 }); },
