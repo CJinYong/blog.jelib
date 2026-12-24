@@ -265,6 +265,7 @@
     if (demo) return;
     const col = S.colors(), ui = S.get('uiScale'), font = (px, weight) => `${weight || 900} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`;
     for (const e of g.enemies) {
+      if (e.under) continue; // 땅속에 있는 적
       // 장막충은 먼저 노려야 하므로 늘 이름표를 띄운다
       if (F.ENEMIES[e.type].veil) { const n = project(e.x, e.y + e.h * 1.55, e.z); if (n) { x.fillStyle = '#c8b0ff'; x.font = font(12); x.fillText('◈ 장막충', n.x, n.y); } }
       if (e.type === 'boss' || (e.hp >= e.max && !e.elite)) continue; // 거대 개체의 체력은 위쪽 막대에 있다
@@ -496,7 +497,7 @@
     const p = g.p, d = F.aimDir(p.yaw, p.pitch), ox = p.x, oy = p.y + 1.7, oz = p.z;
     const near = (x, y, z, r, max) => { const t = (x - ox) * d.x + (y - oy) * d.y + (z - oz) * d.z; return t > 0 && t < max && Math.hypot(x - ox - d.x * t, y - oy - d.y * t, z - oz - d.z * t) < r; };
     const max = Math.min(F.arm(g, p.weapon).range || 60, F.wallDist(g, { x: ox, y: oy, z: oz }, d)); // 바위에 가린 적에게는 쏘지 않는다
-    return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
+    return g.enemies.some((e) => !e.under && near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 
   // 휴대폰과 게임패드: 조준점 근처의 적에게 부드럽게 끌어당긴다
@@ -505,7 +506,7 @@
     let best = null, score = 0.13;
     for (const e of g.enemies) {
       const dx = e.x - p.x, dz = e.z - p.z, flat = Math.hypot(dx, dz);
-      if (flat > 45) continue;
+      if (flat > 45 || e.under) continue;
       let dy = Math.atan2(-dx, -dz) - p.yaw; dy = ((dy + Math.PI) % TAU + TAU) % TAU - Math.PI;
       // 몸통과 머리 가운데 조준점에 가까운 쪽으로 당긴다: 머리를 노리면 머리에 붙는다
       for (const y of [e.y + e.h * 0.55, F.weak(e).y]) { const dp = Math.atan2(y - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp); if (a < score) { score = a; best = { dy, dp }; } }
