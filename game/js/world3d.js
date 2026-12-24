@@ -16,6 +16,12 @@
       rock: ['#17172a', '#2c2c46', '#47446a'], lane: '#525c78', laneDark: '#2c344c', prop: '#3a3954',
       crystal: '#3f5cf0', crystalGlow: '#2a48ff', grass: ['#06302c', '#2fc9a0'], nebula: ['#0a0c20', '#3a2470', '#0f4a6a'], planet: ['#2b1c52', '#8a63b8', '#e0a878'],
     },
+    rift: {
+      fog: '#170a0e', sky: '#33202c', horizon: '#c4602e', under: '#200d0a', key: '#ffd9b0', rim: '#ff8a4a',
+      sun: '#ffe0c0', sunPower: 2.2, hemiTop: '#c9a6b4', hemiLow: '#481a10', hemiPower: 0.42, exposure: 1.06,
+      rock: ['#0f0a0e', '#241a20', '#443437'], lane: '#5b5a6a', laneDark: '#2e2a36', prop: '#2a2026', veins: '#ff5a1a',
+      crystal: '#4a2a9a', crystalGlow: '#6a34ff', grass: ['#1d0c2e', '#b45af0'], nebula: ['#14060c', '#5c1c1c', '#5a2c10'], planet: ['#3a1410', '#a8481e', '#ffb468'],
+    },
   };
 
   /* ---- 질감 만들기 ---- */
@@ -58,7 +64,7 @@
 
   function rockTextures(theme, rx, ry) {
     const N = 512, a = tileNoise(N, N, 6, 6, 6, 91), b = tileNoise(N, N, 9, 9, 4, 17), fine = tileNoise(N, N, 64, 64, 2, 5);
-    const hgt = new Float32Array(N * N), col = new Uint8Array(N * N * 4), pal = theme.rock.map(rgb);
+    const hgt = new Float32Array(N * N), col = new Uint8Array(N * N * 4), pal = theme.rock.map(rgb), hot = theme.veins && new Uint8Array(N * N * 4);
     for (let i = 0; i < hgt.length; i++) {
       const crack = Math.min(1, Math.abs(b[i] - 0.5) * 16); // 갈라진 틈
       hgt[i] = a[i] * 1.5 + fine[i] * 0.22 + crack * 0.12;
@@ -67,11 +73,17 @@
       for (let c = 0; c < 3; c++) col[i * 4 + c] = Math.min(255, (p[c] + (q[c] - p[c]) * f) * shade);
       col[i * 4 + 3] = 255;
     }
-    return { map: dataTexture(col, N, N, true, rx, ry), normalMap: dataTexture(normalBytes(hgt, N, N, 9), N, N, false, rx, ry) };
+    const out = { map: dataTexture(col, N, N, true, rx, ry), normalMap: dataTexture(normalBytes(hgt, N, N, 9), N, N, false, rx, ry) };
+    if (hot) {
+      const c = rgb(theme.veins);
+      for (let i = 0; i < hgt.length; i++) { const k = Math.max(0, 1 - Math.abs(b[i] - 0.5) * 34) * smooth(0.44, 0.62, a[i]); for (let n = 0; n < 3; n++) hot[i * 4 + n] = c[n] * k; hot[i * 4 + 3] = 255; }
+      Object.assign(out, { emissiveMap: dataTexture(hot, N, N, true, rx, ry), emissive: new T.Color(1, 1, 1), emissiveIntensity: 2.2 });
+    }
+    return out;
   }
 
   // 금속 바닥판: 480×240 크기 한 장이 반복된다
-  function laneTextures(theme, rx) {
+  function laneTextures(theme, rx, ry) {
     const W = 1024, H = 512, k = W / 480, r = rng(23);
     const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.scale(k, k); return x; };
     const hc = mk(), cc = mk(), rc = mk(); // 높이, 색, 거칠기
@@ -115,8 +127,9 @@
       orm[i * 4 + 1] = Math.min(255, rd[i * 4] * (1 - worn * 0.35) + dirt * 80 + fine[i] * 30); orm[i * 4 + 2] = 255 * (1 - dirt * 0.65);
       col[i * 4 + 3] = orm[i * 4 + 3] = 255;
     }
-    const ormTex = dataTexture(orm, W, H, false, rx, 1);
-    return { map: dataTexture(col, W, H, true, rx, 1), normalMap: dataTexture(normalBytes(hgt, W, H, 3.2), W, H, false, rx, 1), roughnessMap: ormTex, metalnessMap: ormTex };
+    const ormTex = dataTexture(orm, W, H, false, rx, ry), map = dataTexture(col, W, H, true, rx, ry), normalMap = dataTexture(normalBytes(hgt, W, H, 3.2), W, H, false, rx, ry);
+    for (const t of [ormTex, map, normalMap]) t.offset.y = (1 - ry) / 2; // 가운데 홈이 전선 한가운데에 오게
+    return { map, normalMap, roughnessMap: ormTex, metalnessMap: ormTex };
   }
 
   function softDot() {
@@ -140,7 +153,7 @@
       for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (o && o.tint) m.setColorAt(i, c); }
       m.castShadow = !(o && o.cast === false); m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m;
     };
-    const HALF = S.LANE_HALF, pit = { x: X(mapInfo.pit.x), z: Z(mapInfo.pit.y) };
+    const HALF = mapInfo.half, lake = mapInfo.lake, pit = { x: X(mapInfo.pit.x), z: Z(mapInfo.pit.y) };
 
     /* 지형: 전투 구역은 평평하고, 뒤는 절벽, 앞과 옆은 우주로 떨어진다 */
     const NN = 256, noise = tileNoise(NN, NN, 8, 8, 5, 41);
@@ -168,7 +181,44 @@
     const lp = lg.attributes.position, lc = new Float32Array(lp.count * 3);
     for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = lp.getZ(i), m = (0.66 + N(x, z, 0.09) * 0.7) * (1 - smooth(HALF - 34, HALF, Math.abs(z)) * 0.35); lc[i * 3] = lc[i * 3 + 1] = lc[i * 3 + 2] = m; }
     lg.setAttribute('color', new T.BufferAttribute(lc, 3));
-    const lane = add(lg, std(Object.assign(laneTextures(theme, 3180 / 480), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 }))); lane.position.y = 0.5;
+    const lane = add(lg, std(Object.assign(laneTextures(theme, 3180 / 480, HALF * 2 / 240), { vertexColors: true, roughness: 1, metalness: 0.62, normalScale: new T.Vector2(0.9, 0.9), envMapIntensity: 0.85 }))); lane.position.y = 0.5;
+
+    /* 용암 호수: 굳은 껍질 사이로 흐르는 용암과 검은 바위 테두리 */
+    if (lake) {
+      const lx = X(lake.x), lz = Z(lake.y), geo = new T.CircleGeometry(1, 96), lava = add(geo, new T.ShaderMaterial({
+        uniforms: { time: uniforms.time, size: { value: new T.Vector2(lake.rx, lake.ry) } },
+        vertexShader: 'uniform vec2 size; varying vec2 p; varying vec2 q; void main(){ q = position.xy; p = position.xy * size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float time; varying vec2 p; varying vec2 q;
+          float h(vec2 a){ return fract(sin(dot(a, vec2(127.1, 311.7))) * 43758.5453); }
+          float n(vec2 a){ vec2 i = floor(a), f = fract(a); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
+          float fbm(vec2 a){ return n(a) * 0.55 + n(a * 2.2 + 5.0) * 0.28 + n(a * 4.7) * 0.17; }
+          void main(){
+            vec2 f = p * 0.022 + vec2(time * 0.05, 0.0), w = vec2(fbm(f + time * 0.03), fbm(f.yx + 7.0 - time * 0.02));
+            float k = fbm(f * 1.5 + w * 2.6), crust = smoothstep(0.37, 0.5, k), vein = 1.0 - smoothstep(0.0, 0.055, abs(k - 0.4)), edge = smoothstep(0.80, 1.0, length(q));
+            vec3 hot = mix(vec3(0.62, 0.05, 0.003), vec3(1.0, 0.30, 0.03), smoothstep(0.42, 0.2, k)), c = mix(hot * 0.9, vec3(0.034, 0.012, 0.012), crust * 0.94) + vec3(0.9, 0.2, 0.02) * vein * 0.4;
+            c += vec3(0.9, 0.2, 0.02) * edge * 0.35; c *= 0.9 + 0.12 * sin(time * 1.3 + p.x * 0.02);
+            gl_FragColor = vec4(c, 1.0);
+          #include <encodings_fragment>
+          }`,
+      }), false, false);
+      lava.rotation.x = -Math.PI / 2; lava.position.set(lx, 1.4, lz); lava.scale.set(lake.rx, lake.ry, 1);
+      // 바위 테두리
+      const rim = 150, rockMat2 = std({ color: C(theme.prop), roughness: 0.92, metalness: 0.05, flatShading: true, envMapIntensity: 0.5 }), chunk = new T.IcosahedronGeometry(1, 1), cp = chunk.attributes.position;
+      for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), k = 0.8 + 0.35 * Math.abs(Math.sin(x * 4.1 + z * 2.7) * Math.cos(y * 3.3)); cp.setXYZ(i, x * k, y * k, z * k); } chunk.computeVertexNormals();
+      instanced(chunk, rockMat2, rim, (d, i, c) => { const a = (i + r() * 0.6) / rim * TAU, k = 1 + (r() - 0.35) * 0.035, s = 6 + r() * r() * 9; d.position.set(lx + Math.cos(a) * lake.rx * k, 1 + r() * 2, lz + Math.sin(a) * lake.ry * (k + 0.01)); d.scale.set(s * 1.3, s * (0.5 + r() * 0.5), s); d.rotation.set(r() * 6, r() * 6, r()); c.setScalar(0.6 + r() * 0.7); }, { tint: true });
+      // 떠 있는 검은 판과 호수 가운데의 불기둥 바위
+      instanced(new T.CylinderGeometry(1, 0.8, 0.35, 7), rockMat2, 16, (d, i, c) => { const a = r() * TAU, k = Math.sqrt(r()) * 0.8, s = 7 + r() * 13; d.position.set(lx + Math.cos(a) * lake.rx * k, 2.4, lz + Math.sin(a) * lake.ry * k); d.scale.set(s, 7, s * 0.7); d.rotation.set(r() * 0.14, r() * 6, r() * 0.14); c.setScalar(0.5 + r() * 0.5); }, { tint: true });
+      const halo = glow(theme.veins, 0.3); halo.map = softDot(); const hg = new T.PlaneGeometry(1, 1); hg.rotateX(-Math.PI / 2);
+      const hm = add(hg, halo, false, false); hm.position.set(lx, 2.2, lz); hm.scale.set(lake.rx * 3.1, 1, lake.ry * 5.2); hm.renderOrder = 1;
+      for (const dx of [-170, 170]) { const l = new T.PointLight(C(theme.veins), 1.5, 330, 1.5); l.position.set(lx + dx, 46, lz); group.add(l); }
+      // 솟아오르는 불티
+      const EN = 150, ember = new Float32Array(EN * 4); for (let i = 0; i < EN; i++) { const a = r() * TAU, k = Math.sqrt(r()); ember.set([lx + Math.cos(a) * lake.rx * k, r(), lz + Math.sin(a) * lake.ry * k, 0.5 + r()], i * 4); }
+      const eg = new T.BufferGeometry(); eg.setAttribute('position', new T.BufferAttribute(new Float32Array(EN * 3), 3)); eg.setAttribute('seed', new T.BufferAttribute(ember, 4));
+      const em = new T.Points(eg, new T.ShaderMaterial({ uniforms: { time: uniforms.time, map: { value: halo.map } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+        vertexShader: 'attribute vec4 seed; uniform float time; varying float k; void main(){ k = fract(seed.y + time * 0.16 * seed.w); vec3 p = vec3(seed.x + sin(time * seed.w + seed.y * 40.0) * 9.0 * k, 2.0 + k * 105.0, seed.z + cos(time * 0.8 + seed.x) * 6.0 * k); vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (7.0 * seed.w) * 900.0 / -v.z; gl_Position = projectionMatrix * v; }',
+        fragmentShader: 'uniform sampler2D map; varying float k; void main(){ gl_FragColor = vec4(vec3(1.0, 0.38, 0.07) * 1.3, texture2D(map, gl_PointCoord).a * (1.0 - k) * min(1.0, k * 8.0)); }' }));
+      em.frustumCulled = false; group.add(em);
+    }
 
     /* 전선 가장자리: 턱과 영토 색 불빛 (탑이 무너지면 경계가 밀린다) */
     const SEG = 60, segs = Math.floor(3180 / SEG), curb = std({ color: C(theme.laneDark), roughness: 0.5, metalness: 0.7 });
@@ -296,7 +346,7 @@
         const seen = new Set();
         group.traverse((o) => {
           if (o.geometry) seen.add(o.geometry);
-          if (o.material) { seen.add(o.material); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) seen.add(o.material[k]); }
+          if (o.material) { seen.add(o.material); for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (o.material[k]) seen.add(o.material[k]); }
           if (o.isInstancedMesh) o.dispose();
         });
         seen.forEach((t) => t.dispose());

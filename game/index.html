@@ -67,6 +67,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px}
 .opt.on{border-color:#ffd24a;background:#2a2f5e;box-shadow:0 0 12px #ffd24a55}
 #factions .opt{width:232px;display:flex;flex-direction:column;gap:4px;text-align:left;font-size:13px;padding:10px}
+#maps .opt{width:352px;max-width:92vw;display:flex;flex-direction:column;gap:5px;text-align:left;font-size:13px;padding:10px}#maps svg{width:100%;background:#0b0e1c;border-radius:6px}#maps b{font-size:16px}#maps span{color:#cdd4f6}
 #factions b{font-size:18px}
 #factions small{color:#aab3e8}
 .big{font-size:18px;font-weight:800;padding:12px 40px;background:#3947b8;border-color:#8f9aff}
@@ -112,6 +113,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
   <p>세 종족의 라인 공성전 — 막고, 밀고, 적 본진을 부숴라</p>
   <h2>내 종족</h2><div class="row" id="factions"></div>
   <h2>상대 종족</h2><div class="row" id="enemies"></div>
+  <h2>전장</h2><div class="row" id="maps"></div>
   <h2>난이도</h2><div class="row" id="diffs"></div>
   <button class="big" id="start">출격</button>
   <p id="best"></p>
@@ -120,7 +122,7 @@ h2{font-size:13px;color:#aab3e8;margin-top:4px}
     <b>단축키</b> Q W E R: 스킬(마우스 방향) · B: 귀환 · S: 정지 · 1~3: 병력 · 4: 채굴 · 5: 무기 · P: 일시정지<br>
     <b>전략</b> 지휘관이 마지막 일격(막타)을 치면 광석 4배 · <b>+</b> 자리에 방어탑 건설 · 타워는 병력을 앞세워 공략 ·
     타워 앞에서 적 지휘관을 때리면 타워가 나를 노림 · 수풀에 숨으면 적에게 안 보임 · 위쪽 고대 수호자를 잡으면 거상과 강화 획득<br>
-    <b>전술 카드</b> 45초·2분 45초·5분·7분 30초에 세 장 중 한 장을 고름 · <b>시간</b> 5분까지 탑이 피해를 덜 받음 · 8분부터 총력전 · 12분부터 건물이 저절로 무너짐
+    <b>전술 카드</b> 45초·2분 45초·5분·7분 30초에 세 장 중 한 장을 고름 · <b>시간</b> 5분까지 탑이 피해를 덜 받음 · 8분부터 총력전 · 12분부터 건물이 저절로 무너짐 · 18분에 판정
   </div>
 </div>
 <div class="screen dim" id="pause" hidden><h1>일시정지</h1><button class="big" id="resume">계속하기</button><button id="quit">메뉴로</button></div>
