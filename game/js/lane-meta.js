@@ -3,6 +3,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES } = node ? require('./data.js') : root.NF_DATA;
+  const STORY = node ? require('./lane-story.js') : root.NF_LANE_STORY;
   const S = node ? require('./sim.js') : root.NF_SIM, { ko } = node ? require('./lane-lang.js') : root.NF_LANG;
   const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -35,7 +36,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide'], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '';
@@ -203,6 +204,14 @@
     return { joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
 
-  const api = { SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
+  /* 기록 옮기기: 저장값을 짧은 글로 바꾸고 되살린다. 끝의 검사 값이 맞지 않으면(잘리거나 바뀌면) 받지 않는다 */
+  const check = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; const s = btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `NF1.${s}.${check(s)}`; }
+  function unpack(code) {
+    const m = /^NF1\.([\w-]+)\.(\w+)$/.exec(String(code || '').replace(/\s+/g, '')); if (!m || check(m[1]) !== m[2]) return null;
+    try { const o = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); return o && typeof o === 'object' ? load(o) : null; } catch (e) { return null; }
+  }
+
+  const api = { pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

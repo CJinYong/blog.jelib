@@ -35,7 +35,7 @@
   const keysHelp = () => (pad.on ? ko('왼쪽 스틱: 이동 · A: 가까운 적 공격, 가까운 자리에 방어탑 · X Y B: 스킬, RT: 궁극기 (오른쪽 스틱으로 조준, 가만두면 자동) · 방향 ↑ ← →: 병력, ↓: 귀환, 오른쪽 스틱 누르기: 결전 병기 · LB: 채굴 강화, RB: 무기 강화, LT: 진군로 · START: 일시정지, BACK: 배속')
     : touchUi ? ko('땅을 누르면 지휘관이 움직이고, 적을 누르면 공격합니다. 화면을 끌거나 작은 지도를 눌러 둘러봅니다. 스킬 버튼은 누르면 자동으로 겨냥하고, 누른 채 끌면 그쪽으로 나갑니다.')
     : ko`땅 클릭: 이동 · 적 클릭: 공격 · 끌기: 둘러보기 · 휠: 확대 · ${['q', 'w', 'e', 'r'].map(keyOf).join(' ')}: 스킬(마우스 방향) · ${keyOf('recall')}: 귀환 · ${keyOf('u1')}~${keyOf('u3')}: 병력, ${keyOf('u4')}: 결전 병기 · ${keyOf('pause')}: 일시정지. 키는 설정에서 바꿀 수 있습니다.`);
-  const menu = UI.create({ pick, prof, edit, face: (key, hero, o) => (ok3d ? R.portrait(key, 'hero', Object.assign({ hero }, o)) : ''), wear: (id, i) => { edit((p) => META.wear(p, id, i)); dress(); }, skill: (sk, f) => `${icon(sk.type)}<div>${skillText(sk, { hero: { level: 1 }, mods: {}, f: FACTIONS[f] })}</div>`, keysHelp, start, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText, titleOf: (r) => titleOf(r), records: () => TAPE.list(store.get(LOG)), canWatch: TAPE.ready, watch: (e) => watch(e) });
+  const menu = UI.create({ pick, prof, edit, face: (key, hero, o) => (ok3d ? R.portrait(key, 'hero', Object.assign({ hero }, o)) : ''), wear: (id, i) => { edit((p) => META.wear(p, id, i)); dress(); }, skill: (sk, f) => `${icon(sk.type)}<div>${skillText(sk, { hero: { level: 1 }, mods: {}, f: FACTIONS[f] })}</div>`, keysHelp, start, tell: (...a) => tell(...a), older: () => { const raw = store.get('nf_lane_meta_old'); return raw && sound(raw) ? META.load(raw) : null; }, swap: (q) => { store.set('nf_lane_meta_old', JSON.stringify(prof())); edit((p) => { for (const k in p) delete p[k]; Object.assign(p, q); }); dress(); }, saved: () => (ok3d ? savedRun() : null), resume: () => resumeRun(), savePick: () => store.set('nf_lane_pick', JSON.stringify(pick)), settings: () => settingsPanel.open(() => { if (menu.page === 'help') menu.draw(); }), sound: (n) => { A.init(); A.play(n); }, best: bestText, titleOf: (r) => titleOf(r), records: () => TAPE.list(store.get(LOG)), canWatch: TAPE.ready, watch: (e) => watch(e) });
 
   function dress() { const p = prof(); if (ok3d) R.dress(Object.fromEntries(Object.keys(HEROES).map((id) => [id, META.SKINS[id][META.skinOf(p, id)]]).filter(([, s]) => s.id))); } // 내 지휘관의 겉모습
   dress();
@@ -63,6 +63,17 @@
   let run = { mode: 'free' };
   const RUN = 'nf_lane_run', LOG = 'nf_lane_log';
   const titleOf = (r) => { if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
+  /* 원정 이야기: 한 번 누르면 글이 다 나오고, 한 번 더 누르면 다음으로 간다 */
+  const STORY = window.NF_LANE_STORY; let tale = null;
+  function tell(c, parts, then) { tale = { c, parts: parts.slice(), then, at: 0 }; A.play('banner'); page(); }
+  function page() {
+    const e = $('story'), s = STORY.STORY[tale.c], part = tale.parts.shift(), [, no, name] = /^(\S+장|[^:]+):? (.+)$/.exec(STORY.chapters[tale.c]), img = e.querySelectorAll('img'); e.style.setProperty('--c', s.tone); s.cast.forEach((id, i) => { img[i].src = ok3d ? R.portrait(HEROES[id].faction, 'hero', { hero: id, size: SHOT }) : ''; });
+    e.querySelector('small').textContent = no; e.querySelector('h2').textContent = part === 'open' ? name : ko`${name}, 그 뒤`; e.querySelector('.txt').lastChild.innerHTML = s[part].map((l, i) => `<p style="--i:${i}">${l}</p>`).join('');
+    e.hidden = false; e.classList.remove('all'); void e.offsetWidth; tale.at = performance.now() + 700 + (s[part].length - 1) * 1500; $('storyGo').focus({ preventScroll: true });
+  }
+  function turn() { const e = $('story'); if (!tale) return; A.play('click'); if (performance.now() < tale.at && !e.classList.contains('all')) { e.classList.add('all'); return; } if (tale.parts.length) { page(); return; } const { then } = tale; tale = null; e.hidden = true; if (then) then(); }
+  $('story').onclick = turn;
+  function tellOnce(id, part, then) { const c = STORY.due(prof(), id, part); if (c < 0) return false; edit((p) => STORY.mark(p, c, part)); tell(c, [part], then); return true; }
   /* 대진 화면: 두 지휘관을 보여 주는 동안 뒤에서 전장을 준비한다. 누르면 바로 시작한다 */
   const SHOW = 4, SHOT = 640; let vsT = 0, opening = false;
   function versus(n) {
@@ -77,7 +88,7 @@
   function endVersus() { vsT = 0; $('versus').hidden = true; last = performance.now(); }
   $('versus').onclick = () => { if (!opening && vsT) { A.play('click'); endVersus(); } };
   function start(ctx, quick) {
-    if (!ok3d || opening) return;
+    if (!ok3d || opening) return; if (!quick && ctx && ctx.mode === 'stage' && tellOnce(ctx.stage, 'open', () => start(ctx))) return;
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
     run.title = titleOf(run);
@@ -258,9 +269,9 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, tale && $('story'), !$('shot').hidden && $('shot'), vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
   // 창이 열려 있으면 Tab 이 그 창 안에서만 돈다
-  const MODAL = ['shot', 'versus', 'result', 'pause', 'draft'];
+  const MODAL = ['story', 'shot', 'versus', 'result', 'pause', 'draft'];
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Tab') return; const box = screens(); if (!box || !MODAL.includes(box.id)) return; // 설정 창은 스스로 한다
     const l = [...box.querySelectorAll('button,a[href],input,select,summary,[tabindex]')].filter((q) => !q.disabled && q.tabIndex >= 0 && q.getClientRects().length); if (!l.length) return;
@@ -269,7 +280,7 @@
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
     extra: (box) => { if (box === $('draft') && !$('rerollBtn').disabled) reroll(); },
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('story')) turn(); else if (box === $('shot')) closeShot(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
@@ -388,6 +399,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tale) { if (e.code === 'Escape') turn(); return; }
     if (!$('shot').hidden) { if (e.code === 'Escape') closeShot(); return; }
     if (!g) { if (e.code === 'Escape') menu.back(); return; }
     if (opening) return; if (vsT > 0) { if (/^(Space|Enter|Escape)$/.test(e.code)) { e.preventDefault(); endVersus(); } return; }
@@ -547,7 +559,7 @@
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
     const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) })); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); $('shotBtn').onclick = () => openShot(f, r); } $('result').classList.toggle('slim', !$('report').firstChild);
     if (r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
-    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true });
+    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : 'again').focus({ preventScroll: true }));
   }
 
   let padAim = false;

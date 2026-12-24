@@ -119,7 +119,7 @@ h2{font-size:1.35rem}
 #reward .join{justify-content:flex-start;align-items:center;border-bottom:1px solid #2f3770;padding-bottom:7px}#reward .join img{width:4rem;height:4rem}#reward .join b,#reward .join small{display:block;text-align:left}#reward .join b{color:#ffd24a}#reward .join small{color:#c4ccf4;font-size:.8rem}
 .mini .opt{min-width:0;padding-inline:4px;display:flex;align-items:center;gap:6px;flex:1 1 0;justify-content:center;white-space:nowrap}.mini{flex-wrap:nowrap!important}
 #pbody.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:20px;align-items:start}#pbody.one .brief{max-width:460px}
-.chapters{display:flex;flex-direction:column;gap:16px;align-self:stretch}#pbody.two .chapters{align-self:start}.chapters h3{display:flex;justify-content:space-between;color:#fff!important}.chapters small{color:#ffd24a;font-size:.85rem}
+.chapters{display:flex;flex-direction:column;gap:16px;align-self:stretch}#pbody.two .chapters{align-self:start}.chapters h3{display:flex;align-items:center;justify-content:space-between;color:#fff!important}.chapters small{color:#ffd24a;font-size:.85rem}
 .nodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:8px}
 .node{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:10px;background:linear-gradient(160deg,#25306ae0,#12173ae0);text-align:left;min-height:84px}.node.hot{background:linear-gradient(160deg,#6a2f2ae0,#24121ce0);border-color:#7a4540}.node.ice{background:linear-gradient(160deg,#2c6480e0,#12283ae0);border-color:#4a88a4}
 .node i{font-style:normal;font-size:.8rem;color:#b9c1ee}.node b{font-size:.95rem;word-break:keep-all}.node .stars{margin-top:auto}.node.on{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a}.node:disabled{opacity:.5;cursor:default}
@@ -162,7 +162,7 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-width:1100px) and (min-width:721px) and (min-height:501px){.act b{font-size:.6875rem;letter-spacing:-.03em}}
 @media (max-width:400px){#nav button{gap:8px;padding-inline:11px}}
 @media (max-width:350px){#nav button{gap:6px;padding-inline:8px;font-size:.88rem}.coats{gap:4px}.coats button{padding-inline:2px}.coats span{font-size:.74rem;letter-spacing:-.04em}.coats small{font-size:.7rem}}
-@media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}#aboutBtn{min-height:28px;padding-block:3px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
+@media (min-width:901px) and (max-height:800px) and (min-height:501px){#mhome{gap:10px}.links button{min-height:28px;padding-block:3px}#nav{display:grid;grid-template-columns:1fr 1fr}#nav button{padding-inline:11px;gap:8px;font-size:.94rem}}
 @media (min-width:901px) and (max-height:800px) and (min-height:501px){.brief{gap:7px;padding:10px 14px}.brief>div:not(.row){gap:5px}.brief .note,.brief .story,.brief .goals,.brief .rules{font-size:.8rem;line-height:1.42}.brief h3.t{font-size:1.05rem!important}}
 @media (max-width:600px){.hordes .maps{grid-template-columns:1fr}.hordes .maps .opt{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.hordes .maps .mapart{grid-row:1/3}.hordes .maps b{align-self:end}.hordes .maps span{align-self:start}}
 @media (max-width:600px){.heroes.full{flex-direction:column}.heroes.full .opt{max-width:none;flex:none}.brief .heroes b{font-size:.88rem}.brief .heroes img{width:2.8rem;height:2.8rem}}
@@ -197,9 +197,18 @@ body.outro #hud{opacity:0;pointer-events:none;transition:opacity .35s}
 @media (max-height:500px){.roster .node img{width:3.2rem}.dossier{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}.arts{grid-template-columns:1fr}}
 /* 여는 화면 */
 #load{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 42%,#18204c,#05070f 62%);text-align:center}#loadBox{display:grid;gap:18px;width:min(280px,70vw)}#loadBox h1{font-size:2.6rem}#loadBar{width:0;transition:width .15s}#loadFail{display:grid;gap:14px;justify-items:center;max-width:460px;line-height:1.6}#loadFail button{min-width:190px;min-height:48px}
-#aboutBtn{align-self:flex-start;justify-self:start;grid-column:1/-1;background:none;border:0;padding:8px 2px;min-height:36px;font-size:.8rem;color:#aab3e8;text-decoration:underline;text-underline-offset:3px}
+.links{display:flex;gap:16px;align-self:flex-start;justify-self:start;grid-column:1/-1}.links button{background:none;border:0;padding:8px 2px;min-height:36px;font-size:.8rem;color:#aab3e8;text-decoration:underline;text-underline-offset:3px}
 .about{max-width:640px}.about p{line-height:1.7;margin:6px 0 14px}.about pre{white-space:pre-wrap;font:400 .78rem/1.6 ui-monospace,Menlo,Consolas,monospace;color:#c4ccf4;background:#0b0f24;border:1px solid #2a3164;border-radius:10px;padding:14px;user-select:text;-webkit-user-select:text}
 /* 대진 화면 */
+#story{position:fixed;inset:0;z-index:7;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 78% 30%,color-mix(in srgb,var(--c) 52%,#05070f),#05070f 62%),#05070f;display:flex;align-items:flex-end}
+#story img{position:absolute;right:2vw;top:4vh;height:min(74vh,60vw);aspect-ratio:1;object-fit:contain;opacity:.95}#story img:first-child{right:30vw;top:12vh;height:min(56vh,44vw);opacity:.4;filter:saturate(.5)}#story::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#05070f 8%,#05070fcc 34%,transparent 72%);pointer-events:none}
+#story .txt{position:relative;z-index:1;width:min(720px,100%);padding:0 28px max(104px,13vh) max(5vw,28px);text-shadow:0 2px 10px #000}#story small{font-size:1rem;font-weight:800;color:#ffd24a}#story h2{font-size:2.2rem;line-height:1.25;margin-bottom:14px}#story p{font-size:1.12rem;line-height:1.75;color:#e6eaff;margin-top:8px;text-wrap:pretty}
+#storyGo{position:absolute;z-index:1;right:max(5vw,24px);bottom:max(28px,env(safe-area-inset-bottom));min-width:150px;min-height:48px;font-weight:800;font-size:1.05rem;background:#3947b8;border-color:#8f9aff}
+@media (prefers-reduced-motion:no-preference){#story p{animation:tell .8s ease-out both;animation-delay:calc(.35s + var(--i)*1.5s)}#story.all p{animation:none}#story img{animation:drift 14s ease-out both}@keyframes tell{from{opacity:0;transform:translateY(10px)}}@keyframes drift{from{transform:translateX(3vw)}}}
+@media (max-height:500px){#story h2{font-size:1.5rem;margin-bottom:4px}#story p{font-size:.95rem;line-height:1.55;margin-top:3px}#story .txt{padding-bottom:26px;width:min(600px,72vw)}#story img{height:88vh;top:0}#story img:first-child{height:64vh}#storyGo{bottom:18px;min-height:42px;min-width:120px}}
+@media (max-width:600px) and (min-height:501px){#story img{height:min(46vh,96vw);right:-8vw;top:7vh}#story img:first-child{height:36vh;right:44vw;top:13vh}#story h2{font-size:1.8rem}#story p{font-size:1.04rem}#storyGo{left:24px;right:24px}#story .txt{padding-bottom:116px}}
+.move{display:flex;flex-direction:column;gap:12px;max-width:680px}.move textarea{width:100%;min-height:92px;font:13px/1.45 ui-monospace,Consolas,monospace;color:#dfe5ff;background:#0a0e22;border:1px solid #3d4580;border-radius:8px;padding:9px;word-break:break-all;resize:vertical}.move textarea:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}.move p{color:#c4ccf4;line-height:1.6}.move .now{color:#fff;font-weight:700}.move .bad{color:#ffb0b6}.move .good{color:#8ff0c0}
+.chapters h3 button{margin-left:auto;margin-right:10px;padding:3px 10px;min-height:30px;font-size:.8rem;font-weight:600;background:none;border-color:#3d4580;color:#c4ccf4}
 #versus{position:fixed;inset:0;z-index:6;overflow:hidden;background:#05070f;display:grid;grid-template-columns:1fr 1fr;--skew:7vw}
 #versus section{position:relative;display:flex;align-items:flex-end;min-width:0;padding:0 5vw max(8vh,86px)}#versus .me{--c:var(--ally,#4ee1ff);justify-content:flex-start}#versus .foe{--c:var(--enemy,#ff5d6c);justify-content:flex-end;text-align:right}
 #versus section::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#05070f 4%,transparent 62%),radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 46%,#0a0e22),#0a0e22 70%)}#versus .me::before{right:calc(var(--skew)*-1);clip-path:polygon(0 0,100% 0,calc(100% - var(--skew)*2) 100%,0 100%)}#versus .foe::before{left:calc(var(--skew)*-1);clip-path:polygon(calc(var(--skew)*2) 0,100% 0,100% 100%,0 100%)}
@@ -259,6 +268,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <button id="peek" hidden>전술 카드 고르기</button>
 </div>
 <div id="dead" class="screen dim" role="alertdialog" aria-labelledby="deadT" hidden><h2 id="deadT">화면을 되살리지 못했습니다</h2><p>그래픽 장치가 응답하지 않습니다. 다시 열면 싸우던 판을 이어서 할 수 있습니다.</p><button id="reload" class="big">다시 열기</button></div>
+<div id="story" role="dialog" aria-modal="true" aria-label="원정 이야기" hidden><img alt=""><img alt=""><div class="txt"><small></small><h2></h2><div></div></div><button id="storyGo" type="button">계속</button></div>
 <div id="versus" role="group" aria-label="대진" hidden><section class="me"><img alt=""><div><small></small><b></b><p></p></div></section><section class="foe"><img alt=""><div><small></small><b></b><p></p></div></section><div class="mid"><small></small><h2></h2><p></p><ul></ul></div><button id="vsGo" type="button">바로 시작<i></i></button></div>
 <div id="menu">
   <div id="mhome">
@@ -268,7 +278,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
     <button id="back" type="button" hidden></button>
     <button id="cta" type="button"></button>
     <nav id="nav" aria-label="메뉴"></nav>
-    <button id="aboutBtn" type="button">만든 사람과 라이선스</button>
+    <div class="links"><button id="moveBtn" type="button">기록 옮기기</button><button id="aboutBtn" type="button">만든 사람과 라이선스</button></div>
   </div>
   <section id="mpage" aria-labelledby="ptitle" hidden>
     <header><button id="pback" type="button" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2 id="ptitle"></h2></header>
@@ -310,6 +320,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
 <script src="js/lane-en.js"></script>
 <script src="js/lane-lang.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/lane-story.js"></script>
 <script src="js/lane-meta.js"></script>
 <script src="js/lane-save.js"></script>
 <script src="js/models.js"></script>
