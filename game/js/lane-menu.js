@@ -1,12 +1,13 @@
 /* 성운 전선 — 타이틀, 원정, 오늘의 작전, 연구소, 도전 과제 화면 */
 (function (root) {
   'use strict';
-  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS } = D;
+  const D = root.NF_DATA, S = root.NF_SIM, M = root.NF_LANE_META, { FACTIONS, DIFFICULTY, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE } = D;
   const $ = (id) => document.getElementById(id);
   const svg = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const EMBLEM = { iron: 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4.5 2.5v5L12 17l-4.5-2.5v-5z', spore: 'M12 21c-5 0-8-3.500-8-8 0-5 4-6 4-11 3 2 4 4 4 6 0-2 1-4 4-6 0 5 4 6 4 11 0 4.500-3 8-8 8zM12 11v6M9 14h6', crystal: 'M12 2l6 8-6 12-6-12zM6 10h12M12 2v20' };
   const NAV = [
     ['stages', '원정', 'M4 21V4l8 3 8-3v13l-8 3zM12 7v13'], ['daily', '오늘의 작전', 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4'], ['free', '빠른 전투', 'M5 4l14 15M19 4L5 19M4 15l5 5M15 20l5-5'],
+    ['horde', '무한 방어', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
     ['lab', '연구소', 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['feats', '도전 과제', 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', '도움말', 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
   const TITLE = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
@@ -88,6 +89,18 @@
           label('상대 종족'), options([['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'),
           label('난이도'), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'), go('출격', { mode: 'free' }), el(`<p class="note">${opt.best()}</p>`));
       },
+      horde(body, p) {
+        const box = el('<div class="brief"></div>'), info = el('<div></div>'), fill = () => {
+          const m = MAPS[pick.map], best = p.horde[m.id] || 0, next = [...HORDE.grades].reverse().find((q) => q[1] > best);
+          info.innerHTML = `<p class="story">적이 끝없이 몰려옵니다. 적 본진은 부술 수 없으니, 본진이 무너질 때까지 몇 번째 물결을 막는지 겨룹니다.</p>
+            <p class="facts"><span>${m.name}</span><span class="rec">${best ? `최고 ${best}번째 물결` : '아직 기록 없음'}</span><span>${next ? `${next[1]}번째까지 버티면 ${next[0]}` : '모든 등급 달성'}</span></p>
+            <ul class="rules"><li><b>물결</b> ${HORDE.every}초마다 오고, 다섯 번째마다 결전 병기가 이끕니다</li><li><b>건설</b> 전선 너머의 자리에도 방어탑을 지을 수 있습니다</li><li><b>서두르기</b> 적을 거의 다 쓰러뜨리면 다음 물결을 일찍 불러 광석을 더 받습니다</li></ul>`;
+        };
+        fill(); body.classList.add('two', 'hordes');
+        const maps = el('<div class="chapters"></div>'); maps.append(label('전장'), options(Object.values(MAPS).map((m) => [m.id, `${mapArt(m)}<b>${m.name}</b><span>${p.horde[m.id] ? `최고 ${p.horde[m.id]}번째 물결` : '기록 없음'}</span>`]), 'map', 'maps', fill),
+          label('상대 종족'), options([['random', '무작위'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])], 'enemy'), label('난이도'), options(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), 'difficulty'));
+        box.append(info, ...team(p), go('방어 시작', { mode: 'horde' })); body.append(maps, box);
+      },
       lab(body, p) {
         body.append(el('<p class="note">전투에서 모은 성운석으로 연구합니다. 효과는 모든 전투에 이어집니다.</p>')); const grid = el('<div class="grid"></div>'); body.append(grid);
         for (const r of M.RESEARCH) {
@@ -102,7 +115,7 @@
         const grid = el('<div class="grid"></div>'); body.append(grid);
         for (const a of [...M.ACHIEVEMENTS].sort((x, y) => (p.done[x.id] || 0) - (p.done[y.id] || 0))) {
           const [n, max] = a.at(p), ok = p.done[a.id], k = Math.min(1, n / max);
-          grid.append(el(`<div class="feat${ok ? ' full' : ''}"><span class="face">${svg(ok ? 'M5 13l5 5L20 6' : NAV[4][2])}</span><div><b>${a.name}</b><p>${a.desc}</p><span class="bar"><i style="width:${(ok ? 1 : k) * 100}%"></i></span></div><em>${ok ? '달성' : `${svg(GEM)} ${a.pay}`}</em></div>`));
+          grid.append(el(`<div class="feat${ok ? ' full' : ''}"><span class="face">${svg(ok ? 'M5 13l5 5L20 6' : NAV.find((q) => q[0] === 'feats')[2])}</span><div><b>${a.name}</b><p>${a.desc}</p><span class="bar"><i style="width:${(ok ? 1 : k) * 100}%"></i></span></div><em>${ok ? '달성' : `${svg(GEM)} ${a.pay}`}</em></div>`));
         }
       },
       help(body) {
@@ -112,6 +125,7 @@
           <p><b>수풀과 수호자</b> 수풀에 숨으면 적에게 보이지 않습니다. 위쪽 수호자를 잡으면 거상 하나와 60초 동안 이어지는 힘을 얻습니다.</p>${Object.keys(MAPS).map((m) => guardHtml(m)).join('')}
           <p><b>전술 카드</b> 45초, 2분 45초, 5분, 7분 30초에 세 장 중 한 장을 고릅니다.</p>
           <p><b>결전 병기</b> 5분부터 종족마다 하나씩 부를 수 있는 거대한 병력입니다. 한 번에 하나만 거느리고, 쓰러지면 다시 부릅니다.</p>
+          <p><b>무한 방어</b> 끝없이 몰려오는 적을 막는 방식입니다. 물결을 많이 막을수록 등급과 성운석이 올라갑니다.</p>
           <p><b>시간</b> 8분부터 총력전, 12분부터 건물이 저절로 무너지고, 18분에 판정합니다.</p><p><b>조작</b> ${opt.keysHelp()}</p></div>`), btn('길잡이와 함께 첫 전투 해 보기', () => opt.start({ mode: 'stage', stage: STAGES[0].id, guide: true }), 'big go'));
       },
     };
