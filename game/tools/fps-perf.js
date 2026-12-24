@@ -89,7 +89,7 @@ function inject(opt) {
 /* ---------------- 장면 ---------------- */
 // 적을 세워 두고 늘 같은 자리에서 본다
 function setup([map, scene, quality]) {
-  const D = window.NF_DEBUG, F = window.NF_FPS, W = window.__perf; if (W.seed) W.seed(4242); D.ui.picked.map = map; if (quality) window.NF_SETTINGS.set('quality', quality); window.NF_SETTINGS.set('guide', false); document.getElementById('start').click();
+  const D = window.NF_DEBUG, F = window.NF_FPS, W = window.__perf; if (W.seed) W.seed(4242); D.ui.picked.map = map; if (quality) window.NF_SETTINGS.set('quality', quality); window.NF_SETTINGS.set('guide', false); if (D.world && D.world.setMap) D.world.setMap({ mapKey: map, map: F.MAPS[map] }); document.getElementById('start').click(); // 전장을 먼저 바꿔 두면 바로 시작한다
   const g = D.game; g.waveT = 1e9; g.core.cool = 1e9; g.p.z = 0; g.p.yaw = 0; g.p.pitch = -0.03; g.wave = 6; g.p.level = 8; g.p.credits = 400; g.p.max = g.p.hp = 1e6; g.allies.forEach((a) => { a.cool = 1e9; });
   const put = (t, x, z, o) => { const e = F.spawnEnemy(g, t, x, z); return Object.assign(e, { hp: 1e6, max: 1e6, spd: 0.001, cool: 99, stomp: 99, sum: 99, nova: 99, lane: x, elite: null, dir: -Math.PI / 2, shieldCd: 99 }, o); };
   if (scene === 'battle' || scene === 'crowd') { [['crawler', -3, -9], ['crawler', 2.6, -12], ['spitter', -6, -15], ['ram', 5.5, -17], ['wisp', 0.5, -11], ['charger', -1, -19], ['bomber', 7.5, -11], ['veil', -9, -24], ['crawler', 3, -26], ['spitter', 0, -30]].forEach((a) => put(...a)); g.pads[0].lv = 2; g.pads[1].lv = 3; }
@@ -144,13 +144,22 @@ async function boot(o) {
 }
 // 무엇을 처음 할 때 한 장면이 얼마나 길어지는지. 앞에서부터 차례로 처음 만난다
 async function hitch(o) {
-  const v = await open(o), out = [], act = async (label, fn, arg, n) => { await v.step(6, true); const l0 = await v.page.evaluate(() => __perf.linked || 0), t = await v.page.evaluate(([src, arg, n]) => { const W = __perf, gl = document.getElementById('game').getContext('webgl2'), px = new Uint8Array(4), t0 = W.now(); W.skip = '*'; (0, eval)('(' + src + ')')(arg); let worst = W.now() - t0; for (let i = 0; i < n; i++) { const t = W.now(); W.tick(); worst = Math.max(worst, W.now() - t); } W.skip = null; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return worst; }, [fn.toString(), arg, n || 14]); out.push([label, Math.round(t * 10) / 10, (await v.page.evaluate(() => __perf.linked || 0)) - l0]); };
+  const v = await open(o); await v.step(260, true); // 메뉴에 잠시 머문 것처럼
+  const out = [], act = async (label, fn, arg, n) => { await v.step(6, true); const l0 = await v.page.evaluate(() => __perf.linked || 0), t = await v.page.evaluate(([src, arg, n]) => { const W = __perf, gl = document.getElementById('game').getContext('webgl2'), px = new Uint8Array(4), t0 = W.now(); W.skip = '*'; (0, eval)('(' + src + ')')(arg); let worst = W.now() - t0; for (let i = 0; i < n; i++) { const t = W.now(); W.tick(); worst = Math.max(worst, W.now() - t); } W.skip = null; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return worst; }, [fn.toString(), arg, n || 14]); out.push([label, Math.round(t * 10) / 10, (await v.page.evaluate(() => __perf.linked || 0)) - l0]); };
   await v.scene('field', 'battle', 'high'); await act('평소', () => {});
   for (const w of [1, 2, 3, 4, 5]) await act('무기 ' + w, (w) => { NF_DEBUG.game.p.level = 13; NF_DEBUG.game.p.weapon = w; }, w); await act('사격', () => { const g = NF_DEBUG.game; g.p.weapon = 0; g.p.cool = 0; NF_FPS.fire(g); }); await act('번개', () => { const g = NF_DEBUG.game; g.p.weapon = 4; g.p.cool = 0; NF_FPS.fire(g); }); await act('중력장', () => { const g = NF_DEBUG.game; g.p.weapon = 5; g.p.cool = 0; NF_FPS.fire(g); }, null, 90);
   for (const t of ['crawler', 'ram', 'boss']) await act('적 ' + t, (t) => { NF_FPS.spawnEnemy(NF_DEBUG.game, t, 0, -12); }, t); await act('거상', () => { NF_FPS.spawnEnemy(NF_DEBUG.game, 'boss', 3, -14).variant = 'colossus'; }); await act('적 쓰러짐', () => { for (const e of NF_DEBUG.game.enemies) if (e.type !== 'boss') e.hp = 0; NF_DEBUG.game.enemies = NF_DEBUG.game.enemies.filter((e) => e.hp > 0); }, null, 60);
   await act('위험 표시', () => { const g = NF_DEBUG.game; g.hazards.push({ x: 0, z: -8, r: 3, t: 1, max: 1, dmg: 0 }); }); await act('드론', () => { NF_DEBUG.game.p.drone = 2; }); await act('포탑 1', () => { NF_DEBUG.game.pads[2].lv = 1; }); await act('보급품', () => { NF_DEBUG.game.pickups.push({ x: 1, z: -4, kind: 'heal', t: 20 }, { x: -1, z: -4, kind: 'gem', t: 20 }); }); await act('둥지', () => { const g = NF_DEBUG.game; g.stage = 3; g.tower.hive = true; });
-  await act('화질 낮게', () => NF_SETTINGS.set('quality', 'low')); await act('화질 높게', () => NF_SETTINGS.set('quality', 'high')); for (const m of ['canyon', 'city', 'field']) await act('전장 ' + m, (m) => { document.getElementById('pauseBtn').click(); document.getElementById('quit') && document.getElementById('quit').click(); NF_DEBUG.ui.picked.map = m; document.getElementById('start').click(); }, m, 20);
-  const e = v.errors; await v.close(); return { out, errors: e };
+  await act('화질 낮게', () => NF_SETTINGS.set('quality', 'low')); await act('화질 높게', () => NF_SETTINGS.set('quality', 'high'));
+  const e = v.errors; await v.close();
+  // 전장 바꾸기는 실제 시간으로: 출격을 누르고 새 전장이 나올 때까지 화면이 가장 오래 멈춘 시간
+  const w = await open(Object.assign({}, o, { fixed: false })); await w.page.waitForTimeout(3000);
+  for (const m of ['canyon', 'city', 'field', 'canyon']) {
+    const [gap, all, linked] = await w.page.evaluate(async (m) => { const W = __perf, l0 = W.linked || 0, next = () => new Promise((r) => requestAnimationFrame(r)), t0 = performance.now(); let last = t0, worst = 0, n = 0; const see = () => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; }; window.NF_SETTINGS.set('guide', false); NF_DEBUG.ui.picked.map = m; document.getElementById('start').click(); while (n < 6) { await next(); see(); if (NF_DEBUG.game && NF_DEBUG.game.mapKey === m) n++; } return [worst, last - t0, (W.linked || 0) - l0]; }, m);
+    out.push([`전장 ${m}`, +gap.toFixed(1), `${linked}  (모두 ${Math.round(all)}ms)`]); await w.page.waitForTimeout(400); await w.page.evaluate(() => { document.getElementById('pauseBtn').click(); document.getElementById('quit').click(); }); await w.page.waitForTimeout(600);
+  }
+  e.push(...w.errors); await w.close();
+ return { out, errors: e };
 }
 
 module.exports = { open, setup, count, pixels, time, shaders, boot, hitch, mid, SCREEN };

@@ -39,6 +39,8 @@
       },
       // 매 프레임 바뀌는 효과: split 색 갈라짐, pulse 가장자리 색(피격 등, 없으면 null), power 그 색의 세기 0~1
       effect(split, pulse, power) { mix.uniforms.split.value = split || 0; mix.uniforms.power.value = power == null ? 1 : power; if (pulse) vec(mix.uniforms.pulse, pulse); else mix.uniforms.pulse.value.set(0, 0, 0); },
+      // 셰이더를 미리 준비할 때 쓰는 것: 장면을 받는 그림판, 합치는 장면과 재질 셋(앞의 둘은 그림판에, 마지막은 화면에 그린다)
+      warm: { scene, cam, main, mats: [bright, blur, mix] },
       resize(width, height) { main.setSize(width, height); w = Math.max(1, width >> 2); h = Math.max(1, height >> 2); a.setSize(w, h); b.setSize(w, h); },
       // over: 장면 위에 겹쳐 그릴 두 번째 장면(손에 든 무기 등). 빛 번짐과 색 보정을 함께 받는다
       render(world, camera, over, overCamera) {

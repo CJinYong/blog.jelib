@@ -218,14 +218,14 @@
 
   /* ---------------- 재질 ---------------- */
   // 이어 붙는 잡음 그림: r 얼룩, g 세포 무늬, b 긁힘, a 잔알갱이
-  function makeNoise() {
+  function* makeNoise() {
     const N = 128, d = new Uint8Array(N * N * 4);
     let seed = 77; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const L = Array.from({ length: 5 }, (_, k) => { const n = 4 << k; return { n, v: Float32Array.from({ length: n * n }, r) }; });
     const cells = Array.from({ length: 64 }, (_, k) => [((k % 8) + r()) * 16, (Math.floor(k / 8) + r()) * 16]);
     const cut = Array.from({ length: 34 }, () => { const a = (r() - 0.5) * 0.9 + (r() < 0.25 ? 1.3 : 0); return [r() * N, r() * N, Math.cos(a), Math.sin(a), 8 + r() * 34, r()]; });
     const wrap = (v) => v - Math.round(v / N) * N, s = (t) => t * t * (3 - 2 * t);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    for (let y = 0; y < N; y++) { if (y % 4 === 0) yield y / N; for (let x = 0; x < N; x++) {
       let f = 0, w = 0.5;
       for (const { n, v } of L) { const u = x / N * n, q = y / N * n, i = Math.floor(u), j = Math.floor(q), a = s(u - i), b = s(q - j), V = (p, o) => v[(o % n) * n + (p % n)]; f += w * ((V(i, j) * (1 - a) + V(i + 1, j) * a) * (1 - b) + (V(i, j + 1) * (1 - a) + V(i + 1, j + 1) * a) * b); w *= 0.55; }
       let d1 = 1e9, d2 = 1e9;
@@ -233,11 +233,11 @@
       let k = 0;
       for (const [cx, cy, ca, sa, len, pw] of cut) { const dx = wrap(x - cx), dy = wrap(y - cy), al = dx * ca + dy * sa, ac = Math.abs(-dx * sa + dy * ca); if (Math.abs(al) < len && ac < 1.1) k = Math.max(k, (1 - ac / 1.1) * (1 - Math.abs(al) / len) * (0.4 + pw * 0.6)); }
       d.set([Math.min(255, Math.max(0, ((f - 0.55) * 1.7 + 0.5) * 255)), Math.min(255, (d2 - d1) * 26), k * 255, 90 + r() * 165], (y * N + x) * 4);
-    }
+    } }
     // 높이의 기울기를 따로 담아 두면 화면 칸 단위로 깨지지 않는 요철을 만들 수 있다
     const e = new Uint8Array(N * N * 4), hh = (x, y) => { const k = (((y + N) % N) * N + (x + N) % N) * 4; return (d[k] * 0.55 + d[k + 1] * 0.45 - d[k + 2] * 0.35) / 255; }, by = (v) => Math.max(0, Math.min(255, 127.5 + v * 510));
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) e.set([by(hh(x + 1, y) - hh(x - 1, y)), by(hh(x, y + 1) - hh(x, y - 1)), 0, 255], (y * N + x) * 4);
-    return [d, e].map((q) => { const t = new T.DataTexture(q, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; });
+    [kit.noise, kit.slope] = [d, e].map((q) => { const t = new T.DataTexture(q, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; });
   }
 
   // 정점마다 뼈가 하나라서 행렬도 하나만 읽는다
@@ -254,12 +254,57 @@
   // 저화질에서 반사 그림 대신 쓰는 하늘색 세 가지(위, 지평선, 땅)
   const air = { uSkyUp: { value: new T.Color() }, uSkyMid: { value: new T.Color() }, uSkyLow: { value: new T.Color() } };
   kit.sky = (up, mid, low) => { air.uSkyUp.value.copy(lin(up)); air.uSkyMid.value.copy(lin(mid)); air.uSkyLow.value.copy(lin(low)); };
+  /* 셰이더 미리 준비하기. roots 아래의 재질을 모두 기기에 맡겨 두기만 하고(yield 0), 끝날 때까지 물어보며 기다린다(yield 'wait'). 기기가 여러 개를 함께 준비하고, 그동안 화면이 멈추지 않는다.
+     three.js 는 맡기자마자 결과를 물어 그 자리에서 멈추므로, 그 물음(ACTIVE_UNIFORMS)만 막아 첫 단계에서 빠져나온다. 준비 상태를 알려 주지 않는 기기에서는 맡긴 일을 다 받아 갔는지로 대신한다.
+     userData.flat 이 켜진 물체는 화면이 아니라 그림판(무늬, 그림자)에 그리는 것이다. env 는 장면의 주변 반사 */
+  const WAIT = {}, DONE = 0x91B1; let flat = null;
+  kit.compile = function* (renderer, scene, camera, roots, env) {
+    const gl = renderer.getContext(), ask = gl.getProgramParameter, many = gl.getExtension('KHR_parallel_shader_compile'), jobs = new Map(), check = renderer.debug.checkShaderErrors, before = new Set(renderer.info.programs), known = new Set(renderer.info.programs.map((p) => p.program)), own = Object.prototype.hasOwnProperty.call(gl, 'getProgramParameter');
+    for (const r of roots) r.traverse((o) => { const m = o.material, k = m && m.uuid + (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : ''); if (m && !jobs.has(k)) jobs.set(k, o); });
+    flat = flat || new T.WebGLRenderTarget(1, 1);
+    for (const o of jobs.values()) {
+      // 잠깐 이 장면에 이 물체만 있는 것처럼 꾸민다. 장면 자체를 써야 조명 수가 첫 그림자까지 똑같이 맞는다
+      const on = !!o.userData.flat, { fog, environment } = scene, at = renderer.getRenderTarget(); scene.traverse = (f) => f(o); if (on) scene.fog = scene.environment = null; else if (env !== undefined) scene.environment = env;
+      renderer.setRenderTarget(on ? flat : null); renderer.debug.checkShaderErrors = false; gl.getProgramParameter = (p, q) => { if (q === gl.ACTIVE_UNIFORMS && !known.has(p)) throw WAIT; return ask.call(gl, p, q); };
+      try { renderer.compile(scene, camera); } catch (e) { if (e !== WAIT) throw e; } finally { if (own) gl.getProgramParameter = ask; else delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(at); delete scene.traverse; scene.fog = fog; scene.environment = environment; }
+      yield 0;
+    }
+    const list = renderer.info.programs.filter((p) => !before.has(p)), taken = list.length ? fence(renderer) : null; kit.keep(renderer);
+    if (many) while (!gl.isContextLost() && list.some((p) => p.program && !gl.getProgramParameter(p.program, DONE))) yield 'wait'; else while (taken && !taken()) yield 'wait';
+    if (check && !gl.isContextLost()) for (const p of list) if (p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('셰이더 오류', p.name, gl.getProgramInfoLog(p.program));
+  };
+  /* 기기에 오래 걸리는 그리기 fn 을 맡긴다. 밀린 채로 계속 맡기면 화면이 통째로 멈추므로 앞에 맡긴 것이 끝날 때까지 기다렸다가(yield -k) 맡긴다. run.hurry 이면 기다리지 않는다 */
+  let doing = () => true; function fence(renderer) { const gl = renderer.getContext(); if (!gl.fenceSync || gl.isContextLost()) return () => true; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let done = false; return () => { if (!done && (gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED)) { done = true; gl.deleteSync(f); } return done; }; }
+  kit.heavy = function* (renderer, run, k, fn) { while (!run.hurry && !doing()) yield -k; const r = fn(); if (!run.hurry) { doing = fence(renderer); yield k; } return r; };
+  /* 처음 그려 보기. 셰이더는 준비가 끝난 뒤에도 처음 쓰는 순간 기기 안에서 마무리하고 모양과 무늬를 올리느라 길게 멈춘다. 같은 재질끼리 한 번씩, 화면 구석 몇 점에만 그려 두어 그 시간을 나눈다.
+     target: 그릴 그림판(없으면 화면). shade 가 켜져 있으면 먼저 그림자만 한 번 그린다 */
+  const touched = new WeakSet();
+  kit.touch = function* (renderer, scene, camera, target, objects, shade, run) {
+    const groups = new Map(), sm = renderer.shadowMap, away = new T.PerspectiveCamera(1, 1, 0.1, 0.2); away.position.y = -1e4; away.updateMatrixWorld(); let n = 0, tiny = null; if (target) { tiny = target.clone(); tiny.setSize(8, 8); } // 같은 형식의 작은 그림판
+    for (const o of objects) { if (touched.has(o)) continue; touched.add(o); const m = o.material, k = m && (m.type === 'ShaderMaterial' ? m.fragmentShader : m.type + (m.customProgramCacheKey ? m.customProgramCacheKey() : '')) + (o.isInstancedMesh ? 'i' : ''); if (m) groups.has(k) ? groups.get(k).push(o) : groups.set(k, [o]); }
+    const draw = (list, cam, shade) => {
+      const all = scene.children, hook = scene.onBeforeRender, at = renderer.getRenderTarget(), was = list.map((o) => [o.visible, o.frustumCulled, o.children]), swap = [];
+      scene.children = [...all.filter((q) => q.isLight), ...list]; if (!shade) for (const o of list) { o.visible = true; o.frustumCulled = false; o.children = swap; } scene.autoUpdate = false; scene.onBeforeRender = () => {}; sm.autoUpdate = !!shade;
+      if (!tiny) { renderer.setScissor(0, 0, 8, 8); renderer.setScissorTest(true); }
+      try { renderer.setRenderTarget(tiny); renderer.render(scene, cam); } finally {
+        if (!tiny) renderer.setScissorTest(false);
+        renderer.setRenderTarget(at); scene.children = all; scene.autoUpdate = true; scene.onBeforeRender = hook; sm.autoUpdate = true; list.forEach((o, i) => { [o.visible, o.frustumCulled, o.children] = was[i]; });
+      }
+    };
+    try {
+      if (shade) yield* kit.heavy(renderer, run || {}, 0.01, () => draw(objects.filter((o) => o.frustumCulled || !o.visible), away, true));
+      for (const list of groups.values()) yield* kit.heavy(renderer, run || {}, ++n / groups.size, () => draw(list, camera));
+    } finally { if (tiny) tiny.dispose(); }
+  };
+  // 한 번 준비한 셰이더는 쓰는 물체가 없어져도 남겨 둔다. 전장을 다시 고르거나 화질을 되돌릴 때 끊기지 않는다
+  kit.keep = (renderer) => { for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } };
   // 비스듬한 면의 무늬를 몇 번 겹쳐 읽을지 바꾼다(많을수록 또렷하고 느리다). 이미 올린 그림도 다시 보내지 않고 바꾼다
   kit.filter = (renderer, t, n) => {
     const ext = renderer.extensions.get('EXT_texture_filter_anisotropic'), gl = renderer.getContext(), id = renderer.properties.get(t).__webglTexture; t.anisotropy = n; if (!ext || !id) return;
     renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, id); gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(n, renderer.capabilities.getMaxAnisotropy())));
   };
-  const prepare = () => { if (!kit.noise) [kit.noise, kit.slope] = makeNoise(); };
+  // 공용 잡음 그림을 만든다. steps 는 조금씩, prepare 는 한 번에
+  let noisy = null; kit.steps = () => (noisy = noisy || makeNoise()); const prepare = () => { if (!kit.noise) for (const _ of kit.steps()); };
   // 세 방향에서 읽은 기울기로 법선을 기울인다. pos: 무늬 좌표(varying), w: 방향별 비중, k: 무늬 크기와 깊이
   const BUMP = (pos, w, k) => `{
       vec3 bq = ${pos} * ${k}.x; vec2 sa = texture2D(uSlope, bq.zy).rg - 0.5, sb = texture2D(uSlope, bq.xz).rg - 0.5, sc = texture2D(uSlope, bq.xy).rg - 0.5;
@@ -335,7 +380,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
 
   let depthHerd = null;
   function depthMany() {
-    if (!depthHerd) { depthHerd = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depthHerd.onBeforeCompile = (sh) => { sh.uniforms.uBones = bonesTex; sh.vertexShader = MANY + swap(sh.vertexShader, [['#include <begin_vertex>', '#include <begin_vertex>\n readBone(); ' + PLACE]]); }; }
+    if (!depthHerd) { depthHerd = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depthHerd.side = T.BackSide; depthHerd.onBeforeCompile = (sh) => { sh.uniforms.uBones = bonesTex; sh.vertexShader = MANY + swap(sh.vertexShader, [['#include <begin_vertex>', '#include <begin_vertex>\n readBone(); ' + PLACE]]); }; }
     return depthHerd;
   }
 
@@ -378,6 +423,14 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   }
   // 그림자를 그리는 동안에만 그림자용 모양을 켠다
   kit.herdShadow = (on) => { for (const k of herd.kinds.values()) k.slots.forEach((s, i) => { if (i >= 10) s.m.visible = on && s.n > 0; }); };
+  /* 틈틈이 만들어 둘 모양들. 적은 멀리서 나타나므로 먼 모양부터 만든다. all 이 거짓이면 처음 보일 때 쓰는 두 단계만. 남은 것이 없으면 false */
+  kit.todo = [[], [], [], [], []]; kit.shapeNext = (all) => { for (const n of all ? [2, 3, 1, 4, 0] : [2, 3]) if (kit.todo[n].length) { kit.todo[n].shift()(); return true; } return false; };
+  // 자리만 지키는 빈 모양. 정점 색이 있는 척해야 진짜 모양과 같은 셰이더가 된다
+  kit.stub = () => { const g = new T.BufferGeometry(); g.setAttribute('color', new T.BufferAttribute(new Float32Array(0), 3)); return g; };
+  // 셰이더를 미리 준비할 때 쓰는 본보기: 무리, 무리의 그림자, 보통 그림자
+  kit.samples = () => { const g = kit.stub(), d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); d.side = T.BackSide; return [material({ many: true, rim: '#000000' }), depthMany(), d].map((m, i) => { const q = new T.Mesh(g, m); q.userData.flat = i > 0; return q; }); };
+  // 종류를 등록만 하고 싶을 때 만든 모델을 무리에서 뺀다
+  kit.forget = (v) => { const i = herd.all.indexOf(v); if (i >= 0) herd.all.splice(i, 1); };
   // 무리로 그릴 장면을 정한다. 할 수 없는 기기(WebGL 1)에서는 하나씩 그린다
   kit.herd = (renderer, scene) => { herd.scene = scene; herd.on = renderer.capabilities.isWebGL2 && renderer.capabilities.floatVertexTextures; if (herd.on) scene.onBeforeRender = (r, s, camera) => gather(r.shadowMap.enabled, camera); };
   /* 모델 하나. key 가 같으면 함께 그린다.
@@ -385,7 +438,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   function model(key, o) {
     const max = o.max || 3, group = new T.Group(); let v;
     if (herd.on && herd.scene) {
-      let k = herd.kinds.get(key); if (!k) herd.kinds.set(key, k = { shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
+      let k = herd.kinds.get(key); if (!k) for (let n = 0; n <= max; n++) kit.todo[n].push(() => o.shape(n)); if (!k) herd.kinds.set(key, k = { shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
       const list = [], by = {}; for (const [name, parent, at, rot] of o.bones) { const b = new T.Object3D(); b.position.set(...(at || [0, 0, 0])); if (rot) b.rotation.set(...rot); b.userData.home = b.position.clone(); by[name] = b; list.push(b); (parent ? by[parent] : group).add(b); }
       v = { root: group, mesh: { castShadow: o.shadow !== false }, bones: by, herd: { list, kind: k, first: 0 }, seen: true, u: { uRim: { value: lin((o.look && o.look.rim) || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uPower: { value: 1 } } }; herd.all.push(v);
     } else {

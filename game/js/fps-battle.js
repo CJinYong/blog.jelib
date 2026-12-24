@@ -195,8 +195,8 @@
         if (o.lv !== pad.lv) { putBack(o); o.lv = pad.lv; if (pad.lv) { o.turret = stock[pad.lv - 1].pop() || PROP.turret(pad.lv); o.turret.root.position.set(pad.x, 0, pad.z); o.turret.rise = 0; scene.add(o.turret.root); } }
         if (o.turret) { const v = o.turret; v.rise = Math.min(1, v.rise + dt * 2.2); v.root.position.y = -2.4 * (1 - ease(v.rise)); v.pose(now, pad.aim || 0, dt); const far = Math.hypot(pad.x - g.p.x, pad.z - g.p.z); v.mesh.castShadow = far < 34; v.detail(far); } });
     }
-    let siteMat = null, gemMat = null;
-    function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light('void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.5); gl_FragColor = vec4(tone * (0.45 + f) * k, 1.0); }', uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
+    const GEM = 'void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.5); gl_FragColor = vec4(tone * (0.45 + f) * k, 1.0); }'; let siteMat = null, gemMat = null;
+    function site(pad) { siteMat = siteMat || light(SITE, uni('#2ab8ff', 1)); gemMat = gemMat || light(GEM, uni('#4ac8ff', 0.9)); const mark = new T.Group(), a = new T.Mesh(geo.quad, siteMat), b = new T.Mesh(geo.gem, gemMat); a.position.y = 0.07; a.scale.setScalar(1.7); b.scale.y = 1.7; mark.add(a, b); mark.position.set(pad.x, 0, pad.z); scene.add(mark); return { mark, gem: b, lv: 0, turret: null }; }
     // 포탑 발사: 총신이 물러나고 총구에 불꽃
     function bolt(e) {
       const c = e.drone ? '#ffc23a' : '#3ac0ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.06 : 0.03, c, 0.1); const d = V(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
@@ -245,8 +245,11 @@
       for (const a of g.allies) s.put(a.x, a.z, 0.5, 0.5, 0, 0); for (const pad of g.pads) if (pad.lv) s.put(pad.x, pad.z, 1.5, 1.5, 0, 0); if (g.tower.hp > 0) s.put(0, g.tower.z, 6, 6, 0, 0); s.put(0, F.CORE_Z, 4, 4, 0, 0); s.end();
     }
 
+    // 셰이더를 미리 준비할 때 쓰는 본보기: 전투 중에 처음 나타나는 빛들
+    const samples = () => [light(BEAM, uni('#fff', 1)), light(DOME, uni('#fff', 1, { hit: { value: 0 } })), light(MARK, uni('#fff', 1, { fill: { value: 0 }, line: { value: 0 } })), light(HOLE, uni('#fff', 1), Object.assign({ side: T.FrontSide }, HOLD)), light(DISK, uni('#fff', 1), HOLD), light(SITE, uni('#fff', 1)), light(GEM, uni('#fff', 1))].map((m) => new T.Mesh(geo.quad, m));
+
     return {
-      beam, boom, zap, shot, hit, arrive, enrage, bolt, towerFell, ring: (x, y, z, r, c, life) => fx.wave(x, y, z, r * 1.05, c, life * 1.2),
+      samples, beam, boom, zap, shot, hit, arrive, enrage, bolt, towerFell, ring: (x, y, z, r, c, life) => fx.wave(x, y, z, r * 1.05, c, life * 1.2),
       coreHit() { coreHurt = 1; fx.spray('spark', rnd(-2, 2), 3, F.CORE_Z - 2.6, '#ffa04a', 9, { speed: 8, life: 0.6, size: 0.025, grav: 11, up: 2 }); fx.spray('fire', rnd(-2, 2), 2.4, F.CORE_Z - 2.8, '#ff7a2a', 2, { speed: 1, life: 0.4, size: 0.7 }); },
       // 궤도 폭격: 예고 → 빛기둥 → 큰 폭발
       strike(e) { const soft = calm(); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), soft ? 1.6 : 2.6, soft ? '#1c4c80' : '#3a9aff', 0.8); if (!soft) beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 0.9, '#ffffff', 0.6); boom(e.x, 1, e.z, e.r, '#4aa8ff'); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; dust(e.x + Math.cos(a) * e.r * 0.5, e.z + Math.sin(a) * e.r * 0.5, 2); } fx.spray('spark', e.x, 1, e.z, '#9ad8ff', 40, { speed: 18, life: 1, size: 0.035, grav: 12, up: 6 }); ctx.shake(1.3, 0.8); },

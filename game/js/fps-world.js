@@ -37,12 +37,12 @@
     vec3 cell(vec2 p, vec2 n){ vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0, id = 0.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 o = vec2(float(x), float(y)), c = mod(i + o, n), q = o + 0.1 + 0.8 * h22(c) - f; float d = dot(q, q); if (d < a) { b = a; a = d; id = h21(c + 3.7); } else if (d < b) b = d; } return vec3(sqrt(a), sqrt(b), id); }
   `;
   let quad = null;
+  // 그림 하나를 굽는 일감: mat 은 셰이더를 미리 준비하게 드러내 두고, paint() 가 실제로 칠한다
   function bake(renderer, w, h, body, uniforms, wrap) {
     if (!quad) { const s = new T.Scene(), m = new T.Mesh(new T.PlaneGeometry(2, 2)); m.frustumCulled = false; s.add(m); quad = { s, m, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }
     const mat = new T.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LIB + body, uniforms: uniforms || {}, depthTest: false, depthWrite: false, toneMapped: false });
     const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: wrap || T.RepeatWrapping, wrapT: wrap || T.RepeatWrapping, anisotropy: 8 });
-    const old = renderer.getRenderTarget(); quad.m.material = mat; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); mat.dispose();
-    return rt;
+    return { rt, mat, paint() { const old = renderer.getRenderTarget(); quad.m.material = mat; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); mat.dispose(); } };
   }
 
   // 바닥 무늬: 미터 좌표 p 에서 높이 h, 색 c(감마 2), 거칠기 r. 이웃 칸과 이어지도록 주기 함수만 쓴다
@@ -250,101 +250,121 @@
   }
 
   /* ---------------- 전장 만들기 ---------------- */
-  // renderer, 장면과 총 장면, 조명을 받아 전장이 바뀔 때마다 통째로 새로 만들고 앞의 것은 해제한다
-  function create({ renderer, scene, gunScene, hemi, sun, gunHemi, gunSun, bloom }) {
-    let env = null, key = '', group = null, targets = [], themes = [], moving = [], lods = [], first = true;
+  /* renderer, 장면과 총 장면, 조명을 받아 전장을 만든다. 새 전장은 옆에서 조금씩 짓고(build), 다 되면 앞의 것과 바꾼 뒤(show) 앞의 것을 해제한다 */
+  function create({ renderer, scene, gunScene, camera, target, hemi, sun, gunHemi, gunSun, bloom }) {
+    const none = { key: '', env: null, group: null, targets: [], themes: [], moving: [], lods: [] }; let now = none, first = true, job = null;
     const time = { value: 0 }, sky = { zen: { value: raw('#0b1030') }, fog: { value: scene.fog.color }, glow: { value: raw('#8a4fc0') }, mask: { value: null } };
     const shared = { uTime: time, uHorizon: { value: lin('#74709c') }, uZenith: { value: lin('#262c4c') } };
     K.prepare(); // 공용 잡음 그림을 먼저 만든다
     const shadows = blobShadows(scene);
     // 저화질에서는 반사 그림을 끄고 셰이더가 계산한 하늘빛으로 대신한다
     function apply() {
-      const L = LOOKS[key]; if (!L) return;
-      scene.environment = K.high && env ? env.texture : null; gunScene.environment = scene.environment;
+      const L = LOOKS[now.key]; if (!L) return;
+      scene.environment = K.high && now.env ? now.env.texture : null; gunScene.environment = scene.environment;
       hemi.color.copy(lin(L.hemi[0])); hemi.groundColor.copy(lin(L.hemi[1])); hemi.intensity = L.hemi[2] * (K.high ? 1 : 1.9);
       sun.color.copy(lin(L.sun[0])); sun.intensity = L.sun[1];
       gunHemi.color.copy(hemi.color); gunHemi.groundColor.copy(hemi.groundColor); gunHemi.intensity = L.hemi[2] * (K.high ? 0.55 : 1.4);
       gunSun.color.copy(sun.color); gunSun.intensity = 1.8;
-      for (const t of targets) K.filter(renderer, t.texture, K.high ? 8 : 2); K.filter(renderer, K.noise, K.high ? 4 : 1);
+      for (const t of now.targets) K.filter(renderer, t.texture, K.high ? 8 : 2); K.filter(renderer, K.noise, K.high ? 4 : 1);
       renderer.toneMappingExposure = L.exposure;
       if (bloom) bloom.grade(L.grade);
     }
-    function clear() {
-      if (group) { scene.remove(group); const seen = new Set(); group.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.dispose) o.dispose(); }); }
-      for (const o of lods) for (const g of [...o.g, o.shade]) if (g) g.dispose(); for (const t of targets) t.dispose(); targets = []; moving = []; lods = []; group = null;
+    function drop(m) {
+      if (m.group) { scene.remove(m.group); const seen = new Set(); m.group.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.dispose) o.dispose(); }); }
+      for (const o of m.lods) for (const g of [...o.g, o.shade]) if (g) g.dispose(); for (const t of m.targets) t.dispose(); if (m.env) m.env.dispose();
     }
     /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
     const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), form = (o, n) => (o.g[n] = o.g[n] || o.make(n === 1 ? 0.008 : K.STEPS[n]));
     let eye = 4;
-    function lod(o) { o.g = []; o.shade = null; o.level = fine(K.level(reach(o, eye), 0, FAR)); const m = o.mesh = new T.Mesh(form(o, o.level), o.mat); m.castShadow = o.shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); lods.push(o); return m; }
-    function pickForms(z) {
-      eye = z; for (const o of lods) { const n = fine(K.level(reach(o, z), o.level, FAR)); if (n !== o.level && o.g[n]) { o.level = n; o.mesh.geometry = o.g[n]; } }
-    }
-    // 아직 없는 모양을 하나 만든다. 지금 거리에 맞는 것과 그림자용부터, 다음에 쓸 이웃 단계 순서다. now 이면 지금 당장 필요한 것만. 만들 것이 없으면 false
-    function prepareForm(now) {
-      let best = null, kind = 0, score = now ? 5 : 1e9;
-      for (const o of lods) {
-        const d = reach(o, eye), n = fine(K.level(d, o.level, FAR)); if (K.high && o.shadow && !o.shade && d < 60 && d * 0.01 < score) { score = d * 0.01; best = o; kind = 0; }
+    const aim = (o) => fine(K.level(reach(o, eye), o.level, FAR)), wear = (o, n) => { o.level = n; o.mesh.geometry = form(o, n); o.mesh.visible = true; };
+    function pickForms(z) { eye = z; for (const o of now.lods) { const n = aim(o); if (n !== o.level && o.g[n]) wear(o, n); } }
+    // 아직 없는 모양을 하나 만든다. 지금 거리에 맞는 것과 그림자용부터, 다음에 쓸 이웃 단계 순서다. must 이면 지금 당장 필요한 것만. 만들 것이 없으면 false
+    function prepareForm(must) {
+      let best = null, kind = 0, score = must ? 5 : 1e9;
+      for (const o of now.lods) {
+        const d = reach(o, eye), n = aim(o); if (K.high && o.shadow && !o.shade && d < 60 && d * 0.01 < score) { score = d * 0.01; best = o; kind = 0; }
         for (let k = K.high ? 1 : 2; k <= FAR; k++) if (!o.g[k]) { const q = Math.abs(k - n) * 10 + d * 0.02; if (q < score) { score = q; best = o; kind = k; } }
       }
       if (best) { if (kind) form(best, kind); else best.shade = best.make(K.STEPS[3], true); } return !!best;
     }
-    // 길과 양옆 땅. rise(거리) 만큼 바깥이 솟는다
-    function sides(mat, rise, far, seg) {
-      const p = [], n = [], idx = [], rows = seg || 32, cols = 10, Z0 = 34, Z1 = -196, X = Array.from({ length: cols + 1 }, (_, i) => 11 + Math.pow(i / cols, 1.7) * (far - 11));
-      const at = (s, x, z) => (x <= 16 ? 0 : rise(s, x, z) * Math.min(1, (x - 16) / 5));
-      for (const s of [-1, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-        const x = X[i], z = Z0 + (Z1 - Z0) * Math.pow(j / rows, 1.35), y = at(s, x, z), e = 0.6, dx = (at(s, x + e, z) - at(s, x - e, z)) / (2 * e) * s, dz = (at(s, x, z + e) - at(s, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz);
-        p.push(s * x, y, z); n.push(-dx / l, 1 / l, -dz / l);
+    // 짓고 있는 전장 m 에 장식을 붙이는 도구
+    function toolbox(m, g) {
+      function lod(o) { o.g = []; o.shade = null; o.level = 0; const q = o.mesh = new T.Mesh(K.stub(), o.mat); q.visible = false; q.castShadow = o.shadow; q.receiveShadow = true; q.matrixAutoUpdate = false; m.group.add(q); m.lods.push(o); return q; }
+      // 길과 양옆 땅. rise(거리) 만큼 바깥이 솟는다
+      function sides(mat, rise, far, seg) {
+        const p = [], n = [], idx = [], rows = seg || 32, cols = 10, Z0 = 34, Z1 = -196, X = Array.from({ length: cols + 1 }, (_, i) => 11 + Math.pow(i / cols, 1.7) * (far - 11));
+        const at = (s, x, z) => (x <= 16 ? 0 : rise(s, x, z) * Math.min(1, (x - 16) / 5));
+        for (const s of [-1, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+          const x = X[i], z = Z0 + (Z1 - Z0) * Math.pow(j / rows, 1.35), y = at(s, x, z), e = 0.6, dx = (at(s, x + e, z) - at(s, x - e, z)) / (2 * e) * s, dz = (at(s, x, z + e) - at(s, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz);
+          p.push(s * x, y, z); n.push(-dx / l, 1 / l, -dz / l);
+        }
+        for (const k of [0, 1]) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const o = k * (rows + 1) * (cols + 1), a = o + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (k) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(idx);
+        const q = new T.Mesh(g, mat); q.receiveShadow = true; m.group.add(q); return q;
       }
-      for (const k of [0, 1]) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const o = k * (rows + 1) * (cols + 1), a = o + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; if (k) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(idx);
-      const m = new T.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m;
+      function lane(mat) { const q = new T.Mesh(new T.PlaneGeometry(22.02, 230), mat); q.rotation.x = -Math.PI / 2; q.position.z = -81; q.receiveShadow = true; m.group.add(q); return q; }
+      // 안개 속으로 사라지는 먼 산등성이: 겹겹이 놓아 깊이를 만든다
+      function ridge(dist, base, height, seed, color, mixFog) {
+        const p = [], h = [], idx = [], N = 72; let r = seed; const f = (a) => { let v = 0, w = 1; for (let k = 0; k < 5; k++) { v += Math.abs(Math.sin(a * (3 + k * 4.7) + r * (k + 1.3))) * w; w *= 0.5; } return v / 1.94; };
+        for (let i = 0; i <= N; i++) { const a = -Math.PI * 0.62 + i / N * Math.PI * 1.24, x = Math.sin(a) * dist, z = -80 - Math.cos(a) * dist, y = base + f(a) * height; p.push(x, -4, z, x, y, z); h.push(0, 1); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('up', new T.Float32BufferAttribute(h, 1)); g.setIndex(idx);
+        const q = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { fog: sky.fog, zen: sky.zen, tone: { value: raw(color) }, k: { value: mixFog } }, vertexShader: 'attribute float up; varying float h; void main(){ h = up * smoothstep(0.0, 40.0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 fog; uniform vec3 zen; uniform vec3 tone; uniform float k; varying float h; void main(){ gl_FragColor = vec4(mix(fog, tone, clamp(k * (0.25 + 1.5 * h), 0.0, 1.0)), 1.0); }' }));
+        m.group.add(q); return q;
+      }
+      return { T, K, group: m.group, moving: m.moving, lod, sides, lane, ridge, shared, sky, lin, raw, rockMaterial: (o) => rockMaterial(shared, o), planetMaterial: (o) => planetMaterial({}, o), g };
     }
-    function lane(mat) { const m = new T.Mesh(new T.PlaneGeometry(22.02, 230), mat); m.rotation.x = -Math.PI / 2; m.position.z = -81; m.receiveShadow = true; group.add(m); return m; }
-    // 안개 속으로 사라지는 먼 산등성이: 겹겹이 놓아 깊이를 만든다
-    function ridge(dist, base, height, seed, color, mixFog) {
-      const p = [], h = [], idx = [], N = 72; let r = seed; const f = (a) => { let v = 0, w = 1; for (let k = 0; k < 5; k++) { v += Math.abs(Math.sin(a * (3 + k * 4.7) + r * (k + 1.3))) * w; w *= 0.5; } return v / 1.94; };
-      for (let i = 0; i <= N; i++) { const a = -Math.PI * 0.62 + i / N * Math.PI * 1.24, x = Math.sin(a) * dist, z = -80 - Math.cos(a) * dist, y = base + f(a) * height; p.push(x, -4, z, x, y, z); h.push(0, 1); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('up', new T.Float32BufferAttribute(h, 1)); g.setIndex(idx);
-      const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { fog: sky.fog, zen: sky.zen, tone: { value: raw(color) }, k: { value: mixFog } }, vertexShader: 'attribute float up; varying float h; void main(){ h = up * smoothstep(0.0, 40.0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 fog; uniform vec3 zen; uniform vec3 tone; uniform float k; varying float h; void main(){ gl_FragColor = vec4(mix(fog, tone, clamp(k * (0.25 + 1.5 * h), 0.0, 1.0)), 1.0); }' }));
-      group.add(m); return m;
+    const SPEC = { field: [{ gloss: 0.42, bump: 1.0, accent: '#38b8ff', tint: '#b8bccc', shine: 34 }, { gloss: 0.05, bump: 1.1, tint: '#a8a0b4', shine: 8, spec: '#50505a' }],
+      canyon: [{ gloss: 0.16, bump: 1.2, tint: '#c8bcc4', shine: 18, spec: '#8a7468' }, { gloss: 0.08, bump: 1.2, tint: '#c0b0b0', shine: 12, spec: '#6a5448' }],
+      city: [{ gloss: 0.4, bump: 0.8, tint: '#b8bccc', shine: 60, spec: '#8a94b0' }, { gloss: 0.3, bump: 0.9, tint: '#b8b8c4', shine: 40, spec: '#707a94' }] };
+    // 전장 하나를 조금씩 짓는다. yield 할 때마다 화면을 그릴 틈을 주고, 넘기는 값은 진행 정도(0~1)다. 다 지은 전장을 돌려준다
+    // run.hurry 가 켜지면 기기가 셰이더를 준비하기를 기다리지 않고 끝까지 간다. 음수를 넘기면 잠시 기다리라는 뜻이다
+    function* build(g, run) {
+      const key = g.mapKey, L = LOOKS[key], m = { key, env: null, group: new T.Group(), targets: [], themes: L.stages.map((s) => s.map(raw)), moving: [], lods: [] }, size = Math.min(1024, renderer.capabilities.maxTextureSize), pick = { field: ['field', 'regolith'], canyon: ['canyon', 'lavarock'], city: ['city', 'paver'] }[key];
+      let ok = false;
+      try {
+        const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null), jobs = [...A, ...B, mask]; mask.rt.texture.wrapT = T.ClampToEdgeWrapping; m.targets.push(...jobs.map((q) => q.rt)); m.mask = mask.rt.texture;
+        if (root.NF_LOOK) m.env = yield* K.heavy(renderer, run, 0.03, () => root.NF_LOOK.environment(renderer, L.env, () => K.keep(renderer)));
+        const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
+        const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
+        kit.lane(road); yield 0.05;
+        root.NF_SCENERY[key](kit, side); if (g.map.pools.length) m.group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key)); yield 0.12;
+        // 셰이더는 먼저 한꺼번에 맡겨 두고, 기기가 준비하는 동안 모양을 만든다
+        const wait = run.hurry ? [] : [K.compile(renderer, quad.s, quad.cam, jobs.map((q) => { const o = new T.Mesh(quad.m.geometry, q.mat); o.userData.flat = true; return o; })), K.compile(renderer, scene, camera, [m.group], K.high && m.env ? m.env.texture : null)]; let n = 0;
+        for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다
+        for (const o of m.lods) { wear(o, aim(o)); yield 0.15 + 0.4 * ++n / m.lods.length; }
+        for (const w of wait) while (!run.hurry && !w.next().done) yield -0.55;
+        n = 0; for (const q of jobs) yield* K.heavy(renderer, run, 0.6 + 0.15 * ++n / jobs.length, () => q.paint());
+        // 화면에 내보이기 전에 구석에 몇 점씩 그려, 모양과 무늬를 올리고 셰이더를 마무리하는 시간을 나눈다
+        if (!run.hurry) { m.group.updateMatrixWorld(true); const all = []; m.group.traverse((o) => { if (o.isMesh || o.isPoints) all.push(o); }); for (const k of K.touch(renderer, scene, camera, target(), all, K.high, run)) yield Math.sign(k) * (0.75 + 0.25 * Math.abs(k)); }
+        ok = true; return m;
+      } finally { if (!ok) drop(m); }
+    }
+    function show(m) {
+      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; apply();
     }
     const api = {
-      shadows, sky, shared, time, get lods() { return lods; },
+      shadows, sky, shared, time, get lods() { return now.lods; }, get key() { return now.key; },
+      // 바로 바꾼다. 이미 그 전장이면 그대로 쓴다
       setMap(g) {
-        if (g.mapKey === key) return;
-        clear(); key = g.mapKey; const L = LOOKS[key];
-        if (env) env.dispose();
-        env = root.NF_LOOK ? root.NF_LOOK.environment(renderer, L.env) : null;
-        themes = L.stages.map((s) => s.map(raw)); first = true;
-        K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky));
-        scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1];
-        group = new T.Group(); scene.add(group);
-        const size = Math.min(1024, renderer.capabilities.maxTextureSize), pick = { field: ['field', 'regolith'], canyon: ['canyon', 'lavarock'], city: ['city', 'paver'] }[key];
-        const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null); mask.texture.wrapT = T.ClampToEdgeWrapping; sky.mask.value = mask.texture; targets.push(...A, ...B, mask);
-        const kit = { T, K, group, moving, lod, sides, lane, ridge, shared, sky, lin, raw, rockMaterial: (o) => rockMaterial(shared, o), planetMaterial: (o) => planetMaterial({}, o), g };
-        const spec = { field: [{ gloss: 0.42, bump: 1.0, accent: '#38b8ff', tint: '#b8bccc', shine: 34 }, { gloss: 0.05, bump: 1.1, tint: '#a8a0b4', shine: 8, spec: '#50505a' }],
-          canyon: [{ gloss: 0.16, bump: 1.2, tint: '#c8bcc4', shine: 18, spec: '#8a7468' }, { gloss: 0.08, bump: 1.2, tint: '#c0b0b0', shine: 12, spec: '#6a5448' }],
-          city: [{ gloss: 0.4, bump: 0.8, tint: '#b8bccc', shine: 60, spec: '#8a94b0' }, { gloss: 0.3, bump: 0.9, tint: '#b8b8c4', shine: 40, spec: '#707a94' }] }[key], mir = key === 'city' ? 'street' : 'plain';
-        const road = groundMaterial(shared, A, pick[0], mir, spec[0]), side = groundMaterial(shared, B, pick[1], mir, spec[1]);
-        const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
-        lane(road);
-        root.NF_SCENERY[key](kit, side);
-        if (g.map.pools.length) group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key));
-        apply();
+        if (job && job.key !== g.mapKey) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
+        const run = job || { hurry: true }; run.hurry = true; run.it = run.it || build(g, run); let q; do q = run.it.next(); while (!q.done); job = null; if (q.value) show(q.value);
+      },
+      // 조금씩 지어서 바꾼다. 다 지을 때까지 yield 로 진행 정도를 알린다. 도중에 setMap 을 부르면 남은 일을 바로 끝낸다
+      *load(g) {
+        if (job) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
+        const run = job = { key: g.mapKey, hurry: false }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } yield q.value; }
       },
       setQuality(v) { K.high = v; apply(); pickForms(eye); },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
-      shadow(on) { for (const o of lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },
+      shadow(on) { for (const o of now.lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },
       snap() { first = true; }, // 다음 장면에서 하늘과 안개를 서서히 바꾸지 않고 바로 맞춘다
-      sunAt: () => LOOKS[key].sunAt,
+      sunAt: () => LOOKS[now.key].sunAt,
       update(dt, stage, z) {
         if (z != null) pickForms(z);
-        time.value += dt; const t = themes[stage % 4], k = first ? 1 : Math.min(1, dt * 0.6); if (!t) return; first = false;
+        time.value += dt; const t = now.themes[stage % 4], k = first ? 1 : Math.min(1, dt * 0.6); if (!t) return; first = false;
         sky.zen.value.lerp(t[0], k); scene.fog.color.lerp(t[1], k); sky.glow.value.lerp(t[2], k);
-        for (const f of moving) f(time.value, dt);
+        for (const f of now.moving) f(time.value, dt);
       },
     };
     return api;
