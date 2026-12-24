@@ -77,7 +77,7 @@
   /* ---- 설정 창 ---- */
   // 글자는 rem: 게임이 html 글자 크기를 바꾸면 이 창도 같이 커진다
   const CSS = `
-.nf-set{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#05060fd9;padding:12px;color:#e8ecff;font-family:inherit}
+.nf-set{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#05060fd9;padding:12px;color:#e8ecff;font-family:inherit;word-break:keep-all}
 .nf-set[hidden]{display:none}
 .nf-set .box{width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;background:#0f1330;border:1px solid #3d4687;border-radius:14px;overflow:hidden}
 .nf-set header{padding:14px 18px 0}
@@ -87,7 +87,7 @@
 .nf-set .tabs button[aria-selected=true]{color:#fff;border-color:#4ee1ff}
 .nf-set .list{overflow-y:auto;padding:6px 18px 12px;min-height:min(300px,40vh)}
 .nf-set .item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid #1f2550;font-size:.94rem}
-.nf-set .item:has(.seg){grid-template-columns:minmax(min-content,1fr) auto}
+.nf-set .item:has(.seg){grid-template-columns:minmax(6em,1fr) auto}
 .nf-set .item small{grid-column:1/-1;color:#a9b2de;font-size:.8rem}
 .nf-set h3{margin:18px 0 2px;font-size:.94rem;color:#fff}.nf-set .note{margin:0 0 6px;color:#a9b2de;font-size:.8rem;line-height:1.5}
 .nf-set .ctl{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0}

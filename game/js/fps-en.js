@@ -517,7 +517,7 @@
     '불러오는 중': 'Loading',
     '게임을 시작하지 못했습니다': 'The game could not start',
     '다시 시도': 'Try again',
-    '몰려오는 적을 쏘아 막고, 적 둥지까지 밀어붙이세요.': 'Shoot down the swarm and push all the way to the enemy nest.',
+    '몰려오는 적을 쏘아 막고, 적 둥지까지 밀어붙이세요.': 'Shoot down wave after wave and push all the way to the enemy nest.',
     '출격': 'Deploy',
     '연구소': 'Lab',
     '전장 · 난이도': 'Map & Difficulty',

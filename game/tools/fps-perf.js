@@ -126,7 +126,7 @@ async function count(v) {
 }
 async function pixels(v) {
   const names = await v.page.evaluate(() => [...__perf.by.keys()].filter((n) => !/번짐|합성|그림자|굽기|총 자리/.test(n))), out = {};
-  await v.page.evaluate(() => { __perf.frozen = performance.now(); const p = WebGL2RenderingContext.prototype, f = p.clearColor; p.clearColor = function (r, g, b, a) { return r === 1 && g === 1 && b === 1 ? f.call(this, r, g, b, a) : f.call(this, 0, 0, 0, 0); }; }); // 지우는 색이 세는 값에 섞이지 않게 한다
+  await v.page.evaluate(() => { __perf.frozen = performance.now(); const p = WebGL2RenderingContext.prototype, f = p.clearColor; p.clearColor = function (r, g, b, a) { return r === 1 && g === 1 && b === 1 ? f.call(this, r, g, b, a) : f.call(this, 0, 0, 0, 0); }; f.call(document.getElementById('game').getContext('webgl2'), 0, 0, 0, 0); }); // 지우는 색이 세는 값에 섞이지 않게 한다
   for (const n of names) for (const taps of [false, true]) {
     const [s, w] = await v.page.evaluate(([n, taps]) => { const W = __perf, unit = taps ? 1 / 255 : 8 / 255; W.mark = { name: n, taps, unit }; W.sum = null; W.tick(); const s = W.sum == null ? W.canvasSum() : W.sum; W.mark = null; return [s / (taps ? 1 : 8), document.getElementById('game').width * document.getElementById('game').height]; }, [n, taps]); (out[n] = out[n] || {})[taps ? 'taps' : 'frag'] = Math.round(s); out.화면 = w;
   }
