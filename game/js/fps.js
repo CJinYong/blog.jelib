@@ -16,7 +16,7 @@
   };
   let g = null, paused = false, demo = false, lastStart = {}, high = true;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, hurtA = 0, walk = 0;
-  const feel = FEEL.create(); // 화면 반동, 조준점, 명중 표시
+  const feel = FEEL.create(); SND.setLight(touch); // 화면 반동·조준점·명중 표시. 휴대폰에서는 음악을 가볍게 연주한다
   // 첫 판 안내는 처음 하는 사람에게만 켜 두고, 다 해 보면 저절로 꺼진다
   S.extend({ guide: { tab: '조작', name: ko('첫 판 안내'), def: !store.get('nf_total') && !store.get('nf_hints'), help: ko('켜면 이동부터 전진까지 하나씩 다시 알려 줍니다') } });
   // 언어는 전략 게임과 함께 쓰는 값(nf_settings.lang)이다. 자동이면 브라우저를 따른다
@@ -747,7 +747,7 @@
 
   /* ---------------- 메뉴 연결 ---------------- */
   // 고른 겉모습: 총 외장 색과 조준점. 능력에는 영향이 없다
-  function dressUp() { const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, cx, cy, gap, main) => SIGHT(x, id, cx, cy, gap, col.ally, main); if (guns) guns.dress(ui.MAP.wear('paint')); }
+  function dressUp() { const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, ...at) => SIGHT(x, id, ...at); if (guns) guns.dress(ui.MAP.wear('paint')); }
   let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,

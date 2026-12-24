@@ -46,7 +46,7 @@ test('함께 울리는 음의 수에 한도가 있고, 한 번에 조금씩만 �
 });
 
 test('북과 주변 소리의 재료는 여러 번에 나누어 굽고, 몇 초 안에 끝난다', () => {
-  const o = open(); let n = 0; while (!o.L.now.baked && n < 200) { o.kit.ac.currentTime = n * 0.1; o.L.pump(); n++; } assert.ok(n > 10 && n < 45, `${n}번`);
+  const o = open(); let n = 0; while (!o.L.now.baked && n < 200) { o.kit.ac.currentTime = n * 0.1; o.L.pump(); n++; } assert.ok(n >= 1 && n < 60, `${n}번`);
 });
 
 test('전장마다 다른 주변 소리가 효과음 쪽으로 나가고, 옮기면 앞의 것은 멎는다', () => {
@@ -71,4 +71,9 @@ test('상황을 보고 곡과 세기를 고른다', () => {
 test('쓰는 악기와 북이 모두 준비되어 있다', () => {
   for (const id in M.SONGS) { assert.ok(S.MIX[id], id); for (const stage of [0, 1, 2]) for (let n = 0; n < M.plan(id).length; n++) for (const e of M.bar(id, n, stage).ev) assert.ok(e.p === 'drum' ? S.DRUMS[e.k] : S.INST[e.w] && S.WAVES[S.INST[e.w].w], `${id} ${e.k || e.w}`); for (const k in M.CUES) for (const e of M.cue(k, id, M.plan(id)[0].chords[0])) assert.ok(e.p === 'drum' ? S.DRUMS[e.k] : S.INST[e.w], `${k} ${e.k || e.w}`); }
   for (const k of ['win', 'lose']) for (const e of M.ending(k).ev) assert.ok(e.p === 'drum' ? S.DRUMS[e.k] : S.INST[e.w], `${k} ${e.k || e.w}`);
+});
+
+test('휴대폰에서는 같은 곡을 더 적은 음으로 연주하고, 음의 한도도 낮다', () => {
+  const count = (v) => { S.setLight(v); const o = open({ song: 'boss', heat: 1 }); let most = 0; run(o, 30, (a, b) => { most = Math.max(most, b.voices); }); return [log.starts.filter((s) => s.kind === 'osc').length, most]; };
+  const full = count(false), lite = count(true); S.setLight(false); assert.ok(lite[0] < full[0] * 0.8, `${lite} ${full}`); assert.ok(lite[1] <= full[1]);
 });

@@ -214,6 +214,7 @@
     return { ev: out.sort((a, b) => a.s - b.s), bpm: E.bpm, beat: E.beat, steps: E.steps, bars: 3, scale: E.scale.split(' ').map(pc), sec: (3 * E.steps + 8) * 60 / E.bpm / E.beat, chords: E.c.split('|').map((t) => t.trim().split(/\s+/).map(chord)) };
   }
 
+  for (const id in SONGS) plan(id); // 악보는 여는 동안 다 풀어 두어 싸우는 중에 멈칫하지 않는다
   const stepSec = (id) => 60 / SONGS[id].bpm / SONGS[id].beat, barSec = (id) => stepSec(id) * SONGS[id].steps, length = (id) => plan(id).length * barSec(id);
   return { SONGS, BOSS_KEY, RAGE, KEYS, plan, bar, cue, CUES, CUE_AT, ending, chord, ladder, midi, pc, mod, stepSec, barSec, length };
 });

@@ -65,10 +65,10 @@
     banner: [(k) => { k.tone(f(0), 0.2, 'triangle', 0.09); k.tone(f(7), 0.3, 'triangle', 0.09, 0, 0.13); k.sweep(0.2, 0.05, 1400, 3200, 'bandpass'); }, 1, true],
     /* 다쳤을 때와 위험한 체력: 휴대폰 스피커에서도 들리게 가운데 음을 섞는다 */
     hurt: [(k) => { k.tone(96, 0.2, 'sawtooth', 0.18, 0.55); k.noise(0.07, 0.2, 1500); k.tone(430, 0.09, 'triangle', 0.1, 0.5); }, 1.6],
-    lowhp: [(k) => { for (const [d, v] of [[0, 1], [0.2, 0.75]]) { k.tone(60, 0.15, 'sine', 0.3 * v, 0.7, d); k.tone(520, 0.05, 'triangle', 0.05 * v, 0.6, d); k.sweep(0.05, 0.05 * v, 700, 420, 'bandpass', d); } }],
+    lowhp: [(k) => { for (const [d, v] of [[0, 1], [0.2, 0.75]]) { k.tone(60, 0.15, 'sine', 0.3 * v, 0.7, d); k.tone(560, 0.11, 'triangle', 0.15 * v, 0.7, d); k.sweep(0.07, 0.16 * v, 900, 420, 'bandpass', d); /* 낮은 소리가 안 나는 휴대폰에서도 들리게 */ } }],
     pickup: [(k) => { [12, 19, 24].forEach((n, i) => k.tone(f(n), 0.12, 'sine', 0.1, 0, i * 0.05)); }, 1, true],
   };
   // 한도를 넘어도 늘 나야 하는 소리
   const ALWAYS = ['rifle', 'rifleb', 'shotgun', 'rail', 'rocket', 'arc', 'arcb', 'anchor', 'downhead', 'downlast', 'downend', 'rack', 'rackheavy', 'empty', 'hurt', 'warn', 'lowhp', 'shieldbreak', 'roar', 'mark', 'strike', 'over', 'level', 'banner', 'digwarn', 'ventwarn'];
-  return { VOICES, ALWAYS, MAX: 46, state, attach(A) { for (const k in VOICES) A.add(k, VOICES[k][0], VOICES[k][1] || 1, !!VOICES[k][2]); if (A.setVoices) A.setVoices(this.MAX, ALWAYS); } };
+  return { VOICES, ALWAYS, MAX: 46, state, attach(A) { for (const k in VOICES) A.add(k, VOICES[k][0], VOICES[k][1] || 1, !!VOICES[k][2]); if (A.setVoices) A.setVoices(this.MAX, ALWAYS); if (A.setCeiling) A.setCeiling(0.94); } };
 });

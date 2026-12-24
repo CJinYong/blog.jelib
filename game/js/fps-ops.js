@@ -43,19 +43,19 @@
       phases: [{ hold: ['crawler 9', 'crawler 11, spitter 2', 'crawler 13, spitter 4', 'crawler 14, spitter 4, bomber 3', 'crawler 16, spitter 5, bomber 4', 'crawler 18, spitter 6, bomber 5'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
       stars: [['built', 2], ['core', 0.8]] },
     { id: 'f2', map: 'field', name: ko('녹슨 포대'), stage: 1, z: -42, ammo: 15, power: [1.1, 0.75], kit: { level: 3, picks: 2, credits: 200 },
-      goal: ko('포대를 고쳐 쓰며 여덟 웨이브를 버티세요'), teach: ko('녹슨 포대 곁에 잠시 서 있으면 다시 움직여 적을 쏩니다'),
+      goal: ko('포대를 고쳐 쓰며 열 웨이브를 버티세요'), teach: ko('녹슨 포대 곁에 잠시 서 있으면 다시 움직여 적을 쏩니다'),
       intro: ko('먼저 떠난 대원들이 남긴 포대가 아직 서 있습니다. 녹이 슬었지만 곁에서 손을 보면 다시 움직입니다.'), outro: ko('포대 밑에서 낡은 일지를 찾았어요. 마지막 줄에 「벌레들은 어떤 소리를 따라온다」고 적혀 있어요.'),
-      phases: [{ hold: ['crawler 12, spitter 2', 'crawler 13, bomber 4', 'crawler 14, spitter 5', 'crawler 14, charger 2, bomber 4', 'crawler 16, spitter 6, charger 2', 'crawler 17, bomber 7, charger 2', 'crawler 17, spitter 7, ram 1', 'crawler 20, spitter 6, charger 4, ram 2'] }],
+      phases: [{ hold: ['crawler 12, spitter 2', 'crawler 13, bomber 4', 'crawler 14, spitter 5', 'crawler 14, charger 2, bomber 4', 'crawler 15, spitter 6, charger 2', 'crawler 17, bomber 7', 'crawler 16, spitter 6, ram 1', 'crawler 18, bomber 6, charger 3', 'crawler 17, spitter 7, ram 1', 'crawler 20, spitter 6, charger 4, ram 2'] }],
       stars: [['fixed', 4], ['deaths', 0]] },
     { id: 'f3', map: 'field', name: ko('불씨 수레'), stage: 1, z: 6, power: [1.2, 0.85], kit: { level: 4, picks: 2, credits: 350 }, cart: { hp: 900, z: 1 },
       goal: ko('수레 곁을 지키며 방어탑까지 데려가세요'), teach: ko('수레가 쉬는 동안 정비소가 열립니다. 모은 광석으로 무기와 병사를 강화하세요'),
       intro: ko('앞쪽 초소에 불씨가 떨어졌습니다. 불씨를 실은 수레를 지키며 방어탑 앞까지 가세요. 수레는 곁에 있어야 움직입니다.'), outro: ko('초소에 불이 켜졌어요. 여기서 보니 용암 협곡까지 길이 훤히 보여요.'),
-      phases: [{ cart: [{ to: -15, waves: ['crawler 10, spitter 2', 'crawler 8, spitter 3'] }, { to: -32, waves: ['crawler 10, spitter 3', 'charger 2, crawler 8', 'crawler 10, bomber 4'] }, { to: -50, waves: ['crawler 11, bomber 4', 'ram 1, crawler 9, spitter 4', 'crawler 10, wisp 3, charger 2'] }, { to: -68, waves: ['crawler 12, charger 3, wisp 2', 'ram 2, crawler 10, spitter 4', 'crawler 14, bomber 6, charger 2'] }] }],
+      phases: [{ cart: [{ to: -15, waves: ['crawler 10, spitter 2', 'crawler 8, spitter 3', 'crawler 11, bomber 2'] }, { to: -32, waves: ['crawler 10, spitter 3', 'charger 2, crawler 8', 'crawler 10, bomber 4', 'crawler 9, spitter 4, charger 1'] }, { to: -50, waves: ['crawler 11, bomber 4', 'ram 1, crawler 9, spitter 4', 'crawler 12, charger 2', 'crawler 10, wisp 3, charger 2'] }, { to: -68, waves: ['crawler 12, charger 3, wisp 2', 'ram 2, crawler 10, spitter 4', 'crawler 12, wisp 3, bomber 4', 'crawler 14, bomber 6, charger 2'] }] }],
       stars: [['battery', 6], ['cart', 0.7]] },
     { id: 'f4', map: 'field', name: ko('모체 사냥'), stage: 2, z: -58, power: [1.15, 0.9], deep: 1, giant: 1.05, kit: { level: 6, picks: 3, credits: 450 },
       goal: ko('공허의 모체 둘을 쓰러뜨리고 방어탑을 부수세요'), teach: ko('모체가 땅을 치기 전에 붉은 원이 뜹니다. 벗어나거나 점프하세요'),
       intro: ko('평원의 등대 자리에 거대한 모체가 앉았습니다. 저것이 있는 한 벌레는 끝없이 태어납니다.'), outro: ko('평원의 등대가 켜졌어요. 그런데 모체는 싸우는 내내 협곡 쪽을 돌아봤어요. 누가 부르기라도 하는 것처럼요.'),
-      phases: [{ hold: ['crawler 15, spitter 5, charger 2', 'crawler 16, bomber 6, ram 1', 'boss 1, crawler 12, spitter 5', 'crawler 16, wisp 5, charger 3', 'crawler 16, spitter 6, ram 3', 'boss 1, crawler 16, bomber 6, charger 3'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
+      phases: [{ hold: ['crawler 15, spitter 5, charger 2', 'crawler 16, bomber 6, ram 1', 'boss 1, crawler 12, spitter 5', 'crawler 18, bomber 5, spitter 4', 'crawler 16, wisp 5, charger 3', 'crawler 16, spitter 6, ram 3', 'boss 1, crawler 16, bomber 6, charger 3'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
       stars: [['slam', 3], ['time', 420]] },
 
     { id: 'c1', map: 'canyon', name: ko('산탄총 하나'), stage: 0, z: 0, power: [1.7, 1.3], deep: 1, only: 1, offer: ['burn', 'mag'], kit: { level: 5, picks: 2, credits: 350 },
@@ -72,14 +72,14 @@
         { tower: 1, limit: 95, every: 9, deep: 7, say: ko('방어탑 파괴. 시간을 더 벌었습니다'), stream: ['crawler 7, spitter 3', 'gate 1, crawler 6', 'crawler 7, charger 3', 'crawler 7, wisp 3, bomber 3'], call: ['gate 3, crawler 10, spitter 3', 'crawler 14, ram 2, charger 4'] }],
       stars: [['burn', 2], ['left', 30]] },
     { id: 'c3', map: 'canyon', name: ko('쌍둥이 펌프'), stage: 1, z: -34, power: [1.9, 1.6], deep: 2, wards: { kind: PUMP, hp: 800, at: [[-9.5, -45], [9.5, -45]] }, kit: { level: 7, picks: 3, credits: 600 },
-      goal: ko('여덟 웨이브 동안 냉각 펌프를 지키세요'), teach: ko('펌프 곁에 서 있으면 조금씩 고쳐집니다. 한 대만 남아도 싸움은 이어집니다'),
+      goal: ko('열 웨이브 동안 냉각 펌프를 지키세요'), teach: ko('펌프 곁에 서 있으면 조금씩 고쳐집니다. 한 대만 남아도 싸움은 이어집니다'),
       intro: ko('협곡의 등대는 열기 때문에 꺼졌습니다. 냉각 펌프 두 대가 땅을 식힐 때까지 벌레를 막아야 합니다.'), outro: ko('땅이 식었어요. 등대 심지가 다시 불을 받을 수 있을 것 같아요.'),
-      phases: [{ hold: ['L:crawler 14, spitter 4', 'R:crawler 14, bomber 5', 'X:crawler 18, spitter 5', 'L:crawler 14, ram 2, charger 3', 'R:crawler 14, ram 2, wisp 5', 'X:crawler 20, bomber 8, charger 2', 'L:crawler 14, gate 2, spitter 6', 'X:crawler 22, spitter 6, ram 4, charger 3'] }],
+      phases: [{ hold: ['L:crawler 14, spitter 4', 'R:crawler 14, bomber 5', 'X:crawler 18, spitter 5', 'L:crawler 14, ram 2, charger 3', 'R:crawler 15, spitter 5, bomber 4', 'X:crawler 18, charger 4, wisp 3', 'R:crawler 14, ram 2, wisp 5', 'X:crawler 20, bomber 8, charger 2', 'L:crawler 14, gate 2, spitter 6', 'X:crawler 22, spitter 6, ram 4, charger 3'] }],
       stars: [['pumps', 2], ['deaths', 0]] },
     { id: 'c4', map: 'canyon', name: ko('빗장 풀기'), stage: 2, z: -76, power: [1.7, 1.35], deep: 4, giant: 0.8, kit: { level: 9, picks: 3, credits: 800 },
       goal: ko('철문게 떼와 수정 거상을 넘어 방어탑을 부수세요'), teach: ko('철문게의 앞은 단단합니다. 옆이나 뒤로 돌아 등불을 쏘세요'),
       intro: ko('철문게 떼가 협곡의 출구를 빗장처럼 막았습니다. 문이 열리기를 기다리지 말고, 옆으로 돌아 여세요.'), outro: ko('협곡의 등대도 켜졌어요. 이제 들려요. 부르는 소리는 도심에서 와요. 맨 처음 꺼진 등대가 있던 곳이에요.'),
-      phases: [{ hold: ['gate 3, crawler 12, spitter 4', 'digger 4, crawler 12, bomber 5', 'gate 4, crawler 12, ram 2, wisp 4', 'gate 3, digger 4, crawler 12, spitter 6', 'gate 5, crawler 12, charger 4, bomber 5', 'boss:colossus 1, gate 3, digger 3, crawler 14'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
+      phases: [{ hold: ['gate 3, crawler 12, spitter 4', 'digger 4, crawler 12, bomber 5', 'gate 4, crawler 12, ram 2, wisp 4', 'gate 3, digger 4, crawler 12, spitter 6', 'crawler 16, ram 3, bomber 6', 'gate 5, crawler 12, charger 4, bomber 5', 'boss:colossus 1, gate 3, digger 3, crawler 14'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
       stars: [['flank', 10], ['time', 480]] },
 
     { id: 'n1', map: 'city', name: ko('불 꺼진 거리'), stage: 1, z: -34, dark: true, power: [2.4, 1.8], deep: 3, kit: { level: 9, picks: 3, credits: 700 },
@@ -87,17 +87,17 @@
       intro: ko('도심은 불이 모두 나갔습니다. 어둠 속에서 붉은 눈만 다가옵니다. 변압기를 쏘면 잠깐이나마 거리가 밝아집니다.'), outro: ko('가로등 몇 개가 다시 깜박여요. 도심도 아직 살아 있어요.'),
       phases: [{ hold: ['crawler 15, spitter 4', 'crawler 15, bomber 6, digger 2', 'crawler 16, charger 4, wisp 3', 'crawler 15, ram 3, spitter 6', 'crawler 17, digger 4, bomber 6', 'crawler 17, gate 3, charger 4', 'crawler 18, spitter 7, wisp 5, digger 3', 'crawler 20, gate 3, ram 3, charger 4, bomber 6'] }],
       stars: [['coil', 8], ['deaths', 0]] },
-    { id: 'n2', map: 'city', name: ko('마지막 불씨'), stage: 2, z: -26, power: [2.2, 1.7], deep: 4, giant: 0.72, cart: { hp: 1000, z: -31, path: [[-52, 0], [-57, 3.4], [-60, 3.4], [-66, 0]] }, kit: { level: 10, picks: 3, credits: 900 },
+    { id: 'n2', map: 'city', name: ko('마지막 불씨'), stage: 2, z: -26, power: [2.05, 1.6], deep: 4, giant: 0.72, cart: { hp: 1000, z: -31, path: [[-52, 0], [-57, 3.4], [-60, 3.4], [-66, 0]] }, kit: { level: 10, picks: 3, credits: 900 },
       goal: ko('등불 나방을 물리치며 수레를 등대까지 데려가세요'), teach: ko('나방이 정전을 일으키면 켜진 등불 곁으로 피하세요. 수레는 정전에 다치지 않습니다'),
       intro: ko('맨 처음 꺼진 등대에 다시 불을 켤 마지막 불씨입니다. 빛을 마시는 등불 나방이 냄새를 맡고 따라붙었습니다.'), outro: ko('불씨가 등대 앞에 닿았어요. 이제 길을 비출 등탑 두 곳만 지키면 돼요.'),
-      phases: [{ cart: [{ to: -47, waves: ['crawler 13, spitter 5, charger 2', 'veil 1, crawler 12, bomber 4'] }, { to: -64, waves: ['crawler 13, digger 3, wisp 4', 'gate 2, crawler 11, spitter 4', 'crawler 14, charger 4, bomber 5'] }, { to: -80, waves: ['boss:moth 1, crawler 12, spitter 4', 'crawler 12, ram 2, wisp 3'] }, { to: -98, waves: ['veil 1, crawler 14, ram 3', 'gate 3, crawler 12, digger 3', 'crawler 18, bomber 7, charger 4, spitter 5'] }] }],
+      phases: [{ cart: [{ to: -47, waves: ['crawler 13, spitter 5, charger 2', 'crawler 13, digger 3', 'veil 1, crawler 12, bomber 4'] }, { to: -64, waves: ['crawler 13, digger 3, wisp 4', 'gate 2, crawler 11, spitter 4', 'crawler 14, charger 4, bomber 5'] }, { to: -80, waves: ['boss:moth 1, crawler 12, spitter 4', 'crawler 14, charger 4', 'crawler 12, ram 2, wisp 3'] }, { to: -98, waves: ['veil 1, crawler 14, ram 3', 'gate 3, crawler 12, digger 3', 'crawler 18, bomber 7, charger 4, spitter 5'] }] }],
       stars: [['dark', 0], ['cart', 0.6]] },
-    { id: 'n3', map: 'city', name: ko('두 등탑'), stage: 1, z: -36, dark: true, power: [2.6, 2], deep: 5, wards: { kind: LAMP, hp: 900, at: [[-9.5, -47], [9.5, -47]] }, kit: { level: 11, picks: 3, credits: 1000 },
+    { id: 'n3', map: 'city', name: ko('두 등탑'), stage: 1, z: -36, dark: true, power: [2.5, 2], deep: 5, wards: { kind: LAMP, hp: 1050, at: [[-9.5, -47], [9.5, -47]] }, kit: { level: 11, picks: 3, credits: 1000 },
       goal: ko('어둠 속에서 아홉 웨이브 동안 등탑을 지키세요'), teach: ko('등탑이 켜져 있는 동안 그 둘레의 적이 보입니다. 꺼지면 그쪽은 어둠에 잠깁니다'),
       intro: ko('둥지로 가는 길은 등탑 두 곳만이 비춥니다. 하나라도 꺼지면 그쪽은 아무것도 보이지 않습니다.'), outro: ko('등탑이 밤을 버텼어요. 둥지가 보여요. 소리는 저 안에서 나요.'),
       phases: [{ hold: ['L:crawler 16, spitter 5', 'R:crawler 15, charger 4, bomber 5', 'X:crawler 18, wisp 6, spitter 4', 'R:crawler 14, gate 3, spitter 6', 'L:crawler 14, digger 5, ram 3', 'X:crawler 20, bomber 8, ram 2', 'L:veil 1, crawler 16, ram 2, charger 4', 'R:veil 1, crawler 16, gate 3, wisp 5', 'X:crawler 24, gate 3, charger 5, spitter 7, ram 3'] }],
       stars: [['lamps', 2], ['coil', 10]] },
-    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [1.9, 1.8], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
+    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [2.05, 2], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
       goal: ko('방어탑과 수정 거상을 넘어, 시간 안에 둥지를 부수세요'), teach: ko('마지막 작전입니다. 지금까지 배운 것을 모두 쓰세요'),
       intro: ko('소리는 둥지 안에서 납니다. 맨 처음 꺼진 등대의 불씨가 그 속에서 아직 깜박이고 있습니다. 되찾아 오세요.'),
       outro: ko('둥지 속에서 손톱만 한 불씨를 찾았습니다. 벌레들은 빛을 끄러 온 것이 아니었습니다. 꺼져 가는 이 불씨가 부르는 소리를 듣고, 춥고 어두운 곳에서 모여든 것이었습니다.'),
@@ -106,7 +106,7 @@
         { tower: 1, limit: 100, every: 9, say: ko('방어탑이 열렸습니다. 시간 안에 부수세요'), stream: ['crawler 8, spitter 3', 'crawler 7, charger 3', 'gate 1, crawler 7, wisp 3'], call: ['crawler 14, ram 3, spitter 5', 'gate 3, crawler 12, bomber 6'] },
         { hold: ['crawler 18, digger 4, charger 4', 'boss:colossus 1, crawler 16, wisp 5'], dark: true, say: ko('거리의 불이 꺼졌습니다. 변압기를 쏘아 앞을 밝히세요') },
         { tower: 1, limit: 130, every: 10, dark: false, say: ko('적 둥지가 드러났습니다. 시간 안에 부수세요'), stream: ['crawler 8, spitter 4', 'crawler 7, digger 2, charger 2', 'gate 2, crawler 6', 'crawler 9, bomber 5'], call: ['crawler 15, spitter 6, charger 3', 'gate 4, crawler 12, wisp 4', 'crawler 18, ram 3, bomber 6, charger 3'] }],
-      stars: [['left', 30], ['deaths', 3]] },
+      stars: [['left', 25], ['deaths', 2]] },
   ];
   OPS.forEach((o, i) => { o.no = i; o.part = i % 4 + 1; o.stars = [{ clear: true, text: o.goal }].concat(o.stars.map(([kind, n]) => ({ kind, n, text: STARS[kind].text(n) }))); });
   const byId = (id) => OPS.find((o) => o.id === id) || null;
@@ -285,7 +285,7 @@
     title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }],
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
-  const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : LOOKS[kind][0]; };
+  const look = (kind, id, all) => { const k = LOOKS[kind].find((x) => x.id === id); return k && k.need <= all ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => x.need <= all).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다
   // 별이 before 에서 after 로 늘어 새로 고를 수 있게 된 것
   const opened = (before, after) => Object.keys(LOOKS).flatMap((kind) => LOOKS[kind].filter((k) => k.need > before && k.need <= after).map((k) => ({ kind, id: k.id, name: k.name })));
   const REWARD = { win: 10, star: 12, per: 8 }; // 작전 성공, 새 별 하나, 처치 몇 마리마다 파편 하나
