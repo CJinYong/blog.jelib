@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const C = typeof module !== 'undefined' ? require('./fps-cards.js') : root.NF_FPS_CARDS, PERKS = C.PERKS;
+  const GOALS = typeof module !== 'undefined' ? require('./fps-goals.js') : root.NF_FPS_GOALS;
   const CORE_Z = 12, HALF = 15, LANE = 11;
   const STAGES = [{ towerZ: -46, spawnZ: -62 }, { towerZ: -80, spawnZ: -96 }, { towerZ: -112, spawnZ: -128 }, { towerZ: -134, spawnZ: -126, hive: true }];
   // 정예: 접두사에 따라 강해지고 보상이 크다
@@ -69,7 +70,7 @@
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
-      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0 }, hold: false,
+      stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0 }, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
         level: 1, xp: 0, credits: 150, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
@@ -265,7 +266,7 @@
     dmg *= g.diff.dmg * (1 + g.wave * 0.06);
     p.hitT = 0;
     ev(g, 'hurt', { x: fromX, z: fromZ });
-    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a;
+    const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a; g.stats.hpLost += dmg - a;
     if (a > 0 && p.sh <= 0 && perk(g, 'nova') && p.novaCd <= 0) nova(g);
     if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; }
   }
@@ -532,6 +533,7 @@
     p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0 && p.vy < 0) p.vy = 0;
   }
 
+  const RULES = { rand, spawnEnemy, makeElite, ev, perStage: WAVES_PER_STAGE, resting: (g) => shopOpen(g) && !g.tower.open && (g.endless || g.wave < (g.stage + 1) * WAVES_PER_STAGE) };
   function step(g, dt, input) {
     if (g.over || g.choice) return;
     input = input || {};
@@ -582,7 +584,7 @@
       ev(g, 'banner', { text: g.tower.hive ? '적 둥지가 드러났습니다. 나아가 부수세요' : '방어탑 보호막 해제. 나아가 부수세요' });
     }
 
-    pullWells(g, dt); smolder(g, dt);
+    pullWells(g, dt); smolder(g, dt); GOALS.tick(g, dt, RULES);
     if (g.choice || g.over) return;
 
     // 적
@@ -594,6 +596,7 @@
       e.veilOff = Math.max(0, e.veilOff - dt);
       // 중력장에 붙잡히면 걷지도 공격하지도 못하고, 돌진이 끊기며, 비행체는 끌려 내려온다
       if (e.held > 0) { e.held -= dt; e.wind = 0; e.rush = 0; e.cool = Math.max(e.cool, 0.4); if (d.fly) e.y += (0.7 - e.y) * Math.min(1, dt * 6); continue; }
+      if (e.scout) { GOALS.fly(g, e, dt); continue; }
       if (d.fly && e.y < d.fly) e.y = Math.min(d.fly, e.y + dt * 3);
       // 돌진: 예비 동작 뒤 정해 둔 방향으로 질주한다 (옆으로 피할 수 있다)
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.rush = 0.95; e.hitDone = false; } continue; }
@@ -761,7 +764,7 @@
     g.shots = g.shots.filter((s) => s.life > 0);
     for (const s of g.strikes) { s.t -= dt; if (s.t <= 0) { explode(g, s.x, 0.5, s.z, s.radius, s.dmg); ev(g, 'strike', { x: s.x, z: s.z, r: s.radius }); } }
     g.strikes = g.strikes.filter((s) => s.t > 0);
-    g.enemies = g.enemies.filter((e) => e.hp > 0);
+    g.enemies = g.enemies.filter((e) => e.hp > 0 && !e.gone);
   }
 
   // 승리한 뒤 끝없이 이어지는 웨이브에 도전
@@ -774,32 +777,7 @@
   }
 
   /* ---- 업적과 누적 기록 ---- */
-  const ACHIEVEMENTS = [
-    { id: 'win', name: '첫 승리', desc: '적 둥지를 파괴', ok: (g) => g.endless || !!(g.over && g.over.win) },
-    { id: 'boss', name: '거대 사냥꾼', desc: '한 판에 거대 개체 4마리 처치', ok: (g) => g.stats.bosses >= 4 },
-    { id: 'head', name: '명사수', desc: '한 판에 약점 처치 50회', ok: (g) => g.stats.heads >= 50 },
-    { id: 'combo', name: '폭풍', desc: '30연속 처치', ok: (g) => g.bestCombo >= 30 },
-    { id: 'elite', name: '정예 파괴자', desc: '한 판에 정예 20마리 처치', ok: (g) => g.stats.elites >= 20 },
-    { id: 'clean', name: '불사신', desc: '한 번도 쓰러지지 않고 승리', ok: (g) => !!(g.over && g.over.win) && g.stats.deaths === 0 },
-    { id: 'canyon', name: '용암 정복', desc: '용암 협곡에서 승리', ok: (g) => g.mapKey === 'canyon' && !!(g.over && g.over.win) },
-    { id: 'city', name: '도심 수호자', desc: '네온 도심에서 승리', ok: (g) => g.mapKey === 'city' && !!(g.over && g.over.win) },
-    { id: 'endless', name: '끝없는 전선', desc: '무한 모드 25웨이브 도달', ok: (g) => g.wave >= 25 },
-    { id: 'sss', name: 'SSS', desc: 'SSS 등급 달성', ok: (g) => !!g.over && rating(g).grade === 'SSS' },
-    { id: 'thousand', name: '천 마리 학살', desc: '누적 1000 처치', ok: (g, total) => total.kills >= 1000 },
-  ];
-  // 판이 끝날 때 호출. 무한 모드로 이어 한 판은 두 번 세지 않는다
-  function record(prev, g) {
-    const t = Object.assign({ games: 0, wins: 0, kills: 0, bestWave: 0, got: [] }, prev);
-    const before = g.recorded || { kills: 0, counted: false };
-    if (!before.counted) { t.games++; if (g.over && g.over.win) t.wins++; }
-    t.kills += g.stats.kills - before.kills;
-    t.bestWave = Math.max(t.bestWave, g.wave);
-    g.recorded = { kills: g.stats.kills, counted: true };
-    const fresh = ACHIEVEMENTS.filter((a) => !t.got.includes(a.id) && a.ok(g, t));
-    t.got = t.got.concat(fresh.map((a) => a.id));
-    return { total: t, fresh };
-  }
-
+  const record = (prev, g) => GOALS.record(prev, g, rating);
   function rating(g) {
     if (!g.over) return null;
     const st = g.stats;
@@ -852,6 +830,6 @@
     return { fire, mx: Math.cos(p.yaw) * side, mz: Math.cos(p.yaw) * forward };
   }
 
-  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS, record, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
+  const api = { CORE_Z, HALF, LANE, STAGES, ENEMIES, WEAPONS, PERKS, DIFF, WAVES_PER_STAGE, FINAL_WAVE, SHOP, shopOpen, buy, hurtCore, veiled, MAPS, ACHIEVEMENTS: GOALS.ACHIEVEMENTS, record, totals: GOALS.totals, taskView: GOALS.view, wallDist, ELITES, makeElite, createGame, goEndless, step, fire, reload, switchWeapon, grenade, ultimate, build, nearPad, padOpen, turretCost, choose, learn, deal, hints, card: C.card, TIERS: C.TIERS, EVOS: C.EVOS, arm, gainXp, hitEnemy, spawnEnemy, hurtPlayer, rating, bot, magSize, xpNeed, unlocked, weaponTier, aimDir };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_FPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

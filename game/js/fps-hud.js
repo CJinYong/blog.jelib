@@ -46,6 +46,12 @@
       width('bossBar', e.hp / e.max); $('boss').classList.toggle('shield', e.shield > 0);
     }
 
+    // 웨이브 사이의 임무: 무엇을, 얼마나, 무엇을 받는지 한 줄로
+    function drawTask(g) {
+      const v = F.taskView(g); $('task').hidden = !v || g.p.dead > 0; if (!v) return;
+      text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? '다음 웨이브부터' : Math.ceil(v.left) + '초'); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
+    }
+
     // 배운 강화: 진화와 결합을 앞에, 나머지는 많이 올린 것부터 짧은 이름과 단계로
     function drawPerks(g) {
       const key = JSON.stringify([g.p.perks, g.p.evo]);
@@ -73,10 +79,10 @@
       notice, guide, bossName,
       // 위쪽 묶음이 끝나는 높이: 목표 표시가 알림과 겹치지 않게 한다
       get bottom() { return bottom; },
-      // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리
+      // 가야 할 곳: 방어탑, 안내 중이면 포탑 자리. 정찰체는 화면 밖에 있을 때만 화살표로 알린다
       goal(g) {
-        const pad = guide.view(g) && guide.target(g);
-        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : null;
+        const pad = guide.view(g) && guide.target(g), scout = g.enemies.find((e) => e.scout && !e.leave);
+        return pad ? { x: pad.x, y: 3.2, z: pad.z, name: '포탑 자리' } : g.tower.open ? { x: 0, y: 11, z: g.tower.z, name: '목표' } : scout ? { x: scout.x, y: scout.y, z: scout.z, name: '정찰체', away: true } : null;
       },
       reset() { notice.clear(); shown = null; lesson = ''; $('notice').hidden = true; tiles = ''; $('dead').hidden = true; },
       // dt 가 0이면 멈춘 화면이다 (일시정지, 카드 고르기)
@@ -98,7 +104,7 @@
         const cb = $('combo'); cb.hidden = g.combo < 3 && !(g.over_ > 0);
         if (!cb.hidden) { text('comboText', g.combo >= 3 ? `${g.combo} 연속 처치` : ''); width('comboBar', g.comboT / 3); text('comboOver', g.over_ > 0 ? `과부하 ${Math.ceil(g.over_)}초` : ''); }
         $('dead').hidden = !p.dead; if (p.dead) text('deadT', `재투입까지 ${Math.ceil(p.dead)}초`);
-        drawBoss(g); drawPerks(g);
+        drawBoss(g); drawPerks(g); drawTask(g);
         if (dt && !guide.view(g)) tip(g);
         drawNotice(g, dt);
         if ((measured -= dt) <= 0) { measured = 0.2; bottom = $('stack').getBoundingClientRect().bottom; }

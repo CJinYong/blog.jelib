@@ -108,7 +108,7 @@
         tint(muzzle.material.color, hot); muzzle.material.rotation = Math.random() * TAU; tint(flashLight.color, hot); flashLight.intensity = calm ? 1.5 : 5;
         muzzleLight.position.copy(from); tint(muzzleLight.color, hot); muzzleLight.intensity = calm ? 2 : 5;
         battle.shot(e, from);
-        if (e.evo === 'shotgun_flame') { const d = V(0, 0, -1).applyQuaternion(camera.quaternion); fx.spray('fire', from.x, from.y, from.z, '#ff7a2a', 16, { speed: 26, life: 0.45, size: 0.5, drag: 2.5, up: 0.5, dir: [d.x, d.y, d.z], cone: 0.22 }); }
+        if (e.evo === 'shotgun_flame') { const d = V(0, 0, -1).applyQuaternion(camera.quaternion); fx.spray('fire', from.x, from.y, from.z, '#ff7a2a', 16, { speed: 30, life: 0.32, size: 0.42, drag: 2.5, up: 0.5, dir: [d.x, d.y, d.z], cone: 0.22 }); }
         if (e.evo === 'shotgun_slug') for (const b of e.ends) battle.beam(from, V(b.x, b.y, b.z), 0.07, '#ffe0a0', 0.22);
       } else if (e.type === 'evolve') { HUD.notice.push('news', `무기 진화: ${e.name}`); A.play('unlock'); fx.wave(g.p.x, 0.12, g.p.z, 5, '#ffb82a', 0.9); fx.burst(g.p.x, 1, g.p.z - 1.5, '#ffb82a', 80, 5, 1, -2);
       } else if (e.type === 'chill') { fx.one('flash', e.x, e.y, e.z, '#5ac8ff', { size: 0.9, life: 0.18 }); fx.burst(e.x, e.y, e.z, '#8fe0ff', 12, 2.5, 0.6, 2);
@@ -141,6 +141,7 @@
       else if (e.type === 'wind') { battle.beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.32, '#ffb020', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) battle.coreHit(); }
       else if (e.type === 'banner') { HUD.notice.push(e.kind || 'wave', e.text); A.play('banner'); }
+      else if (e.type === 'task') { HUD.notice.push('news', `임무 완료: ${e.name}. 광석 +${e.pay}`); A.play('unlock'); }
       else if (e.type === 'level') { A.play('level'); fx.burst(g.p.x, 0.5, g.p.z - 2, '#ffb82a', 60, 5, 1, -3); }
       else if (e.type === 'build') { A.play('build'); fx.wave(e.x, 0.12, e.z, 4, '#2ab8ff', 0.7); fx.burst(e.x, 0.6, e.z, '#6ad0ff', 24, 5, 0.6, 6); }
       else if (e.type === 'reload') A.play('reload');
@@ -235,7 +236,7 @@
       const d = Math.hypot(e.x - p.x, e.z - p.z), bw = Math.max(22, Math.min(70, 500 / d));
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s.x - bw / 2 - 1, s.y - 1, bw + 2, 6); x.fillStyle = col.enemy; x.fillRect(s.x - bw / 2, s.y, bw * e.hp / e.max, 4);
       if (d < 45) [[e.burnT, '#ff8a2a'], [e.chillT, '#7fd8ff'], [e.mark, '#ffd24a']].filter((m) => m[0] > 0).forEach((m, i) => { x.fillStyle = m[1]; x.fillRect(s.x - bw / 2 + i * 7, s.y + 6, 5, 5); }); // 불, 냉기, 표식
-      if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + F.ELITES[e.elite].name, s.x, s.y - 4); }
+      if (e.elite && d < 45) { x.fillStyle = F.ELITES[e.elite].color; x.font = font(12); x.fillText('★ ' + (e.scout ? '정찰체' : F.ELITES[e.elite].name), s.x, s.y - 4); }
     }
     for (const a of g.allies) { const s = project(a.x, 2.3, a.z); if (s && a.hp < a.max) { x.fillStyle = col.ally; x.fillRect(s.x - 14, s.y, 28 * a.hp / a.max, 3); } }
     for (let i = texts.length - 1; i >= 0; i--) {
@@ -275,7 +276,7 @@
     const s = project(goal.x, goal.y, goal.z), dx = goal.x - p.x, dz = goal.z - p.z, right = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw) > 0, text = `${goal.name} ${Math.round(Math.hypot(dx, dz))}m`;
     const off = Math.min(240, W * 0.2), put = (t, px, py) => { x.strokeText(t, px, py); x.fillText(t, px, py); };
     x.font = font(15); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#ffd24a';
-    if (s && s.x > 60 * ui && s.x < W - 60 * ui) { put('▼ ' + text, s.x, Math.max(HUD.bottom + 24, Math.min(cy + 40, s.y))); return; }
+    if (s && s.x > 60 * ui && s.x < W - 60 * ui) { if (!goal.away) put('▼ ' + text, s.x, Math.max(HUD.bottom + 24, Math.min(cy + 40, s.y))); return; }
     x.textAlign = right ? 'right' : 'left'; put(right ? text + ' ▶' : '◀ ' + text, W / 2 + (right ? off : -off), cy - 18); x.textAlign = 'center';
   }
   let stepX = 0, stepZ = 0, stride = 0, inAir = false;
@@ -528,15 +529,28 @@
   }
   // 지금까지의 성과를 파편으로 정산한다. 여러 번 불러도 늘어난 만큼만 더한다
   const settle = () => (live() ? ui.edit((prof) => META.reward(F, prof, g)) : { shards: 0, lines: [] });
-  function record() { const rec = F.record(loadTotal(), g); store.set('nf_total', JSON.stringify(rec.total)); return rec.fresh; }
+  // 누적 기록과 업적을 남기고, 새 업적의 보상을 준다: { fresh, bonus }
+  function record() {
+    const rec = F.record(loadTotal(), g); store.set('nf_total', JSON.stringify(rec.total)); told.total = rec.total;
+    return { fresh: rec.fresh, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
+  }
+  // 전투 중에 달성한 업적은 그 자리에서 알린다. 저장과 보상은 판이 끝날 때 한다
+  const told = { game: null, total: null, ids: new Set(), t: 0 };
+  function announce(dt) {
+    if (told.game !== g) Object.assign(told, { game: g, total: loadTotal(), ids: new Set(), t: 1 });
+    if ((told.t -= dt) > 0) return;
+    told.t = 1;
+    for (const a of F.record(told.total, Object.assign({}, g)).fresh) if (!told.ids.has(a.id)) { told.ids.add(a.id); HUD.notice.push('news', `업적 달성: ${a.name}`); A.play('unlock'); }
+  }
   // 도중에 그만둔 판도 누적 처치와 업적, 파편에 남긴다
   function leave() {
-    if (live() && !g.over) { settle(); if (g.t > 30) record(); if (g.paid) ui.toast(`작전을 중단하고 파편 ${g.paid}개를 받았습니다`); }
+    if (live() && !g.over) { settle(); const n = (g.paid || 0) + (g.t > 30 ? record().bonus.shards : 0); if (n) ui.toast(`작전을 중단하고 파편 ${n}개를 받았습니다`); }
     paused = false; unlock(); hadLock = false; title(); ui.show('menu');
   }
   function finish() {
     shown = g; unlock(); hadLock = false; release();
-    const r = F.rating(g), pay = settle(), fresh = record();
+    const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
+    if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && r.score > Number(store.get('nf_fps_score') || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}점, ${F.DIFF[g.diffKey].name})`); }
@@ -566,7 +580,7 @@
       // 느린 기기는 자동으로 화질을 낮춘다
       if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = 0;
-    if (running) { cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
+    if (running) { announce(dt); cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
     events();
     camera.fov += ((viewAngle() - (zoom ? 30 : 0) + (input.sprint && running ? 6 : 0)) - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
@@ -643,7 +657,10 @@
     if (S.get('quality') === 'low' && high) toggleQuality();
     L.step(0.88, '병력을 배치하는 중'); await rest();
     title(); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
-    L.step(1, '준비 끝'); L.done(); ui.show('menu');
+    L.step(1, '준비 끝'); L.done();
+    const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
+    ui.show('menu');
+    if (old.shards) ui.toast(`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
   window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return HUD; } };
