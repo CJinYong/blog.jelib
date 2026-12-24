@@ -16,3 +16,8 @@ test('진화 모습: 진화 열둘에 저마다 다른 빛과 부품이 있다',
     assert.ok(n >= 3 && glows >= 1, id); if (e.tip) assert.ok(e.tip.length === 3 && e.tip[2] < -0.5, id);
   }
 });
+
+test('진화 소리: 진화마다 얹는 소리가 있고, 같은 무기의 둘은 서로 다르며, 본래 총성보다 크지 않다', () => {
+  const V = require('../js/fps-shots.js').VOICES, run = (id) => { const out = []; let sum = 0; const on = (kind, v) => (...a) => { assert.ok(a.every((x) => x === undefined || typeof x === 'string' || Number.isFinite(x)), id); out.push(kind + a.join()); sum = Math.max(sum, a[v]); }; V[id][0]({ tone: on('t', 3), noise: on('n', 1), sweep: on('s', 1) }); return { key: out.join('/'), loud: sum * (V[id][1] || 1), n: out.length }; };
+  for (const w of F.WEAPONS) { const two = F.EVOS.filter((e) => e.weapon === w.id).map((e) => run(e.id)); assert.equal(two.length, 2, w.id); assert.notEqual(two[0].key, two[1].key); for (const q of two) assert.ok(q.n >= 2 && q.n <= 6 && q.loud >= 0.05 && q.loud <= 0.8, w.id + ' ' + q.loud); }
+});

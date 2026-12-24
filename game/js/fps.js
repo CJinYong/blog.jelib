@@ -132,7 +132,7 @@
   // 한 발: 소리, 화면 반동, 총의 움직임, 총구 불꽃과 빛, 탄피와 연기, 진동이 무기마다 다르다
   function shoot(e) {
     const id = e.weapon, q = FEEL.FEEL[id], tone = window.NF_EVOS.glow(e.evo) || q.tone, calm = setting('flash', false), from = muzzleWorld(), left = g.p.ammo[g.p.weapon] / F.magSize(g, g.p.weapon);
-    SHOTS.state.left = left; const name = feel.fire(id, zoom ? 1 : 0); A.play(name, { gain: feel.accent() * (id === 'rifle' || id === 'arc' ? 1 : 1.03) }); guns.fire(id); buzz(q.rumble); if (id === 'rail') SND.duck(0.25, 0.1, 0.8);
+    SHOTS.state.left = left; const name = feel.fire(id, zoom ? 1 : 0); A.play(name, { gain: feel.accent() * (id === 'rifle' || id === 'arc' ? 1 : 1.03) }); if (e.evo) A.play(e.evo, { gain: feel.accent() }); guns.fire(id); buzz(q.rumble); if (id === 'rail') SND.duck(0.25, 0.1, 0.8);
     const m = muzzle.userData, [cx, cy] = FEEL.cell(q.flash[0]); muzzle.visible = true; m.t = m.life = q.flash[2]; m.wide = q.flash[3]; m.size = q.flash[1] * (0.85 + Math.random() * 0.35) * (calm ? 0.45 : 1); m.pull = id === 'anchor'; m.fade = q.light[1];
     muzzle.material.map.offset.set(cx, cy); muzzle.material.rotation = id === 'rail' ? (Math.random() - 0.5) * 0.2 : Math.random() * TAU; tint(muzzle.material.color, tone); tint(flashLight.color, tone); flashLight.intensity = q.light[0] * (calm ? 0.35 : 1);
     muzzleLight.position.copy(from); tint(muzzleLight.color, tone); muzzleLight.intensity = q.light[0] * (calm ? 0.4 : 1); battle.shot(e, from);
