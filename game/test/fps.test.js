@@ -89,3 +89,17 @@ test('보스는 체력이 절반 아래면 광폭화해 사방으로 탄막을 �
   b.hp = b.max * 0.4; run(g, 1.6, {});
   assert.ok(b.enraged); assert.ok(g.shots.length >= 12);
 });
+
+test('연속 처치 10회면 과부하, 3초가 지나면 콤보가 끊긴다', () => {
+  const g = quiet(); g.core.cool = 99;
+  for (let i = 0; i < 10; i++) F.hitEnemy(g, F.spawnEnemy(g, 'crawler', 0, -30), 1e5);
+  assert.equal(g.combo, 10); assert.ok(g.over_ > 0);
+  g.choice = null; g.pendingLevels = 0;
+  run(g, 4, {}); assert.equal(g.combo, 0); assert.equal(g.bestCombo, 10);
+});
+
+test('보급품을 주우면 체력이 회복된다', () => {
+  const g = quiet(); g.p.hp = 40; g.p.hitT = 0;
+  g.pickups.push({ x: g.p.x + 3, z: g.p.z, t: 10, kind: 'heal' });
+  run(g, 1, {}); assert.ok(g.p.hp >= 70); assert.equal(g.pickups.length, 0);
+});

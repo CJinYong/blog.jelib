@@ -53,7 +53,7 @@
   function createGame(opt) {
     const g = {
       t: 0, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
-      enemies: [], allies: [], shots: [], strikes: [], hazards: [], endless: false, ev: [], queue: [], spawnT: 0,
+      enemies: [], allies: [], shots: [], strikes: [], hazards: [], pickups: [], endless: false, combo: 0, comboT: 0, bestCombo: 0, over_: 0, ev: [], queue: [], spawnT: 0,
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 },
       pads: PADS.map((p, i) => ({ id: i, x: p[0], z: p[1], lv: 0, cool: 0, aim: 0 })),
@@ -151,7 +151,12 @@
     if (e.hp > 0) return;
     const d = ENEMIES[e.type];
     g.stats.kills++; if (head) g.stats.heads++;
-    g.p.credits += d.cr;
+    // 3초 안에 이어서 처치하면 콤보: 광석 보너스, 10콤보마다 과부하
+    g.combo++; g.comboT = 3; g.bestCombo = Math.max(g.bestCombo, g.combo);
+    g.p.credits += Math.round(d.cr * (1 + Math.min(1, g.combo * 0.03)));
+    if (g.combo % 10 === 0) { g.over_ = 6; ev(g, 'overdrive', { combo: g.combo }); }
+    // 가끔 보급품을 떨어뜨린다
+    if (e.type === 'boss' || e.type === 'ram' || rand(g) < 0.05) g.pickups.push({ x: e.x, z: e.z, t: 14, kind: rand(g) < 0.6 ? 'heal' : 'charge' });
     if (perk(g, 'leech') && !g.p.dead) g.p.hp = Math.min(g.p.max, g.p.hp + 4 * perk(g, 'leech'));
     ev(g, 'kill', { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: e.r, kind: e.type });
     if (perk(g, 'blast') && !noBlast) {
@@ -186,7 +191,7 @@
     p.hitT = 0;
     ev(g, 'hurt', { x: fromX, z: fromZ });
     const a = Math.min(p.sh, dmg); p.sh -= a; p.hp -= dmg - a;
-    if (p.hp <= 0) { p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; ev(g, 'banner', { text: '쓰러졌습니다 — 곧 재투입' }); }
+    if (p.hp <= 0) { g.combo = 0; g.over_ = 0; p.hp = 0; p.dead = 5 + g.stage; g.stats.deaths++; ev(g, 'banner', { text: '쓰러졌습니다 — 곧 재투입' }); }
   }
   function hurtCore(g, dmg) {
     g.core.hp -= dmg * g.diff.dmg * (1 + g.wave * 0.05);
@@ -244,7 +249,7 @@
     if (p.dead || g.over || p.cool > 0 || p.reloadT > 0) return false;
     if (p.ammo[i] <= 0) { reload(g); return false; }
     p.ammo[i]--;
-    p.cool = w.rate / (1 + 0.14 * perk(g, 'rate'));
+    p.cool = w.rate / (1 + 0.14 * perk(g, 'rate')) / (g.over_ > 0 ? 1.4 : 1);
     const o = eye(p), tier = weaponTier(g);
     const ends = [];
     for (let n = 0; n < w.pellets; n++) {
@@ -331,6 +336,20 @@
     p.cool -= dt; p.hitT += dt; p.dashT -= dt; p.dashCd -= dt; p.nadeCd = Math.max(0, p.nadeCd - dt);
     if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) p.ammo[p.weapon] = magSize(g, p.weapon); }
     movePlayer(g, dt, input);
+    g.over_ = Math.max(0, g.over_ - dt);
+    if (g.comboT > 0) { g.comboT -= dt; if (g.comboT <= 0) g.combo = 0; }
+    for (const u of g.pickups) {
+      u.t -= dt;
+      const dist = Math.hypot(u.x - p.x, u.z - p.z);
+      if (p.dead) continue;
+      if (dist < 7) { u.x += (p.x - u.x) / dist * 9 * dt; u.z += (p.z - u.z) / dist * 9 * dt; } // 가까우면 끌려온다
+      if (dist < 1.3) {
+        u.t = 0;
+        if (u.kind === 'heal') p.hp = Math.min(p.max, p.hp + 35); else p.ult = Math.min(100, p.ult + 25);
+        ev(g, 'pickup', { kind: u.kind });
+      }
+    }
+    g.pickups = g.pickups.filter((u) => u.t > 0);
     if (!p.dead && p.hitT > 4) { p.sh = Math.min(p.maxSh, p.sh + 25 * dt); p.hp = Math.min(p.max, p.hp + 3 * dt); }
     if (input.fire) fire(g);
     if (g.choice || g.over) return;
@@ -341,7 +360,7 @@
       g.spawnT -= dt;
       if (g.spawnT <= 0) {
         const type = g.queue.shift();
-        spawnEnemy(g, type, type === 'boss' ? 0 : (rand(g) - 0.5) * LANE * 1.8, STAGES[g.stage].spawnZ - rand(g) * 4);
+        spawnEnemy(g, type, type === 'boss' ? 0 : (rand(g) - 0.5) * LANE * 1.8, (g.endless ? -96 : STAGES[g.stage].spawnZ) - rand(g) * 4);
         g.spawnT = Math.max(0.2, 0.9 - g.wave * 0.05);
       }
     } else if (!stageDone && g.enemies.length <= 2) {

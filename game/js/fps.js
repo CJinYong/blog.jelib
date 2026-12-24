@@ -9,7 +9,7 @@
   let g = null, paused = false, difficulty = 'normal', sens = Number(store.get('nf_sens')) || 1, autoFire = touch, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   const keys = {}, input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
-  const enemies = new Map(), allies = new Map(), corpses = [], hazardMeshes = [], effects = [], texts = [], hurtDirs = [];
+  const enemies = new Map(), allies = new Map(), pickupMeshes = [], corpses = [], hazardMeshes = [], effects = [], texts = [], hurtDirs = [];
   const THEMES = [['#33204f', '#1d1234', '#592048'], ['#10404f', '#0d2633', '#1f7a6a'], ['#52261a', '#33161a', '#a0522a'], ['#4a0f2e', '#2a0a1f', '#c01850']]
     .map((t) => t.map((c) => new T.Color(c)));
   const skyU = { low: { value: THEMES[0][0].clone() }, glow: { value: THEMES[0][2].clone() } };
@@ -282,6 +282,8 @@
       else if (e.type === 'strike') { beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 3.4, '#8fd8ff', 0.7); beam(V(e.x, 90, e.z), V(e.x, 0, e.z), 1.1, '#ffffff', 0.6); boom(e.x, 1, e.z, e.r, '#8fd8ff'); shake = 1.3; }
       else if (e.type === 'hurt') { hurtA = 1; shake = Math.max(shake, 0.25); A.play('hurt'); hurtDirs.push({ x: e.x, z: e.z, t: 1 }); }
       else if (e.type === 'warn') A.play('warn');
+      else if (e.type === 'pickup') { A.play('pickup'); particles.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#3ddc84' : '#ffd24a', 25, 3, 0.6, -3); }
+      else if (e.type === 'overdrive') { banner(`${e.combo}연속 처치! 과부하 — 발사 속도 상승`); A.play('level'); }
       else if (e.type === 'enrage') { ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
       else if (e.type === 'wind') { beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.7, '#ffd23a', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) particles.burst(Math.random() * 4 - 2, 3, F.CORE_Z - 2.5, '#ff7a2a', 10, 5, 0.6, 6); }
@@ -380,6 +382,11 @@
       if (Math.random() < 0.8) particles.burst(s.x, s.y, s.z, col, 1, 0.4, 0.3);
     });
 
+    while (pickupMeshes.length < g.pickups.length) { const s = sprite('#fff', 1.1), c = sprite('#fff', 0.4); s.add(c); scene.add(s); pickupMeshes.push(s); }
+    pickupMeshes.forEach((m, i) => {
+      const u = g.pickups[i]; m.visible = !!u && (u.t > 3 || Math.sin(time * 18) > 0);
+      if (u) { m.position.set(u.x, 0.8 + Math.sin(time * 4 + i) * 0.15, u.z); m.material.color.set(u.kind === 'heal' ? '#3ddc84' : '#ffd24a'); }
+    });
     while (drones.length < p.drone) {
       const m = M.merge([[M.G.oct(0.22), '#8a94c0', [0, 0, 0], null, [1.3, 0.7, 1]], [M.G.ring(0.3, 0.025), '#ffd24a', [0, 0, 0], [Math.PI / 2, 0, 0], null, true]]);
       const d = new T.Group(); d.add(new T.Mesh(m.solid, M.solidMat), new T.Mesh(m.glow, M.glowMat)); scene.add(d); drones.push(d);
@@ -488,6 +495,8 @@
     const pad = F.nearPad(g), bb = $('buildBtn');
     bb.hidden = !pad || pad.lv >= 3 || p.dead > 0;
     if (!bb.hidden) { bb.textContent = `${touch ? '' : '[E] '}${pad.lv ? '포탑 강화 Mk.' + (pad.lv + 1) : '포탑 건설'} · ${F.turretCost(pad)}◆`; bb.classList.toggle('poor', p.credits < F.turretCost(pad)); }
+    const cb = $('combo'); cb.hidden = g.combo < 3;
+    if (!cb.hidden) { cb.textContent = `${g.combo} 연속 처치` + (g.over_ > 0 ? ' · 과부하!' : ''); cb.style.opacity = Math.min(1, g.comboT / 1.5); }
     $('dead').hidden = !p.dead; if (p.dead) $('dead').textContent = `재투입까지 ${Math.ceil(p.dead)}초`;
     $('perks').textContent = Object.entries(p.perks).map(([id, n]) => F.PERKS.find((k) => k.id === id).name + (n > 1 ? ' ×' + n : '')).join(' · ');
   }
@@ -604,6 +613,20 @@
     return g.enemies.some((e) => near(e.x, e.y + e.h * 0.55, e.z, e.r * 1.1, max)) || (g.tower.open && [2, 5, 8].some((y) => near(0, y, g.tower.z, 2.6, max)));
   }
 
+  // 휴대폰: 조준점 근처의 적에게 부드럽게 끌어당긴다
+  function aimAssist(dt) {
+    const p = g.p;
+    let best = null, score = 0.13;
+    for (const e of g.enemies) {
+      const dx = e.x - p.x, dz = e.z - p.z, flat = Math.hypot(dx, dz);
+      if (flat > 45) continue;
+      let dy = Math.atan2(-dx, -dz) - p.yaw; dy = ((dy + Math.PI) % TAU + TAU) % TAU - Math.PI;
+      const dp = Math.atan2(e.y + e.h * 0.55 - p.y - 1.7, flat) - p.pitch, a = Math.hypot(dy, dp);
+      if (a < score) { score = a; best = { dy, dp }; }
+    }
+    if (best) { const k = Math.min(1, dt * 4); p.yaw += best.dy * k; p.pitch += best.dp * k; }
+  }
+
   function readInput() {
     input.mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
     input.mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
@@ -623,6 +646,7 @@
     for (const v of enemies.values()) scene.remove(v.root); enemies.clear();
     for (const v of allies.values()) scene.remove(v.root); allies.clear();
     for (const c of corpses) scene.remove(c.v.root); corpses.length = 0;
+    for (const m of pickupMeshes) m.visible = false;
     for (const m of hazardMeshes) m.visible = false;
     for (const d of drones) scene.remove(d); drones = [];
     for (const o of pads) { scene.remove(o.marker); if (o.turret) scene.remove(o.turret.root); }
@@ -653,7 +677,7 @@
     $('endless').hidden = !r.win;
     $('verdict').textContent = r.endless ? `무한 모드 종료 — 웨이브 ${g.wave}` : r.win ? '승리! 적 둥지를 파괴했습니다' : '패배… 코어가 파괴되었습니다';
     const s = g.stats;
-    $('detail').innerHTML = `점수 <b>${r.score}</b><br>${Math.floor(g.t / 60)}분 ${Math.floor(g.t % 60)}초 · 웨이브 ${g.wave} · Lv.${g.p.level}<br>처치 ${s.kills} · 약점 처치 ${s.heads} · 사망 ${s.deaths}`;
+    $('detail').innerHTML = `점수 <b>${r.score}</b><br>${Math.floor(g.t / 60)}분 ${Math.floor(g.t % 60)}초 · 웨이브 ${g.wave} · Lv.${g.p.level}<br>처치 ${s.kills} · 약점 처치 ${s.heads} · 사망 ${s.deaths} · 최대 연속 ${g.bestCombo}`;
     if (r.score > Number(store.get('nf_fps_score') || 0)) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}점, ${F.DIFF[g.diffKey].name})`); }
     A.play(r.win ? 'level' : 'deny');
   }
@@ -700,7 +724,7 @@
     time += dt;
     if (running) {
       acc += dt;
-      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; readInput(); F.step(g, 1 / 60, input); }
+      while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; readInput(); if (touch && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
       // 느린 기기는 자동으로 화질을 낮춘다
       if (high && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = 0;
@@ -735,6 +759,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over && !g.choice) togglePause(); });
   window.addEventListener('resize', resize);
   document.body.classList.toggle('touch', touch);
+  // 버튼에 초점이 남으면 Space(점프)가 버튼을 누르므로 바로 해제
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
   buildMenu();
   if (!ok3d) { $('start').disabled = true; $('best').textContent = '3D를 불러오지 못했습니다. 인터넷 연결과 WebGL 지원을 확인해 주세요'; }
   requestAnimationFrame(frame);
