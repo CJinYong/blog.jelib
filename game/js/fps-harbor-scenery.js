@@ -21,12 +21,12 @@
       float n = fbm(p, vec2(8.0)), f = fbm(p * 9.0, vec2(72.0)), g2 = fbm(p * 2.0 + 3.0, vec2(16.0)); vec2 q = vec2(mod(p.x, 4.0), mod(p.y + step(4.0, p.x) * 2.0, 4.0)), e = min(q, 4.0 - q); float d = min(e.x, e.y), joint = smoothstep(0.015, 0.06, d);
       vec3 k = cell(p * 0.75 + 0.2 * vec2(vn(p * 2.0, vec2(16.0)), vn(p * 2.0 + 7.0, vec2(16.0))), vec2(6.0)); float crack = smoothstep(0.024, 0.0, k.y - k.x) * step(0.42, vn(p * 0.5 + 3.0, vec2(4.0)));
       float cov = smoothstep(0.49, 0.60, n * 0.62 + g2 * 0.30 + f * 0.12 + (1.0 - joint) * 0.05); vec3 stone = vec3(0.37, 0.43, 0.46) * (0.72 + 0.50 * n) * (0.84 + 0.32 * f) * mix(0.42, 1.0, joint) * (1.0 - crack * 0.5);
-      float step_ = smoothstep(0.30, 0.18, cell(p * 1.5, vec2(12.0)).x) * cov; vec3 snow = vec3(0.47, 0.57, 0.64) * (0.86 + 0.24 * f) * (1.0 - step_ * 0.10);
+      float step_ = smoothstep(0.30, 0.18, cell(p * 1.5, vec2(12.0)).x) * cov; vec3 snow = vec3(0.39, 0.48, 0.55) * (0.86 + 0.24 * f) * (1.0 - step_ * 0.10);
       h = mix(0.26 * joint + f * 0.07 - crack * 0.12, 0.60 + g2 * 0.22 + f * 0.10 - step_ * 0.05, cov); c = mix(stone, snow, cov); r = mix(0.55, 0.92, cov); }`,
     // 바람이 다듬은 눈: 잔물결과 부드러운 둔덕
     snow: `void surf(vec2 p, out float h, out vec3 c, out float r){
       float n = fbm(p * 0.5, vec2(4.0)), f = fbm(p * 10.0, vec2(80.0)), w = vn(p, vec2(8.0)); float rip = sin((p.y + p.x * 0.25 + w * 1.3) * 6.2831853) * 0.5 + 0.5; rip *= smoothstep(0.35, 0.65, vn(p * 0.5 + 5.0, vec2(4.0)));
-      h = 0.35 + n * 0.35 + rip * 0.14 + f * 0.08; c = vec3(0.47, 0.57, 0.64) * (0.80 + 0.28 * n) * (0.94 + 0.10 * rip) * (0.93 + 0.12 * f); r = 0.92; }`,
+      h = 0.35 + n * 0.35 + rip * 0.14 + f * 0.08; c = vec3(0.37, 0.46, 0.53) * (0.80 + 0.28 * n) * (0.94 + 0.10 * rip) * (0.93 + 0.12 * f); r = 0.92; }`,
   };
   const MARK = {
     harbor: `{ float ax = abs(P.x), aw = fwidth(P.x) + 0.004; ${LAMP_LIGHT} ${DRIFT} float snow = smoothstep(0.46, 0.60, ht); vec4 m3 = texture2D(tM, P / 7.3 + 0.13);
@@ -35,7 +35,7 @@
       float line = smoothstep(aw, -aw, abs(ax - 10.2) - 0.10) * smoothstep(0.30, 0.50, m3.r) * (1.0 - snow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.36, 0.08), line * 0.8);
       float vein = smoothstep(0.045, 0.0, abs(m3.r - 0.5)) + 0.7 * smoothstep(0.05, 0.0, abs(texture2D(tM, P / 3.1 + 0.6).r - 0.5)); vec3 icy = mix(vec3(0.010, 0.050, 0.066), vec3(0.030, 0.120, 0.140), m3.g) + vec3(0.20, 0.33, 0.36) * vein * 0.45; diffuseColor.rgb = mix(diffuseColor.rgb, icy, ice);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.38, 0.40), rail * (1.0 - snow * 0.5)); float bank = smoothstep(9.6, 11.0, ax + (mac2.r - 0.5) * 3.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.29, 0.36) * (0.70 + 0.5 * ht), bank * 0.9);
-      ice *= 1.0 - bank; wet = max(ice, rail * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.34, 0.40), dr * 0.55); wet *= 1.0 - dr * 0.7; gloss = mix(0.10, 1.0, wet); diffuseColor.rgb *= 1.0 + vec3(1.7, 0.7, 0.02) * lampK; glowAdd += diffuseColor.rgb * vec3(1.0, 0.52, 0.18) * lampK * 1.15; }`,
+      ice *= 1.0 - bank; wet = max(ice, rail * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.34, 0.40), dr * 0.55); wet *= 1.0 - dr * 0.7; gloss = mix(0.10, 1.0, wet); diffuseColor.rgb *= 1.0 + vec3(1.3, 0.5, 0.0) * lampK; glowAdd += diffuseColor.rgb * vec3(1.0, 0.50, 0.16) * lampK * 0.85; }`,
     snow: `{ ${LAMP_LIGHT} ${DRIFT} float sea = smoothstep(-0.55, -1.0, vW.y); vec4 cr = texture2D(tM, P / 31.0), c2 = texture2D(tM, P / 9.0 + 0.3);
       float line = smoothstep(0.030, 0.0, abs(cr.r - 0.5)) + 0.6 * smoothstep(0.03, 0.0, abs(c2.r - 0.5)); vec3 icy = mix(vec3(0.012, 0.062, 0.082), vec3(0.055, 0.150, 0.175), mac.r) + vec3(0.30, 0.42, 0.46) * line * 0.6; float cover = smoothstep(0.46, 0.62, mac2.r * 0.55 + cr.g * 0.20 + mac.r * 0.25); icy = mix(icy, vec3(0.17, 0.25, 0.31), cover);
       diffuseColor.rgb = mix(diffuseColor.rgb, icy, sea); wet = sea * (1.0 - cover) * 0.9; gloss = mix(0.05, 0.9, wet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.34, 0.40), dr * 0.45); diffuseColor.rgb *= 1.0 + vec3(1.5, 0.62, 0.02) * lampK; glowAdd += diffuseColor.rgb * vec3(1.0, 0.52, 0.18) * lampK * 0.75; }`,
@@ -112,8 +112,8 @@
   }
 
   /* ---------------- 부두 ---------------- */
-  const SNOW = { c: '#a9c3d0', m: 0, r: 0.92, w: 0, shade: 0.25 }, ICE = { c: '#8cc6d6', c2: '#d8f2f8', m: 0.05, r: 0.12, g: 0.06, w: 0 };
-  const M = { red: { c: '#b8442f', m: 0.35, r: 0.55, w: 0.6, shade: 0.3 }, steel: { c: '#5f7078', m: 0.7, r: 0.45, w: 0.5 }, dark: { c: '#1d272c', m: 0.6, r: 0.55, w: 0.4 }, wood: { c: '#4c3f36', m: 0, r: 0.85, w: 0.35, shade: 0.3 }, stone: { c: '#66757b', m: 0, r: 0.85, w: 0.3, shade: 0.4 }, warm: { c: '#ffb860', g: 1.9, w: 0 }, win: { c: '#ffbe72', g: 1.1, w: 0 }, hull: { c: '#1d3a48', m: 0.35, r: 0.5, w: 0.35 }, keel: { c: '#6a2c26', m: 0.2, r: 0.7, w: 0.3 }, white: { c: '#a9b9bd', m: 0.15, r: 0.6, w: 0.45, shade: 0.35 } };
+  const SNOW = { c: '#7c95a3', m: 0, r: 0.92, w: 0, shade: 0.25 }, ICE = { c: '#8cc6d6', c2: '#d8f2f8', m: 0.05, r: 0.12, g: 0.06, w: 0 };
+  const M = { red: { c: '#b8442f', m: 0.35, r: 0.55, w: 0.6, shade: 0.3 }, steel: { c: '#5f7078', m: 0.7, r: 0.45, w: 0.5 }, dark: { c: '#1d272c', m: 0.6, r: 0.55, w: 0.4 }, wood: { c: '#4c3f36', m: 0, r: 0.85, w: 0.35, shade: 0.3 }, stone: { c: '#66757b', m: 0, r: 0.85, w: 0.3, shade: 0.4 }, warm: { c: '#ffb860', g: 1.9, w: 0 }, win: { c: '#ffbe72', g: 1.1, w: 0 }, hull: { c: '#1d3a48', m: 0.35, r: 0.5, w: 0.35 }, keel: { c: '#6a2c26', m: 0.2, r: 0.7, w: 0.3 }, white: { c: '#87969c', m: 0.15, r: 0.6, w: 0.45, shade: 0.35 } };
   const BOXES = ['#a8443a', '#34688a', '#bf9440', '#4a8272', '#7f8f96'];
   const icicles = (A, x0, x1, y, z, n, r, size) => { for (let i = 0; i < n; i++) { const k = 0.35 + r() * r() * 1.1; A(spike(0.06 * size, k * size), ICE, [x0 + (x1 - x0) * (i + r() * 0.8) / n, y, z], [-H, 0, r() * 3], 0, 0.1); } };
   const spike = (w, h) => turn([[w, 0.01], [0, -h]], 4), cap = (w, h, d) => slab([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, 0], [w / 2 - h * 0.6, h / 2], [h * 0.6 - w / 2, h / 2], [-w / 2, 0]], d, 0), LIE = [0, H, 0]; // 고드름, 길게 쌓인 눈

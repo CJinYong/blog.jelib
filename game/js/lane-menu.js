@@ -33,6 +33,7 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rulesHtml = (ids) => (ids.length ? `<ul class="rules">${ids.map((id) => { const m = MUTATORS.find((x) => x.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('')}</ul>` : '');
   const holdHtml = (s) => ko`<ul class="rules"><li><b>방어전</b> 물결 ${s.hold}개를 모두 막으면 이깁니다. 적 본진은 부술 수 없고, 다섯 번째마다 결전 병기가 옵니다</li></ul>`;
+  const wakeHtml = (s) => (s.awaken ? `<ul class="rules"><li>${s.hold ? ko('<b>결전</b> 마지막 물결에 적 지휘관이 각성해 함께 옵니다') : ko('<b>결전</b> 적 방어탑이 모두 무너지면 적 지휘관이 각성해 본진을 지킵니다')}</li></ul>` : '');
   const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return ko`<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
   const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : ko`${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
@@ -148,14 +149,14 @@ THE SOFTWARE.`;
           const sec = el(`<section><h3>${c} <small>${star(1)} ${got}/${all.length * 3}</small></h3><div class="nodes"></div></section>`);
           const tale = root.NF_LANE_STORY.seen(p, chapters.indexOf(c)); if (tale.length) { const b = btn(ko('이야기'), () => { opt.sound('click'); opt.tell(chapters.indexOf(c), tale, () => b.focus({ preventScroll: true })); }); sec.firstChild.lastChild.before(b); }
           for (const s of all) {
-            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}</i><b>${open ? s.name : ko('잠김')}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
+            const open = M.unlocked(p, s.id), b = btn(`<i>${s.no}${s.awaken ? ` <em>${ko('결전')}</em>` : ''}</i><b>${open ? s.name : ko('잠김')}</b><span class="stars">${stars(p.stars[s.id] || 0)}</span>`, () => { sel = s.id; opt.sound('click'); draw(true); const b = $('pbody').querySelector('.brief'); if (b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); else $('pbody').querySelector('.node.on').focus({ preventScroll: true }); }, 'node' + (s.id === sel ? ' on' : '') + ({ rift: ' hot', frost: ' ice' }[s.map] || ''));
             b.disabled = !open; b.dataset.id = s.id; if (s.id === sel) b.setAttribute('aria-current', 'true'); sec.lastChild.appendChild(b);
           }
           list.appendChild(sec);
         }
         const bits = p.stars[cur.id] || 0;
         info.append(el(`<div><h3 class="t">${cur.no} ${cur.name}</h3>${mapArt(MAPS[cur.map])}<p class="story">${cur.story}</p>
-          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">${ko`상대 ${FACTIONS[cur.enemy].name}`}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
+          <p class="facts"><span>${MAPS[cur.map].name}</span><span style="color:${FACTIONS[cur.enemy].color}">${ko`상대 ${FACTIONS[cur.enemy].name}`}</span><span>${DIFFICULTY[cur.difficulty].name}</span></p>${cur.hold ? holdHtml(cur) : styleHtml(cur.style, cur.enemy, cur.hero)}${wakeHtml(cur)}${guardHtml(cur.map, true)}${rulesHtml(cur.rules)}
           <ul class="goals"><li>${star(bits & 1)} ${cur.hold ? ko('방어 성공') : ko('승리')}</li><li>${star(bits & 2)} ${M.goalText(cur.goals[0])}</li><li>${star(bits & 4)} ${M.goalText(cur.goals[1])}</li></ul></div>`), ...team(p), go(ko('출격'), { mode: 'stage', stage: cur.id }));
         const aid = M.aidLevel(p, cur.id); if (aid) info.append(btn(ko('지원받아 출격'), () => opt.start({ mode: 'stage', stage: cur.id, aid }), 'aided'), el(`<p class="note">${M.aidText(aid)}</p>`)); // 연달아 진 단계에서만
       },
