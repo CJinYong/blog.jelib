@@ -47,7 +47,7 @@
       const t = ctx.totals(); $('foeAll').textContent = `${found(t)}/${LIST.length}`;
       if (!known(t, at)) at = (LIST.find((q) => known(t, q.id)) || LIST[0]).id;
       $('foes').innerHTML = LIST.map((q) => { const n = known(t, q.id); return `<button data-id="${q.id}" class="${n ? '' : 'dark'}${q.big ? ' big' : ''}" aria-pressed="false"${q.id === at ? ' data-focus' : ''}>${n ? name(q) : '???'}</button>`; }).join('');
-      for (const b of $('foes').children) { b.onclick = () => pick(b.dataset.id); }
+      for (const b of $('foes').children) b.onfocus = b.onclick = () => { if (b.dataset.id !== at) pick(b.dataset.id); }; // 방향 키와 게임패드로 옮겨 가면 바로 보여 준다
       pick(at, true);
     }
     return { draw, pick, note: () => `${found(ctx.totals())}/${LIST.length}`, get at() { return at; } };
@@ -56,7 +56,7 @@
   /* ---------------- 전장에 세우기 ----------------
      첫 화면의 전장을 그대로 쓰되 싸움을 멈추고 고른 적 하나만 세운다. 적은 잠깐 걷다가 멈춰 덤비는 시늉을 하고, 끌어서 돌릴 수 있다 */
   function stage(F) {
-    const s = { g: null, e: null, turn: 0, drag: 0, t: 0, q: null, spot: null, near: 0 };
+    const s = { g: null, e: null, turn: 0, drag: 0, t: 0, q: null, spot: null, near: 0, side: 0 };
     // 바위와 터에서 가장 먼 빈 자리
     function clear(g) {
       const all = [...g.map.rocks, ...g.map.pools, ...g.pads.map((p) => ({ x: p.x, z: p.z, r: 1.6 })), ...g.sites.map((p) => ({ x: p.x, z: p.z, r: 2.2 }))]; let best = null, top = -1;
@@ -83,7 +83,8 @@
     // 카메라: 적이 목록에 가리지 않는 쪽의 가운데에 오게 한다. pad 는 가려진 폭과 높이의 비율 { left, bottom }
     s.cam = (camera, w, h, pad) => {
       const q = s.q; if (!q) return; const free = Math.max(0.3, Math.min((1 - pad.left) * w / h, 1 - pad.bottom)), dist = q.size * 0.78 / Math.tan(camera.fov * Math.PI / 360) / free + q.size * 0.3, y = (q.up || 0) + q.size * 0.36;
-      s.near += (dist - s.near) * (s.near ? 0.12 : 1); camera.position.set(s.spot.x, y + s.near * 0.1 + 0.1, s.spot.z - s.near); camera.rotation.set(-0.08, Math.PI, 0); Object.assign(s.g.p, { z: s.spot.z - s.near, yaw: Math.PI }); // 우리 등대 쪽을 등지게 세운다. 붉은 둥지 앞에서는 붉은 적이 묻힌다
+      s.side += ((s.e ? s.e.x : s.spot.x) - s.side) * (s.near ? 0.2 : 1); s.near += (dist - s.near) * (s.near ? 0.12 : 1); // 걷는 적을 옆으로 따라간다. 좁은 화면에서 밖으로 나가지 않게
+      camera.position.set(s.side, y + s.near * 0.1 + 0.1, s.spot.z - s.near); camera.rotation.set(-0.08, Math.PI, 0); Object.assign(s.g.p, { z: s.spot.z - s.near, yaw: Math.PI }); // 우리 등대 쪽을 등지게 세운다. 붉은 둥지 앞에서는 붉은 적이 묻힌다
       camera.setViewOffset(w, h, -pad.left * w / 2, pad.bottom * h / 2, w, h);
     };
     s.close = (camera) => { camera.clearViewOffset(); s.g = s.e = s.q = null; s.near = 0; };

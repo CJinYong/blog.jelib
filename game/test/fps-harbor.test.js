@@ -73,6 +73,13 @@ test('작전 h1: 부표는 탐조등 빛이 닿는 동안에만 차오르고, �
   for (const q of g.op.marks) q.k = 2; run(g, 1, quiet); assert.ok(g.over && g.over.win); for (const q of O.byId('h1').phases[0].beacon) assert.ok(F.createGame({ map: 'harbor', seed: 1 }).sites.some((t) => t.kind === 'light' && Math.hypot(t.x - q[0], t.z - q[1]) < H.LIGHT.len), '모든 부표에 닿는 탐조등이 있다');
 });
 
+test('작전 h1: 깨운 부표를 계속 「비추는 중」으로 적지 않고, 이 탐조등으로 닿지 않는 부표만 남으면 다음 탐조등을 가리킨다', () => {
+  const g = begin('h1'), ui = HO.hud(F), quiet = () => { g.enemies = []; g.queue = []; g.waveT = 1e9; }, s = g.sites.filter((q) => q.kind === 'light').sort((a, b) => Math.abs(a.z + 42) - Math.abs(b.z + 42))[0], m = g.op.marks[0]; quiet();
+  const aim = (q) => { g.p.x = s.x; g.p.z = s.z + 1; g.p.yaw = Math.atan2(-(q.x - s.x), -(q.z - s.z)); }; aim(m); run(g, 5, quiet); assert.match(ui.line(g), /비추는 중/); m.k = 0.999; const said = []; run(g, 0.5, () => { quiet(); for (const e of g.ev) if (/부표가/.test(e.text || '')) said.push(e.text); g.ev.length = 0; }); assert.ok(m.on && !m.now); assert.match(ui.line(g), /부표를 비추세요/); assert.deepEqual(said, ['부표가 깨어났습니다. 4곳 남았습니다'], '첫 부표를 깨웠는데 「모두 깨어났습니다」라고 하지 않는다');
+  for (const q of g.op.marks) if (Math.hypot(q.x - s.x, q.z - s.z) < H.LIGHT.len) q.on = true; assert.ok(g.op.marks.some((q) => !q.on)); run(g, 0.2, quiet); assert.match(ui.line(g), /다음 탐조등으로/);
+  const to = ui.goal(g); assert.equal(to.name, '탐조등'); assert.ok(Math.hypot(to.x - s.x, to.z - s.z) > 5); assert.ok(g.op.marks.some((q) => !q.on && Math.hypot(q.x - to.x, q.z - to.z) < H.LIGHT.len));
+});
+
 test('작전 h2: 얼음 기둥이 서 있는 동안 배가 다치고, 부서지면 진다', () => {
   const g = begin('h2'); run(g, 4); assert.ok(g.enemies.filter((e) => e.type === 'spike').length === 2); const w = g.op.wards[0], a = w.hp; run(g, 5, () => { g.enemies = g.enemies.filter((e) => e.type === 'spike'); g.queue = []; }); assert.ok(w.hp < a); assert.ok(HO.hud(F).line(g));
   const h = begin('h2'); run(h, 4); h.op.wards[0].hp = 2; run(h, 8); assert.ok(h.over && !h.over.win); assert.ok(O.LOST[h.over.why], h.over.why);

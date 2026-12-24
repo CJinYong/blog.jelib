@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
+  const { FACTIONS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, MUSIC = window.NF_LANE_MUSIC, BAND = window.NF_LANE_BAND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -10,7 +10,8 @@
   const view = { cam: 500, zoom: 1, top: 40, bottom: 130, cw: 0, ch: 0, dpr: 1, fx: [], selected: null, follow: true };
   const mouse = { x: 0, y: 0, has: false };
   let ok3d = true, high = true, slow = 0;
-  NOISE.attach(A);
+  NOISE.attach(A); BAND.attach(A);
+  for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => A.init(), { once: true, capture: true }); // 브라우저는 첫 조작 뒤에만 소리를 허락한다
   try { R.init(cv, $('overlay')); } catch (e) { ok3d = false; console.warn(e); }
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } } };
@@ -145,7 +146,7 @@
     $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = ko`<b>적 지휘관 ${g.sides[1].f.hero.name}, ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
   }
   function toMenu(page) {
-    keepRun(); endGuide(); endFilm(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
+    keepRun(); endGuide(); endFilm(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); heat = 0; if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
   }
   // 결과 화면의 리그 줄: 문양과 점수 막대가 옛 자리에서 새 자리로 움직인다
   function drawLeague(l) {
@@ -542,7 +543,7 @@
   let heat = 0;
   function mood() { // 화면 근처의 싸움, 수호자, 붕괴에 따라 음악의 세기를 정한다
     const boss = g.sides[1].hero, near = (t) => g.ents.filter((e) => e.team === t && e.hp > 0 && !e.dead && e.armor !== 'building' && Math.abs(e.x - view.cam) < 620).length, a = near(0), b = near(1), want = g.t > S.COLLAPSE_T || (boss.wake && !boss.dead) || g.ents.some((e) => e.kind === 'core' && e.hp < e.maxHp * 0.4) ? 1 : a && b ? Math.min(0.9, 0.3 + (a + b) * 0.035) : 0.12;
-    heat += (want - heat) * 0.08; A.setIntensity(g.over ? 0 : heat > 0.94 ? 1 : heat);
+    heat += (want - heat) * 0.08;
   }
   let wakeFace = '';
   // 각성한 적 지휘관의 체력
@@ -584,7 +585,7 @@
   /* 본진이 무너지는 마지막 장면: 화면이 그리로 가고, 터진 뒤에 결과를 보여 준다. 누르면 건너뛴다 */
   let outro = null;
   function runOutro(dt) {
-    if (!outro) { const loser = 1 - g.over.winner; outro = { t: 0, n: 1, loser, x: S.BASE_X[loser], boom: false, from: performance.now() }; closeBuild(); view.aim = null; view.outro = true; document.body.classList.add('outro'); $('draft').hidden = $('peek').hidden = $('shop').hidden = true; A.setIntensity(0); R.finale(g, loser); for (const f of g.fx) if (f.type === 'die') { f.max = f.t; view.fx.push(f); } g.fx.length = 0; }
+    if (!outro) { const loser = 1 - g.over.winner; outro = { t: 0, n: 1, loser, x: S.BASE_X[loser], boom: false, from: performance.now() }; closeBuild(); view.aim = null; view.outro = true; document.body.classList.add('outro'); $('draft').hidden = $('peek').hidden = $('shop').hidden = true; R.finale(g, loser); for (const f of g.fx) if (f.type === 'die') { f.max = f.t; view.fx.push(f); } g.fx.length = 0; }
     const o = outro; o.t += dt; view.cam += (o.x - view.cam) * Math.min(1, dt * 3.2); view.zoom += (0.8 - view.zoom) * Math.min(1, dt * 1.6);
     if (o.n < 9 && o.t > o.n * 0.24) { o.n++; A.play('blast'); }
     if (!o.boom && o.t > R.FINALE) { // 진 쪽의 남은 병력도 함께 무너진다
@@ -621,7 +622,7 @@
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = Object.assign(META.summary(g, run), { today: UI.today(), shop: !$('gearBtn').hidden }), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
-    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = $('shop').hidden = true; A.setIntensity(0);
+    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = $('shop').hidden = true;
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = ko`${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ko` · 새 기록! (이전 ${pay.old})` : ko(' · 첫 기록!')) : ko` · 최고 ${p.horde[r.map]}번째`}`; }
     else if (r.hold) $('verdict').textContent = r.win ? ko`방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : ko`패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
@@ -639,6 +640,12 @@
     A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join || (pay.league && pay.league.up)) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }));
   }
 
+  // 무엇을 얼마나 거세게 연주할지. 소리가 켜지기 전에도 악기를 조금씩 구워 둔다
+  let bandT = 0, endAt = 0;
+  function conduct(dt) {
+    if ((bandT -= dt) > 0) return; bandT = 0.15; const t = performance.now() / 1000; if (!g || !g.over || $('result').hidden) endAt = 0; else endAt = endAt || t;
+    BAND.set(MUSIC.direct({ g, heat, was: BAND.level(), halted: !!g && (paused || (!film && halted())), after: endAt ? t - endAt : 0 })); BAND.cook(g ? 2 : 6);
+  }
   let padAim = false;
   // 지휘관이 위태로우면 심장 소리와 붉은 가장자리로, 눈보라가 치면 바람 소리로 알린다
   let beatT = 0, windT = 0;
@@ -656,7 +663,7 @@
     requestAnimationFrame(frame); if (opening) { last = now; return; }
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (SET.get('showFps')) countFps(now);
     pad.tick(now); if (pad.aim && g) { const i = 0, sk = g.sides[0].f.hero.skills[i], h = g.sides[0].hero; view.aim = aimOf(sk, h.x + pad.aim.x * (sk.range || 0), h.y + pad.aim.y * (sk.range || 0)); padAim = true; } else if (padAim) { padAim = false; view.aim = null; }
-    if (!g) { runDemo(dt); return; }
+    conduct(dt); if (!g) { runDemo(dt); return; }
     if (seekFilm()) return;
     if (vsT > 0) { if ((vsT -= dt) <= 0) endVersus(); else $('vsGo').lastChild.style.transform = `scaleX(${1 - vsT / SHOW})`; }
     if (tour) runTour(dt);

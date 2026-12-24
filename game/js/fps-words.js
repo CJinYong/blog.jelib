@@ -15,9 +15,10 @@
       clear() { list = []; taken = []; },
       // e: sim 의 hit 사건. 총과 폭발은 내 공격, 불길·포탑·병사는 작은 글씨
       hit(e) {
+        if (!e.dmg && !e.veiled) return null; // 반올림해 0이 된 피해는 적지 않는다
         const mine = !e.src || e.src === 'gun' || e.src === 'boom', key = (e.id == null ? 'tower' : e.id) + (mine ? 'm' : 'o'), old = list.find((t) => t.key === key && t.idle < JOIN && t.age < LONG);
         const t = old || { key, mine, sum: 0, age: 0, dx: null, dy: 0, off: Math.random() * 0.4 - 0.2 }; if (!old) list.push(t);
-        t.sum += e.dmg; t.idle = 0; t.pop = 1; t.x = e.x + t.off; t.y = e.y + 0.5; t.z = e.z; t.text = e.veiled ? ko`막힘 ${t.sum}` : String(t.sum);
+        t.sum += e.dmg; t.idle = 0; t.pop = 1; t.x = e.x + t.off; t.y = e.y + 0.5; t.z = e.z; t.text = !e.veiled ? String(t.sum) : t.sum ? ko`막힘 ${t.sum}` : ko('막힘');
         t.color = e.veiled ? '#b89aff' : e.head ? '#ffe45c' : e.src === 'burn' ? '#ffb27a' : mine ? '#fff' : '#b9c4f0'; t.size = e.veiled || !mine ? 12 : e.head ? 22 : t.size === 22 ? 19 : 16; return t;
       },
       // 한 번만 뜨는 글

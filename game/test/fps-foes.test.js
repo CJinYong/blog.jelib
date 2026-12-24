@@ -87,3 +87,9 @@ test('같은 seed 의 나방은 걸음마다 똑같다', () => {
   const play = () => { const { g, e } = arena(); const log = []; run(g, 50, () => { g.p.hp = g.p.max; log.push(e.x.toFixed(4), e.z.toFixed(4), g.hazards.length); }); return log.join(); };
   assert.equal(play(), play());
 });
+
+test('피해를 주는 것마다 쓰러진 까닭이 적혀 있다: 재투입을 기다리는 동안 빈 줄이 나오지 않는다', () => {
+  const fs = require('node:fs'), path = require('node:path'), dir = path.join(__dirname, '../js'), seen = new Set();
+  for (const f of fs.readdirSync(dir).filter((n) => /^fps-(sim|foes|harbor|gear|ops|harbor-ops)\.js$/.test(n))) { const s = fs.readFileSync(path.join(dir, f), 'utf8'); for (const m of s.matchAll(/why: '(\w+)'|hurtPlayer\([^;]*?, '(\w+)'\)/g)) seen.add(m[1] || m[2]); }
+  assert.ok(seen.size > 14, [...seen].join()); for (const k of [...seen, ...Object.keys(F.ENEMIES).filter((t) => t !== 'spike')]) { assert.ok(F.WHY[k], k); assert.notEqual(F.byName(k), '알 수 없음', k); }
+});
