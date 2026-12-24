@@ -60,3 +60,11 @@ test('첫 화면에서는 부담만 보고, 멈췄다 돌아온 순간은 세지
 test('지난번 단계를 기억해 시작하고, 이상한 값은 무시한다', () => {
   assert.equal(create({ touch: true, dpr: 3, at: 1 }).at, 1); for (const at of [NaN, -1, 99, '2', null]) assert.equal(create({ touch: true, dpr: 3, at }).at, create({ touch: true, dpr: 3 }).at);
 });
+
+test('그래픽 칩이 없거나 오래된 내장 그래픽인 PC 는 가벼운 갈래에서 시작하되, 지난번에 쓰던 단계가 있으면 그것을 따른다', () => {
+  const { weak } = require('../js/fps-grade.js');
+  for (const n of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', 'llvmpipe (LLVM 15.0.7, 256 bits)', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)', 'ANGLE (Intel, Intel(R) HD Graphics 4000 Direct3D11)', 'Mesa DRI Intel(R) HD Graphics 520']) assert.ok(weak(n), n);
+  for (const n of ['ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', 'ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 'Apple M2', 'ANGLE (AMD, AMD Radeon(TM) Graphics)', 'WebKit WebGL', '', null]) assert.ok(!weak(n), String(n));
+  const pc = create({ touch: false, dpr: 1 }); assert.equal(pc.at, pc.top); assert.equal(pc.humble(), pc.edge - 1); assert.equal(pc.start(2), pc.edge, '첫 장면에 여유가 있으면 바로 올라간다');
+  const back = create({ touch: false, dpr: 1, at: 5 }); assert.equal(back.humble(), 5); const low = create({ touch: false, dpr: 1, at: 0 }); assert.equal(low.humble(), 0);
+});
