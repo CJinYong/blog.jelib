@@ -62,8 +62,9 @@
   /* ---- 전투 시작 ---- */
   let run = { mode: 'free' };
   const RUN = 'nf_lane_run', LOG = 'nf_lane_log';
-  const titleOf = (r) => { if (r.dared) return ko('도전장'); if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
+  const titleOf = (r) => { if (r.dared) return ko('도전장'); if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : r.mode === 'league' ? (r.pts >= 0 ? LEAGUE.at(r.pts).name : ko('성운 리그')) : ''; };
   /* 원정 이야기: 한 번 누르면 글이 다 나오고, 한 번 더 누르면 다음으로 간다 */
+  const LEAGUE = window.NF_LANE_LEAGUE;
   const STORY = window.NF_LANE_STORY; let tale = null;
   function tell(c, parts, then) { tale = { c, parts: parts.slice(), then, at: 0 }; A.play('banner'); page(); }
   function page() {
@@ -98,11 +99,12 @@
     if (!ok3d || opening) return; if (!quick && ctx && ctx.mode === 'stage' && tellOnce(ctx.stage, 'open', () => start(ctx))) return;
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
+    if (run.mode === 'league' && !run.dare) { edit((p) => LEAGUE.begin(p)); const l = prof().league; Object.assign(run, { pts: l.pts, n: l.n }); }
     run.title = titleOf(run);
-    if (run.dare) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(run.dare.o))); run.goals = null; run.rules = run.dare.rules; } else if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st, run.aid)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
+    if (run.dare) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(run.dare.o))); run.goals = null; run.rules = run.dare.rules; } else if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st, run.aid)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else if (run.mode === 'league') { Object.assign(o, META.leagueGame(prof())); run.rules = META.leagueRules(run.pts, run.n); run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') o.rules = { horde: true };
     const mine = pick.heroes[o.faction]; if (!run.dare) o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
-    if (!run.dare) o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; run.made = o; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
+    if (!run.dare) o.boost = [run.mode === 'league' ? null : META.boost(prof()), o.boost ? o.boost[1] : null]; run.made = o; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
     const open = () => { opening = false; g = next; enter(); banner(startText(), 4.5); if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g); };
     if (quick) return open();
     opening = true; A.init(); versus(next); setTimeout(() => { open(); vsT = SHOW; }, 60); // 대진 화면이 먼저 보인 다음에 무거운 준비를 한다
@@ -139,6 +141,12 @@
   }
   function toMenu(page) {
     keepRun(); endGuide(); endFilm(); g = null; view.fx = []; $('menu').hidden = false; for (const id of ['hud', 'result', 'pause']) $(id).hidden = true; closeBuild(); A.setIntensity(0); if (menu.page || page) menu.show(page || menu.page, page === 'stages'); else menu.draw();
+  }
+  // 결과 화면의 리그 줄: 문양과 점수 막대가 옛 자리에서 새 자리로 움직인다
+  function drawLeague(l) {
+    const e = $('rleague'); e.hidden = !l; if (!l) return; const { from, to } = l, fill = (q) => (q.top ? 100 : q.into / q.need * 100), moved = to.tier !== from.tier || to.step !== from.step;
+    e.style.setProperty('--c', to.color); e.className = l.up ? 'up' : ''; e.innerHTML = `${UI.crest(to)}<div><b>${l.up ? ko`${to.id} 리그로 승격!` : to.name}</b><span class="bar"><i style="width:${moved ? 0 : fill(from)}%"></i></span><small>${l.gain > 0 ? '+' : ''}${ko`${l.gain}점`}${l.streak >= 3 ? ` · ${ko`${l.streak}연승`}` : ''}${!l.gain ? ` · ${ko('오른 리그에서는 내려가지 않습니다')}` : ''}${to.top ? '' : ` · ${to.into}/${to.need}`}</small></div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const i = e.querySelector('i'); if (i) i.style.width = fill(to) + '%'; }));
   }
   let goalsSeen = '';
   function drawGoals() { // 원정 목표가 지금 어떤지
@@ -292,7 +300,8 @@
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
   });
-  pad.menu = window.NF_PAD.menu;
+  // 쪽의 뒤로 단추에서 내려가면 왼쪽 차림표가 아니라 그 쪽의 고른 칸이나 첫 단추로 간다
+  pad.menu = (box, st, was, back) => { const into = (st.nav === 'down' || st.nav === 'right') && document.activeElement === $('pback') && ($('pbody').querySelector('.node.on') || $('pbody').querySelector('button:not(:disabled)')); if (into) { into.focus(); into.scrollIntoView({ block: 'nearest' }); } else window.NF_PAD.menu(box, st, was, back); };
   const tag = (id) => (pad.on && pad.label(id)) || (touchUi ? '' : keyOf(id)); // 손으로 누르는 화면에는 키 이름이 필요 없다
 
   /* ---- 전술 카드 ---- */
@@ -477,8 +486,8 @@
     if (!g || g.over) return;
     paused = !paused; $('pause').hidden = !paused; $('btip').hidden = true; closeBuild(); if (!paused) return;
     keepRun();
-    $('cash').hidden = !(run.mode === 'horde' && g.waveN);
-    $('pauseGoals').innerHTML = `<span>${ko`상대 ${$('enemyName').textContent}`}</span>` + (run.title ? '<br>' : '') + (run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : ''); $('resume').focus();
+    $('cash').hidden = !(run.mode === 'horde' && g.waveN); $('retry').hidden = run.mode === 'league' && !run.dare;
+    $('pauseGoals').innerHTML = `<span>${ko`상대 ${$('enemyName').textContent}`}</span>` + (run.title ? '<br>' : '') + (run.title ? `<b>${run.title}</b>` + (g.rules.hold ? ko`<br>물결 ${g.rules.hold}개 막기` : '') + (run.goals ? run.goals.map((q) => `<br>☆ ${META.goalText(q)}`).join('') : '') : '') + (run.mode === 'league' && !run.dare ? `<br><small>${ko('메뉴로 나가도 나중에 이어서 할 수 있습니다. 이 판을 두고 다른 전투를 시작하면 진 것으로 칩니다.')}</small>` : ''); $('resume').focus();
   }
   function banner(text, t) { const b = $('banner'); b.textContent = text; b.hidden = false; b.dataset.t = t; }
 
@@ -610,12 +619,12 @@
     const more = st && !r.win && !run.dare ? META.aidLevel(p, run.stage) : 0, aid = more > (+run.aid || 0) ? more : 0; $('aid').hidden = !aid; $('aid').textContent = run.aid ? ko('더 지원받아 다시 하기') : ko('지원받아 다시 하기'); if (aid) $('detail').innerHTML += `<p class="advice aid">${META.aidText(aid)}</p>`;
     const join = pay.joined && HEROES[pay.joined];
     $('reward').innerHTML = (join ? ko`<div class="join"><img src="${R.portrait(join.faction, 'hero', { hero: join.id })}" alt=""><span><b>새 지휘관 합류: ${join.name}</b><small>${join.role} — ${join.tip}</small></span></div>` : '') + pay.lines.map(([k, v]) => `<div${k.startsWith(ko('도전')) || k.startsWith(ko('임무')) || k === ko('오늘의 임무를 모두 마침') ? ' class="gold"' : ''}><span>${k}</span><span>+${v}</span></div>`).join('') + pay.quests.filter((q) => !q.done).map((q) => `<div class="q"><span>${ko('임무')} · ${q.text}</span><span>${q.now}/${q.need}</span></div>`).join('') + ko`<div class="sum"><span>성운석</span><span class="gems">${UI.svg(UI.GEM)} +${pay.shards}</span></div><div><span>${rank.name} (${rank.level}단계)${pay.rankUp ? ko(' · 승급!') : ''}</span><span>경험치 +${pay.xp}</span></div><span class="bar"><i style="width:${rank.now / rank.need * 100}%"></i></span>` + mastered(pay.mastery, p);
-    const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n || aid ? '' : 'big';
+    const n = st && r.win ? STAGES[STAGES.indexOf(st) + 1] : null; $('next').hidden = !n; if (n) { $('next').textContent = ko`다음: ${n.no} ${n.name}`; $('next').onclick = () => { menu.select(n.id); toMenu('stages'); }; } $('again').className = n || aid ? '' : 'big'; $('again').textContent = pay.league ? ko('다음 상대') : ko('다시 하기'); drawLeague(pay.league);
     window.NF_LANE_REPORT.draw($('report'), r, SET.colors());
     const rec = TAPE.entry(run.tape, Object.assign({}, r, { heroes: g.sides.map((s) => s.f.hero.id) }, run.dare ? { dared: 1 } : null)); store.set(LOG, TAPE.add(store.get(LOG), rec)); $('filmBtn').hidden = !TAPE.ready(rec); $('filmBtn').onclick = () => watch(rec); { const f = window.NF_LANE_CARD.facts(r, $('verdict').textContent, pay); const code = run.made && !run.aid ? DARE.write(run, run.made, r) : ''; $('shotBtn').onclick = () => openShot(f, r, code); }
     { const d = run.dare, e = $('rdare'); e.hidden = !d; if (d) { const v = DARE.judge(d, r), horde = d.mode === 'horde', his = horde ? ko`물결 ${d.wave}` : ko`${d.score.toLocaleString()}점`, mine = horde ? ko`물결 ${r.wave}` : ko`${r.score.toLocaleString()}점`; e.classList.toggle('won', v > 0); e.textContent = (v > 0 ? ko('도전 성공') : v ? ko('도전 실패') : ko('무승부')) + ' · ' + ko`상대 ${his}, 나 ${mine}`; } } $('result').classList.toggle('slim', !$('report').firstChild);
     if (!run.dare && r.mode !== 'horde' && r.score > Number(store.get('nf_score') || 0)) { store.set('nf_score', r.score); store.set('nf_best', JSON.stringify([r.grade, r.score, g.difficulty])); }
-    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }));
+    A.play(r.win || pay.record ? 'win' : 'lose'); if (pay.fresh.length || pay.rankUp || join || (pay.league && pay.league.up)) setTimeout(() => A.play('unlock'), 900); $('result').scrollTop = 0; $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }); if (st && r.win) tellOnce(st.id, 'close', () => $(n ? 'next' : aid ? 'aid' : 'again').focus({ preventScroll: true }));
   }
 
   let padAim = false;
@@ -712,7 +721,7 @@
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); clearTimeout(lostT); if (g && !g.over && !paused) togglePause(); keepRun(); lostT = setTimeout(() => { $('dead').hidden = false; $('reload').focus(); }, 6000); });
   cv.addEventListener('webglcontextrestored', () => setTimeout(() => { clearTimeout(lostT); $('dead').hidden = true; R.restore(); resize(); if (g || demo) R.reset(g || demo); }));
   $('reload').onclick = () => location.reload();
-  $('again').onclick = $('retry').onclick = () => start(); $('aid').onclick = () => { run.aid = META.aidLevel(prof(), run.stage); start(); };
+  $('retry').onclick = () => start(); $('again').onclick = () => (run.mode === 'league' && !run.dare ? toMenu('league') : start()); $('aid').onclick = () => { run.aid = META.aidLevel(prof(), run.stage); start(); };
   $('toMenu').onclick = $('quit').onclick = () => toMenu();
   $('toLab').onclick = () => toMenu('lab');
   $('resume').onclick = togglePause;

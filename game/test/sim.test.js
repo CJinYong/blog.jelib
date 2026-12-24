@@ -113,3 +113,8 @@ test('같은 편 병사는 모델이 겹치지 않을 만큼 벌어지고, 서�
   let near = 1e9; for (const a of u) for (const b of u) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)); assert.ok(near > 1.15, '간격 ' + near.toFixed(2));
   const at = u.map((a) => [a.x, a.y]); for (let i = 0; i < 30; i++) S.step(g, 1 / 30); u.forEach((a, i) => assert.ok(Math.hypot(a.x - at[i][0], a.y - at[i][1]) < 5, '제자리에서 쏜다'));
 });
+test('개체는 모두 같은 칸을 갖고, 규칙은 기기마다 끝자리가 다른 수식을 그대로 쓰지 않는다', () => {
+  // 모양이 여럿이면 전투 계산이 몇 배 느려지고, 끝자리가 다르면 다른 기기에서 다시 보기와 도전장이 어긋난다
+  for (const map of ['plain', 'rift', 'frost']) { const g = S.createGame({ faction: 'iron', enemy: 'spore', autoplay: true, seed: 11, map }), shapes = new Set(); for (let i = 0; i < 30 * 420 && !g.over; i++) { S.step(g, 1 / 30); g.fx.length = 0; if (i % 60 === 0) for (const e of g.ents) shapes.add(Object.keys(e).join()); } assert.equal(shapes.size, 1, [...shapes].map((s) => s.split(',').slice(-6).join()).join(' | ')); }
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/sim.js'), 'utf8'); assert.ok(!src.includes('Math.hypot(')); for (const m of src.matchAll(/Math\.(sin|cos|tan|pow|exp|log|atan2?)\(/g)) assert.match(src.slice(m.index - 45, m.index), /even\([^;,]*$|even\(Math\.pow\([^;]*$/, src.slice(m.index - 45, m.index + 20)); assert.ok(!/[^*]\*\*[^*]/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+});
