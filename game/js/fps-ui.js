@@ -32,7 +32,8 @@
 
   /* ---- 방향 소리 ---- */
   // 소리별로 아무리 멀어도 남는 크기. 여기 없는 소리(내 총성·안내음)는 방향 없이 그대로 난다
-  const FAR = { kill: 0.3, blast: 0.25, shot: 0.2, roar: 0.6, warn: 0.85, well: 0.4, implode: 0.35, hurt: 1, mothcry: 0.6, mothwing: 0.45, mothopen: 0.6, mothfall: 0.6, ember: 0.7, netzap: 0.7, swoop: 0.7, lamp: 0.6, gearup: 0.7, gearlost: 0.7, geardown: 0.4, shell: 0.6, ventwarn: 0.5, erupt: 0.5, charge: 0.6, discharge: 0.5, gearready: 0.4, gateopen: 0.6, gateslam: 0.4, digwarn: 0.7, digburst: 0.5, digsink: 0.4 };
+  const FAR = { kill: 0.3, blast: 0.25, shot: 0.2, roar: 0.6, warn: 0.85, well: 0.4, implode: 0.35, hurt: 1, mothcry: 0.6, mothwing: 0.45, mothopen: 0.6, mothfall: 0.6, ember: 0.7, netzap: 0.7, swoop: 0.7, lamp: 0.6, gearup: 0.7, gearlost: 0.7, geardown: 0.4, shell: 0.6, ventwarn: 0.5, erupt: 0.5, charge: 0.6, discharge: 0.5, gearready: 0.4, gateopen: 0.6, gateslam: 0.4, digwarn: 0.7, digburst: 0.5, digsink: 0.4,
+    raycry: 0.6, raybreach: 0.6, raycut: 0.6, rayslap: 0.5, rayflip: 0.6, raysink: 0.4, icewarn: 0.8, icecut: 0.8, icegroan: 0.7, iceopen: 0.6, icebreak: 0.3, icegrow: 0.4, icemoan: 0.4, splash: 0.25, lighton: 0.5, lightoff: 0.5, lightbreak: 0.7, shiphorn: 0.8, buoybell: 0.8, firelight: 0.7, fireout: 0.8 };
   // p 가 바라보는 방향 기준으로 (x, z) 에서 나는 소리의 좌우(-1~1)와 크기(0~1)
   function hear(p, x, z, floor) {
     const dx = x - p.x, dz = z - p.z, dist = Math.hypot(dx, dz), side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);

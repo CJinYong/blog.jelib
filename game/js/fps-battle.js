@@ -151,7 +151,8 @@
         const d = v.hit > 0 ? toward(e.x, e.z) : null, push = v.hit * (big ? 0.06 : 0.22) * (e.type === 'ram' ? 0.35 : 1), R = v.root; R.position.set(e.x - (d ? d[0] * push : 0), e.y + (e.y && !v.def.perch ? Math.sin(now * 3 + e.id) * 0.25 : 0), e.z - (d ? d[2] * push : 0)); R.rotation.set(v.hit > 0 ? Math.sin(now * 52) * 0.05 * v.hit : 0, e.dir, 0);
         if (e.wind > 0) R.position.x += Math.sin(now * 60) * 0.05; v.u.uGone.value = 1 - v.born;
         if (big && v.born < 1) { const k = 1 - ease(v.born); if (v.def.crystal) for (const n of ['head', 'hip', 'sl', 'sr', 'fl', 'fr', 'wl', 'wr']) { const b = v.bones[n]; b.position.multiplyScalar(1 + k * 3); b.rotation.y += k * 4; } else if (!v.def.perch) R.position.y -= k * 3.4; }
-        if (v.roar > 0 && v.bones.jaw) { const k = Math.sin(Math.min(1, v.roar) * Math.PI); v.bones.n2.rotation.z += k * 0.35; v.bones.head.rotation.z += k * 0.45; v.bones.jaw.rotation.z -= k * 0.6; }
+        if (v.roar > 0 && v.bones.jaw && v.bones.n2) { // 고둥은 턱이 있어도 목이 없다
+          const k = Math.sin(Math.min(1, v.roar) * Math.PI); v.bones.n2.rotation.z += k * 0.35; v.bones.head.rotation.z += k * 0.45; v.bones.jaw.rotation.z -= k * 0.6; }
         const f = v.u.uFlash.value; f.set(1, 1, 1, v.hit * v.hit * (calm() ? 0.14 : 0.28));
         // 언 적은 푸르게 서리가 앉고, 불타는 적은 달아오르며 불티를 흘린다
         v.ice = Math.max(0, Math.min(1, (v.ice || 0) + (e.chillT > 0 ? dt * 5 : -dt * 3))); v.heat = Math.max(0, Math.min(1, (v.heat || 0) + (e.burnT > 0 ? dt * 5 : -dt * 3)));

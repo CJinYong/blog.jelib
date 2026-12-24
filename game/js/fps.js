@@ -692,7 +692,7 @@
     if (!g || (ui.open && now - last < 30 && !cine.telling)) return; // 메뉴에서는 초당 30번이면 충분하다
     // 초당 60장이면 충분하다. 더 자주 그리는 화면에서는 건너뛰어 배터리와 발열을 아낀다. PC 에서 화질을 높음으로 고르면 화면이 낼 수 있는 만큼 그린다
     if (touch || S.get('quality') !== 'high') { if (now < due - 3) return; due = Math.max(due + 1000 / 60, now - 6); }
-    const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw), t0 = performance.now(); last = now;
+    const raw = Math.max(0, (now - last) / 1000 || 0), dt = Math.min(0.1, raw), t0 = performance.now(); last = now; // 전장을 다 지은 직후의 첫 장면은 시각이 앞설 수 있다. 시간이 거꾸로 흐르지 않게 한다
     countFps(raw);
     readPad(dt, !demo && !paused && !g.over && !g.choice && !cine.hold); cine.tick(Math.min(0.25, raw)); // 장면은 느린 기기에서도 제 길이대로 끝난다
     const running = !demo && !paused && !g.over && !g.choice && !cine.hold;
