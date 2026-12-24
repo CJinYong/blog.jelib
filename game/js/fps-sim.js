@@ -281,7 +281,7 @@
   function stun(g, e, sec) { if (e.stunCd <= 0 && e.type !== 'boss' && e.type !== 'ram' && e.hp > 0) { e.stunCd = 2.5; e.held = Math.max(e.held, sec); } }
   function hitTower(g, dmg) {
     const w = g.tower;
-    if (!w.open || w.hp <= 0) return false;
+    if (!w.open || w.hp <= 0 || g.over) return false; // 코어가 먼저 부서졌으면 같은 순간에 무너진 탑이 결과를 뒤집지 않는다
     w.hp -= dmg;
     charge(g, dmg * 0.008);
     ev(g, 'hit', { x: w.x, y: 5, z: w.z + 2, dmg: Math.round(dmg) });
