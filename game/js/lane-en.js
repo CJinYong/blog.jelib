@@ -887,11 +887,13 @@
     '첫 전투 시작 · 길잡이와 함께': 'Start your first battle · guided',
     '지원받아 다시 하기': 'Retry with support',
     '지원 받음': 'With support',
-    '지원을 받으면 적이 주는 피해가 30% 줄고, 적이 병력을 늦게 보냅니다. 별과 보상은 그대로입니다.': 'With support, enemies deal 30% less damage and send troops later. Stars and rewards stay the same.',
     '처음이라면 여기서. 적이 덜 아프게 때리고, 적은 병력으로 천천히 옵니다': 'Start here if you are new. Enemies hit softer and come slowly in smaller numbers',
     '나와 비슷하게 싸우는 상대입니다': 'An opponent that fights on even terms',
     '적의 수입이 20% 많고, 빈틈을 잘 노립니다': 'Enemy income is 20% higher, and openings get punished',
     '적의 수입이 45% 많고, 거의 망설이지 않습니다. 점수는 1.9배입니다': 'Enemy income is 45% higher and it hardly hesitates. Scores count 1.9x',
+    '지원받아 출격': 'Launch with support',
+    '더 지원받아 다시 하기': 'Retry with more support',
+    '{0}단계 지원: 적이 주는 피해가 {1}% 줄고, 처음 {2}초 동안 적이 병력을 사지 않습니다. 별과 보상은 그대로입니다.': 'Support level {0}: enemy damage -{1}%, and the enemy buys no troops for the first {2}s. Stars and rewards stay the same.',
     '연속 막타': 'Last-hit streak',
   };
   if (typeof module !== 'undefined') module.exports = EN; else root.NF_EN = EN;

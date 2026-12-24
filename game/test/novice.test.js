@@ -16,13 +16,24 @@ test('신병의 적은 처음에 병력을 사지 않고, 거느리는 수에 �
   const s = g.sides[1]; g.line = 0.4; const calm = S.incomeRate(g, s); g.line = 0.9; assert.ok(S.incomeRate(g, s) > calm * 1.5); g.line = 0.1; assert.equal(S.incomeRate(g, s), calm); const me = g.sides[0]; g.line = 0.1; const mine = S.incomeRate(g, me); g.line = 0.9; assert.equal(S.incomeRate(g, me), mine);
 });
 test('원정 앞부분은 갈수록 매워지고, 3장 중간부터는 봐주지 않는다', () => {
-  const l = D.STAGES.filter((s) => s.lesson).map((s) => s.lesson.hit); assert.deepEqual(l, [...l].sort((a, b) => a - b)); assert.ok(D.STAGES.slice(11).every((s) => !s.lesson)); assert.deepEqual(M.stageGame(D.STAGES[0]).rules.lesson, D.STAGES[0].lesson);
+  const l = D.STAGES.filter((s) => s.lesson).map((s) => s.lesson.hit); assert.deepEqual(l, [...l].sort((a, b) => a - b)); assert.ok(D.STAGES.slice(14).every((s) => !s.lesson)); assert.deepEqual(M.stageGame(D.STAGES[0]).rules.lesson, D.STAGES[0].lesson);
 });
 test('같은 단계에서 두 번 연달아 지면 지원을 받을 수 있고, 이기면 사라진다', () => {
   const p = M.load({}), r = (win, stage) => ({ mode: 'stage', stage, win, grade: 'C', score: 100, difficulty: 'hard', faction: 'iron', hero: 'sera', enemy: 'iron', map: 'plain', time: 200, kills: 1, lastHits: 0, towers: 0, lost: 2, bosses: 0, deaths: 1, wells: 0, cards: [], wave: 0, hold: 0, eco: 0 }), id = D.STAGES[16].id, other = D.STAGES[17].id;
-  M.settle(p, r(false, id)); assert.ok(!M.aidReady(p, id)); M.settle(p, r(false, id)); assert.ok(M.aidReady(p, id) && !M.aidReady(p, other)); assert.ok(M.aidReady(M.load(JSON.stringify(p)), id)); M.settle(p, r(true, id)); assert.ok(!M.aidReady(p, id));
+  M.settle(p, r(false, id)); assert.ok(!M.aidLevel(p, id)); M.settle(p, r(false, id)); assert.ok(M.aidLevel(p, id) === 1 && !M.aidLevel(p, other)); assert.ok(M.aidLevel(M.load(JSON.stringify(p)), id)); M.settle(p, r(true, id)); assert.ok(!M.aidLevel(p, id));
   assert.equal(M.load({ fails: { [id]: 'x', no: 5 } }).fails.no, undefined);
 });
-test('지원을 받으면 어느 단계든 적의 피해가 줄고, 원래 판은 그대로다', () => {
-  for (const st of D.STAGES) { const base = (st.lesson || D.DIFFICULTY[st.difficulty]).hit || 1, a = M.stageGame(st, true).rules, b = M.stageGame(st).rules; assert.ok(Math.abs(a.lesson.hit - base * 0.7) < 0.011, st.no); assert.ok(a.lesson.rest >= 45 && a.lesson.most <= 10); assert.deepEqual(b.lesson, st.lesson); }
+test('지원은 질수록 두터워지고, 어느 단계든 적의 피해가 줄며, 원래 판은 그대로다', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 40].map((n) => M.aidLevel({ fails: { s9: n } }, 's9')), [0, 0, 1, 1, 2, 2, 3, 3]);
+  for (const st of D.STAGES) {
+    const base = (st.lesson || D.DIFFICULTY[st.difficulty]).hit || 1, l = [1, 2, 3].map((n) => M.stageGame(st, n).rules.lesson);
+    M.AID.forEach((a, i) => { assert.ok(Math.abs(l[i].hit - base * a.hit) < 0.011, st.no); assert.ok(l[i].rest >= a.rest && l[i].most <= a.most, st.no); }); assert.ok(l[0].hit > l[1].hit && l[1].hit > l[2].hit); assert.deepEqual(M.stageGame(st).rules.lesson, st.lesson); assert.deepEqual(M.stageGame(st, true).rules.lesson, l[0], '예전에 저장한 판');
+  }
+});
+test('한 사람이 연구를 사 가며 이어 가면 1장 앞부분을 몇 번 안에 넘고, 갈수록 강해진다', () => {
+  const r = N.career('learn', 2, '1-4', 5); assert.equal(r.at(-1).no, '1-4', JSON.stringify(r)); assert.ok(r.every((q) => q.win && q.tries <= 3), JSON.stringify(r));
+  assert.ok(r[0].lab > 0); for (let i = 1; i < r.length; i++) assert.ok(r[i].lab >= r[i - 1].lab);
+});
+test('앞부분의 매운 정도는 한 단계에 조금씩만 오른다', () => {
+  const l = D.STAGES.slice(3, 14).filter((s) => s.lesson).map((s) => s.lesson); for (let i = 1; i < l.length; i++) { assert.ok(l[i].hit - l[i - 1].hit <= 0.1); assert.ok(l[i].rest <= l[i - 1].rest && l[i].most >= l[i - 1].most); } assert.ok(l.at(-1).hit < 1);
 });

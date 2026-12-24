@@ -236,7 +236,7 @@
     ]],
     ['3장 성운의 심장', [
       ['전술의 밤', 'plain', 'crystal', 'normal', ['cards'], '쉴 새 없이 바뀌는 전술. 카드를 잘 엮어라', [['time', 720], ['lost', 1]]],
-      ['영웅의 시간', 'plain', 'iron', 'hard', ['hero'], '지휘관끼리의 결투가 전선을 정한다', [['deaths', 4], ['lastHits', 45]]],
+      ['영웅의 시간', 'plain', 'iron', 'normal', ['hero'], '지휘관끼리의 결투가 전선을 정한다', [['deaths', 4], ['lastHits', 45]]],
       ['무너지는 성벽', 'rift', 'spore', 'hard', ['crumble', 'swarm'], '요새는 약하고 적은 많다. 먼저 치는 쪽이 이긴다', [['time', 720], ['wells', 2]]],
       ['심장을 지키는 자', 'plain', 'crystal', 'hard', ['rage'], '수호자를 빼앗기면 거상이 우리를 향한다', [['bosses', 2], ['grade', 'S']], { hp: 0.05, towerHp: 0.05 }],
       ['성운 전선', 'rift', 'spore', 'nightmare', [], '마지막 전투. 성운의 주인이 정해진다', [['deaths', 5], ['grade', 'SS']]],
@@ -261,8 +261,8 @@
   for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
 
   STAGES[0].lesson = { hit: 0.32, rest: 75, most: 4, soft: 110 }; // 첫 전투: 배우는 동안 무너지지 않게
-  // 정예를 처음 만나는 1-4 부터 3-1 까지는 한 단계씩 매워진다
-  STAGES.slice(3, 11).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.055 * i) * 100) / 100, rest: Math.max(0, 50 - i * 8), most: 6 + i * 2 }; });
+  // 정예를 처음 만나는 1-4 부터 3-4 까지는 한 단계씩 매워진다
+  STAGES.slice(3, 14).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.037 * i) * 100) / 100, rest: Math.max(0, 50 - i * 5), most: 6 + Math.round(i * 1.3) }; });
 
   const api = { FACTIONS, DIFFICULTY, KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
