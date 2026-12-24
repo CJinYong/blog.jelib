@@ -30,6 +30,15 @@
     else if (name === 'build') { tone(220, 0.1, 'square', 0.08, 2); tone(440, 0.12, 'triangle', 0.1, 0, 0.09); }
     else if (name === 'banner') [392, 392, 587].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.07, 0, i * 0.15));
     else if (name === 'deny') tone(120, 0.12, 'square', 0.07);
+    else if (name === 'rifle') { tone(190, 0.07, 'sawtooth', 0.09, 0.35); tone(900, 0.03, 'square', 0.03, 0.3); }
+    else if (name === 'shotgun') { tone(110, 0.25, 'sawtooth', 0.22, 0.25); tone(300, 0.08, 'square', 0.08, 0.2); }
+    else if (name === 'rail') { tone(1600, 0.35, 'sawtooth', 0.12, 0.08); tone(80, 0.3, 'square', 0.14, 0.5); }
+    else if (name === 'rocket') tone(160, 0.4, 'sawtooth', 0.16, 2.4);
+    else if (name === 'hit') tone(1500, 0.035, 'square', 0.035, 0.7);
+    else if (name === 'head') tone(2100, 0.09, 'triangle', 0.12, 0.6);
+    else if (name === 'hurt') tone(90, 0.18, 'sawtooth', 0.16, 0.6);
+    else if (name === 'reload') { tone(240, 0.05, 'square', 0.06); tone(360, 0.06, 'square', 0.06, 0, 0.18); }
+    else if (name === 'dash') tone(400, 0.16, 'sine', 0.08, 3);
   }
   function music() {
     const roots = [110, 87.3, 130.8, 98], r = roots[Math.floor(beat / 16) % 4];
