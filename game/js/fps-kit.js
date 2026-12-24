@@ -145,6 +145,12 @@
     }
     return g;
   }
+  // 면에 붙어 있는 세모꼴 골(기와). 면에 닿은 밑면은 없다. points 는 밑변 가운데를 지나는 점, w 는 밑변의 반, h 는 높이
+  function rib(points, w, h) {
+    const g = blank(), P = E > 0 && points.length > 2 ? thin(points, E * 0.7).map((k) => points[k]) : points, D = P.map((q, k) => unit(sub(P[Math.min(P.length - 1, k + 1)], P[Math.max(0, k - 1)]))), up = D.map((d) => unit([-d[0] * d[1], 1 - d[1] * d[1], -d[2] * d[1]])), X = D.map((d, k) => cross(d, up[k])), at = (k, x, y) => P[k].map((v, i) => v + X[k][i] * x * w + up[k][i] * y * h), nr = (k, s) => unit(X[k].map((v, i) => v * s * h + up[k][i] * w));
+    for (const s of [-1, 1]) for (let k = 0; k + 1 < P.length; k++) face(g, [at(k, s, 0), at(k + 1, s, 0), at(k + 1, 0, 1), at(k, 0, 1)], [nr(k, s), nr(k + 1, s), up[k + 1], up[k]]);
+    face(g, [at(0, -1, 0), at(0, 1, 0), at(0, 0, 1)], D[0].map((v) => -v)); return g;
+  }
   const ring = (r, t, seg, n) => surface((u, v) => { const a = v * TAU, b = u * TAU, k = r + Math.cos(b) * t; return [Math.cos(a) * k, Math.sin(a) * k, Math.sin(b) * t]; }, arc(t, TAU, n || 5, 3), arc(r, TAU, seg || 20, 6));
   // 각진 보석. sides 각기둥의 위아래가 뾰족하다 (y 축)
   function gem(r, top, bottom, sides, waist) {
@@ -405,7 +411,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   function herdMesh(kind, n, shade) {
     const base = kind.shape(n), g = new T.InstancedBufferGeometry(), buf = new T.InstancedInterleavedBuffer(new Float32Array(MAX * 12), 12, 1); buf.setUsage(T.DynamicDrawUsage); g.setIndex(base.index);
     for (const k of shade ? ['position', 'skinIndex'] : ['position', 'normal', 'color', 'surf', 'skinIndex']) g.setAttribute(k, base.attributes[k]); ['iA', 'iB', 'iC'].forEach((k, i) => g.setAttribute(k, new T.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
-    const m = new T.Mesh(g, kind.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = m.userData.shade = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
+    const m = new T.Mesh(g, kind.mat); m.name = kind.key + n; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = m.userData.shade = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
   }
   const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
   const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();
@@ -419,7 +425,7 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
       if ((n + h.list.length) * 12 > d.length) { const q = new Float32Array(d.length * 2); q.set(d); herd.data.image = { data: q, width: 384, height: q.length / 1536 }; d = q; }
       h.first = n; for (const b of h.list) { const m = b.matrixWorld.elements, o = n++ * 12; d[o] = m[0]; d[o + 1] = m[4]; d[o + 2] = m[8]; d[o + 3] = m[12]; d[o + 4] = m[1]; d[o + 5] = m[5]; d[o + 6] = m[9]; d[o + 7] = m[13]; d[o + 8] = m[2]; d[o + 9] = m[6]; d[o + 10] = m[10]; d[o + 11] = m[14]; }
       if (seen) put(k.slots[v.level] || (k.slots[v.level] = herdMesh(k, v.level)), v);
-      if (cast) { const q = Math.max(v.level, v.near < 6 ? 2 : 3), at = 10 + q; put(k.slots[at] || (k.slots[at] = herdMesh(k, q, true)), v); }
+      if (cast) { const q = Math.max(v.level, Math.min(k.max, v.near < 7 ? 2 : v.near < 13 ? 3 : 4)), at = 10 + q; put(k.slots[at] || (k.slots[at] = herdMesh(k, q, true)), v); }
     }
     herd.data.needsUpdate = true;
     for (const k of herd.kinds.values()) k.slots.forEach((s, i) => { s.m.geometry.instanceCount = s.n; s.m.visible = s.n > 0 && i < 10; if (s.n) { s.buf.updateRange.count = s.n * 12; s.buf.needsUpdate = true; } });
@@ -439,19 +445,31 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   /* 모델 하나. key 가 같으면 함께 그린다.
      o: { bones: [[이름, 부모, 위치, 회전?], …], shape(단계) → build 결과, look: material 의 opt, max: 가장 간단한 단계(기본 3), radius·mid: 감싸는 공의 반지름과 높이, shadow } */
   function model(key, o) {
-    const max = o.max || 3, group = new T.Group(); let v;
+    const max = o.max || 3, last = () => (kit.high ? max : max + 1), group = new T.Group(); let v; // 저화질은 한 단계 더 간단해진다
     if (herd.on && herd.scene) {
-      let k = herd.kinds.get(key); if (!k) for (let n = 0; n <= max; n++) kit.todo[n].push(() => o.shape(n)); if (!k) herd.kinds.set(key, k = { shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
+      let k = herd.kinds.get(key); if (!k) for (let n = 0; n <= 4; n++) kit.todo[n].push(() => n <= last() && o.shape(n)); if (!k) herd.kinds.set(key, k = { key, max, shape: o.shape, mat: material(Object.assign({}, o.look, { many: true })), slots: [], radius: o.radius || 4, mid: o.mid == null ? 1.5 : o.mid });
       const list = [], by = {}; for (const [name, parent, at, rot] of o.bones) { const b = new T.Object3D(); b.position.set(...(at || [0, 0, 0])); if (rot) b.rotation.set(...rot); b.userData.home = b.position.clone(); by[name] = b; list.push(b); (parent ? by[parent] : group).add(b); }
       v = { root: group, mesh: { castShadow: o.shadow !== false }, bones: by, herd: { list, kind: k, first: 0 }, seen: true, u: { uRim: { value: lin((o.look && o.look.rim) || '#000000') }, uFlash: { value: new T.Vector4(1, 1, 1, 0) }, uGone: { value: 0 }, uPower: { value: 1 } } }; herd.all.push(v);
     } else {
       const mat = material(Object.assign({ skin: true }, o.look)), r = rig(o.shape(2), o.bones, mat, o.shadow !== false); group.add(r.mesh); v = { root: group, mesh: r.mesh, bones: r.bones, seen: true, u: mat.userData.u };
     }
     // 거리에 맞는 모양을 고른다. ready 는 모든 단계를 미리 만든다
-    return Object.assign(v, { level: 2, near: 99, detail(dist) { v.near = dist; const n = kit.level(dist, v.level, max); if (n !== v.level) { v.level = n; if (!v.herd) v.mesh.geometry = o.shape(n); } }, ready() { for (let n = 0; n <= max; n++) o.shape(n); } });
+    return Object.assign(v, { level: 2, near: 99, detail(dist) { v.near = dist; const n = kit.level(dist, v.level, last()); if (n !== v.level) { v.level = n; if (!v.herd) v.mesh.geometry = o.shape(n); } }, ready() { for (let n = 0; n <= max; n++) o.shape(n); } });
   }
 
-  for (const [k, f] of Object.entries({ box, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
+  // 길 위를 돌아다니는 눈이 있을 수 있는 자리
+  kit.EYE = facing([-16, 0.3, -142, 16, 3.9, 10.5]);
+  /* 움직이지 않는 부품들을 길 방향으로 토막 내어, 거리에 맞는 모양으로 그린다. set(부품들) 으로 갈아 끼우고 매 장면 look(눈의 z) 을 부른다 */
+  kit.strips = (mat, size) => {
+    const root = new T.Group(); let list = [];
+    return { root,
+      set(parts) {
+        for (const o of list) { root.remove(o.mesh); for (const g of o.g) if (g) g.dispose(); } const by = new Map(); for (const q of parts) { const k = Math.floor((q[2] ? q[2][2] : 0) / size); by.set(k, [...(by.get(k) || []), q]); }
+        list = [...by].map(([k, q]) => { const mesh = new T.Mesh(kit.stub(), mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh); return { q, mesh, g: [], level: 0, z0: k * size, z1: (k + 1) * size }; });
+      },
+      look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
+  };
+  for (const [k, f] of Object.entries({ box, rib, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
   Object.assign(kit, { lin, build, trim, facing, tris, material, rig, model, prepare, BUMP, STEPS });
   root.NF_KIT = kit;
 })(window);

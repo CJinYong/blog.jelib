@@ -285,7 +285,7 @@
         const d = reach(o, eye), n = aim(o); if (K.high && o.shadow && !o.shade && d < 60 && d * 0.01 < score) { score = d * 0.01; best = o; kind = 0; }
         for (let k = K.high ? 1 : 2; k <= FAR; k++) if (!o.g[k]) { const q = Math.abs(k - n) * 10 + d * 0.02; if (q < score) { score = q; best = o; kind = k; } }
       }
-      if (best) { if (kind) form(best, kind); else best.shade = best.make(K.STEPS[3], true); } return !!best;
+      if (best) { if (kind) form(best, kind); else best.shade = best.make(0.11, true); } return !!best;
     }
     // 짓고 있는 전장 m 에 장식을 붙이는 도구
     function toolbox(m, g) {
@@ -311,7 +311,7 @@
         const q = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { fog: sky.fog, zen: sky.zen, tone: { value: raw(color) }, k: { value: mixFog } }, vertexShader: 'attribute float up; varying float h; void main(){ h = up * smoothstep(0.0, 40.0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 fog; uniform vec3 zen; uniform vec3 tone; uniform float k; varying float h; void main(){ gl_FragColor = vec4(mix(fog, tone, clamp(k * (0.25 + 1.5 * h), 0.0, 1.0)), 1.0); }' }));
         m.group.add(q); return q;
       }
-      return { T, K, group: m.group, moving: m.moving, lod, sides, lane, ridge, shared, sky, lin, raw, rockMaterial: (o) => rockMaterial(shared, o), planetMaterial: (o) => planetMaterial({}, o), g };
+      return { T, K, sun: LOOKS[m.key].sunAt, group: m.group, moving: m.moving, lod, sides, lane, ridge, shared, sky, lin, raw, rockMaterial: (o) => rockMaterial(shared, o), planetMaterial: (o) => planetMaterial({}, o), g };
     }
     const SPEC = { field: [{ gloss: 0.42, bump: 1.0, accent: '#38b8ff', tint: '#b8bccc', shine: 34 }, { gloss: 0.05, bump: 1.1, tint: '#a8a0b4', shine: 8, spec: '#50505a' }],
       canyon: [{ gloss: 0.16, bump: 1.2, tint: '#c8bcc4', shine: 18, spec: '#8a7468' }, { gloss: 0.08, bump: 1.2, tint: '#c0b0b0', shine: 12, spec: '#6a5448' }],
