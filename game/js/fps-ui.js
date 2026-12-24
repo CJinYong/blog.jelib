@@ -124,7 +124,7 @@
       },
       records() {
         const t = F.totals(ctx.totals()), best = bestRun();
-        $('totals').innerHTML = facts([[ko('출격 횟수'), num(t.games)], [ko('승리 횟수'), num(t.wins)], [ko('누적 처치'), num(t.kills)], [ko('머리 처치'), num(t.heads)], [ko('장치 처치'), num(t.gear)], [ko('완료한 임무'), num(t.tasks)], [ko('최고 웨이브'), num(t.bestWave)], [ko('최고 기록'), best ? ko`${best.grade} · ${num(best.score)}점` : ko('없음'), true], [ko('모은 파편'), num(prof.earned)]]);
+        $('totals').innerHTML = facts([[ko('출격 횟수'), num(t.games)], [ko('승리 횟수'), num(t.wins)], [ko('깬 작전'), `${MAP.progress().cleared}/${root.NF_FPS_OPS.OPS.length}`], [ko('누적 처치'), num(t.kills)], [ko('머리 처치'), num(t.heads)], [ko('장치 처치'), num(t.gear)], [ko('완료한 임무'), num(t.tasks)], [ko('최고 웨이브'), num(t.bestWave)], [ko('최고 기록'), best ? ko`${best.grade} · ${num(best.score)}점` : ko('없음'), true], [ko('모은 파편'), num(prof.earned)]]);
         const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
         $('achT').textContent = ko`업적 ${list.filter(has).length}/${list.length}`;
         $('achList').innerHTML = list.map((a) => {

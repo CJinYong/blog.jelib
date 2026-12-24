@@ -10,7 +10,7 @@
 
   /* ---------------- 별 조건 ----------------
      have 는 지금 값. up 은 n 이상이면 달성, max 는 n 을 넘으면 놓친다, floor 는 끝날 때 n(비율이나 초) 이상 남아 있으면 달성 */
-  const pct = (n) => Math.round(n * 100), hit = (g, ...ids) => ids.reduce((s, id) => s + (g.op.hits[id] || 0), 0), least = (g) => g.op.wards.reduce((m, w) => Math.min(m, Math.max(0, w.hp) / w.max), 1);
+  const pct = (n) => Math.floor(n * 100 + 1e-6), hit = (g, ...ids) => ids.reduce((s, id) => s + (g.op.hits[id] || 0), 0), least = (g) => g.op.wards.reduce((m, w) => Math.min(m, Math.max(0, w.hp) / w.max), 1);
   const STARS = {
     built: { type: 'up', text: (n) => ko`포탑을 ${n}곳에 세우기`, have: (g) => g.pads.filter((p) => p.lv).length },
     fixed: { type: 'up', text: (n) => ko`포대를 ${n}번 고치기`, have: (g) => g.stats.fixed },
@@ -24,7 +24,7 @@
     dark: { type: 'max', text: () => ko('나방의 정전에 한 번도 맞지 않기'), have: (g) => g.stats.darkHits },
     deaths: { type: 'max', text: (n) => (n ? ko`${n}번 넘게 쓰러지지 않기` : ko('한 번도 쓰러지지 않기')), have: (g) => g.stats.deaths },
     time: { type: 'max', clock: true, text: (n) => ko`${n / 60}분 안에 끝내기`, have: (g) => Math.floor(g.t) },
-    left: { type: 'floor', clock: true, text: (n) => ko`남은 시간 ${n}초 이상으로 끝내기`, have: (g) => Math.max(0, g.op.clock || 0) },
+    left: { type: 'floor', clock: true, text: (n) => ko`남은 시간 ${n}초 이상으로 끝내기`, have: (g) => Math.ceil(Math.max(0, g.op.clock || 0)) } /* 화면의 시계와 같은 수로 잰다 */,
     core: { type: 'floor', text: (n) => ko`코어 체력 ${pct(n)}% 이상 남기기`, have: (g) => g.core.hp / g.core.max },
     cart: { type: 'floor', text: (n) => ko`수레 체력 ${pct(n)}% 이상 남기기`, have: least },
     pumps: { type: 'both', text: () => ko('냉각 펌프 두 대를 모두 지키기'), have: (g) => g.op.wards.filter((w) => w.hp > 0).length },
@@ -129,7 +129,7 @@
   }
   const waves = (def) => def.phases.reduce((n, p) => n + (p.hold ? p.hold.length : p.cart ? p.cart.length : 0), 0);
   function state(def) {
-    const o = { id: def.id, def, n: 0, k: 0, leg: 0, t: 0, rest: 0, calls: 0, calling: false, clock: null, warned: 0, deep: def.deep || 0, dark: !!def.dark, giant: null, hits: {}, wards: [], cart: null, total: waves(def), side: null };
+    const o = { id: def.id, def, n: 0, k: 0, leg: 0, t: 0, rest: 0, calls: 0, calling: false, clock: null, warned: 0, deep: def.deep || 0, dark: !!def.dark, giant: null, hits: {}, hitAt: {}, wards: [], cart: null, total: waves(def), side: null };
     if (def.wards) o.wards = def.wards.at.map(([x, z], i) => ({ kind: def.wards.kind.key, id: i, side: i ? 1 : -1, x, z, r: def.wards.kind.r, hp: def.wards.hp, max: def.wards.hp, name: def.wards.kind.name[i], hitT: 9, mend: false }));
     if (def.cart) { o.cart = { kind: 'cart', id: 0, side: 0, x: bend(def.cart.path, def.cart.z), z: def.cart.z, dir: 0, r: 1.5, hp: def.cart.hp, max: def.cart.hp, name: ko('불씨 수레'), state: 'rest', hitT: 9, mend: false }; o.wards = [o.cart]; }
     return o;
@@ -190,7 +190,7 @@
         if (g.enemies.length > 2) return; if (!g.hold) g.waveT -= dt; if (g.waveT <= 0) { muster(g, ph.hold[o.k++], true); g.waveT = REST; }
       },
       tower(g, ph, dt) {
-        const o = g.op; if (o.calling) { if (g.queue.length || alive(g)) return; o.calling = false; o.t = 4; g.tower.open = true; say(g, ko('방어탑 보호막이 걷혔습니다. 지금 쏘세요'), 'wave'); }
+        const o = g.op; if (o.calling) { if (g.queue.length || alive(g)) return; o.calling = false; o.t = 4; g.tower.open = true; say(g, g.tower.hive ? ko('둥지 보호막이 걷혔습니다. 지금 쏘세요') : ko('방어탑 보호막이 걷혔습니다. 지금 쏘세요'), 'wave'); }
         if (!ph.stream) return; o.t -= dt; if (o.t > 0 || g.queue.length) return; o.t = ph.every; if (g.enemies.length > 9) return;
         g.lot = { seed: g.seedOf(50 + o.n * 20 + o.squads) }; muster(g, ph.stream[o.squads++ % ph.stream.length], false); if (o.squads % 4 === 0) R.enlist(g, 160 + o.deep * 8);
       },
@@ -221,7 +221,7 @@
 
     function flow(g, dt) {
       const o = g.op, ph = phase(g);
-      if (o.clock != null) { o.clock -= dt; if (o.clock <= 0) { o.clock = 0; end(g, false, 'clock'); return; } for (const [i, s] of [[1, 30], [2, 10]]) if (o.warned < i && o.clock <= s) { o.warned = i; say(g, ko`${s}초 남았습니다. 방어탑을 쏘세요`, 'boss'); } }
+      if (o.clock != null) { o.clock -= dt; if (o.clock <= 0) { o.clock = 0; end(g, false, 'clock'); return; } for (const [i, s] of [[1, 30], [2, 10]]) if (o.warned < i && o.clock <= s) { o.warned = i; say(g, o.calling ? ko`${s}초 남았습니다. 부른 무리부터 잡으세요` : g.tower.hive ? ko`${s}초 남았습니다. 둥지를 쏘세요` : ko`${s}초 남았습니다. 방어탑을 쏘세요`, 'boss'); } }
       for (const w of o.wards) {
         w.hitT += dt; w.mend = false; if (w.hp <= 0 || w.hp >= w.max || g.p.dead || (w.kind === 'cart' && w.state !== 'rest')) continue;
         if (Math.hypot(g.p.x - w.x, g.p.z - w.z) < 5 && !g.enemies.some((e) => e.hp > 0 && !e.under && Math.hypot(e.x - w.x, e.z - w.z) < 10)) { w.mend = true; w.hp = Math.min(w.max, w.hp + w.max * MEND * dt); }
@@ -239,7 +239,8 @@
     }
     // 적의 탄이 지킬 것에 맞았는가
     function struck(g, s) { const w = g.op.wards.find((q) => q.hp > 0 && s.y < 3.2 && Math.hypot(s.x - q.x, s.z - q.z) < q.r + 0.3); if (!w) return false; hurt(g, w, s.dmg); return true; }
-    const taken = (g, why) => { if (why) g.op.hits[why] = (g.op.hits[why] || 0) + 1; };
+    // 별이 세는 맞은 횟수. 용암은 밟고 있는 동안 0.5초마다 데므로 잇달아 맞은 것은 한 번으로 친다
+    const taken = (g, why) => { if (!why) return; const { hits, hitAt } = g.op, again = g.t - hitAt[why] < 0.8; hitAt[why] = g.t; if (!again) hits[why] = (hits[why] || 0) + 1; };
     const home = (g) => (g.op.cart ? g.op.cart.z + 5 : g.op.def.z);
     // 병사가 나아가 설 자리의 끝
     const front = (g) => (g.op.cart ? g.op.cart.z - 5 : g.op.wards.length ? g.op.wards[0].z - 2 : g.op.def.z - 12);

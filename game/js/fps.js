@@ -805,7 +805,7 @@
   function prime() { sync(0); titleCam(); camera.updateMatrixWorld(); world.update(0, g.stage, camera.position.z); battle.update(0); scene.updateMatrixWorld(); vScene.updateMatrixWorld(); if (scene.onBeforeRender) scene.onBeforeRender(renderer, scene, camera); }
   // 적·아군·구조물의 먼 모양과 첫 총을 만들고, 전투 중에 처음 나타나는 것까지 셰이더를 미리 준비한다
   function* armory() {
-    const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); VIEW.warm(); guns.dress(ui.MAP.wear('paint')); yield 0.02;
+    const KIT = window.NF_KIT; VIEW.warm(); guns.dress(ui.MAP.wear('paint')); yield 0.02;
     const jobs = [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()]), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()])]; if (bloom) { const w = bloom.warm; jobs.push(KIT.compile(renderer, w.scene, w.cam, w.mats.map((m, i) => { const o = new T.Mesh(muzzle.geometry, m); o.userData.flat = i < 2; return o; }))); } for (const w of jobs) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.05;
     const all = KIT.todo[2].length + KIT.todo[3].length; while (KIT.shapeNext(false)) yield 0.6 - 0.5 * (KIT.todo[2].length + KIT.todo[3].length) / Math.max(1, all);
     guns.set('rifle', 1); yield 0.7;
@@ -816,10 +816,11 @@
     if (to) yield* KIT.heavy(renderer, {}, 1, () => bloom.render(new T.Scene(), camera));
     yield* KIT.heavy(renderer, {}, 1, () => {}); // 맡긴 일이 다 끝난 뒤에 첫 장면을 그린다
   }
+  const gpuName = () => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } };
   async function boot() {
     const L = window.NF_LOAD, KIT = window.NF_KIT, rest = (ms) => new Promise((r) => setTimeout(r, ms || 0)); // 화면을 그릴 틈
-    // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다
-    const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); await rest(q.value < 0 ? 12 : 0); } };
+    // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다. 기기가 끝내기를 기다리는 동안(음수)에는 놀지 않고 적의 모양을 만든다
+    const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); let busy = false; if (q.value < 0) for (const t = performance.now() + 12; performance.now() < t && (busy = KIT.shapeNext(false));); await rest(q.value < 0 && !busy ? 12 : 0); } };
     L.step(0.7, ko('무늬를 만드는 중')); await rest(30);
     if (!L.ok()) return; // 빠진 파일이 있으면 이유를 알리고 멈춘다
     await run(KIT.steps(), 0.7, 0.74);
@@ -827,7 +828,9 @@
       ok3d = false; console.warn(e);
       L.fail(renderer ? '' : ko('이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.')); return;
     }
+    if (window.NF_GRADE.weak(gpuName())) grade.humble();
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
+    window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm();
     const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
     await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다

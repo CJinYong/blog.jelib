@@ -71,11 +71,12 @@
   }
   // 작전의 보상: 처치와 성공, 그리고 처음 받는 별. 별은 여러 판에 나누어 모아도 된다
   function rewardOp(s, g) {
-    if (!g.haul) { const bits = OPS.earned(g), had = s.ops[g.op.id] || 0; g.haul = { bits, had, add: bits & ~had }; } // 여러 번 불러도 처음 한 번만 정한다
-    const { bits, had, add } = g.haul, before = OPS.progress(s.ops).all; if (bits) s.ops[g.op.id] = had | bits; const after = OPS.progress(s.ops).all, R = OPS.REWARD, stars = OPS.count(add);
+    // 판이 끝난 뒤 처음 부를 때 한 번만 정한다. 도중에 화면을 떠나도 미리 정산하므로, 그때 정해 버리면 이겨도 별을 받지 못한다
+    if (g.over && !g.haul) { const bits = OPS.earned(g), had = s.ops[g.op.id] || 0; g.haul = { bits, had, add: bits & ~had }; }
+    const { bits, had, add } = g.haul || { bits: 0, had: 0, add: 0 }, before = OPS.progress(s.ops).all; if (bits) s.ops[g.op.id] = (s.ops[g.op.id] || 0) | bits; /* 다른 탭에서 그사이 받은 별을 지우지 않는다 */ const after = OPS.progress(s.ops).all, R = OPS.REWARD, stars = OPS.count(add);
     const lines = [[ko('전투 성과'), Math.round(g.stats.kills / R.per)]]; if (bits) lines.push([ko('작전 성공'), R.win]); if (stars) lines.push([ko`새 별 ${stars}개`, stars * R.star]);
     if (before !== after) g.haul.open = OPS.opened(before, after);
-    const total = lines.reduce((a, l) => a + l[1], 0), pay = Math.max(0, total - (g.paid || 0)); g.paid = Math.max(total, g.paid || 0); s.shards += pay; s.earned += pay; return { shards: pay, lines, haul: g.haul };
+    const total = lines.reduce((a, l) => a + l[1], 0), pay = Math.max(0, total - (g.paid || 0)); if (g.paid) lines.push([ko('앞서 받은 파편'), pay - total]); g.paid = Math.max(total, g.paid || 0); s.shards += pay; s.earned += pay; return { shards: pay, lines, haul: g.haul };
   }
   // 판이 끝나거나 중간에 나갈 때 성운 파편을 받는다. 몇 번을 불러도 앞서 받은 것을 뺀 만큼만 준다
   function reward(F, s, g) {
