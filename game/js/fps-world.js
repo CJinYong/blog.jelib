@@ -178,9 +178,12 @@
       const put = (a, b) => { sh.fragmentShader = sh.fragmentShader.replace(a, b); };
       sh.fragmentShader = `${K.high ? '#define HQ\n' : ''}varying vec3 vW; varying vec3 vNW; uniform sampler2D tM; uniform sampler2D uSlope; uniform vec2 uScale; uniform vec3 uHot; uniform float uStrata; uniform float uTime;\n` + sh.fragmentShader;
       put('#include <color_fragment>', `#include <color_fragment>
-        vec3 kw = pow(abs(normalize(vNW)), vec3(3.0)); kw /= kw.x + kw.y + kw.z; vec3 q = vW * uScale.x; vec4 nz = texture2D(tM, q.zy) * kw.x + texture2D(tM, q.xz) * kw.y + texture2D(tM, q.xy) * kw.z;
+        vec3 kw = pow(abs(normalize(vNW)), vec3(3.0)); kw /= kw.x + kw.y + kw.z; vec3 q = vW * uScale.x; 
         #ifdef HQ
+        vec4 nz = texture2D(tM, q.zy) * kw.x + texture2D(tM, q.xz) * kw.y + texture2D(tM, q.xy) * kw.z;
         vec3 q2 = vW * uScale.x * 4.3; vec4 n2 = texture2D(tM, q2.zy) * kw.x + texture2D(tM, q2.xz) * kw.y + texture2D(tM, q2.xy) * kw.z; diffuseColor.rgb *= 0.72 + 0.56 * n2.r;
+        #else
+        vec4 nz = texture2D(tM, vec2(q.x + q.y * 0.7, q.z + q.y * 0.6));
         #endif
         diffuseColor.rgb *= 0.55 + 0.9 * nz.r; float band = sin((vW.y + nz.r * 2.4) * 2.6) * 0.5 + 0.5; diffuseColor.rgb *= mix(1.0, 0.62 + 0.62 * band, uStrata); diffuseColor.rgb *= 0.74 + 0.26 * smoothstep(-0.6, 0.6, vNW.y);`);
       put('#include <normal_fragment_maps>', `#ifdef HQ
@@ -262,6 +265,7 @@
       sun.color.copy(lin(L.sun[0])); sun.intensity = L.sun[1];
       gunHemi.color.copy(hemi.color); gunHemi.groundColor.copy(hemi.groundColor); gunHemi.intensity = L.hemi[2] * (K.high ? 0.55 : 1.4);
       gunSun.color.copy(sun.color); gunSun.intensity = 1.8;
+      for (const t of targets) K.filter(renderer, t.texture, K.high ? 8 : 2); K.filter(renderer, K.noise, K.high ? 4 : 1);
       renderer.toneMappingExposure = L.exposure;
       if (bloom) bloom.grade(L.grade);
     }

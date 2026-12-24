@@ -207,6 +207,11 @@
   // 저화질에서 반사 그림 대신 쓰는 하늘색 세 가지(위, 지평선, 땅)
   const air = { uSkyUp: { value: new T.Color() }, uSkyMid: { value: new T.Color() }, uSkyLow: { value: new T.Color() } };
   kit.sky = (up, mid, low) => { air.uSkyUp.value.copy(lin(up)); air.uSkyMid.value.copy(lin(mid)); air.uSkyLow.value.copy(lin(low)); };
+  // 비스듬한 면의 무늬를 몇 번 겹쳐 읽을지 바꾼다(많을수록 또렷하고 느리다). 이미 올린 그림도 다시 보내지 않고 바꾼다
+  kit.filter = (renderer, t, n) => {
+    const ext = renderer.extensions.get('EXT_texture_filter_anisotropic'), gl = renderer.getContext(), id = renderer.properties.get(t).__webglTexture; t.anisotropy = n; if (!ext || !id) return;
+    renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, id); gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(n, renderer.capabilities.getMaxAnisotropy())));
+  };
   const prepare = () => { if (!kit.noise) [kit.noise, kit.slope] = makeNoise(); };
   // 세 방향에서 읽은 기울기로 법선을 기울인다. pos: 무늬 좌표(varying), w: 방향별 비중, k: 무늬 크기와 깊이
   const BUMP = (pos, w, k) => `{
