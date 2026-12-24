@@ -62,7 +62,7 @@
         { id: 'stasis', name: '정지장탑', cost: 200, hp: 500, sh: 300, dmg: 15, range: 210, atk: 1.0, slow: 0.5, desc: '적 감속' },
       ],
       hero: {
-        name: '집정관 네리스', hp: 800, sh: 250, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
+        name: '집정관 네리스', hp: 800, sh: 225, dmg: 60, range: 150, atk: 0.95, spd: 112, hpUp: 100, dmgUp: 8,
         skills: [
           { key: 'Q', name: '수정 창', type: 'line', cd: 6, dmg: 115, up: 22, range: 380, width: 30 },
           { key: 'W', name: '수호 파동', type: 'shield', cd: 14, amount: 180, radius: 170 },
@@ -134,7 +134,7 @@
     rush: { name: '돌격형', tip: '물결에 맞춰 병력을 한꺼번에 몰고 옵니다. 방어탑과 범위 공격으로 첫 충돌을 받아 내세요.', towers: [1, 120], eco: [2, 95], arms: 100, units: [4, 3, 3], save: 0, sync: true, brave: 0.24, boss: 7 },
     fort: { name: '요새형', tip: '탑을 겹겹이 세웁니다. 사거리가 긴 공성 병력과 거점으로 앞서 가세요.', towers: [2, 60], eco: [2, 80], arms: 260, units: [2.5, 4, 3.5], save: 330, brave: 0.38, boss: 6 },
     eco: { name: '성장형', tip: '채굴부터 올립니다. 시간을 주면 커지니 초반에 몰아치세요.', towers: [1, 120], eco: [4, 58], arms: 200, units: [3, 3, 4], save: 420, brave: 0.34, boss: 6 },
-    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [2, 78], arms: 160, units: [4.5, 3.5, 2.5], save: 0, brave: 0.2, boss: 4 },
+    hunter: { name: '사냥꾼형', tip: '지휘관이 직접 싸움을 걸고 수호자를 노립니다. 혼자 다니지 말고 수호자를 먼저 챙기세요.', towers: [1, 110], eco: [2, 78], arms: 160, units: [4.5, 3.5, 2.5], save: 0, brave: 0.28, boss: 4 },
   };
 
   /* 특수 규칙: 원정과 오늘의 작전에서 양쪽 모두에게 적용된다 */
