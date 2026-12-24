@@ -49,7 +49,7 @@
     sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.001;
     scene.add(sun, sun.target);
-    coreLight = new T.PointLight(lin('#ffa850'), 2.6, 26, 2); coreLight.position.set(0, 4.2, F.CORE_Z - 3.4); scene.add(coreLight);
+    coreLight = new T.PointLight(lin('#ffb468'), 1.9, 26, 2); coreLight.position.set(0, 4.2, F.CORE_Z - 3.4); scene.add(coreLight);
     // 조명 개수를 고정해 두면 셰이더를 다시 만들지 않는다
     muzzleLight = new T.PointLight('#ffc070', 0, 14, 2); boomLight = new T.PointLight('#ff9a4a', 0, 22, 2); scene.add(muzzleLight, boomLight);
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
@@ -63,7 +63,7 @@
     fx = window.NF_FX.create(scene);
     window.NF_KIT.herd(renderer, scene); // 같은 종류의 적·아군은 모아서 한 번에 그린다
     battle = window.NF_BATTLE.create({
-      hearth(k) { coreLight.intensity = 3 * k; }, // 등대의 불이 사그라지면 둘레도 어두워진다
+      hearth(k) { coreLight.intensity = 1.9 * k; }, // 등대의 불이 사그라지면 둘레도 어두워진다
       scene, world, fx, calm: () => setting('flash', false),
       shake(n, split) { shake = Math.max(shake, n); shock = Math.max(shock, split || 0); if (!demo && split >= 0.12) SND.duck(Math.min(0.65, n * 0.55), 0.12, 0.9); }, // 가까운 폭발 뒤에는 음악이 잠깐 물러난다
       flashAt(x, y, z, color, power) { boomLight.position.set(x, y, z); tint(boomLight.color, color); boomLight.intensity = power; },
