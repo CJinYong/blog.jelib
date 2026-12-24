@@ -64,3 +64,14 @@ test('게임마다 제 소리를 더할 수 있고, 크기와 음 흔들림 설�
   const now = Date.now; Date.now = () => now() + 1000; // 앞 테스트보다 시계가 뒤로 가 있다: 그래도 소리가 나야 한다
   try { const b2 = made; A.play('rifle'); assert.ok(made > b2, '원래 소리는 그대로 난다'); A.play('test-claw'); assert.equal(times, 2); } finally { Date.now = now; }
 });
+
+test('곡을 바꿔 끼우면 그 곡만 흐르고, 음소거하면 새 곡도 쉰다', () => {
+  const calls = []; let kit = null; A.setScore((k) => { kit = k; return { pump: (until) => calls.push(until) }; });
+  assert.deepEqual(Object.keys(kit).sort(), ['ac', 'hiss', 'music', 'sfx']); const before = made; A.pump(99999); assert.deepEqual(calls, [99999]); assert.equal(made, before, '원래 곡은 멈춘다');
+  A.toggle(); A.pump(99999); assert.equal(calls.length, 1); A.toggle(); A.setScore(null); A.pump(100060); assert.ok(made > before, '빼면 원래 곡으로 돌아온다');
+});
+
+test('효과음 수의 한도는 정한 게임에만 있고, 중요한 소리는 한도를 넘어도 난다', () => {
+  const real = Date.now; let now = real() + 9000; Date.now = () => now += 100; const count = (name) => { const before = made; A.play(name); return made - before; };
+  try { for (let i = 0; i < 30; i++) assert.ok(count('blast') > 0); A.setVoices(6, ['warn']); for (let i = 0; i < 10; i++) A.play('blast'); assert.equal(count('hit'), 0); assert.ok(count('warn') > 0); Fake.last.currentTime += 5; assert.ok(count('hit') > 0, '앞의 소리가 끝나면 다시 난다'); } finally { A.setVoices(0, []); Date.now = real; }
+});
