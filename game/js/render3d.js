@@ -42,7 +42,7 @@
     Object.assign(sun.shadow.camera, { left: -800, right: 800, top: 600, bottom: -600, near: 100, far: 2000 });
     sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 1.6;
     scene.add(sun, sun.target);
-    for (const t of [0, 1]) { const l = new T.PointLight(C(TEAM[t]), 1.6, 520, 1.6); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); }
+    for (const t of [0, 1]) { const l = new T.PointLight(C(TEAM[t]), 1.6, 520, 1.6); l.position.set(X(S.BASE_X[t]), 120, 0); scene.add(l); baseLights.push(l); }
     try { bloom = root.NF_BLOOM.create(renderer, { threshold: 0.9, strength: 0.35 }); } catch (e) { bloom = null; console.warn(e); }
     M.glowMat.toneMapped = false;
     const dot = W3.softDot();
@@ -62,7 +62,7 @@
 
   // 전장이 바뀔 때만 지형을 새로 만든다
   function setWorld(g) {
-    const info = Object.assign({}, g.map, { slots: g.slots }), key = g.map.id;
+    const info = Object.assign({}, g.map, { slots: g.slots, teams: TEAM.slice(0, 2) }), key = g.map.id + TEAM[0] + TEAM[1];
     if (world && world.key === key) return;
     if (world) world.dispose();
     world = W3.build(scene, renderer, info); world.key = key;
@@ -121,7 +121,7 @@
     renderer.setPixelRatio(view.dpr); renderer.setSize(view.cw, view.ch, false);
     overlay.width = view.cw * view.dpr; overlay.height = view.ch * view.dpr;
     camera.aspect = view.cw / view.ch;
-    camera.setViewOffset(view.cw, view.ch, 0, (view.bottom - view.top) / 2, view.cw, view.ch);
+    camera.setViewOffset(view.cw, view.ch, view.cine && view.cw > 900 ? -view.cw * 0.12 : 0, view.cine ? 0 : (view.bottom - view.top) / 2, view.cw, view.ch);
     camera.updateProjectionMatrix();
     fx.resize(view.ch * view.dpr, 40);
     if (bloom) bloom.resize(Math.round(view.cw * view.dpr), Math.round(view.ch * view.dpr));
@@ -135,8 +135,9 @@
   function aimCamera(view) {
     const d = distance(view), tx = X(view.cam);
     const sx = fx.shake * (Math.random() - 0.5), sy = fx.shake * (Math.random() - 0.5);
-    camera.position.set(tx + sx, d * 0.8 + sy, d * 0.6 - 5);
-    camera.lookAt(tx + sx, sy, -5);
+    if (view.cine) { // 타이틀: 낮은 곳에서 천천히 흔들리며 바라본다
+      const a = Math.sin(time * 0.05) * 0.42, r = 640 * view.zoom; camera.position.set(tx + Math.sin(a) * r, 235 + Math.sin(time * 0.07) * 40, Math.cos(a) * r); camera.lookAt(tx, 38, -30);
+    } else { camera.position.set(tx + sx, d * 0.8 + sy, d * 0.6 - 5); camera.lookAt(tx + sx, sy, -5); }
     camera.updateMatrixWorld();
     sun.position.set(tx - 300, 700, 380); sun.target.position.set(tx, 0, 0);
   }
@@ -225,10 +226,17 @@
     }
   }
 
+  // 색 구분: 아군·적 색을 바꾸고 다음에 그릴 때 전장과 유닛을 새로 만든다
+  let foeTint = null, baseLights = [];
+  function setTeams(ally, enemy) {
+    const normal = ally === '#4ee1ff'; TEAM[0] = normal ? '#39d6ff' : ally; TEAM[1] = normal ? '#ff4a56' : enemy; M.TEAMS[0] = ally; M.TEAMS[1] = normal ? '#ff4a5e' : enemy; foeTint = normal ? null : enemy;
+    baseLights.forEach((l, i) => l.color.copy(C(TEAM[i]))); if (game) { const g = game; game = null; reset(g); }
+  }
+
   /* ---- 매 프레임 ---- */
   const TYPE0 = { iron: 'gun', spore: 'thorn', crystal: 'prism' }, CORE0 = { iron: 'gun', spore: 'pod', crystal: 'prism' };
   function born(e, g) {
-    const side = g.sides[e.team], color = side && (e.team === 0 ? ALLY : FOE)[side.key], building = e.armor === 'building', type = e.type || (building ? (e.kind === 'core' ? CORE0 : TYPE0)[side.key] : undefined);
+    const side = g.sides[e.team], color = side && (e.team === 0 ? ALLY[side.key] : foeTint || FOE[side.key]), building = e.armor === 'building', type = e.type || (building ? (e.kind === 'core' ? CORE0 : TYPE0)[side.key] : undefined);
     const r = e.kind === 'boss' ? M.boss() : building ? M.building(side.key, e.kind, type, color, e.team) : M.mobile(side.key, type, color, e.team, e.kind === 'hero');
     Object.assign(r, { building, type, key: side ? side.key : 'boss', kind: e.kind, hero: e.kind === 'hero', yaw: e.team === 1 ? Math.PI : 0, px: e.x, py: e.y, walk: Math.random() * 6, speed: 0, aimT: 0, recoil: 0, flash: 0, vital: e.hp + e.sh, scale: r.group.scale.x, born: e.kind === 'unit' || e.kind === 'turret' ? 0 : 1, shots: 0 });
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
@@ -322,7 +330,7 @@
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f); }
     fx.update(dt);
 
-    g.slots.forEach((sl, i) => { slotMeshes[i].visible = !sl.ent; });
+    g.slots.forEach((sl, i) => { slotMeshes[i].visible = !sl.ent && !view.cine; });
     const sel = view.selected && (view.selected.ent || view.selected);
     selRing.visible = !!sel; selRange.visible = !!(sel && sel.range);
     if (sel) { selRing.position.set(X(sel.x), 3, Z(sel.y)); selRange.position.set(X(sel.x), 3, Z(sel.y)); if (sel.range) selRange.scale.set(sel.range, sel.range, 1); }
@@ -341,7 +349,7 @@
 
   function drawOverlay(g, view) {
     const x = octx;
-    x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch);
+    x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine) return;
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
       if (e.hp <= 0 || e.dead || !S.visibleTo(g, 0, e) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
@@ -351,7 +359,7 @@
       const w = (e.kind === 'unit' ? 24 : e.kind === 'hero' ? 56 : e.kind === 'core' ? 120 : 68) * k, bh = (e.kind === 'unit' ? 3.5 : 7) * k;
       const x0 = p.x - w / 2, total = e.maxHp + e.maxSh, hw = w * Math.max(0, e.hp) / total;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(x0 - 1, p.y - 1, w + 2, bh + 2);
-      x.fillStyle = e.team === 0 ? '#3ddc84' : e.team === 1 ? '#ff5d6c' : '#ffc95a'; x.fillRect(x0, p.y, hw, bh);
+      x.fillStyle = e.team === 0 ? (foeTint ? TEAM[0] : '#3ddc84') : TEAM[e.team]; x.fillRect(x0, p.y, hw, bh);
       if (e.sh > 0) { x.fillStyle = '#d9b8ff'; x.fillRect(x0 + hw, p.y, w * e.sh / total, bh); }
       if (e.kind === 'hero') { x.fillStyle = '#ffd24a'; x.font = `bold ${13 * k}px sans-serif`; x.textAlign = 'right'; x.fillText(e.level, x0 - 4, p.y + bh); }
       if (e.lv > 1) { x.fillStyle = '#ffd24a'; x.font = `${11 * k}px sans-serif`; x.textAlign = 'center'; x.fillText('★'.repeat(e.lv - 1), p.x, p.y - 3); }
@@ -384,5 +392,5 @@ const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) 
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

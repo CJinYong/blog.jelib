@@ -125,8 +125,9 @@
 
   /* ---- 이동 유닛 ----
      { group, body, legs[], arms, spinners[], muzzle[x,y,z], gait, float, attack } */
+  const TEAMS = ['#4ee1ff', '#ff4a5e']; // 아군·적 불빛 (색 구분 설정이 바꾼다)
   function mobile(key, type, color, team, hero) {
-    const teamCol = team === 0 ? '#4ee1ff' : '#ff4a5e', id = `${key}:${hero ? 'hero' : type}:${color}:${team}`;
+    const teamCol = TEAMS[team === 0 ? 0 : 1], id = `${key}:${hero ? 'hero' : type}:${color}:${teamCol}`;
     const root3 = new T.Group(), body = new T.Group(), u = { group: root3, body, legs: [], arms: null, spinners: [], muzzle: [16, 16, 0], gait: 'walk', float: false, attack: 'gun' };
     const lite = shade(color, 0.1), deep = shade(color, -0.14);
     const part = (name, build, pos, parent) => { const o = mesh(id + name, build, pos); (parent || body).add(o); return o; };
@@ -275,8 +276,8 @@
 
   /* ---- 건물: { group, turret, spin, barrel, muzzle, top } ---- */
   function building(key, kind, type, color, team) {
-    const teamCol = team === 0 ? '#4ee1ff' : '#ff4a5e', core = kind === 'core', big = kind !== 'turret';
-    const id = `b:${key}:${kind}:${type}:${color}:${team}`;
+    const teamCol = TEAMS[team === 0 ? 0 : 1], core = kind === 'core', big = kind !== 'turret';
+    const id = `b:${key}:${kind}:${type}:${color}:${teamCol}`;
     const lite = shade(color, 0.1), deep = shade(color, -0.14), group = new T.Group(), top = new T.Group();
     const add = (name, build, parent, pos) => { const o = mesh(id + name, build, pos); (parent || group).add(o); return o; };
     let turret = null, spin = null, barrel = null, muzzle = [30, 8, 0];
@@ -348,5 +349,5 @@
     return { group, ore };
   }
 
-  root.NF_MODELS = { well, mobile, building, boss, G, merge, solidMat, glowMat, skinMat, shade };
+  root.NF_MODELS = { TEAMS, well, mobile, building, boss, G, merge, solidMat, glowMat, skinMat, shade };
 })(window);

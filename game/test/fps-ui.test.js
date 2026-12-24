@@ -24,7 +24,7 @@ test('fps.html 이 읽는 파일은 모두 저장소 안에 있어 인터넷 없
 
 test('화면 코드가 찾는 요소가 fps.html 에 모두 있다', () => {
   const fs = require('fs'), path = require('path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('fps.html');
-  for (const f of ['js/fps.js', 'js/fps-ui.js']) for (const m of read(f).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${m[1]}"`), `${f}: ${m[1]}`);
+  for (const f of ['js/fps.js', 'js/fps-ui.js', 'js/fps-hud.js']) for (const m of read(f).matchAll(/(?:\$|\btext|\bwidth)\('([\w-]+)'[,)]/g)) assert.ok(html.includes(`id="${m[1]}"`), `${f}: ${m[1]}`);
 });
 
 test('방향 소리: 바라보는 방향에 따라 좌우가 바뀌고 멀수록 작아지되 최소 크기는 남는다', () => {
