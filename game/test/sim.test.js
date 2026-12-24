@@ -65,3 +65,18 @@ test('AI끼리 대전하면 승부가 난다', () => {
   while (!g.over && g.t < 1500) { S.step(g, 1 / 20); g.fx.length = 0; }
   assert.ok(g.over); assert.ok(core(g, g.over.winner) && S.rating(g).grade);
 });
+
+test('공격·사망 효과는 누가 누구에게 했는지 알려 준다', () => {
+  const g = make(), a = S.spawnUnit(g, 0, g.sides[0].f.units[0], 1500, 380), b = S.spawnUnit(g, 1, g.sides[1].f.units[1], 1600, 380);
+  g.fx.length = 0; S.step(g, 1 / 30);
+  const shot = g.fx.find((f) => f.type === 'shot' && f.id === a.id);
+  assert.ok(shot); assert.equal(shot.tid, b.id);
+  S.damage(g, a, b, 1e6);
+  assert.ok(g.fx.some((f) => f.type === 'die' && f.id === b.id));
+});
+
+test('광역 기술 예고는 전체 시간을 함께 알려 준다', () => {
+  const g = make({ faction: 'spore' });
+  S.command(g, 0, { type: 'skill', i: 0, x: 500, y: 380 });
+  assert.equal(g.pending[0].t0, g.pending[0].t); assert.ok(g.pending[0].t0 > 0);
+});
