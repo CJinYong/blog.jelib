@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>성운 전선: 최전선 — 1인칭 성장 디펜스</title>
+<meta name="description" content="정면에서 밀려오는 적을 쏘아 막고, 강화 카드로 성장해 적의 둥지를 부수는 1인칭 성장 디펜스. 전장 4곳, 작전 16개, 진화 무기 12종.">
+<meta name="theme-color" content="#140d33">
+<meta property="og:type" content="website"><meta property="og:title" content="성운 전선: 최전선"><meta property="og:description" content="쏘아 막고, 성장하고, 적의 둥지까지 밀고 가는 1인칭 성장 디펜스"><meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" href="icons/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="fps.webmanifest">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="최전선">
 <script>
 /* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙이다 */
 window.NF_TONGUE = function (v) {
@@ -150,6 +155,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #nav{display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem}
 #nav button{grid-column:span 3;min-width:0;text-align:left;background:#141a42e6;padding:.35rem .8rem}#nav .third{grid-column:span 2;padding:.35rem .6rem}
 .screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
+.low{display:flex;gap:1.2rem;align-self:flex-start}
 #loadBar{background:var(--ally);width:0;transition:width .2s}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
 /* 작전 지도: 전장 넷을 길 하나로 잇는다 */
@@ -343,7 +349,7 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
       <button data-open="settings">설정</button>
       <button data-open="help">조작 방법</button>
     </nav>
-    <button class="plain" data-open="about">만든 사람 · 라이선스</button>
+    <p class="low"><button class="plain" data-open="about">만든 사람 · 라이선스</button><button class="plain" id="install" hidden>앱으로 설치</button></p>
   </div>
 </main>
 <section class="screen" id="ops" role="dialog" aria-modal="true" aria-labelledby="opsT" hidden><div class="sheet">

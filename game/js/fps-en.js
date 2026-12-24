@@ -529,6 +529,8 @@
     '기록 · 업적': 'Records',
     '조작 방법': 'How to Play',
     '만든 사람 · 라이선스': 'Credits and licenses',
+    '앱으로 설치': 'Install as an app',
+    '전체 화면으로 출격': 'Deploy in full screen',
     '오늘은 누구나 같은 전장, 같은 조건, 같은 적과 싸웁니다. 연구소 효과는 적용되지 않습니다.': 'Today everyone gets the same battlefield, modifiers and enemies. Lab upgrades do not apply.',
     '작전 시작': 'Start operation',
     '성운 파편': 'Nebula shards',

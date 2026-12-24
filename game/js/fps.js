@@ -21,6 +21,13 @@
   S.extend({ guide: { tab: '조작', name: ko('첫 판 안내'), def: !store.get('nf_total') && !store.get('nf_hints'), help: ko('켜면 이동부터 전진까지 하나씩 다시 알려 줍니다') } });
   // 언어는 전략 게임과 함께 쓰는 값(nf_settings.lang)이다. 자동이면 브라우저를 따른다
   S.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: 'auto', options: { auto: ko('자동'), ko: '한국어', en: 'English' } } });
+  // 주소창을 치우고 화면을 다 쓴다. 되는 브라우저에서만 항목이 보인다 (아이폰은 홈 화면에 설치하면 전체 화면으로 열린다)
+  const canFill = !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  if (canFill) S.extend({ full: { tab: '화면', name: ko('전체 화면으로 출격'), def: touch } });
+  function fill() {
+    if (!canFill || !S.get('full') || document.fullscreenElement) return; // 누른 바로 그때 불러야 브라우저가 받아 준다
+    Promise.resolve(document.documentElement.requestFullscreen({ navigationUI: 'hide' })).then(() => touch && window.screen.orientation && window.screen.orientation.lock('landscape')).catch(() => {});
+  }
   S.defaults({ autoFire: touch }); // 휴대폰은 조준하면 자동 사격이 기본
   const pad = window.NF_PAD.open(U.PADS), K = U.controls(S, F, { touch, pad }), input = { mx: 0, mz: 0, fire: false, sprint: false, jump: false, dash: false };
   const HUD = window.NF_FPS_HUD.create({ F, K, S, store });
@@ -575,7 +582,7 @@
   // opt: {} 또는 { daily: '2026-12-25' }
   function start(opt) {
     if (!ok3d) return;
-    settle(); lastStart = opt || {}; A.init(); // 소리는 누른 바로 그때 켜야 한다
+    settle(); fill(); lastStart = opt || {}; A.init(); // 소리는 누른 바로 그때 켜야 한다
     const next = ui.start(lastStart.daily ? lastStart : lastStart.op ? { op: lastStart.op, seed: (Date.now() % 100000) + 1 } : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
     ui.show(null); ready(next, () => begin(next));
   }
@@ -813,6 +820,7 @@
     else if (k === 'uiScale') document.documentElement.style.setProperty('--ui', v.uiScale);
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
     else if (k === 'keys') keyLabels();
+    else if (k === 'full') { if (v.full) { if (navigator.userActivation && navigator.userActivation.isActive) fill(); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     else if (k === 'lang') retell();
     else if (k === 'guide' && live()) { if (v.guide && !HUD.guide.on && guided()) HUD.guide.begin(g); else if (!v.guide && HUD.guide.early) HUD.guide.end(g); }
   });
@@ -874,6 +882,11 @@
     if (old.shards) ui.toast(ko`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
     else if (!store.set('nf_check', '1')) ui.toast(ko('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다'));
   }
-  boot().catch((e) => { console.warn(e); window.NF_LOAD.fail(ko`게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (${e.message})`); });
+  // 브라우저가 앱으로 설치할 수 있다고 알려 줄 때만 단추를 보인다
+  let install = null; window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; $('install').hidden = false; }); window.addEventListener('appinstalled', () => { install = null; $('install').hidden = true; });
+  $('install').onclick = () => { if (!install) return; install.prompt(); install = null; $('install').hidden = true; };
+  // 제 주소에서 열렸을 때만: 다음에는 인터넷 없이도 켜지게 파일을 간직한다. 다른 화면 안에 끼워진 때에는 하지 않는다
+  async function keepFiles() { if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || window.top !== window) return; await navigator.serviceWorker.register('fps-sw.js', { scope: 'fps.html' }); (await navigator.serviceWorker.ready).active.postMessage('keep'); }
+  boot().then(() => keepFiles().catch(() => {})).catch((e) => { console.warn(e); window.NF_LOAD.fail(ko`게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (${e.message})`); });
   window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, draw: () => draw(0, 0), get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; }, get cine() { return cine; }, start: (o) => (ui.show(null), begin(META.start(F, META.load(store.get('nf_meta')), Object.assign({ seed: 5 }, o)))) };
 })();

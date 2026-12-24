@@ -1,0 +1,21 @@
+{
+  "name": "성운 전선: 최전선",
+  "short_name": "최전선",
+  "description": "정면에서 밀려오는 적을 쏘아 막고, 강화 카드로 성장해 적의 둥지를 부수는 1인칭 성장 디펜스",
+  "id": "fps",
+  "start_url": "fps.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b0820",
+  "theme_color": "#140d33",
+  "categories": ["games", "action"],
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
