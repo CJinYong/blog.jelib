@@ -299,8 +299,24 @@
       if (m.group) { scene.remove(m.group); const seen = new Set(); m.group.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.dispose) o.dispose(); }); }
       for (const o of m.lods) for (const g of [...o.g, o.shade]) if (g) g.dispose(); for (const t of m.targets) t.dispose(); if (m.env) m.env.dispose();
     }
+    /* 토막 안의 삼각형을 길을 따라 늘어놓고 6m 남짓한 조각으로 나누어, 조각마다 길 왼쪽과 오른쪽을 감싸는 상자를 적어 둔다. 그릴 때는 화면에 걸치는 조각의 범위만 그린다(그리기 호출은 그대로 한 번).
+       내가 서 있는 토막은 가장 세밀한데 대개 반 넘게 등 뒤에 있다 */
+    function cut(g) {
+      const P = g.attributes.position.array, I = g.index.array, n = I.length / 3, z = new Float32Array(n); let lo = 1e9, hi = -1e9;
+      for (let k = 0; k < n; k++) { const v = z[k] = (P[I[k * 3] * 3 + 2] + P[I[k * 3 + 1] * 3 + 2] + P[I[k * 3 + 2] * 3 + 2]) / 3; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const m = Math.max(1, Math.min(8, Math.round((hi - lo) / 6))), slot = (k) => Math.max(0, Math.min(m - 1, Math.floor((hi - z[k]) / (hi - lo + 1e-6) * m))), list = Array.from({ length: m }, () => ({ at: 0, n: 0, box: [0, 1].map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]) })), out = new I.constructor(I.length);
+      for (let k = 0; k < n; k++) list[slot(k)].n += 3; for (let i = 1; i < m; i++) list[i].at = list[i - 1].at + list[i - 1].n; const to = list.map((q) => q.at);
+      for (let k = 0; k < n; k++) { const i = slot(k), b = list[i].box[P[I[k * 3] * 3] + P[I[k * 3 + 1] * 3] + P[I[k * 3 + 2] * 3] < 0 ? 0 : 1]; for (let j = 0; j < 3; j++) { const v = out[to[i]++] = I[k * 3 + j]; for (let a = 0; a < 3; a++) { const w = P[v * 3 + a]; if (w < b[a]) b[a] = w; if (w > b[a + 3]) b[a + 3] = w; } } }
+      g.setIndex(new T.BufferAttribute(out, 1)); for (const q of list) q.box = q.box.filter((b) => b[0] <= b[3]); g.userData.cuts = list.filter((q) => q.n); return g;
+    }
+    // 화면에(shade 이면 그림자가) 걸치는 조각의 범위를 고른다. 하나도 없으면 거짓
+    function span(g, shade) {
+      const C = g.userData.cuts; let a = -1, b = -1; for (let i = 0; i < C.length; i++) { const q = C[i].box; if (K.sees(q[0], shade) || (q.length > 1 && K.sees(q[1], shade))) { if (a < 0) a = i; b = i; } }
+      if (a >= 0) g.setDrawRange(C[a].at, C[b].at + C[b].n - C[a].at); return a >= 0;
+    }
+    function* making(o, n) { return cut(yield* n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)); }
     /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) 조금씩 만든다 }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
-    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), making = (o, n) => (n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
+    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
     let eye = 4;
     const aim = (o) => fine(K.level(reach(o, eye), o.level, FAR)), wear = (o, n) => { o.level = n; o.mesh.geometry = form(o, n); o.mesh.visible = true; };
     function pickForms(z) { eye = z; for (const o of now.lods) { const n = aim(o); if (n !== o.level && o.g[n]) wear(o, n); } }
@@ -371,7 +387,7 @@
       } finally { if (!ok) drop(m); }
     }
     function show(m) {
-      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; if (K.high) api.reflect(); apply();
+      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); K.light(L.sunAt); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; if (K.high) api.reflect(); apply();
     }
     const api = {
       shadows, sky, shared, time, get lods() { return now.lods; }, get key() { return now.key; },
@@ -390,11 +406,11 @@
       reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = reflection(renderer, LOOKS[now.key].env); return now.env && now.env.texture; },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
-      shadow(on) { for (const o of now.lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },
+      shadow(on) { for (const o of now.lods) if (o.shadow && o.level) o.mesh.visible = span(o.mesh.geometry = (on && o.shade) || o.g[o.level], on); },
       snap() { first = true; }, // 다음 장면에서 하늘과 안개를 서서히 바꾸지 않고 바로 맞춘다
       sunAt: () => LOOKS[now.key].sunAt,
       update(dt, stage, z) {
-        if (z != null) pickForms(z);
+        if (z != null) pickForms(z); K.look(camera); for (const o of now.lods) if (o.level) o.mesh.visible = span(o.g[o.level], false); // 카메라의 자리는 이미 정해져 있다
         time.value += dt; const t = now.themes[stage % 4], k = first ? 1 : Math.min(1, dt * 0.6); if (!t) return; first = false;
         sky.zen.value.lerp(t[0], k); scene.fog.color.lerp(t[1], k); sky.glow.value.lerp(t[2], k);
         for (const f of now.moving) f(time.value, dt);

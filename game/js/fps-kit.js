@@ -442,14 +442,23 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
     const m = new T.Mesh(g, kind.mat); m.name = kind.key + n; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shade) { m.castShadow = m.userData.shade = true; m.customDepthMaterial = depthMany(); } herd.scene.add(m); return { m, buf, n: 0 };
   }
   const put = (slot, v) => { if (slot.n >= MAX) return; const a = slot.buf.array, o = slot.n++ * 12, u = v.u, r = u.uRim.value, f = u.uFlash.value; a[o] = v.herd.first; a[o + 1] = u.uGone.value; a[o + 2] = u.uPower.value; a[o + 3] = u.uThin.value; a[o + 4] = r.r; a[o + 5] = r.g; a[o + 6] = r.b; a[o + 8] = f.x; a[o + 9] = f.y; a[o + 10] = f.z; a[o + 11] = f.w; };
-  const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();
+  /* 화면에 걸치는지: look(카메라) 으로 눈을 맞추고 light(해의 자리) 로 빛을 정한 뒤, 상자 [x0, y0, z0, x1, y1, z1] 을 sees 에 묻는다. shade 이면 그림자가 땅까지 뻗는 자리를 함께 본다(그림자는 두 장면에 한 번 그리기도 하므로 넉넉히 잡는다).
+     코앞의 큰 물체도 그림자가 등 뒤에만 지면 그릴 까닭이 없다. 보이는 것은 하나도 달라지지 않는다 */
+  const frus = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere(), ray = new T.Vector3(0, -1, 0), MARGIN = 2, DEEP = 6;
+  kit.look = (camera) => { frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); };
+  kit.light = ([x, y, z]) => { ray.set(-x, -y, -z).normalize(); };
+  const sees = kit.sees = (b, shade) => {
+    const t = shade ? (b[4] + DEEP) / Math.max(0.1, -ray.y) : 0, m = shade ? MARGIN : 0;
+    for (let i = 0; i < 6; i++) { const p = frus.planes[i], n = p.normal; if (p.constant + (n.x > 0 ? b[3] : b[0]) * n.x + (n.y > 0 ? b[4] : b[1]) * n.y + (n.z > 0 ? b[5] : b[2]) * n.z + (shade ? Math.max(0, t * (n.x * ray.x + n.y * ray.y + n.z * ray.z)) : 0) < -m) return false; }
+    return true;
+  }, room = [0, 0, 0, 0, 0, 0], around = ({ x, y, z }, r) => { room[0] = x - r; room[1] = y - r; room[2] = z - r; room[3] = x + r; room[4] = y + r; room[5] = z + r; return room; };
   function gather(shadows, camera) {
     if (!herd.data) { herd.data = new T.DataTexture(new Float32Array(384 * 4 * 6), 384, 6, T.RGBAFormat, T.FloatType); bonesTex.value = herd.data; }
     for (const k of herd.kinds.values()) for (const s of k.slots) if (s) s.n = 0;
-    frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let n = 0, d = herd.data.image.data;
+    kit.look(camera); let n = 0, d = herd.data.image.data;
     for (const v of herd.all) {
       if (!v.root.parent || !v.root.visible) continue; const h = v.herd, k = h.kind, e = v.root.matrixWorld.elements, s = Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]); ball.center.set(e[4] * k.mid + e[12], e[5] * k.mid + e[13], e[6] * k.mid + e[14]); ball.radius = k.radius * s;
-      const seen = frus.intersectsSphere(ball), cast = shadows && v.mesh.castShadow; v.seen = seen; if (!seen && !cast) continue;
+      const seen = frus.intersectsSphere(ball), cast = shadows && v.mesh.castShadow && sees(around(ball.center, ball.radius), true); v.seen = seen; if (!seen && !cast) continue;
       if ((n + h.list.length) * 12 > d.length) { const q = new Float32Array(d.length * 2); q.set(d); herd.data.image = { data: q, width: 384, height: q.length / 1536 }; d = q; }
       h.first = n; for (const b of h.list) { const m = b.matrixWorld.elements, o = n++ * 12; d[o] = m[0]; d[o + 1] = m[4]; d[o + 2] = m[8]; d[o + 3] = m[12]; d[o + 4] = m[1]; d[o + 5] = m[5]; d[o + 6] = m[9]; d[o + 7] = m[13]; d[o + 8] = m[2]; d[o + 9] = m[6]; d[o + 10] = m[10]; d[o + 11] = m[14]; }
       if (seen) put(k.slots[v.level] || (k.slots[v.level] = herdMesh(k, v.level)), v);
