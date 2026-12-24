@@ -19,7 +19,7 @@
     { id: 'rush', name: '황금 전선', good: '시작 광석 +400', bad: '코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
     { id: 'vet', name: '숙련병 투입', good: '6레벨로 시작', bad: '적 체력 +15%', apply: (g) => { g.p.level = 6; harder(g, 1.15, 1); } },
     { id: 'drone', name: '드론 편대', good: '드론 3기로 시작', bad: '보호막 없음', apply: (g) => { g.p.drone = 3; g.p.perks.drone = 3; g.p.sh = g.p.maxSh = 0; } },
-    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
+    { id: 'fort', name: '요새화', good: '포탑 4기로 시작', bad: '시작 광석 없음', apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
   ];
 
   const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [] }); // ach: 보상을 이미 준 업적
@@ -32,7 +32,7 @@
     s.shards = n(r.shards, 1e6); s.earned = n(r.earned, 1e7);
     for (const u of UPGRADES) { const lv = n(r.up && r.up[u.id], u.max); if (lv) s.up[u.id] = lv; }
     if (Array.isArray(r.ach)) s.ach = [...new Set(r.ach.filter((x) => typeof x === 'string'))].slice(0, 200);
-    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
+    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && r.daily[k]).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
     return s;
   }
   const level = (s, id) => s.up[id] || 0;

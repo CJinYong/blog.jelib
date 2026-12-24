@@ -66,3 +66,16 @@ test('연구소의 모든 단계와 오늘의 작전 조건에 설명이 있다'
   for (const u of M.UPGRADES) for (let n = 1; n <= u.max; n++) assert.match(u.at(n), /\d/);
   for (const m of M.MUTATORS) assert.ok(m.good && m.bad, m.id);
 });
+
+test('저장이 어떻게 깨져도 읽는다', () => {
+  for (const bad of ['{"daily":{"2026-12-24":null}}', '{"daily":{"2026-12-24":5}}', '{"daily":[1]}', '{"up":null,"ach":{}}', '{"up":{"vital":"x"},"shards":-5}', '[]', '5', '"글"', 'null', '{', '{"shards":1e999}']) {
+    const s = M.load(bad); assert.equal(s.shards, 0, bad); assert.doesNotThrow(() => { M.start(F, s, { seed: 1 }); M.buy(s, 'vital'); }, bad);
+  }
+});
+
+test('함께 붙는 두 조건의 설명이 서로 어긋나지 않는다: 황금 전선과 요새화', () => {
+  const money = (...ids) => { const g = F.createGame({ seed: 1 }); for (const id of ids) M.MUTATORS.find((m) => m.id === id).apply(g, F); return g.p.credits; };
+  const base = F.createGame({ seed: 1 }).p.credits;
+  assert.equal(money('rush'), base + 400); assert.equal(money('fort'), 0);
+  assert.equal(money('rush', 'fort'), 400); assert.equal(money('fort', 'rush'), 400);
+});
