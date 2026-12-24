@@ -618,8 +618,21 @@
     F.step(g, dt, {}); g.ev.length = Math.min(g.ev.length, 60);
     for (const a of guard) { if (!g.allies.includes(a)) g.allies.push(a); a.hp = a.max; a.x = a.at[0]; a.z = a.at[1]; }
   }
+  /* 적 도감: 첫 화면의 전장에 고른 적 하나만 세워 둔다. 도감을 닫으면 싸우던 첫 화면으로 돌아간다 */
+  const stage = window.NF_CODEX.stage(F); let showing = null;
+  const codex = window.NF_CODEX.create({ $, F, A, num: (n) => Math.round(n).toLocaleString('en-US'), totals: () => F.totals(loadTotal()), scene: (q, mask) => { showing = [q, mask]; if (stage.g) stage.put(q, mask); } });
+  function exhibit(dt) {
+    if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); showing = null; title(); } return demoStep(dt * 0.7); }
+    if (!stage.g || stage.g !== g) { enter(stage.open(g.mapKey)); $('hud').hidden = true; stage.put(...showing); }
+    stage.step(dt);
+  }
+  { const el = $('codex'); let x = 0; // 목록 밖을 끌면 적이 돈다
+    el.addEventListener('pointerdown', (e) => { if (e.target === el) { stage.hold = true; x = e.clientX; el.setPointerCapture(e.pointerId); } });
+    el.addEventListener('pointermove', (e) => { if (stage.hold) { stage.drag += (e.clientX - x) * 0.012; x = e.clientX; } });
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { stage.hold = false; }); }
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function titleCam() {
+    if (stage.g) { const w = window.innerWidth, h = window.innerHeight, r = $('codex').firstElementChild.getBoundingClientRect(), tall = h > w; stage.cam(camera, w, h, { left: tall ? 0 : r.right / w, bottom: tall ? 1 - r.top / h : 0 }); return; }
     const t = still ? 0 : time * 0.06, tall = camera.aspect < 1;
     camera.position.set(-1 + Math.sin(t) * 4, 2.7 + Math.sin(t * 1.7) * 0.6, -1 + Math.cos(t * 0.8) * 4);
     camera.rotation.set(tall ? -0.3 : -0.02, (tall ? 0 : 0.3) - Math.sin(t) * 0.14, 0);
@@ -634,7 +647,7 @@
   // 누적 기록과 업적을 남기고, 새 업적의 보상을 준다: { fresh, bonus }
   function record() {
     const rec = F.record(loadTotal(), g); store.set('nf_total', JSON.stringify(rec.total)); told.total = rec.total;
-    return { fresh: rec.fresh, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
+    return { fresh: rec.fresh, met: rec.met, bonus: ui.edit((prof) => META.claim(F, prof, rec.total.got)) };
   }
   // 작전의 별 조건을 채우거나 놓친 순간을 알린다. 이미 받은 별은 다시 말하지 않는다
   function starNews() {
@@ -658,12 +671,12 @@
   function finish() {
     shown = g; unlock(); hadLock = false; release(); HUD.notice.clear(); // 끝난 판에 「왼쪽을 지키세요」 같은 안내가 남지 않게
     if (g.op && g.op.def.guide && g.over.win) S.set('guide', false); // 첫 작전을 깼으면 조작은 익힌 것이다
-    const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
+    const r = F.rating(g), pay = settle(), { fresh, met, bonus } = record();
     if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([ko`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
     const newBest = !g.daily && !g.op && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}, ${g.diffKey})`); }
-    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, newBest }) }; ending.lost = ending.t > 0; if (!ending.lost) ending.show(); // 코어를 잃었으면 등대의 불이 꺼지는 모습을 보여 준 뒤에 결과를 띄운다
+    ending = { g, t: g.core.hp <= 0 && !r.endless ? 2.3 : 0, show: () => ui.result({ g, rating: r, pay, fresh, met, newBest }) }; ending.lost = ending.t > 0; if (!ending.lost) ending.show(); // 코어를 잃었으면 등대의 불이 꺼지는 모습을 보여 준 뒤에 결과를 띄운다
     if (S.get('music') > 0.03) SND.end(r.win || r.endless ? 'win' : 'lose'); else A.play(r.win || r.endless ? 'win' : 'lose'); // 음악을 꺼 두었으면 짧은 효과음으로 알린다
     if (fresh.length) { const done = g; setTimeout(() => { if (g === done) A.play('unlock'); }, 2000); } // 결과 음악이 지나간 뒤 새 업적을 알린다
   }
@@ -693,7 +706,7 @@
     readPad(dt, !demo && !paused && !g.over && !g.choice);
     const running = !demo && !paused && !g.over && !g.choice;
     time += dt;
-    if (demo) demoStep(dt * 0.7);
+    if (demo) exhibit(dt);
     if (running) {
       acc += U.pace(dt);
       while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; from.x = g.p.x; from.y = g.p.y; from.z = g.p.z; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
@@ -761,7 +774,7 @@
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
+      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
