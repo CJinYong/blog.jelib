@@ -9,7 +9,11 @@
   const TAU = Math.PI * 2;
   // 손가락이 주된 조작인 기기. 마우스가 주인 터치스크린 노트북은 PC 로 본다
   const media = (q) => window.matchMedia(q).matches, touch = media('(pointer: coarse)') || ('ontouchstart' in window && !media('(any-pointer: fine)'));
-  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } } };
+  // 저장이 막힌 브라우저(개인 정보 보호 창 등)에서는 창을 닫을 때까지만 기억한다
+  const memo = new Map(), store = {
+    get(k) { if (memo.has(k)) return memo.get(k); try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); memo.delete(k); return true; } catch (e) { memo.set(k, String(v)); return false; } },
+  };
   let g = null, paused = false, demo = false, lastStart = {}, high = true, slow = 0;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   // 첫 판 안내는 처음 하는 사람에게만 켜 두고, 다 해 보면 저절로 꺼진다
@@ -41,6 +45,7 @@
     return new T.CanvasTexture(c);
   }
   function init() {
+    $('game').addEventListener('webglcontextlost', onLost); $('game').addEventListener('webglcontextrestored', () => setTimeout(onRestored)); // three.js 가 먼저 되살린 뒤에
     renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.autoClear = false; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -70,9 +75,32 @@
       sound(name, at) { const old = src; src = at; A.play(name); src = old; },
       onBoss(e) { src = e; A.play('blast'); A.play('roar'); src = null; HUD.notice.push('boss', `거대 개체 「${HUD.bossName(e)}」`); },
     });
-    const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); cast.apply(sm, a); battle.shadow(false); };
+    lodShadow();
     octx = $('overlay').getContext('2d');
     resize();
+  }
+  // 그림자를 그릴 때만 단순한 모형을 쓴다
+  function lodShadow() { const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); cast.apply(sm, a); battle.shadow(false); }; }
+
+  /* 그래픽 연결이 끊기면(메모리 부족, 절전, 드라이버 재시작) 전투를 멈추고 저장한다. 돌아오면 그려 둔 무늬를 다시 만들고, 끝내 안 돌아오면 다시 열게 한다 */
+  let lost = false, lostT = 0, booted = false;
+  function onLost(e) {
+    e.preventDefault(); lost = true;
+    if (live()) { settle(); if (fighting()) togglePause(); }
+    if (!booted) return;
+    ui.toast('그래픽 연결이 끊겨 멈췄습니다. 화면을 되살리는 중입니다');
+    clearTimeout(lostT); lostT = setTimeout(() => window.NF_LOAD.dead('화면을 되살리지 못했습니다', '그래픽 장치가 응답하지 않습니다. 지금까지 모은 파편은 저장했습니다. 다시 열어 주세요.'), 6000);
+  }
+  function onRestored() {
+    clearTimeout(lostT); lost = false; lodShadow(); resize();
+    // 전장 무늬와 반사는 그래픽 메모리에만 있으므로 다른 전장을 거쳐 새로 만든다
+    if (booted) setTimeout(() => {
+      if (lost) return;
+      const other = Object.keys(F.MAPS).find((k) => k !== g.mapKey);
+      world.setMap({ mapKey: other, map: F.MAPS[other] });
+      renderer.info.reset(); // 한 화면으로 치면 방금 버린 모형을 다시 올리지 않아 반사가 검게 나온다
+      applyMap(); world.snap(); ui.toast('화면을 되살렸습니다');
+    }, 60);
   }
 
   // 세로 화면은 좌우가 좁으므로 더 넓게 본다
@@ -536,7 +564,7 @@
     camera.rotation.set(tall ? -0.3 : -0.02, (tall ? 0 : 0.3) - Math.sin(t) * 0.14, 0);
   }
   function togglePause() {
-    if (!live() || g.over || g.choice) return;
+    if (!live() || g.over || g.choice || (paused && lost)) return;
     paused = !paused; release();
     if (paused) { unlock(); hadLock = false; ui.pause(g); } else { ui.show(null); lock(); }
   }
@@ -565,7 +593,7 @@
     const r = F.rating(g), pay = settle(), { fresh, bonus } = record();
     if (bonus.count) { pay.shards += bonus.shards; pay.lines.push([`업적 보상 ${bonus.count}개`, bonus.shards]); }
     // 오늘의 작전은 조건이 달라 따로 기록한다
-    const newBest = !g.daily && r.score > Number(store.get('nf_fps_score') || 0);
+    const newBest = !g.daily && r.score > (Number(store.get('nf_fps_score')) || 0);
     if (newBest) { store.set('nf_fps_score', r.score); store.set('nf_fps_best', `${r.grade} (${r.score}점, ${F.DIFF[g.diffKey].name})`); }
     ui.result({ g, rating: r, pay, fresh, newBest });
     A.play(r.win || r.endless ? 'win' : 'lose');
@@ -670,10 +698,11 @@
     if (S.get('quality') === 'low' && high) toggleQuality();
     L.step(0.88, '병력을 배치하는 중'); await rest();
     title(); window.NF_FPS_MODELS.warm(renderer, scene, camera); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
-    L.step(1, '준비 끝'); L.done();
+    L.step(1, '준비 끝'); L.done(); booted = true;
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');
     if (old.shards) ui.toast(`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
+    else if (!store.set('nf_check', '1')) ui.toast('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
   window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return HUD; } };
