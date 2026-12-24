@@ -11,7 +11,7 @@
     ['horde', ko('무한 방어'), 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 13c0-2.300 1.800-3 2.700-3 2 0 2.600 4.500 4.600 4.500a1.700 1.700 0 0 0 0-3.400c-2 0-2.600 4.500-4.600 4.500C9.800 15.600 8 15 8 13z'],
     ['lab', ko('연구소'), 'M9 3h6M10 3v6l-6 11h16l-6-11V3M7 15h10'], ['log', ko('전투 기록'), 'M4 5h16v14H4zM10 9l5 3-5 3z'], ['feats', ko('도전 과제'), 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8'], ['help', ko('도움말'), 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1'],
   ];
-  const TITLE = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
+  const TITLE = Object.assign({ about: ko('만든 사람과 라이선스') }, Object.fromEntries(NAV.map((n) => [n[0], n[1]])));
   const star = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.700L12 17.600l-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>`;
   const stars = (bits) => [1, 2, 4].map((b) => star(bits & b)).join('');
 
@@ -28,6 +28,28 @@
   const styleHtml = (k, enemy, hid) => { const h = HEROES[hid] || FACTIONS[enemy].heroes[0]; return ko`<p class="note"><b>적 지휘관 ${h.name}, ${STYLES[k].name}</b> ${STYLES[k].tip}</p>`; };
   const guardHtml = (m, brief) => { const q = GUARDIANS[MAPS[m].guardian]; return `<p class="note"><b>${q.name}</b> ${brief ? q.gift : ko`${q.tip}. 쓰러뜨리면 ${q.power}: ${q.gift}`}</p>`; };
   const nextStage = (p) => STAGES.find((s) => M.unlocked(p, s.id) && !((p.stars[s.id] || 0) & 1)) || null;
+
+  const LICENSE = `The MIT License
+
+Copyright © 2010-2021 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.`;
 
   /* opt: { pick, savePick, prof(), edit(fn), start(ctx), settings(), sound(name), best(), keysHelp() } */
   function create(opt) {
@@ -60,6 +82,10 @@
     const label = (t) => el(`<h3>${t}</h3>`);
 
     const PAGES = {
+      about(body) {
+        body.classList.add('one'); const box = el('<div class="about"></div>'), pre = document.createElement('pre'); pre.lang = 'en'; pre.textContent = LICENSE;
+        box.append(label(ko('성운 전선')), el(`<p>${ko('종족, 지휘관, 전장, 모델, 효과, 소리는 모두 이 게임을 위해 새로 만들었습니다.')}</p>`), label(ko('기록이 남는 곳')), el(`<p>${ko('원정 별, 연구, 설정, 전투 기록은 이 기기의 브라우저에만 저장하고 밖으로 보내지 않습니다. 브라우저의 사이트 자료를 지우면 함께 사라집니다.')}</p>`), label(ko('사용한 공개 소프트웨어')), el(`<p>${ko('Three.js r128: 3D 그리기')}</p>`), pre); body.append(box);
+      },
       stages(body, p) {
         if (!sel || !M.unlocked(p, sel)) sel = (nextStage(p) || STAGES[STAGES.length - 1]).id;
         const list = el('<div class="chapters"></div>'), info = el('<div class="brief"></div>'); body.append(list, info); body.classList.add('two');
@@ -161,7 +187,8 @@
     function show(to, brief) { page = to; opt.sound('click'); draw(); const b = brief && $('pbody').querySelector('.brief'); if (b && b.getBoundingClientRect().top > innerHeight * 0.6) b.scrollIntoView({ block: 'start' }); if (to) $('pback').focus({ preventScroll: true }); }
     for (const [id, name, icon] of NAV) { const b = btn(svg(icon) + `<span>${name}</span>`, () => show(id)); b.dataset.page = id; $('nav').appendChild(b); }
     $('nav').appendChild(btn(svg('M12 8.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2') + ko('<span>설정</span>'), () => { opt.sound('click'); opt.settings(); }));
-    $('pback').onclick = () => { const from = page; show(null); const b = from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
+    $('aboutBtn').onclick = () => show('about');
+    $('pback').onclick = () => { const from = page; show(null); const b = from === 'about' ? $('aboutBtn') : from && $('nav').querySelector(`[data-page=${from}]`); if (b) b.focus({ preventScroll: true }); };
     return { draw, show, back() { if (page) $('pback').onclick(); }, select(id) { sel = id; }, get page() { return page; } };
   }
   root.NF_LANE_MENU = { create, star, stars, svg, today, nextStage, GEM: 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21L8 10l4-6 4 6z' };

@@ -61,7 +61,7 @@
     try { bloom = window.NF_BLOOM.create(renderer); } catch (e) { bloom = null; console.warn(e); }
     vScene = new T.Scene(); vCamera = new T.PerspectiveCamera(55, 1, 0.01, 10);
     const gunHemi = new T.HemisphereLight('#ffffff', '#ffffff', 0.4), gunSun = new T.DirectionalLight('#ffffff', 2); gunSun.position.set(-1, 2, 1); vScene.add(gunHemi, gunSun);
-    world = window.NF_WORLD.create({ renderer, scene, gunScene: vScene, hemi, sun, gunHemi, gunSun, bloom });
+    world = window.NF_WORLD.create({ renderer, scene, gunScene: vScene, camera, target: () => (high && bloom ? bloom.warm.main : null), hemi, sun, gunHemi, gunSun, bloom });
     guns = window.NF_GUNS.create(vScene);
     // 총구 불꽃과, 그 빛이 총 몸체에 비치는 조명
     muzzle = new T.Sprite(new T.SpriteMaterial({ map: flashTex(), color: lin('#ffd27a'), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); muzzle.visible = false; vScene.add(muzzle);
@@ -542,18 +542,33 @@
   // opt: {} 또는 { daily: '2026-12-25' }
   function start(opt) {
     if (!ok3d) return;
-    settle();
-    lastStart = opt || {}; demo = false;
-    enter(ui.start(lastStart.daily ? lastStart : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 }));
-    ui.show(null); $('hud').hidden = false;
+    settle(); lastStart = opt || {}; A.init(); // 소리는 누른 바로 그때 켜야 한다
+    const next = ui.start(lastStart.daily ? lastStart : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
+    ui.show(null); ready(next, () => begin(next));
+  }
+  function begin(next) {
+    demo = false; enter(next); $('hud').hidden = false;
     if (S.get('guide') && !g.daily) HUD.guide.begin(g); else HUD.guide.end(g); // 오늘의 작전은 모두 같은 조건이어야 한다
-    A.init(); lock(); resize();
+    lock(); resize();
     if (!HUD.guide.on) HUD.notice.push('wave', g.daily ? `오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : '적이 정면에서 옵니다. 코어를 지키세요');
   }
-  /* 첫 화면: 병사와 포탑이 싸우는 전장을 카메라가 천천히 훑는다 */
+  /* 전장은 옆에서 조금씩 짓는다(fps-world.js 의 load). 첫 화면에서는 지금 전장을 그리면서 짓고, 다 짓기 전에 출격하면 막대를 보여 주며 마저 짓는다 */
+  let load = null; // { key, it: 짓는 일, then: 다 지으면 할 일(없으면 첫 화면을 새 전장으로 바꾼다) }
+  function ready(next, then) {
+    if (world.key === next.mapKey) { load = null; then(); return; }
+    if (!load || load.key !== next.mapKey) load = { key: next.mapKey, it: world.load(next) };
+    load.then = then; window.NF_LOAD.step(0, '전장을 준비하는 중'); $('load').style.zIndex = 80; $('load').hidden = false;
+  }
+  // 한 번에 ms 밀리초까지만 짓는다
+  function pump(ms) {
+    const end = performance.now() + ms, { it, then } = load; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end);
+    if (!q.done) { if (then) window.NF_LOAD.step(Math.abs(q.value)); return; }
+    load = null; if (then) { $('load').hidden = true; then(); } else title();
+  }
+  /* 첫 화면: 병사와 포탑이 싸우는 전장을 카메라가 천천히 훑는다. 고른 전장이 아직 없으면 지금 전장을 보여 주며 짓는다 */
   function title() {
-    g = null; demo = true;
-    const d = F.createGame({ map: ui.picked.map, seed: 11 });
+    g = null; demo = true; const want = ui.picked.map; load = world.key && world.key !== want ? { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) } : null;
+    const d = F.createGame({ map: load ? world.key : want, seed: 11 });
     d.p.dead = 1e9; d.p.z = -14; d.wave = 1; d.waveT = 0; for (const [i, lv] of [[0, 2], [1, 3], [3, 1]]) d.pads[i].lv = lv;
     enter(d); $('hud').hidden = true;
     for (let i = 0; i < 60 * 14; i++) demoStep(1 / 60); // 이미 싸우고 있는 장면에서 시작한다
@@ -616,6 +631,7 @@
   function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
   function frame(now) {
     requestAnimationFrame(frame);
+    if (load && load.then) { last = now; pump(30); return; } // 막대가 화면을 가리는 동안에는 전장만 짓는다
     if (!g || (ui.open && now - last < 30)) return; // 메뉴에서는 초당 30번이면 충분하다
     const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw); last = now;
     countFps(raw);
@@ -642,9 +658,13 @@
     if (g.over && shown !== g) finish();
   }
 
-  // 틈틈이 다음에 쓸 모양을 만들어 둔다. 전투 중에는 당장 필요한 것만 드문드문 만든다
+  // 틈틈이 다음에 쓸 모양을 만들어 둔다. 전투 중에는 당장 필요한 것만 드문드문 만들고, 총의 다음 단계와 가까운 적의 모양은 메뉴·카드·멈춤 화면에서 만든다
   let restT = 0;
-  function prepare(fighting) { if (!fighting) world.prepare(); else if (--restT < 0) { restT = 15; world.prepare(true); } }
+  function prepare(fighting) {
+    if (fighting) { if (--restT < 0) { restT = 15; world.prepare(true); } return; }
+    if (load) return pump(6);
+    const end = performance.now() + 5, t = F.weaponTier(g), kit = window.NF_KIT; while (performance.now() < end && (kit.shapeNext(true) || world.prepare() || guns.prepare(t) || (t < 3 && guns.prepare(t + 1))));
+  }
 
   // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다
   const paint = () => { const c = S.colors(); battle.palette(S.get('palette') === 'normal' ? null : c); };
@@ -659,8 +679,8 @@
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
       start, again: () => start(lastStart), resume: togglePause, quit: leave, endless: goEndless, menu: leave, pick: pickCard, reroll, guiding: () => HUD.guide.on, guideOff,
-      // 전장을 새로 만드는 동안 화면이 멈추므로 먼저 알리고 시작한다. 이미 보이는 전장을 다시 고르면 할 일이 없다
-      map() { clearTimeout(mapT); if (g.mapKey === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { if (demo) title(); }, 60); },
+      // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
+      map() { clearTimeout(mapT); if (!demo) return; if (world.key === ui.picked.map) { load = null; return; } if (load && load.key === ui.picked.map) return; ui.toast('전장을 준비하는 중입니다'); mapT = setTimeout(() => { const want = ui.picked.map; if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,
     },
   });
@@ -701,17 +721,36 @@
   for (const t of ['pointerup', 'keydown']) window.addEventListener(t, () => A.init(), { once: true });
 
   /* ---------------- 시작 ---------------- */
+  // 첫 장면의 자리를 모두 정한다. 그리지는 않는다
+  function prime() { sync(0); titleCam(); camera.updateMatrixWorld(); world.update(0, g.stage, camera.position.z); battle.update(0); scene.updateMatrixWorld(); vScene.updateMatrixWorld(); if (scene.onBeforeRender) scene.onBeforeRender(renderer, scene, camera); }
+  // 적·아군·구조물의 먼 모양과 첫 총을 만들고, 전투 중에 처음 나타나는 것까지 셰이더를 미리 준비한다
+  function* armory() {
+    const KIT = window.NF_KIT; window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm(); yield 0.02;
+    const jobs = [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()]), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()])]; if (bloom) { const w = bloom.warm; jobs.push(KIT.compile(renderer, w.scene, w.cam, w.mats.map((m, i) => { const o = new T.Mesh(muzzle.geometry, m); o.userData.flat = i < 2; return o; }))); } for (const w of jobs) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.05;
+    const all = KIT.todo[2].length + KIT.todo[3].length; for (let n = 1; KIT.shapeNext(false); n++) yield 0.1 + 0.5 * n / all;
+    guns.set('rifle', 1); yield 0.7;
+    for (const w of jobs) while (!w.next().done) yield -0.75;
+    title(); prime(); const to = high && bloom ? bloom.warm.main : null, find = (s) => { const a = []; s.traverse((o) => { if (o.isMesh || o.isSprite) a.push(o); }); return a; };
+    for (const k of KIT.touch(renderer, scene, camera, to, find(scene), true)) yield Math.sign(k) * (0.8 + 0.18 * Math.abs(k));
+    for (const k of KIT.touch(renderer, vScene, vCamera, to, find(vScene))) yield Math.sign(k) * (0.98 + 0.01 * Math.abs(k));
+    if (to) yield* KIT.heavy(renderer, {}, 1, () => bloom.render(new T.Scene(), camera));
+    yield* KIT.heavy(renderer, {}, 1, () => {}); // 맡긴 일이 다 끝난 뒤에 첫 장면을 그린다
+  }
   async function boot() {
-    const L = window.NF_LOAD, rest = () => new Promise((r) => setTimeout(r, 40)); // 화면을 그릴 틈
-    L.step(0.72, '전장을 만드는 중'); await rest();
+    const L = window.NF_LOAD, KIT = window.NF_KIT, rest = (ms) => new Promise((r) => setTimeout(r, ms || 0)); // 화면을 그릴 틈
+    // 일감을 조금씩 하면서 막대를 a 에서 b 까지 움직인다
+    const run = async (it, a, b, text) => { L.step(a, text); await rest(); for (let k = 0; ;) { const end = performance.now() + 20; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end); if (q.done) return; k = Math.max(k, Math.abs(q.value)); L.step(a + (b - a) * k); await rest(q.value < 0 ? 12 : 0); } };
+    L.step(0.7, '무늬를 만드는 중'); await rest(30);
     if (!L.ok()) return; // 빠진 파일이 있으면 이유를 알리고 멈춘다
+    await run(KIT.steps(), 0.7, 0.74);
     try { init(); } catch (e) {
       ok3d = false; console.warn(e);
       L.fail(renderer ? '' : '이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.'); return;
     }
     if (S.get('quality') === 'low' && high) toggleQuality();
-    L.step(0.88, '병력을 배치하는 중'); await rest();
-    title(); window.NF_FPS_MODELS.warm(renderer, scene, camera); frame(performance.now()); await rest(); // 첫 장면을 그려 셰이더까지 준비한다
+    const map = ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, '전장을 만드는 중');
+    await run(armory(), 0.9, 0.99, '병력을 배치하는 중');
+    frame(performance.now()); await rest();
     L.step(1, '준비 끝'); L.done(); booted = true;
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');

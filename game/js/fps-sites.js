@@ -91,7 +91,7 @@
     const dark = new T.Mesh(geo.quad, new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = vec4(u, 0.0, 1.0); }', fragmentShader: 'uniform float a; varying vec2 u; void main(){ gl_FragColor = vec4(0.012, 0.010, 0.035, a * (0.86 + 0.14 * dot(u, u))); }', transparent: true, depthTest: false, depthWrite: false }));
     dark.frustumCulled = false; dark.renderOrder = 0.5; dark.visible = false; scene.add(dark);
     const shaft = new T.Mesh(geo.beam, light(SHAFT, uni(SAFE, 0.34))); shaft.renderOrder = 2; shaft.visible = false; scene.add(shaft);
-    const mat = K.material({ scale: 0.6, bump: 0.01 }), posts = new T.Mesh(new T.BufferGeometry(), mat); posts.visible = false; posts.frustumCulled = false; posts.receiveShadow = true; let made = null, gloom = 0, tick = 0, first = 2, siteOf = null, spark = 0;
+    const mat = K.material({ scale: 0.6, bump: 0.01 }), posts = new T.Mesh(K.stub(), mat); posts.visible = false; posts.frustumCulled = false; posts.receiveShadow = true; let made = null, gloom = 0, tick = 0, first = 2, siteOf = null, spark = 0;
     const stock = { battery: [], coil: [] }, units = [], jets = [0, 1, 2].map(() => { const m = new T.Mesh(geo.beam, light(JET, uni('#ff7a2a', 1.5, { fence: { value: 0 } }))); m.renderOrder = 2; m.visible = false; scene.add(m); return m; }), sound = (n, at) => ctx.sound && ctx.sound(n, at), ALLY = '#4ac8ff', IDLE = '#ffc060';
 
     // 장치의 바닥 표시와 움직임. 다음에 쓸 표시 번호를 돌려준다

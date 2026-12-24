@@ -60,16 +60,31 @@
   let run = { mode: 'free' };
   const RUN = 'nf_lane_run', LOG = 'nf_lane_log';
   const titleOf = (r) => { if (r.mode === 'stage') { const st = META.stage(r.stage); return `${st.no} ${st.name}`; } return r.mode === 'daily' ? ko('오늘의 작전') : r.mode === 'horde' ? ko('무한 방어') : ''; };
-  function start(ctx) {
-    if (!ok3d) return;
+  /* 대진 화면: 두 지휘관을 보여 주는 동안 뒤에서 전장을 준비한다. 누르면 바로 시작한다 */
+  const SHOW = 4, SHOT = 640; let vsT = 0, opening = false;
+  function versus(n) {
+    const v = $('versus'), [a, b] = n.sides, horde = n.rules.horde, st = STYLES[b.style], q = v.querySelectorAll('section'), mid = v.querySelector('.mid'), fill = (e, src, small, name, tip) => { e.querySelector('img').src = src; e.querySelector('small').textContent = small; e.querySelector('b').textContent = name; e.querySelector('p').textContent = tip; };
+    fill(q[0], R.portrait(a.key, 'hero', { hero: a.f.hero.id, size: SHOT }), a.f.name, a.f.hero.name, a.f.hero.tip);
+    if (horde) fill(q[1], R.portrait(b.key, b.f.finisher.id, { team: 1, size: SHOT }), b.f.name, ko('끝없는 물결'), ko`${HORDE.every}초마다 새 물결이 오고, 다섯 번째마다 결전 병기가 이끕니다`);
+    else fill(q[1], R.portrait(b.key, 'hero', { team: 1, hero: b.f.hero.id, size: SHOT }), `${b.f.name} · ${DIFFICULTY[n.difficulty].name}`, b.f.hero.name, `${st.name}: ${st.tip}`);
+    mid.querySelector('small').textContent = run.title || ko('빠른 전투'); mid.querySelector('h2').textContent = MAPS[n.map.id].name; mid.querySelector('p').textContent = MAPS[n.map.id].desc;
+    mid.querySelector('ul').innerHTML = (run.rules || []).map((id) => { const m = MUTATORS.find((q) => q.id === id); return `<li><b>${m.name}</b> ${m.desc}</li>`; }).join('');
+    v.hidden = false; v.classList.add('on'); $('vsGo').lastChild.style.transform = ''; $('vsGo').focus({ preventScroll: true });
+  }
+  function endVersus() { vsT = 0; $('versus').hidden = true; last = performance.now(); }
+  $('versus').onclick = () => { if (!opening && vsT) { A.play('click'); endVersus(); } };
+  function start(ctx, quick) {
+    if (!ok3d || opening) return;
     const keys = Object.keys(FACTIONS), seed = Date.now() % 100000; if (ctx && ctx.mode) run = ctx;
     const o = { faction: pick.faction, enemy: pick.enemy === 'random' ? keys[Math.floor(Math.random() * keys.length)] : pick.enemy, difficulty: pick.difficulty, map: pick.map, seed };
     run.title = titleOf(run);
     if (run.mode === 'stage') { const st = META.stage(run.stage); Object.assign(o, META.stageGame(st)); run.goals = st.goals; run.rules = st.rules; } else if (run.mode === 'daily') { const d = META.daily(run.day); Object.assign(o, { enemy: d.enemy, difficulty: d.difficulty, map: d.map, styles: [null, d.style], heroes: [null, d.hero] }, META.ruleGame(d.rules)); run.rules = d.rules; run.goals = null; } else run.goals = run.rules = null;
     if (run.mode === 'horde') o.rules = { horde: true };
     const mine = pick.heroes[o.faction]; o.heroes = [META.heroOpen(prof(), mine) ? mine : null, o.heroes ? o.heroes[1] : FACTIONS[o.enemy].heroes[Math.floor(Math.random() * 2)].id];
-    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; endFilm(); g = S.createGame(o); run.tape = TAPE.begin(o); forgetRun(); enter(); banner(startText(), 4.5);
-    if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g);
+    o.boost = [META.boost(prof()), o.boost ? o.boost[1] : null]; endFilm(); const next = S.createGame(o); run.tape = TAPE.begin(o); forgetRun();
+    const open = () => { opening = false; g = next; enter(); banner(startText(), 4.5); if (!g.rules.horde && (run.guide || (!prof().stats.games && !store.get('nf_lane_guide')))) guide = GUIDE.create(g); };
+    if (quick) return open();
+    opening = true; A.init(); versus(next); setTimeout(() => { open(); vsT = SHOW; }, 60); // 대진 화면이 먼저 보인 다음에 무거운 준비를 한다
   }
   function enter() { // 새 전투와 이어하는 전투가 함께 쓰는 화면 준비
     demo = null; endOutro(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
@@ -240,10 +255,10 @@
   }
 
   /* ---- 게임패드 ---- */
-  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
+  const screens = () => [settingsPanel.isOpen() && settingsPanel.box, vsT > 0 && $('versus'), film && $('film'), !g && $('menu'), !$('result').hidden && $('result'), paused && $('pause'), g && g.sides[0].offer && !$('draft').hidden && $('draft'), g && g.sides[0].offer && $('peek').parentNode, !$('build').hidden && $('build')].find(Boolean) || null;
   const pad = window.NF_LANE_PAD.create(window.NF_PAD.open(window.NF_LANE_PAD.MAP), {
     hero: () => g && g.sides[0].hero, box: screens, order: (c) => order(c, c.type === 'attack' ? 'click' : ''), skill: (i, dir) => skill(i, false, dir),
-    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
+    onBack: (box) => () => { if (box === settingsPanel.box) settingsPanel.close(); else if (box === $('versus')) endVersus(); else if (box === $('film')) reel.run('exit'); else if (box === $('menu')) menu.back(); else if (box === $('pause')) togglePause(); else if (box === $('build')) closeBuild(); else if (box === $('draft')) peek(true); else if (box === $('result')) toMenu(); else peek(false); },
     near: () => { const h = g.sides[0].hero, sl = g.slots.filter((q) => q.team === 0).map((q) => ({ q, d: Math.hypot(q.x - h.x, q.y - h.y) })).sort((a, b) => a.d - b.d)[0], t = autoAim({ range: Math.max(h.range + 120, 260) }); return t ? { id: t.id } : sl && sl.d < 240 ? { slot: sl.q.id } : null; },
     act: (id, v) => { if (id === 'build') { openBuild(g.slots[v].id === v ? g.slots[v] : g.slots.find((q) => q.id === v)); const b = $('build').querySelector('button'); if (b) b.focus(); } else if (id === 'speed') $('speedBtn').click(); else act(id); },
     focus: (on) => { document.body.classList.toggle('pad', on); if (g) { buildButtons(); fit(); } if (on && !g) menu.draw(true); },
@@ -363,6 +378,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g) { if (e.code === 'Escape') menu.back(); return; }
+    if (opening) return; if (vsT > 0) { if (/^(Space|Enter|Escape)$/.test(e.code)) { e.preventDefault(); endVersus(); } return; }
     if (film) { reel.key(e); return; }
     if (!$('result').hidden) return;
     const c = e.code, id = (SET.action(c) || '').replace('lane_', '');
@@ -522,12 +538,13 @@
   function coolCombo(dt) { if (chainT > 0 && (chainT -= dt) <= 0) { chain = 0; $('combo').hidden = true; } }
   let stopT = 0, crawl = 1; const STOP = { hero: 0.12, boss: 0.14, tower: 0.12, core: 0 };
   function frame(now) {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); if (opening) { last = now; return; }
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (SET.get('showFps')) countFps(now);
     pad.tick(now); if (pad.aim && g) { const i = 0, sk = g.sides[0].f.hero.skills[i], h = g.sides[0].hero; view.aim = aimOf(sk, h.x + pad.aim.x * (sk.range || 0), h.y + pad.aim.y * (sk.range || 0)); padAim = true; } else if (padAim) { padAim = false; view.aim = null; }
     if (!g) { runDemo(dt); return; }
     if (seekFilm()) return;
-    if (!paused && !g.over && !(film && film.hold)) {
+    if (vsT > 0) { if ((vsT -= dt) <= 0) endVersus(); else $('vsGo').lastChild.style.transform = `scaleX(${1 - vsT / SHOW})`; }
+    if (!paused && !g.over && !(film && film.hold) && !(vsT > 0)) {
       const rate = film ? film.speed : speed; if (performance.now() - keptAt > 5000) keepRun();
       crawl = stopT > 0 ? 0.08 : 1; stopT -= dt; acc += dt * rate * crawl;
       const ear = { cam: view.cam, half: view.cw * R.unitsPerPixel(view) / 2 };
@@ -609,7 +626,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && (film || !g.over)) togglePause(); });
   window.addEventListener('resize', resize);
   window.addEventListener('storage', (e) => { if (!g && (e.key === 'nf_lane_meta' || e.key === RUN)) menu.draw(true); });
-  menu.draw(); $('nogl').hidden = ok3d;
+  menu.draw(); if (ok3d) window.NF_LOAD.done(); else window.NF_LOAD.fail('gl');
   resize(); requestAnimationFrame(frame);
-  window.NF_DEBUG = { openBuild, get game() { return g; }, view, demoView, get demo() { return demo; }, menu, start(ctx, choice) { Object.assign(pick, choice); start(ctx || { mode: 'free' }); } };
+  window.NF_DEBUG = { openBuild, get game() { return g; }, view, demoView, get demo() { return demo; }, menu, start(ctx, choice) { Object.assign(pick, choice); start(ctx || { mode: 'free' }, !(choice && choice.versus)); } };
 })();
