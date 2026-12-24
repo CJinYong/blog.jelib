@@ -14,8 +14,11 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } } };
 
   /* ---- 진행 기록과 메뉴 ---- */
-  const prof = () => META.load(store.get('nf_lane_meta'));
-  function edit(fn) { const p = prof(), r = fn(p); store.set('nf_lane_meta', JSON.stringify(p)); return r; } // 다른 창에서 바뀐 기록을 덮지 않게 늘 새로 읽는다
+  // 다른 창에서 바뀐 기록을 덮지 않게 늘 새로 읽는다. 저장소가 답하지 않거나 값이 깨졌으면 예비본이나 마지막으로 읽은 기록을 쓴다
+  const sound = (raw) => { try { return !!raw && typeof JSON.parse(raw) === 'object'; } catch (e) { return false; } };
+  let known = null;
+  function prof() { const raw = [store.get('nf_lane_meta'), known, store.get('nf_lane_meta_bak')].find(sound) || null; known = raw; return META.load(raw); }
+  function edit(fn) { const p = prof(), r = fn(p); known = JSON.stringify(p); store.set('nf_lane_meta', known); store.set('nf_lane_meta_bak', known); return r; }
   (() => { let p = null; try { p = JSON.parse(store.get('nf_lane_pick')); } catch (e) { /* 기본값 */ } p = p || {}; if (FACTIONS[p.faction]) pick.faction = p.faction; if (FACTIONS[p.enemy]) pick.enemy = p.enemy; if (DIFFICULTY[p.difficulty]) pick.difficulty = p.difficulty; if (MAPS[p.map]) pick.map = p.map; })();
 
   /* 키: 설정 창에서 바꿀 수 있다 */
@@ -398,6 +401,7 @@
   $('speedBtn').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; $('speedBtn').textContent = speed + '배속'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && g && !paused && !g.over) togglePause(); });
   window.addEventListener('resize', resize);
+  window.addEventListener('storage', (e) => { if (!g && e.key === 'nf_lane_meta') menu.draw(true); });
   menu.draw(); $('nogl').hidden = ok3d;
   resize(); requestAnimationFrame(frame);
   window.NF_DEBUG = { get game() { return g; }, view, demoView, get demo() { return demo; }, menu, start(ctx, choice) { Object.assign(pick, choice); start(ctx || { mode: 'free' }); } };
