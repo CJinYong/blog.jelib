@@ -80,7 +80,7 @@
     resize();
   }
   // 그림자를 그릴 때만 단순한 모형을 쓴다
-  function lodShadow() { const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); cast.apply(sm, a); battle.shadow(false); }; }
+  function lodShadow() { const sm = renderer.shadowMap, cast = sm.render; sm.render = (...a) => { battle.shadow(true); world.shadow(true); cast.apply(sm, a); battle.shadow(false); world.shadow(false); }; }
 
   /* 그래픽 연결이 끊기면(메모리 부족, 절전, 드라이버 재시작) 전투를 멈추고 저장한다. 돌아오면 그려 둔 무늬를 다시 만들고, 끝내 안 돌아오면 다시 열게 한다 */
   let lost = false, lostT = 0, booted = false;
@@ -115,6 +115,7 @@
     camera.fov = viewAngle();
     camera.updateProjectionMatrix(); vCamera.updateProjectionMatrix();
     if (bloom) bloom.resize(Math.round(w * dpr), Math.round(h * dpr));
+    window.NF_KIT.px = Math.min(0.009, Math.max(0.0017, (high ? 1.54 : 3.4) / (h * dpr))); // 1m 앞에서 화면 한 점의 크기. 먼 모형을 얼마나 간단하게 그릴지 정한다
   }
 
   /* ---------------- 효과 ---------------- */
@@ -226,7 +227,7 @@
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));
     camera.rotation.set(p.pitch + (p.dead ? 0.3 : 0), p.yaw, p.dead ? 0.35 : -input.mx * 0.012);
     if (demo) titleCam();
-    camera.updateMatrixWorld();
+    camera.updateMatrixWorld(); world.update(dt, g.stage, camera.position.z);
     // 그림자가 걸을 때마다 떨리지 않도록 2m 단위로 옮긴다
     const sa = world.sunAt(), sx = Math.round(p.x / 2) * 2, sz = Math.round(p.z / 2) * 2; sun.position.set(sx + sa[0], sa[1], sz - 14 + sa[2]); sun.target.position.set(sx, 0, sz - 14);
 
@@ -631,12 +632,16 @@
     camera.updateProjectionMatrix();
     sync(running || demo ? dt : 0); paint();
     draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
-    rumble();
+    rumble(); prepare(running);
     if (demo) { A.setIntensity(0); return; }
     showChoice();
     HUD.update(g, running ? dt : 0);
     if (g.over && shown !== g) finish();
   }
+
+  // 틈틈이 다음에 쓸 모양을 만들어 둔다. 전투 중에는 당장 필요한 것만 드문드문 만든다
+  let restT = 0;
+  function prepare(fighting) { if (!fighting) world.prepare(); else if (--restT < 0) { restT = 15; world.prepare(true); } }
 
   // 색 구분 설정: 위험 표시와 적 탄환을 고른 색으로 칠한다
   const paint = () => { const c = S.colors(); battle.palette(S.get('palette') === 'normal' ? null : c); };
@@ -711,5 +716,5 @@
     else if (!store.set('nf_check', '1')) ui.toast('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get ui() { return ui; }, get hud() { return HUD; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, get ui() { return ui; }, get hud() { return HUD; } };
 })();
