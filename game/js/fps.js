@@ -14,7 +14,7 @@
     get(k) { if (memo.has(k)) return memo.get(k); try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); memo.delete(k); return true; } catch (e) { memo.set(k, String(v)); return false; } },
   };
-  let g = null, paused = false, demo = false, lastStart = {}, high = true, slow = 0;
+  let g = null, paused = false, demo = false, lastStart = {}, high = true;
   let renderer, scene, camera, vScene, vCamera, octx, sun, ok3d = true, shake = 0, time = 0, last = 0, acc = 0, kick = 0, hurtA = 0, hitA = 0, hitHead = false, walk = 0;
   // 첫 판 안내는 처음 하는 사람에게만 켜 두고, 다 해 보면 저절로 꺼진다
   S.extend({ guide: { tab: '조작', name: '첫 판 안내', def: !store.get('nf_total') && !store.get('nf_hints'), help: '켜면 이동부터 전진까지 하나씩 다시 알려 줍니다' } });
@@ -105,17 +105,18 @@
   }
 
   // 세로 화면은 좌우가 좁으므로 더 넓게 본다
+  // 점 배율은 자동일 때 fps-grade.js 가 고른다
+  const grade = window.NF_GRADE.create({ touch, dpr: window.devicePixelRatio || 1, at: parseInt(store.get('nf_grade'), 10) }), auto = () => S.get('quality') === 'auto';
   const viewAngle = () => S.get('fov') + (window.innerWidth < window.innerHeight ? 17 : 0);
   function resize() {
     if (!renderer) return;
-    const w = window.innerWidth, h = window.innerHeight, dpr = high ? Math.min(touch && S.get('quality') !== 'high' ? 1.5 : 2, window.devicePixelRatio || 1) : 0.85; // 휴대폰의 자동 화질은 점 수를 줄여 속도를 지킨다
+    const w = window.innerWidth, h = window.innerHeight, dpr = auto() ? grade.step.dpr : high ? Math.min(2, window.devicePixelRatio || 1) : 0.85, od = high ? Math.min(touch ? 1.5 : 2, window.devicePixelRatio || 1) : 1; // 글자는 장면의 점 배율과 따로 또렷하게 그린다
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-    $('overlay').width = w * dpr; $('overlay').height = h * dpr;
-    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const o = $('overlay'), ow = Math.round(w * od), oh = Math.round(h * od); if (o.width !== ow || o.height !== oh) { o.width = ow; o.height = oh; octx.setTransform(od, 0, 0, od, 0, 0); }
     camera.aspect = vCamera.aspect = w / h;
     camera.fov = viewAngle();
     camera.updateProjectionMatrix(); vCamera.updateProjectionMatrix();
-    if (bloom) bloom.resize(Math.round(w * dpr), Math.round(h * dpr));
+    if (bloom) { if (high) bloom.resize(Math.round(w * dpr), Math.round(h * dpr)); else bloom.resize(4, 4); } // 쓰지 않을 때는 그림판을 작게 줄여 그래픽 메모리를 돌려준다
     window.NF_KIT.px = Math.min(0.009, Math.max(0.0017, (high ? 1.54 : 3.4) / (h * dpr))); // 1m 앞에서 화면 한 점의 크기. 먼 모형을 얼마나 간단하게 그릴지 정한다
   }
 
@@ -628,11 +629,14 @@
   }
 
   function loadTotal() { try { return JSON.parse(store.get('nf_total') || 'null'); } catch (e) { return null; } }
+  let due = 0; // 다음 장면을 그릴 때
   function frame(now) {
     requestAnimationFrame(frame);
     if (load && load.then) { last = now; pump(30); return; } // 막대가 화면을 가리는 동안에는 전장만 짓는다
     if (!g || (ui.open && now - last < 30)) return; // 메뉴에서는 초당 30번이면 충분하다
-    const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw); last = now;
+    // 초당 60장이면 충분하다. 더 자주 그리는 화면에서는 건너뛰어 배터리와 발열을 아낀다. PC 에서 화질을 높음으로 고르면 화면이 낼 수 있는 만큼 그린다
+    if (touch || S.get('quality') !== 'high') { if (now < due - 3) return; due = Math.max(due + 1000 / 60, now - 6); }
+    const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw), t0 = performance.now(); last = now;
     countFps(raw);
     readPad(dt, !demo && !paused && !g.over && !g.choice);
     const running = !demo && !paused && !g.over && !g.choice;
@@ -641,8 +645,6 @@
     if (running) {
       acc += U.pace(dt);
       while (acc >= 1 / 60 && !g.over && !g.choice) { acc -= 1 / 60; from.x = g.p.x; from.y = g.p.y; from.z = g.p.z; readInput(); if ((touch || K.usePad) && input.fire) aimAssist(1 / 60); F.step(g, 1 / 60, input); }
-      // 느린 기기는 자동으로 화질을 낮춘다
-      if (high && S.get('quality') === 'auto' && !document.hidden) { slow = raw > 1 / 32 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 4) toggleQuality(); }
     } else acc = Math.min(acc, 1 / 60);
     if (running) { announce(dt); cues(dt, trigger); if (HUD.guide.step(g, dt)) { A.play('unlock'); guideDone(); } }
     events();
@@ -650,7 +652,7 @@
     camera.updateProjectionMatrix();
     sync(running || demo ? dt : 0); paint();
     draw(running || demo || g.choice ? dt : 0, running && g.p.y <= 0 && Math.hypot(input.mx, input.mz) > 0.1 ? 1 : 0);
-    rumble(); prepare(running);
+    measure(t0); tune(raw, running); rumble(); prepare(running);
     if (demo) { A.setIntensity(0); return; }
     showChoice();
     HUD.update(g, running ? dt : 0);
@@ -660,8 +662,9 @@
   // 틈틈이 다음에 쓸 모양을 만들어 둔다. 전투 중에는 당장 필요한 것만 드문드문 만들고, 총의 다음 단계와 가까운 적의 모양은 메뉴·카드·멈춤 화면에서 만든다
   let restT = 0;
   function prepare(fighting) {
-    if (fighting) { if (--restT < 0) { restT = 15; world.prepare(true); } return; }
     if (load) return pump(6);
+    if (change && !change.ready && (!fighting || (!change.v && --restT < 0))) { restT = 5; const q = change.it.next(); if (q.done) change.ready = true; if (fighting) return; }
+    if (fighting) { if (--restT < 0) { restT = 15; world.prepare(true); } return; }
     const end = performance.now() + 5, t = F.weaponTier(g), kit = window.NF_KIT; while (performance.now() < end && (kit.shapeNext(true) || world.prepare() || guns.prepare(t) || (t < 3 && guns.prepare(t + 1))));
   }
 
@@ -670,7 +673,33 @@
   let fpsN = 0, fpsT = 0;
   function countFps(raw) { fpsN++; fpsT += raw; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; } }
 
-  function toggleQuality() { high = !high; slow = 0; renderer.shadowMap.enabled = high; sun.castShadow = high; world.setQuality(high); coreLight.visible = boomLight.visible = high; for (const s of [scene, vScene]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); resize(); }
+  /* ---------------- 화질 ----------------
+     자동은 실제 장면 시간에 맞춰 여러 단계를 오르내린다(fps-grade.js). 점 배율은 바로 바꾸고, 그림자·반사·빛 번짐을 켜고 끄는 일은 그 화질의 셰이더를 뒤에서 다 준비한 다음에 한다. 켜는 쪽은 눈에 띄므로 카드·멈춤·메뉴에서만 */
+  const flags = (v) => { window.NF_KIT.high = v; renderer.shadowMap.enabled = v; sun.castShadow = v; coreLight.visible = boomLight.visible = v; };
+  let change = null; // { v 바꿀 화질, it 준비하는 일, then 바꾼 뒤 할 일 }
+  // 화질 v 의 셰이더를 준비한다. 지금 화면은 그대로 둔다
+  function* variant(v) {
+    const KIT = window.NF_KIT, env = v ? world.reflect() : null, swap = (on) => flags(on ? v : high), n = high; yield 0;
+    for (const w of [KIT.compile(renderer, scene, camera, [scene, ...battle.samples(), ...KIT.samples()], env, swap), KIT.compile(renderer, vScene, vCamera, [vScene, guns.sample()], env, swap)]) for (let q = w.next(); !q.done; q = w.next()) { if (n !== high) return; yield q.value === 'wait' ? -0.5 : 0.5; }
+  }
+  function setTier(v) {
+    change = null; if (high === v) return; high = v; if (v) world.reflect(); flags(v); world.setQuality(v); if (!v && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    for (const s of [scene, vScene]) s.traverse((o) => { const m = o.material; if (m && (m.isMeshStandardMaterial || m.isMeshPhongMaterial)) m.needsUpdate = true; });
+  }
+  // 고른 화질에 맞춘다. 설정에서 바꾼 것은 기다리지 않고 바로 바꾼다
+  function applyQuality() { if (!renderer || !ok3d) return; change = null; setTier(auto() ? grade.step.high : S.get('quality') !== 'low'); resize(); }
+  // 자동 화질: 옮기고 싶은 단계가 있으면 옮긴다
+  function tune(dt, fight) {
+    if (!auto() || document.hidden || load) return; const i = grade.tick(dt, fight, busy); if (i === grade.at) return;
+    const v = grade.steps[i].high; if (v === high) { change = null; busy.gpu = 0; grade.set(i); store.set('nf_grade', String(i)); resize(); return; }
+    if (!change || change.v !== v) change = { v, it: variant(v), ready: false }; if (change.ready && (!v || !fight)) { busy.gpu = 0; grade.set(i); store.set('nf_grade', String(i)); setTier(v); resize(); }
+  }
+  // 기기가 받는 부담: 자바스크립트 시간과, 그리기를 맡긴 뒤 다 끝날 때까지의 시간(ms). 가끔씩만 잰다
+  const busy = { cpu: 0, gpu: 0 }; let busyT = 0;
+  function measure(t0) {
+    busy.cpu += (performance.now() - t0 - busy.cpu) * 0.1; if (--busyT > 0 || !auto() || !booted || !renderer.getContext().fenceSync) return; busyT = 20;
+    const done = window.NF_KIT.fence(renderer), at = grade.at, poll = () => { const t = performance.now() - t0; if (!done() && t < 90) { setTimeout(poll, 1); return; } if (at === grade.at) busy.gpu = busy.gpu ? busy.gpu + (t - busy.gpu) * 0.4 : t; }; setTimeout(poll, 1);
+  }
 
   /* ---------------- 메뉴 연결 ---------------- */
   let mapT = 0;
@@ -699,7 +728,7 @@
     if (k === 'master') A.setVolume(v.master);
     else if (k === 'music') A.setMusicVolume(v.music);
     else if (k === 'sfx') A.setSfxVolume(v.sfx);
-    else if (k === 'quality') { if (renderer && ok3d) { if (high !== (v.quality !== 'low')) toggleQuality(); else resize(); } slow = 0; }
+    else if (k === 'quality') applyQuality();
     else if (k === 'showFps') $('fps').hidden = !v.showFps;
     else if (k === 'uiScale') document.documentElement.style.setProperty('--ui', v.uiScale);
     else if (k === 'palette') for (const [name, c] of Object.entries(S.colors())) document.documentElement.style.setProperty('--' + name, c);
@@ -746,9 +775,14 @@
       ok3d = false; console.warn(e);
       L.fail(renderer ? '' : '이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.'); return;
     }
-    if (S.get('quality') === 'low' && high) toggleQuality();
+    if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
     const map = ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, '전장을 만드는 중');
     await run(armory(), 0.9, 0.99, '병력을 배치하는 중');
+    // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다
+    if (auto()) {
+      let cost = 1e9; for (let i = 0; i < 3 && (i < 1 || cost < 60); i++) { const t = performance.now(); draw(0, 0); const done = KIT.fence(renderer); while (!done()) await rest(1); cost = Math.min(cost, performance.now() - t); }
+      if (high !== grade.steps[grade.start(cost)].high) { await run(variant(!high), 0.99, 1); setTier(!high); } store.set('nf_grade', String(grade.at)); resize();
+    }
     frame(performance.now()); await rest();
     L.step(1, '준비 끝'); L.done(); booted = true;
     const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
@@ -757,5 +791,5 @@
     else if (!store.set('nf_check', '1')) ui.toast('이 브라우저는 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다');
   }
   boot().catch((e) => { console.warn(e); window.NF_LOAD.fail('게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. (' + e.message + ')'); });
-  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, get ui() { return ui; }, get hud() { return HUD; } };
+  window.NF_DEBUG = { get game() { return live() ? g : null; }, pick: pickCard, get info() { return renderer.info.render; }, get memory() { return renderer.info.memory; }, get programs() { return renderer.info.programs.length; }, get world() { return world; }, get quality() { return { high, step: grade.at, dpr: renderer.getPixelRatio(), cpu: busy.cpu, gpu: busy.gpu, ready: change ? change.ready : null }; }, get ui() { return ui; }, get hud() { return HUD; } };
 })();
