@@ -1,0 +1,82 @@
+/* 최전선 — 판 사이 성장과 오늘의 작전. 규칙 파일(fps-sim)의 시작 상태만 바꾸므로 전투 규칙은 그대로다 */
+(function (root) {
+  'use strict';
+  // cost(lv): lv 단계에서 다음 단계로 가는 값
+  const UPGRADES = [
+    { id: 'vital', name: '강화 신체', desc: '시작 체력 +8', max: 5, base: 20, apply: (g, n) => { g.p.max += 8 * n; g.p.hp = g.p.max; } },
+    { id: 'barrier', name: '예비 역장', desc: '시작 보호막 +8', max: 5, base: 20, apply: (g, n) => { g.p.maxSh += 8 * n; g.p.sh = g.p.maxSh; } },
+    { id: 'fund', name: '선발대 보급', desc: '시작 광석 +40', max: 5, base: 15, apply: (g, n) => { g.p.credits += 40 * n; } },
+    { id: 'core', name: '코어 외벽', desc: '코어 체력 +100', max: 5, base: 15, apply: (g, n) => { g.core.max += 100 * n; g.core.hp = g.core.max; } },
+    { id: 'pad', name: '사전 배치', desc: '포탑 1기가 지어진 채로 시작', max: 2, base: 60, apply: (g, n) => { for (let i = 0; i < n; i++) g.pads[i].lv = 1; } },
+    { id: 'reroll', name: '전술 재검토', desc: '강화 카드 다시 뽑기 1회', max: 3, base: 45, apply: (g, n) => { g.rerolls = n; } },
+    { id: 'veteran', name: '노련한 출발', desc: '강화 카드 1장을 고르고 시작', max: 2, base: 90, apply: (g, n, F) => { for (let i = 0; i < n; i++) F.gainXp(g, F.xpNeed(g.p.level) - g.p.xp); } },
+  ];
+  const harder = (g, hp, dmg) => { g.diff = Object.assign({}, g.diff, { hp: g.diff.hp * hp, dmg: g.diff.dmg * dmg }); g.tower.hp = g.tower.max = g.tower.max * hp; };
+  // 오늘의 작전에 붙는 조건: 얻는 것과 잃는 것이 함께 있다
+  const MUTATORS = [
+    { id: 'glass', name: '유리 대포', desc: '내 피해 +54%, 최대 체력 절반', apply: (g) => { g.p.perks.dmg = 3; g.p.max = Math.round(g.p.max / 2); g.p.hp = g.p.max; } },
+    { id: 'thin', name: '얇은 껍질', desc: '적 체력 -30%, 적 공격 +50%', apply: (g) => harder(g, 0.7, 1.5) },
+    { id: 'rush', name: '황금 전선', desc: '시작 광석 +400, 코어 체력 절반', apply: (g) => { g.p.credits += 400; g.core.max /= 2; g.core.hp = g.core.max; } },
+    { id: 'vet', name: '숙련병 투입', desc: '6레벨로 시작, 적 체력 +25%', apply: (g) => { g.p.level = 6; harder(g, 1.25, 1); } },
+    { id: 'drone', name: '드론 편대', desc: '드론 2기로 시작, 보호막 없음', apply: (g) => { g.p.drone = 2; g.p.perks.drone = 2; g.p.sh = g.p.maxSh = 0; } },
+    { id: 'fort', name: '요새화', desc: '포탑 4기로 시작, 시작 광석 없음', apply: (g) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits = 0; } },
+  ];
+
+  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {} });
+  // 깨지거나 조작된 저장값도 안전하게 읽는다
+  function load(raw) {
+    const s = fresh(); let r = raw;
+    if (typeof raw === 'string') { try { r = JSON.parse(raw); } catch (e) { r = null; } }
+    if (!r || typeof r !== 'object') return s;
+    const n = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
+    s.shards = n(r.shards, 1e6); s.earned = n(r.earned, 1e7);
+    for (const u of UPGRADES) { const lv = n(r.up && r.up[u.id], u.max); if (lv) s.up[u.id] = lv; }
+    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
+    return s;
+  }
+  const level = (s, id) => s.up[id] || 0;
+  const cost = (s, id) => { const u = UPGRADES.find((x) => x.id === id); return level(s, id) >= u.max ? null : u.base * (level(s, id) + 1); };
+  function buy(s, id) { const c = cost(s, id); if (c == null || s.shards < c) return false; s.shards -= c; s.up[id] = level(s, id) + 1; return true; }
+  // 언제든 전액 돌려받고 다시 고를 수 있다
+  function refund(s) { let back = 0; for (const u of UPGRADES) for (let i = 0; i < level(s, u.id); i++) back += u.base * (i + 1); s.up = {}; s.shards += back; return back; }
+
+  function hash(text) { let h = 2166136261; for (const c of text) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // 같은 날이면 누구나 같은 전장·조건·적 순서
+  function daily(day, F) {
+    let h = hash('front:' + day); const next = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % n; };
+    const maps = Object.keys(F.MAPS), first = next(MUTATORS.length), second = (first + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
+    return { day, seed: next(99999) + 1, map: maps[next(maps.length)], difficulty: ['normal', 'normal', 'hard'][next(3)], mutators: [MUTATORS[first], MUTATORS[second]] };
+  }
+  // 일반 판은 성장 효과를, 오늘의 작전은 모두 같은 조건을 쓴다
+  function start(F, s, opt) {
+    const d = opt.daily ? daily(opt.daily, F) : null;
+    const g = F.createGame(d ? { seed: d.seed, map: d.map, difficulty: d.difficulty } : opt);
+    g.rerolls = 0; g.daily = d;
+    if (d) for (const m of d.mutators) m.apply(g, F); else for (const u of UPGRADES) if (level(s, u.id)) u.apply(g, level(s, u.id), F);
+    return g;
+  }
+  function reroll(F, g) {
+    if (!g.choice || !(g.rerolls > 0)) return false;
+    const pool = F.PERKS.filter((k) => (g.p.perks[k.id] || 0) < k.max && !g.choice.includes(k)), out = [];
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (!out.length) return false;
+    g.rerolls--; g.choice = out; return true;
+  }
+  // 판이 끝나면 성운 파편을 받는다. 같은 판을 두 번 정산하지 않고, 무한 모드는 늘어난 만큼만 더 준다
+  function reward(F, s, g) {
+    const r = F.rating(g); if (!r) return { shards: 0, lines: [] };
+    const lines = [['전투 성과', Math.round(r.score / 400)]];
+    if (r.win || r.endless) lines.push(['승리', 15]);
+    if (g.daily) {
+      const old = s.daily[g.daily.day];
+      if ((r.win || r.endless) && !(old && old.win)) lines.push(['오늘의 작전 첫 승리', 40]);
+      s.daily[g.daily.day] = { score: Math.max(r.score, old ? old.score : 0), win: !!(r.win || r.endless || (old && old.win)) };
+    }
+    const total = lines.reduce((a, l) => a + l[1], 0), add = Math.max(0, total - (g.paid || 0));
+    g.paid = Math.max(total, g.paid || 0); s.shards += add; s.earned += add;
+    return { shards: add, lines };
+  }
+  const api = { UPGRADES, MUTATORS, load, level, cost, buy, refund, daily, dayKey, start, reroll, reward };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_META = api;
+})(typeof window !== 'undefined' ? window : globalThis);
