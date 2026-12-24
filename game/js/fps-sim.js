@@ -41,7 +41,7 @@
     charger: { hp: 110, spd: 2.8, dmg: 24, range: 15, rate: 3.2, h: 1.9, r: 1.0, xp: 20, cr: 14, rush: 19 },
     ram: { hp: 330, spd: 1.7, dmg: 34, range: 2.6, rate: 1.6, h: 2.6, r: 1.5, xp: 34, cr: 25 },
     // 장막충: 주변 적을 감싸는 장막 — 밖에서 쏜 공격을 대부분 막는다. 플레이어를 쫓지 않고 코어로 기어간다
-    veil: { hp: 150, spd: 2.2, dmg: 10, range: 2, rate: 1.4, h: 2.4, r: 1.0, xp: 30, cr: 22, veil: 6.5 },
+    veil: { hp: 120, spd: 2.2, dmg: 10, range: 2, rate: 1.4, h: 2.4, r: 1.0, xp: 30, cr: 22, veil: 6 },
     boss: { hp: 1500, spd: 1.35, dmg: 30, range: 24, rate: 2.6, h: 5.2, r: 2.4, xp: 200, cr: 150, shot: 15 },
   };
   const WEAPONS = [
@@ -172,7 +172,7 @@
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     if (n % WAVES_PER_STAGE === 0) q.splice(Math.floor(q.length / 2), 0, 'boss');
     // 장막충은 앞쪽에 끼워 넣어 뒤따르는 무리가 장막을 지나게 한다
-    if (n >= 6) for (let i = 0; i < (n >= 10 ? 2 : 1); i++) q.splice(2 + i * 6, 0, 'veil');
+    if (n >= 6) q.splice(2, 0, 'veil');
     g.queue = q; g.spawnT = 0;
     for (let i = 0; i < 3; i++) g.allies.push({ id: g.nextId++, x: [-9, -7, 8.5][i], z: CORE_Z - 4, hp: 110 + n * 8, max: 110 + n * 8, cool: rand(g), dir: 0 });
     if (g.allies.length > 9) g.allies.splice(0, g.allies.length - 9);

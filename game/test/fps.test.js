@@ -230,9 +230,9 @@ test('장막충: 장막 안에서 터지는 폭발은 막히지 않고, 병사�
   assert.ok(hp - e.hp > 0 && hp - e.hp < 3, `${hp - e.hp}`);
 });
 
-test('장막충은 6번째 웨이브부터 섞여 나오고 정예가 되지 않으며 플레이어를 쫓지 않는다', () => {
-  for (const [wave, count] of [[5, 0], [6, 1], [10, 2]]) {
-    const g = quiet(); g.waveT = 0; g.wave = wave - 1; g.stage = 2; F.step(g, 1 / 60, {});
+test('장막충은 6번째 웨이브부터 한 마리씩 섞여 나오고 정예가 되지 않으며 플레이어를 쫓지 않는다', () => {
+  for (const [wave, count] of [[5, 0], [6, 1], [10, 1], [15, 1]]) {
+    const g = quiet(); g.waveT = 0; g.wave = wave - 1; g.stage = 3; F.step(g, 1 / 60, {});
     assert.equal(g.wave, wave);
     assert.equal(g.queue.concat(g.enemies.map((e) => e.type)).filter((t) => t === 'veil').length, count, `wave ${wave}`);
   }
