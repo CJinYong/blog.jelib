@@ -155,6 +155,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #nav{display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem}
 #nav button{grid-column:span 3;min-width:0;text-align:left;background:#141a42e6;padding:.35rem .8rem}#nav .third{grid-column:span 2;padding:.35rem .6rem}
 .screen button.plain{background:none;border-color:transparent;color:var(--mute);font-size:.8rem;font-weight:500;padding:0 .2rem;align-self:flex-start}
+.sheet textarea{display:block;width:100%;margin:.5rem 0;padding:.55rem .65rem;background:#0b0f2a;color:#dfe5ff;border:1px solid var(--edge,#3b4688);border-radius:8px;font:.78rem/1.45 ui-monospace,Consolas,monospace;resize:none;word-break:break-all;user-select:text;-webkit-user-select:text}@media (max-height:430px){.sheet textarea{height:3.9rem;margin:.35rem 0;padding:.35rem .5rem}}.sheet textarea:focus{outline:2px solid var(--ally);outline-offset:1px}#moveSay{margin:.3rem 0 .6rem;line-height:1.5}#moveSay.bad{color:#ffb3a8}
 .low{display:flex;gap:1.2rem;align-self:flex-start}
 #loadBar{background:var(--ally);width:0;transition:width .2s}
 #loadText{color:#c9d1f5;font-size:.94rem}#loadFail h2{font-size:1.1rem;margin-bottom:.3rem}#loadFail p{color:#c9d1f5;margin-bottom:.8rem;font-size:.94rem;user-select:text;-webkit-user-select:text}
@@ -389,7 +390,13 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 <section class="screen" id="records" role="dialog" aria-modal="true" aria-labelledby="recordsT" hidden><div class="sheet">
   <header><h2 id="recordsT">기록 · 업적</h2></header>
   <div class="body"><dl class="facts" id="totals"></dl><h3 id="achT">업적</h3><p class="note">승리와 승리 업적은 자유 출격과 오늘의 작전에서만 셉니다. 작전 지도의 작전은 별로 셉니다.</p><div id="achList"></div></div>
-  <footer><button data-back data-focus>뒤로</button></footer>
+  <footer><button data-back data-focus>뒤로</button><span class="gap"></span><button data-open="move">기록 옮기기</button></footer>
+</div></section>
+<section class="screen" id="move" role="dialog" aria-modal="true" aria-labelledby="moveT" hidden><div class="sheet">
+  <header><h2 id="moveT">기록 옮기기</h2></header>
+  <div class="body split"><div><h3>이 기기의 기록</h3><p id="moveNow"></p><textarea id="moveOut" readonly rows="4" aria-label="이 기기의 기록을 담은 글"></textarea><button class="go" id="moveCopy" data-focus>글 복사하기</button><p class="note">이 글을 메모나 메신저로 보내 두면, 기기를 바꾸거나 브라우저의 저장이 지워져도 기록을 되살릴 수 있습니다. 설정은 담기지 않습니다.</p></div>
+  <div><h3>다른 기록 가져오기</h3><textarea id="moveIn" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="가져올 기록의 글"></textarea><p id="moveSay" aria-live="polite"></p><button id="moveGo" disabled>이 기록으로 바꾸기</button></div></div>
+  <footer><button data-back>뒤로</button></footer>
 </div></section>
 <section class="screen" id="codex" role="dialog" aria-modal="true" aria-labelledby="codexT" hidden><div class="sheet">
   <header><h2 id="codexT">도감</h2><div id="books"><button id="bookFoe" aria-pressed="true">만난 적 <b></b></button><button id="bookGun" aria-pressed="false">써 본 무기 <b></b></button></div></header>
@@ -499,6 +506,7 @@ THE SOFTWARE.</pre>
 <script src="js/fps-battle.js"></script>
 <script src="js/fps-meta.js"></script>
 <script src="js/fps-map.js"></script>
+<script src="js/fps-move.js"></script>
 <script src="js/fps-ui.js"></script>
 <script src="js/fps-codex.js"></script>
 <script src="js/fps-guide.js"></script>
