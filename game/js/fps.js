@@ -348,7 +348,7 @@
         particles.burst(e.x, e.y, e.z, e.head ? '#ffe45c' : '#ff5d8a', e.head ? 12 : 5, 4, 0.35, 8);
         texts.push({ x: e.x + Math.random() * 0.6 - 0.3, y: e.y + 0.5, z: e.z, text: String(e.dmg), color: e.head ? '#ffe45c' : '#fff', t: 0.7, size: e.head ? 22 : 15 });
         if (texts.length > 40) texts.shift();
-      } else if (e.type === 'kill') { boom(e.x, e.y, e.z, e.r * 1.4, '#ff5d8a'); A.play('gold'); }
+      } else if (e.type === 'kill') { boom(e.x, e.y, e.z, e.r * 1.4, '#ff5d8a'); A.play('kill'); }
       else if (e.type === 'boom') { boom(e.x, e.y, e.z, e.r, e.big ? '#ffd27a' : '#ff9a3a'); if (e.big) { for (let i = 0; i < 5; i++) boom(e.x + Math.random() * 8 - 4, 2 + Math.random() * 8, e.z, 6); shake = 1.2; } A.play('blast'); }
       else if (e.type === 'bolt') { const col = e.drone ? '#ffd24a' : '#4ee1ff'; beam(V(e.x, e.y, e.z), V(e.tx, e.ty, e.tz), e.turret ? 0.07 : 0.035, col, 0.1); if (e.turret) A.play('shot'); }
       else if (e.type === 'enemyShot') particles.burst(e.x, e.y, e.z, '#ff4ab0', 8, 3, 0.3);
@@ -358,7 +358,7 @@
       else if (e.type === 'warn') A.play('warn');
       else if (e.type === 'pickup') { A.play('pickup'); particles.burst(g.p.x, 1, g.p.z - 1.5, e.kind === 'heal' ? '#3ddc84' : '#ffd24a', 25, 3, 0.6, -3); }
       else if (e.type === 'overdrive') { banner(`${e.combo}연속 처치! 과부하 — 발사 속도 상승`); A.play('level'); }
-      else if (e.type === 'enrage') { ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
+      else if (e.type === 'enrage') { A.play('roar'); ring(e.x, 0.2, e.z, 14, '#ff2a5a', 0.9); particles.burst(e.x, 3, e.z, '#ff2a5a', 150, 12, 1.2, 4); shake = 0.8; }
       else if (e.type === 'wind') { beam(V(e.x, 0.3, e.z), V(e.tx, 0.3, e.tz), 0.7, '#ffd23a', 0.8); A.play('warn'); }
       else if (e.type === 'coreHit') { if (Math.random() < 0.4) particles.burst(Math.random() * 4 - 2, 3, F.CORE_Z - 2.5, '#ff7a2a', 10, 5, 0.6, 6); }
       else if (e.type === 'banner') { banner(e.text); A.play('banner'); }
@@ -380,7 +380,7 @@
       if (!v) {
         v = enemyModel(e.type, e.variant); v.px = e.x; v.pz = e.z; enemies.set(e.id, v); scene.add(v.root); particles.burst(e.x, e.y + 1, e.z, '#c04ad0', 14, 4, 0.6);
         // 보스 등장 연출: 하늘에서 빛기둥, 충격파, 지진
-        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; A.play('blast'); $('bossIntro').querySelector('b').textContent = e.variant === 'colossus' ? '거대 개체 「수정 거상」' : '거대 개체 「공허의 모체」'; $('bossIntro').hidden = false; bossIntroT = 2.6; }
+        if (e.type === 'boss') { beam(new T.Vector3(e.x, 90, e.z), new T.Vector3(e.x, 0, e.z), 4, '#c03ae0', 1.4); ring(e.x, 0.2, e.z, 16, '#ff3ad0', 1.2); ring(e.x, 0.3, e.z, 9, '#ffffff', 0.9); particles.burst(e.x, 2, e.z, '#c03ae0', 200, 14, 1.6, 5); shake = 1.4; A.play('blast'); A.play('roar'); $('bossIntro').querySelector('b').textContent = e.variant === 'colossus' ? '거대 개체 「수정 거상」' : '거대 개체 「공허의 모체」'; $('bossIntro').hidden = false; bossIntroT = 2.6; }
       }
       const moved = Math.hypot(e.x - v.px, e.z - v.pz); v.px = e.x; v.pz = e.z;
       v.born = Math.min(1, v.born + dt * (e.type === 'boss' ? 0.9 : 3));
@@ -457,6 +457,15 @@
     if (key !== towerKey) buildTower();
     const theme = (g.mapKey === 'canyon' ? CANYON : g.mapKey === 'city' ? CITY : THEMES)[g.stage % 4], k = Math.min(1, dt * 0.6);
     skyU.low.value.lerp(theme[0], k); skyU.glow.value.lerp(theme[2], k); scene.fog.color.lerp(theme[1], k);
+    // 발소리와 착지음
+    const gp = g.p, walked = Math.hypot(gp.x - stepX, gp.z - stepZ);
+    stepX = gp.x; stepZ = gp.z;
+    if (!gp.dead && gp.y <= 0.01) {
+      if (inAir) A.play('land');
+      stride += walked < 2 ? walked : 0;
+      if (stride > 2.1) { stride = 0; A.play('step'); }
+    }
+    inAir = gp.y > 0.3 || (inAir && gp.y > 0.01);
     A.setIntensity(g.enemies.some((e) => e.type === 'boss') ? 1 : Math.min(0.9, g.enemies.length / 18));
 
     const w = g.tower;
@@ -571,6 +580,7 @@
   }
 
   /* ---------------- HUD ---------------- */
+  let stepX = 0, stepZ = 0, stride = 0, inAir = false;
   let bannerT = 0, bossIntroT = 0, choiceShown = null;
   function banner(text) { const b = $('banner'); b.textContent = text; b.hidden = false; bannerT = 3; }
   function hud() {
