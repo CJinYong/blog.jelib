@@ -80,12 +80,12 @@
 
     /* ---------------- 철문게 ---------------- */
     function gate(g, e, dt) {
-      const p = g.p, d = R.stat(e), H2 = GATE.reach; let tx = e.lane, tz = CORE_Z - 1.5, who = 'core', reach = H2 + 1; const dp = Math.hypot(p.x - e.x, p.z - e.z); if (!p.dead && dp < 8) { tx = p.x; tz = p.z; who = 'player'; reach = H2 - 0.4; } else for (const a of g.allies) if (a.hp > 0 && Math.hypot(a.x - e.x, a.z - e.z) < 5) { tx = a.x; tz = a.z; who = 'ally'; reach = H2 - 0.6; break; }
+      const p = g.p, d = R.stat(e), H2 = GATE.reach; let tx = e.lane, tz = CORE_Z - 1.5, who = 'core', reach = H2 + 1; const w = R.ward && R.ward(g, e); if (w) { tx = w.x; tz = w.z; who = 'ward'; reach = H2 - 0.6 + w.r; } const dp = Math.hypot(p.x - e.x, p.z - e.z); if (!p.dead && dp < 8) { tx = p.x; tz = p.z; who = 'player'; reach = H2 - 0.4; } else for (const a of g.allies) if (a.hp > 0 && Math.hypot(a.x - e.x, a.z - e.z) < 5) { tx = a.x; tz = a.z; who = 'ally'; reach = H2 - 0.6; break; }
       const dx = tx - e.x, dz = tz - e.z, dist = Math.hypot(dx, dz) || 1, off = wrap(Math.atan2(-dz, dx) - e.dir), fx = Math.cos(e.dir), fz = -Math.sin(e.dir);
       if (e.mode !== 'walk') {
         e.modeT -= dt; if (e.modeT > 0) return; if (e.mode === 'rest') { e.mode = 'walk'; return; }
         e.mode = 'rest'; e.modeT = e.modeD = GATE.rest; e.cool = d.rate; ev(g, 'gate', { what: 'slam', x: e.x + fx * 1.6, z: e.z + fz * 1.6 }); const hit = (x, z) => { const X = x - e.x, Z = z - e.z, q = Math.hypot(X, Z); return q < H2 + 0.3 && (q < 0.8 || (X * fx + Z * fz) / q > 0.25); };
-        if (!p.dead && p.y < 1.2 && hit(p.x, p.z)) hurtPlayer(g, GATE.dmg, e.x, e.z, 'gate'); for (const a of g.allies) if (a.hp > 0 && hit(a.x, a.z)) a.hp -= GATE.dmg; if (who === 'core' && dist < reach + 0.6) R.hurtCore(g, GATE.dmg); return;
+        if (!p.dead && p.y < 1.2 && hit(p.x, p.z)) hurtPlayer(g, GATE.dmg, e.x, e.z, 'gate'); for (const a of g.allies) if (a.hp > 0 && hit(a.x, a.z)) a.hp -= GATE.dmg; if (who === 'core' && dist < reach + 0.6) R.hurtCore(g, GATE.dmg); if (who === 'ward' && dist < reach + 0.6) R.hurtWard(g, w, GATE.dmg); return;
       }
       e.dir = wrap(e.dir + clamp(off, -GATE.turn * dt, GATE.turn * dt)); if (dist <= reach && Math.abs(off) < 0.7) { if (e.cool <= 0) { e.mode = 'swing'; e.modeT = e.modeD = GATE.swing; ev(g, 'gate', { what: 'open', x: e.x, z: e.z }); } return; }
       const s = d.spd * e.spd * (1 + g.wave * 0.012) * (R.inPool(g, e.x, e.z) ? 0.6 : 1) * (e.chillT > 0 ? 1 - e.chill : 1) * (Math.abs(off) > 1.2 ? 0.35 : 1), k = Math.abs(off) < 0.5 ? 1 : 0.6, mx = fx * (1 - k) + dx / dist * k, mz = fz * (1 - k) + dz / dist * k; if (dist > reach) { e.x += mx * s * dt; e.z += mz * s * dt; } R.pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5, dx, dz); e.x = clamp(e.x, -HALF, HALF);
@@ -95,8 +95,8 @@
     const digMode = (e, m, t) => { e.mode = m; e.modeT = e.modeD = t; };
     // 솟을 곳: 가까운 병사의 뒤, 없으면 내 뒤, 그것도 없으면 코어 앞
     function burrowAt(g, e) {
-      let best = null, bd = 60; for (const a of g.allies) { const q = Math.hypot(a.x - e.x, a.z - e.z); if (a.hp > 0 && q < bd) { bd = q; best = a; } }
-      const p = g.p, to = best ? { x: best.x, z: best.z + 1.5 } : !p.dead && Math.hypot(p.x - e.x, p.z - e.z) < 60 ? { x: p.x, z: p.z + 1.7 } : { x: e.lane, z: CORE_Z - 5 }; to.z = Math.min(to.z, CORE_Z - 4); R.pushOut(g, to, e.r + 0.3); return to;
+      const w = R.ward && R.ward(g, e); let best = null, bd = w ? 24 : 60; for (const a of g.allies) { const q = Math.hypot(a.x - e.x, a.z - e.z); if (a.hp > 0 && q < bd) { bd = q; best = a; } }
+      const p = g.p, to = best ? { x: best.x, z: best.z + 1.5 } : !p.dead && Math.hypot(p.x - e.x, p.z - e.z) < 60 ? { x: p.x, z: p.z + 1.7 } : w ? { x: w.x + 3, z: w.z + 1 } : { x: e.lane, z: CORE_Z - 5 }; to.z = Math.min(to.z, CORE_Z - 4); R.pushOut(g, to, e.r + 0.3); return to;
     }
     function digger(g, e, dt) {
       if (e.mode === 'fight') { e.modeT -= dt; if (e.modeT <= 0) { digMode(e, 'sink', DIG.sink); ev(g, 'dig', { what: 'sink', x: e.x, z: e.z }); return true; } return false; }
