@@ -12,19 +12,21 @@ function play(g, dev, sec, fight) {
   return { seen, moves, last: (n) => seen.filter((x) => x[0] > sec - n), fps: (n) => { const q = seen.filter((x) => x[0] > sec - n); return 1000 / (q.reduce((a, x) => a + x[2], 0) / q.length); } };
 }
 
-test('단계: 점 배율부터 차례로 오르고, 휴대폰은 가운데에서 시작한다', () => {
+test('단계: 점 배율부터 차례로 오르고, 휴대폰은 그림자·반사가 없는 단계에서 시작한다', () => {
   const p = create({ touch: true, dpr: 3 }), d = create({ touch: false, dpr: 1 });
   for (const g of [p, d, create({ touch: false, dpr: 2 })]) { assert.equal(g.steps[0].high, false); assert.equal(g.steps[g.top].high, true); for (const h of [true, false]) { const q = g.steps.filter((s) => s.high === h).map((s) => s.dpr); assert.deepEqual(q, [...q].sort((a, b) => a - b)); assert.ok(q.length >= 3); } }
-  assert.equal(p.steps[p.top].dpr, 1.5); assert.equal(d.steps[d.top].dpr, 1); assert.ok(p.at > p.edge && p.at < p.top); assert.equal(d.at, d.top);
+  assert.equal(p.steps[p.top].dpr, 1.5); assert.equal(d.steps[d.top].dpr, 1); assert.equal(p.at, p.edge - 1); assert.equal(p.step.high, false); assert.equal(d.at, d.top);
 });
 
 test('처음 잰 시간으로 시작 단계를 고른다', () => {
   const at = (cost, touch) => create({ touch, dpr: touch ? 3 : 1 }).start(cost);
-  assert.ok(at(6, true) >= 4); assert.ok(at(24, true) < 4); assert.equal(at(300, true), 0); assert.ok(at(300, true) <= at(30, true) && at(30, true) <= at(8, true)); assert.equal(at(8, false), create({ touch: false, dpr: 1 }).top);
+  const safe = create({ touch: true, dpr: 3 }).at; assert.equal(at(1, true), safe + 1); assert.equal(at(4, true), safe + 1); assert.equal(at(9, true), safe); assert.ok(at(14, true) < safe); assert.equal(at(300, true), 0); assert.ok(at(300, true) <= at(30, true) && at(30, true) <= at(8, true)); // 여유가 뚜렷할 때만 한 단계 위 갈래로
+  assert.equal(create({ touch: true, dpr: 3, at: 0 }).start(1), 0); // 지난번에 내려간 기기는 다시 재기 전에 올리지 않는다
+  assert.equal(at(8, false), create({ touch: false, dpr: 1 }).top);
 });
 
 test('여유가 있으면 끝까지 올라가고 그대로 머문다', () => {
-  const g = create({ touch: true, dpr: 3 }), r = play(g, { fixed: 1.5, px: 2.2, cpu: 4 }, 120); assert.equal(g.at, g.top); assert.ok(r.moves.length <= 2, JSON.stringify(r.moves));
+  const g = create({ touch: true, dpr: 3 }), r = play(g, { fixed: 1.5, px: 2.2, cpu: 4 }, 120); assert.equal(g.at, g.top); assert.deepEqual(r.moves.map((m) => m[1]), Array.from({ length: g.top - g.edge + 1 }, (_, i) => g.edge + i)); // 한 단계씩 오르기만 한다
 });
 
 test('느리면 점 배율부터 내리고, 60장을 되찾은 뒤에는 오르내리지 않는다', () => {
