@@ -32,16 +32,21 @@
     const p = { shards: num(o.shards), xp: num(o.xp), stats: {}, best: {}, flags: {} };
     p.research = pickNum(o.research, RESEARCH.map((r) => r.id), (id) => item(id).max);
     p.stars = pickNum(o.stars, STAGES.map((s) => s.id), 7);
+    p.fails = pickNum(o.fails, STAGES.map((s) => s.id), 99); // 원정 단계마다 연달아 진 횟수
     p.done = pickNum(o.done, ACHIEVEMENTS.map((a) => a.id), 1);
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide', ...STORY.FLAGS], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'guide', 'menu', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : ''; p.quest = QUEST.clean(o.quest);
     return p;
   }
+
+  // 첫 화면에 보일 메뉴: 처음에는 필요한 것만, 해 볼수록 늘어난다. '모든 메뉴 보기'를 누르면 처음부터 다 보인다
+  const OPEN = [['free', 0], ['help', 0], ['stages', 1], ['heroes', 1], ['lab', 1], ['daily', 1], ['horde', 3], ['log', 3], ['feats', 3]];
+  const navOpen = (p, id) => { const q = OPEN.find((v) => v[0] === id); return !q || !!p.flags.menu || p.stats.games >= q[1]; }, navAll = (p) => OPEN.every((q) => navOpen(p, q[0]));
 
   function buy(p, id) {
     const r = item(id); if (!r) return false;
@@ -100,7 +105,10 @@
   const heroOpen = (p, id) => { const h = HEROES[id]; return !!h && (FACTIONS[h.faction].heroes[0] === h || (p.factionWins[h.faction] || 0) > 0); };
   const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
   const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
-  const stageGame = (s) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null) });
+  // 지원: 같은 단계에서 두 번 연달아 지면 받을 수 있다. 적이 덜 아프게 때리고 늦게, 적게 온다. 별과 보상은 그대로다
+  const aidReady = (p, id) => (p.fails[id] || 0) >= 2;
+  function lessonOf(s, aid) { if (!aid) return s.lesson; const b = s.lesson || DIFFICULTY[s.difficulty]; return Object.assign({}, s.lesson, { hit: Math.round((b.hit || 1) * 70) / 100, rest: Math.max(45, b.rest || 0), most: Math.min(10, b.most || 10) }); }
+  const stageGame = (s, aid) => Object.assign({ enemy: s.enemy, map: s.map, difficulty: s.difficulty, styles: [null, s.style], heroes: [null, s.hero || null], boost: [null, s.foe] }, { rules: Object.assign(ruleGame(s.rules).rules, s.hold ? { horde: true, hold: s.hold } : null, s.lesson || aid ? { lesson: lessonOf(s, aid) } : null) });
 
   /* 오늘의 작전: 날짜로 정해지는 전장·상대·특수 규칙 두 가지 */
   function daily(day) {
@@ -186,7 +194,7 @@
     if (r.win) pay(ko`${r.grade}등급`, grade * 7 * d);
     p.best.score = Math.max(p.best.score || 0, r.score); p.best.lastHits = Math.max(p.best.lastHits || 0, r.lastHits); p.best.kills = Math.max(p.best.kills || 0, r.kills); p.best.grade = Math.max(p.best.grade || 0, grade);
     for (const k in p.best) if (!p.best[k]) delete p.best[k];
-    let newStars = 0;
+    let newStars = 0; if (r.mode === 'stage' && stage(r.stage)) { if (r.win) delete p.fails[r.stage]; else p.fails[r.stage] = (p.fails[r.stage] || 0) + 1; }
     if (r.win) {
       const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
       inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
@@ -214,6 +222,6 @@
   function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
   function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided };
+  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, stage, daily, summary, settle, advice, guided, navOpen, navAll, aidReady };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

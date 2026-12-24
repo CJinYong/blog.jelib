@@ -7,9 +7,12 @@
   let lang = choose(); const seen = new WeakMap(), missing = new Set();
   const find = (key) => { const v = EN[key]; if (v === undefined) missing.add(key); return v === undefined ? key : v; };
   const fill = (s, v) => s.replace(/\{(\d+)\}/g, (m, i) => v[i]);
+  // 끼워 넣은 말의 받침에 맞춰 조사를 고른다: 이(가) 을(를) 은(는) 과(와) (으)로
+  const PAIR = { '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] }, DIGIT = [1, 8, 0, 1, 0, 0, 1, 8, 8, 0]; // 숫자의 소리: 0 영·십(받침), 1·7·8 은 ㄹ
+  const josa = (s) => s.replace(/([가-힣\d])((?:<\/\w+>|['’」])*)(이\(가\)|을\(를\)|은\(는\)|과\(와\)|\(으\)로)/g, (m, c, tag, j) => { const t = c >= '가' ? (c.charCodeAt(0) - 44032) % 28 : DIGIT[c]; return c + tag + PAIR[j][t && !(j === '(으)로' && t === 8) ? 0 : 1]; });
   function ko(s, ...v) {
     if (typeof s === 'string') return lang === 'ko' ? s : find(s);
-    if (lang === 'ko') { let r = s[0]; for (let i = 0; i < v.length; i++) r += v[i] + s[i + 1]; return r; }
+    if (lang === 'ko') { let r = s[0]; for (let i = 0; i < v.length; i++) r += v[i] + s[i + 1]; return r.includes('(') ? josa(r) : r; }
     let e = seen.get(s); if (e === undefined) seen.set(s, e = find(s.reduce((a, x, i) => a + (i ? `{${i - 1}}` : '') + x, ''))); return fill(e, v);
   }
   ko.big = (n) => (n < 10000 ? Math.round(n).toLocaleString() : lang === 'ko' ? (n / 10000).toFixed(1).replace('.0', '') + '만' : (n / 1000).toFixed(1).replace('.0', '') + 'k');
@@ -26,6 +29,6 @@
     for (const t of list) { const k = t.data.trim(); if (EN[k] !== undefined) t.data = t.data.replace(k, EN[k]); else missing.add(k); }
     for (const e of [el, ...el.querySelectorAll('[aria-label],[title]')]) for (const a of ['aria-label', 'title']) { const v = e.getAttribute && e.getAttribute(a); if (v && HAN.test(v)) { if (EN[v] !== undefined) e.setAttribute(a, EN[v]); else missing.add(v); } }
   }
-  const api = { ko, data, dom, follow, word, missing, get lang() { return lang; }, set lang(v) { lang = v; } };
+  const api = { ko, josa, data, dom, follow, word, missing, get lang() { return lang; }, set lang(v) { lang = v; } };
   if (node) module.exports = api; else { root.NF_LANG = api; document.documentElement.lang = lang; if (lang !== 'ko') data(root.NF_DATA); }
 })(typeof window !== 'undefined' ? window : globalThis);

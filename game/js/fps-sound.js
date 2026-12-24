@@ -67,7 +67,7 @@
   const MAPS = ['field', 'canyon', 'city'], placeOf = (g) => (g && MAPS.includes(g.mapKey) ? g.mapKey : 'field');
   function direct(g, o) {
     const place = placeOf(g), out = { song: 'title', heat: 0, shift: 0, rage: false, hush: '', place, soft: false };
-    if (!g || o.demo || g.over) { out.heat = o.load ? 1 : ['sortie', 'daily', 'lab'].includes(o.open) ? 0.4 : 0; out.soft = true; return out; }
+    if (!g || o.demo || g.over) { out.heat = o.load ? 1 : ['sortie', 'daily', 'lab', 'ops', 'brief'].includes(o.open) ? 0.4 : 0; out.soft = true; return out; }
     out.song = place; out.hush = g.p.dead > 0 ? 'dead' : o.paused ? 'pause' : g.choice ? 'card' : '';
     let boss = false, near = 0; for (const e of g.enemies) { if (e.hp <= 0) continue; if (e.type === 'boss') { boss = true; if (e.enraged) out.rage = true; } if (Math.hypot(e.x - g.p.x, e.z - g.p.z) < 14) near++; }
     const n = g.enemies.length, tower = g.tower && g.tower.open;

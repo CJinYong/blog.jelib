@@ -227,6 +227,7 @@
   // 구간 a~b 에서 올라가 c~d 에서 내려오는 값
   const bump = (x, a, b, c, d) => ease((x - a) / (b - a)) * (1 - ease((x - c) / (d - c)));
 
+  const OWN = TIERS.map((t) => t && { paint: t.paint, plate: t.plate }); // 단계마다의 본래 외장 색
   function create(scene) {
     const cache = new Map(), mat = K.material({ skin: true, scale: 7, bump: 0.0006, env: 1.1 });
     let cur = null, old = null, oldT = 0, base = '', trash = [];
@@ -240,7 +241,7 @@
       const it = making(id, tier, key); while (!it.next().done); return cache.get(key);
     }
     // 모양 하나를 여러 번에 나누어 만든다
-    let job = null;
+    let job = null, coat = null;
     function* making(id, tier, key) {
       const p = parts(id, tier); leftHand((g, s, at, rot, scl, b) => p.push([g, surfaces(tier)[s], at, rot, scl, BONES.indexOf(b)]), POSE[id].wide);
       const r = rigOf(id, tier, yield* K.building(p, 3, key.endsWith('-') ? 0.0025 : 0.0006)); yield; cache.set(key, yield* strip(r));
@@ -290,6 +291,8 @@
       prepare(tier) { if (job) { if (job.it.next().done) job = null; return true; } const id = Object.keys(POSE).find((k) => !cache.has(nameOf(k, tier))); if (!id) return false; const key = nameOf(id, tier); job = { key, it: making(id, tier, key) }; return true; },
       // 화질이 바뀌었으면 들고 있는 총도 그 화질의 모양을 조금씩 만들어 슬그머니 바꾼다. 할 일이 없으면 false
       refit() { if (!cur || cur.high === !!K.high) return false; const key = nameOf(cur.id, cur.tier); if (cache.has(key)) { cur.mesh.geometry = cache.get(key); cur.high = !!K.high; return false; } if (!job) job = { key, it: making(cur.id, cur.tier, key) }; if (job.it.next().done) job = null; return true; },
+      // 겉모습: 고른 외장 색으로 다시 칠한다. color 가 없으면 단계마다의 본래 색
+      dress(o) { const k = o && o.color ? o : null; if (k === coat) return; coat = k; TIERS.forEach((t, i) => { if (t) Object.assign(t, k ? { paint: k.color, plate: k.plate } : OWN[i]); }); job = null; trash.push(...cache.values()); cache.clear(); base = ''; drop(cur); cur = null; },
       has: (id, tier) => !!cur && cur.id === id && cur.tier === tier,
       set(id, tier) {
         drop(old); old = null; for (const g of trash) { g.userData.hole.dispose(); g.dispose(); } trash = []; // 내려가던 총까지 치운 뒤라 이제 지워도 된다
