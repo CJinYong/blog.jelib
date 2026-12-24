@@ -116,6 +116,23 @@
     });
   }
 
+  /* 스킬 조준 표시: 사거리 고리, 직선 띠, 떨어질 자리 */
+  let aim = null;
+  function drawAim(g, view) {
+    const a = view.aim, h = g.sides[0].hero;
+    if (!a || h.dead) { if (aim) aim.grp.visible = false; return; }
+    if (!aim) {
+      const band = new T.PlaneGeometry(1, 1); band.rotateX(-Math.PI / 2); band.translate(0.5, 0, 0); const disc = new T.CircleGeometry(1, 48); disc.rotateX(-Math.PI / 2);
+      aim = { grp: new T.Group(), reach: ringMesh(0.985, 1, '#ffffff', 0.55), band: new T.Mesh(band, addMat('#ffffff', 0.3)), disc: new T.Mesh(disc, addMat('#ffffff', 0.24)), edge: ringMesh(0.94, 1, '#ffffff', 0.9) }; aim.grp.add(aim.reach, aim.band, aim.disc, aim.edge); scene.add(aim.grp);
+    }
+    const x = X(h.x), z = Z(h.y); aim.grp.visible = true; for (const m of aim.grp.children) { m.material.color.copy(C(TEAM[0])); m.position.set(x, 4, z); }
+    aim.reach.visible = a.range > 0; aim.reach.scale.set(a.range || 1, 1, a.range || 1);
+    const dx = (a.x == null ? h.x : a.x) - h.x, dz = (a.y == null ? h.y : a.y) - h.y, d = Math.hypot(dx, dz), aimed = a.x != null && d > 1, near = Math.min(d, a.range);
+    aim.band.visible = aimed && a.type !== 'area'; aim.band.rotation.y = -Math.atan2(dz, dx); aim.band.scale.set(a.type === 'line' ? a.range : Math.max(1, near), 1, a.type === 'line' ? a.width * 2 : 10);
+    const r = a.type === 'line' ? 0 : a.radius || (a.type === 'dash' ? 26 : 0), here = a.type === 'shield' || a.type === 'haste' || a.type === 'heal' || a.type === 'summon', on = r > 0 && (aimed || here);
+    aim.disc.visible = aim.edge.visible = on; if (on) for (const m of [aim.disc, aim.edge]) { m.position.set(here ? x : x + dx / d * near, 4.5, here ? z : z + dz / d * near); m.scale.set(r, 1, r); }
+  }
+
   /* ---- 카메라 ---- */
   function resize(view) {
     renderer.setPixelRatio(view.dpr); renderer.setSize(view.cw, view.ch, false);
@@ -326,7 +343,7 @@
     time += dt;
     aimCamera(view);
     world.update(time); world.setBorder(border(g));
-    sync(g, view, dt); drawWells(g);
+    sync(g, view, dt); drawWells(g); drawAim(g, view);
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f); }
     fx.update(dt);
 
@@ -374,6 +391,21 @@
     }
   }
 
+  /* 초상화: 실제 모델을 작은 그림으로 찍어 버튼에 쓴다 */
+  const shots = {};
+  function portrait(key, type, o) {
+    const team = o && o.team || 0, hero = !!(o && o.hero), tower = !!(o && o.tower), id = [key, type, team, hero, tower, TEAM[team]].join(); if (shots[id]) return shots[id];
+    const N = 144, m = tower ? M.building(key, 'turret', type, team ? foeTint || FOE[key] : ALLY[key], team) : M.mobile(key, type, team ? foeTint || FOE[key] : ALLY[key], team, hero), stage = new T.Scene(), rt = new T.WebGLRenderTarget(N, N, { stencilBuffer: true }), px = new Uint8Array(N * N * 4), box = new T.Box3(), size = new T.Vector3(), mid = new T.Vector3();
+    rt.texture.encoding = T.sRGBEncoding; stage.environment = scene.environment; m.group.rotation.y = -0.62; stage.add(m.group); m.group.updateMatrixWorld(true); box.setFromObject(m.group); box.getSize(size); box.getCenter(mid);
+    const key1 = new T.DirectionalLight('#fff2dc', 3), rim = new T.DirectionalLight(C(TEAM[team]), 2.6); key1.position.set(-3, 5, 6); rim.position.set(4, 3, -5); stage.add(key1, rim, new T.HemisphereLight('#aab8ff', '#30283a', 0.7));
+    const r = Math.max(size.y, size.x * 0.8) * (hero ? 0.47 : 0.56), cam = new T.OrthographicCamera(-r, r, r, -r, 1, 2000), up = hero ? size.y * 0.1 : 0; cam.position.set(mid.x + 60, mid.y + up + 130, mid.z + 380); cam.lookAt(mid.x, mid.y + up, mid.z);
+    const shadow = renderer.shadowMap.enabled, col = new T.Color(), a = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.shadowMap.enabled = false;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(stage, cam); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearColor(col, a); renderer.shadowMap.enabled = shadow; rt.dispose();
+    const c = document.createElement('canvas'), x = c.getContext('2d'), img = x.createImageData(N, N); c.width = c.height = N;
+    for (let y = 0; y < N; y++) img.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4);
+    x.putImageData(img, 0, 0); return shots[id] = c.toDataURL();
+  }
+
   function minimap(ctx, g, view, w, h) {
     ctx.clearRect(0, 0, w, h);
     const sx = w / S.W, sy = h / S.H;
@@ -392,5 +424,5 @@ const m = g.map; ctx.fillStyle = '#2a2d4a'; ctx.fillRect(0, (S.LANE_Y - m.half) 
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);
