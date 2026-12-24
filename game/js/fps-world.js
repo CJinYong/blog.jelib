@@ -2,7 +2,7 @@
    셰이더 안에는 한글 주석을 넣지 않는다(일부 기기에서 거부) */
 (function (root) {
   'use strict';
-  const T = root.THREE, K = root.NF_KIT, lin = K.lin;
+  const T = root.THREE, K = root.NF_KIT, lin = K.lin, NORTH = root.NF_HARBOR_LOOK; // NORTH: 서리 항구의 표 (fps-harbor-scenery.js)
   const raw = (hex) => new T.Color(hex); // 안개와 하늘은 화면 색을 그대로 쓴다
 
   // stages: 단계마다 [하늘 위, 지평선(안개), 지평선의 빛]
@@ -26,6 +26,8 @@
       stages: [['#0a0c26', '#241a48', '#c03aa0'], ['#081226', '#152c52', '#2a9ad0'], ['#120a26', '#381a4c', '#e0567a'], ['#160614', '#3a0f30', '#f0306a']],
     },
   };
+
+  LOOKS.harbor = NORTH.LOOK;
 
   /* ---------------- 무늬 굽기 ---------------- */
   const LIB = `
@@ -101,6 +103,7 @@
       vec2 s = vec2(0.5, 0.25); float row = floor(p.y / s.y); vec2 q = vec2(p.x + mod(row, 2.0) * 0.25, p.y); vec2 i = floor(q / s), l = fract(q / s) * s; i.x = mod(i.x, 16.0); vec2 e = min(l, s - l); float d = min(e.x, e.y), id = h21(i + 11.0), n = fbm(p * 1.0, vec2(8.0)), f = fbm(p * 12.0, vec2(96.0));
       float k = smoothstep(0.004, 0.022, d); h = k * (0.6 + id * 0.16) + f * 0.10; vec3 tone = id < 0.30 ? vec3(0.50, 0.37, 0.36) : id < 0.62 ? vec3(0.44, 0.44, 0.47) : vec3(0.36, 0.37, 0.42); c = tone * (0.72 + 0.42 * n) * (0.84 + 0.3 * f) * mix(0.30, 1.0, k); r = 0.72 - id * 0.15; }`,
   };
+  Object.assign(SURF, NORTH.SURF);
   function bakeSurface(renderer, key, size) {
     const src = SURF[key] + `uniform float mode; void main(){ vec2 p = v * ${TILE}.0; float h, r; vec3 c; surf(p, h, c, r); if (mode < 0.5) { gl_FragColor = vec4(sqrt(clamp(c * c, 0.0, 1.0)), clamp(h, 0.0, 1.0)); return; }
       float e = ${(TILE / size).toFixed(5)}, hx, hy, r2; vec3 c2; surf(p + vec2(e, 0.0), hx, c2, r2); surf(p + vec2(0.0, e), hy, c2, r2); vec2 g = clamp((vec2(hx, hy) - h) / e * 0.035, -1.0, 1.0);
@@ -128,7 +131,9 @@
     paver: `{ float ax = abs(P.x), aw = fwidth(P.x) + 0.004; float band = smoothstep(aw, -aw, abs(ax - 12.9) - 0.30); vec2 dt = fract(vec2(P.x, P.y) * 6.0) - 0.5; float dot_ = smoothstep(0.30, 0.20, length(dt)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.38, 0.05) * (0.45 + 0.55 * dot_) * (0.7 + 0.5 * mac.r), band);
       float curb = smoothstep(aw, -aw, abs(ax - 11.25) - 0.24); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.38) * (0.7 + 0.5 * mac2.r) * smoothstep(0.0, 0.03, abs(fract(P.y * 0.5) - 0.5)), curb); wet = smoothstep(0.55, 0.70, mac2.r * 0.6 + mac.r * 0.4) * 0.75; gloss = mix(0.18, 0.85, wet); diffuseColor.rgb *= mix(0.9, 0.55, wet); }`,
   };
+  Object.assign(MARK, NORTH.MARK);
   const REFLECT = {
+    ice: NORTH.REFLECT,
     // 철판과 바위: 하늘빛만 은은하게
     plain: 'vec3 mirror(vec3 R, vec3 W, float rough){ return mix(uHorizon, uZenith, smoothstep(0.0, 0.7, R.y)) * 0.9; }',
     // 젖은 길: 양옆 가게의 간판과 창이 길게 번져 비친다
@@ -208,7 +213,9 @@
     canyon: 'void main(){ vec2 p = v * vec2(5.0, 4.0); vec2 w = p + 1.2 * vec2(fbm(p + 2.0, vec2(5.0, 4.0)), fbm(p, vec2(5.0, 4.0))); float a = fbm(w, vec2(5.0, 4.0)), b = fbm(w * 3.0, vec2(15.0, 12.0)); gl_FragColor = vec4(smoothstep(0.30, 0.72, a), smoothstep(0.36, 0.7, a * 0.6 + b * 0.4), b, 1.0); }',
     city: 'void main(){ vec2 p = v * vec2(8.0, 6.0); vec2 w = p + 0.7 * vec2(fbm(p, vec2(8.0, 6.0)), fbm(p + 5.0, vec2(8.0, 6.0))); float a = fbm(w, vec2(8.0, 6.0)), b = fbm(w * 2.0, vec2(16.0, 12.0)); gl_FragColor = vec4(smoothstep(0.40, 0.72, a), smoothstep(0.40, 0.70, b), a, 1.0); }',
   };
+  SKYMASK.harbor = NORTH.SKYMASK;
   const SKYBODY = {
+    harbor: NORTH.SKYBODY,
     field: 'c += glow * m.r * 0.55 * smoothstep(0.0, 0.25, h); c += mix(glow, vec3(0.45, 0.6, 1.0), 0.55) * m.g * 0.42; c *= 1.0 - 0.45 * m.b * smoothstep(0.1, 0.4, h);',
     canyon: 'c = mix(c, fog * 1.25 + glow * 0.10, m.r * 0.75 * smoothstep(0.75, 0.05, h)); c += glow * m.g * 0.42 * smoothstep(0.42, 0.0, h) * (0.35 + 0.65 * max(0.0, -d.z)); c *= 0.72 + 0.5 * m.b;',
     city: 'c = mix(c, fog * 1.3 + glow * 0.18, m.r * 0.55 * smoothstep(0.7, 0.05, h)); c += glow * m.g * 0.20 * smoothstep(0.35, 0.0, h);',
@@ -216,7 +223,7 @@
   function skyMaterial(u, key) {
     return new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: u,
       vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform vec3 zen; uniform vec3 fog; uniform vec3 glow; uniform sampler2D mask; varying vec3 p; void main(){ vec3 d = normalize(p); float h = max(d.y, 0.0); vec3 c = mix(fog, zen, smoothstep(0.0, 0.62, h)); vec4 m = texture2D(mask, vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, h * 0.98 + 0.01));
+      fragmentShader: `uniform vec3 zen; uniform vec3 fog; uniform vec3 glow; uniform float time; uniform sampler2D mask; varying vec3 p; void main(){ vec3 d = normalize(p); float h = max(d.y, 0.0); vec3 c = mix(fog, zen, smoothstep(0.0, 0.62, h)); vec4 m = texture2D(mask, vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, h * 0.98 + 0.01));
         ${SKYBODY[key]} float low = pow(max(0.0, 1.0 - h * 4.6), 2.2); c += glow * low * (0.16 + 0.62 * pow(max(0.0, -d.z), 3.0)); c = mix(c, fog, smoothstep(0.035, 0.0, d.y)); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 200.0; gl_FragColor = vec4(c, 1.0); }` });
   }
   // 하늘의 천체: 띠 무늬와 밝은 면·그늘, 가장자리 대기
@@ -261,7 +268,7 @@
   /* renderer, 장면과 총 장면, 조명을 받아 전장을 만든다. 새 전장은 옆에서 조금씩 짓고(build), 다 되면 앞의 것과 바꾼 뒤(show) 앞의 것을 해제한다 */
   function create({ renderer, scene, gunScene, camera, target, hemi, sun, gunHemi, gunSun, bloom }) {
     const none = { key: '', env: null, group: null, targets: [], themes: [], moving: [], lods: [] }; let now = none, first = true, job = null;
-    const time = { value: 0 }, sky = { zen: { value: raw('#0b1030') }, fog: { value: scene.fog.color }, glow: { value: raw('#8a4fc0') }, mask: { value: null } };
+    const time = { value: 0 }, sky = { zen: { value: raw('#0b1030') }, fog: { value: scene.fog.color }, glow: { value: raw('#8a4fc0') }, mask: { value: null }, time };
     const shared = { uTime: time, uHorizon: { value: lin('#74709c') }, uZenith: { value: lin('#262c4c') } };
     K.soft = renderer.capabilities.isWebGL2 && !!(renderer.getContext().getExtension('EXT_color_buffer_float') || renderer.getContext().getExtension('EXT_color_buffer_half_float'));
     K.prepare(); // 공용 잡음 그림을 먼저 만든다
@@ -329,19 +336,19 @@
     }
     const SPEC = { field: [{ gloss: 0.42, bump: 1.0, accent: '#38b8ff', tint: '#b8bccc', shine: 34 }, { gloss: 0.05, bump: 1.1, tint: '#a8a0b4', shine: 8, spec: '#50505a' }],
       canyon: [{ gloss: 0.16, bump: 1.2, tint: '#c8bcc4', shine: 18, spec: '#8a7468' }, { gloss: 0.08, bump: 1.2, tint: '#c0b0b0', shine: 12, spec: '#6a5448' }],
-      city: [{ gloss: 0.4, bump: 0.8, tint: '#b8bccc', shine: 60, spec: '#8a94b0' }, { gloss: 0.3, bump: 0.9, tint: '#b8b8c4', shine: 40, spec: '#707a94' }] };
+      city: [{ gloss: 0.4, bump: 0.8, tint: '#b8bccc', shine: 60, spec: '#8a94b0' }, { gloss: 0.3, bump: 0.9, tint: '#b8b8c4', shine: 40, spec: '#707a94' }], harbor: NORTH.SPEC };
     // 전장 하나를 조금씩 짓는다. yield 할 때마다 화면을 그릴 틈을 주고, 넘기는 값은 진행 정도(0~1)다. 다 지은 전장을 돌려준다
     // run.hurry 가 켜지면 기기가 셰이더를 준비하기를 기다리지 않고 끝까지 간다. 음수를 넘기면 잠시 기다리라는 뜻이다
     function* build(g, run) {
-      const key = g.mapKey, L = LOOKS[key], m = { key, env: null, group: new T.Group(), targets: [], themes: L.stages.map((s) => s.map(raw)), moving: [], lods: [] }, size = Math.min(1024, renderer.capabilities.maxTextureSize), pick = { field: ['field', 'regolith'], canyon: ['canyon', 'lavarock'], city: ['city', 'paver'] }[key];
+      const key = g.mapKey, L = LOOKS[key], m = { key, env: null, group: new T.Group(), targets: [], themes: L.stages.map((s) => s.map(raw)), moving: [], lods: [] }, size = Math.min(1024, renderer.capabilities.maxTextureSize), pick = { field: ['field', 'regolith'], canyon: ['canyon', 'lavarock'], city: ['city', 'paver'], harbor: ['harbor', 'snow'] }[key];
       let ok = false;
       try {
         const A = bakeSurface(renderer, pick[0], size), B = bakeSurface(renderer, pick[1], size / 2), mask = bake(renderer, 1024, 512, SKYMASK[key], null, null), jobs = [...A, ...B, mask]; mask.rt.texture.wrapT = T.ClampToEdgeWrapping; m.targets.push(...jobs.map((q) => q.rt)); m.mask = mask.rt.texture;
         if (root.NF_LOOK && K.high) m.env = yield* K.heavy(renderer, run, 0.03, () => reflection(renderer, L.env));
-        const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
+        const kit = toolbox(m, g), tex = (q) => q.map((x) => x.rt), mir = key === 'city' ? 'street' : key === 'harbor' ? 'ice' : 'plain', road = groundMaterial(shared, tex(A), pick[0], mir, SPEC[key][0]), side = groundMaterial(shared, tex(B), pick[1], mir, SPEC[key][1]);
         const dome = new T.Mesh(new T.IcosahedronGeometry(800, 0), skyMaterial(sky, key)); dome.renderOrder = 9; m.group.add(dome); // 다른 물체를 다 그린 뒤 남은 자리만 칠한다
         kit.lane(road); yield 0.05;
-        root.NF_SCENERY[key](kit, side); if (g.map.pools.length) m.group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key)); yield 0.12;
+        root.NF_SCENERY[key](kit, side); if (POOL[key] && g.map.pools.length) m.group.add(pools(g.map.pools, { time, tM: { value: K.noise }, fog: sky.fog }, key)); yield 0.12;
         // 셰이더는 먼저 한꺼번에 맡겨 두고, 기기가 준비하는 동안 모양을 만든다
         const wait = run.hurry ? [] : [K.compile(renderer, quad.s, quad.cam, jobs.map((q) => { const o = new T.Mesh(quad.m.geometry, q.mat); o.userData.flat = true; return o; })), K.compile(renderer, scene, camera, [m.group], K.high && m.env ? m.env.texture : null)]; let n = 0;
         for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다

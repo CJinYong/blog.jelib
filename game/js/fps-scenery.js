@@ -304,4 +304,5 @@
   }
 
   root.NF_SCENERY = { field, canyon, city };
+  root.NF_SCENERY_KIT = { bag, strew, scatter, rockGeo, stars, planet, motes, noise, rng, GATES, UP, MOTE }; // 다른 파일의 전장(fps-harbor-scenery.js)도 쓴다
 })(window);

@@ -2,10 +2,11 @@
 (function (root) {
   'use strict';
   const { ko } = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG;
+  const HARBOR = typeof module !== 'undefined' && module.exports ? require('./fps-harbor.js') : root.NF_FPS_HARBOR;
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 
   /* ---------------- 이름과 쓰러진 까닭 ---------------- */
-  const NAMES = { crawler: ko('톱니벌레'), spitter: ko('산성벌레'), bomber: ko('폭탄벌레'), wisp: ko('빛해파리'), charger: ko('돌격충'), ram: ko('철갑충'), veil: ko('장막충'), gate: ko('철문게'), digger: ko('땅거미'), boss: ko('공허의 모체'), colossus: ko('수정 거상'), moth: ko('등불 나방') };
+  const NAMES = { crawler: ko('톱니벌레'), spitter: ko('산성벌레'), bomber: ko('폭탄벌레'), wisp: ko('빛해파리'), charger: ko('돌격충'), ram: ko('철갑충'), veil: ko('장막충'), gate: ko('철문게'), digger: ko('땅거미'), boss: ko('공허의 모체'), colossus: ko('수정 거상'), moth: ko('등불 나방') }; Object.assign(NAMES, HARBOR.NAMES);
   const nameOf = (e) => NAMES[e.variant || e.type] || NAMES.crawler;
   // 쓰러졌을 때 보여 주는 한 문장. 나중에 통째로 옮겨 적을 수 있게 조각내지 않는다
   const WHY = {
@@ -17,12 +18,13 @@
     gate: ko('철문게의 문에 치였습니다. 문이 열리면 물러나거나 옆으로 도세요'), digger: ko('땅거미에게 물렸습니다. 솟은 직후 비틀거릴 때 쏘세요'), burrow: ko('발밑에서 땅거미가 솟았습니다. 흙이 도는 원에서 벗어나세요'),
   };
 
+  Object.assign(WHY, HARBOR.WHY);
   // 결과 화면에 적는 짧은 이름. 여기 없으면 그 적의 이름
-  const BY = { boss: ko('거대 개체의 탄막'), slam: ko('지면 강타'), laser: ko('거상의 광선'), tower: ko('적 방어탑'), pool: ko('바닥 웅덩이'), ember: ko('나방의 불씨'), fire: ko('남은 불길'), net: ko('나방의 빛줄'), swoop: ko('나방의 덮치기'), dark: ko('정전'), shell: ko('포대의 포격'), vent: ko('솟은 용암'), coil: ko('변압기 감전'), burrow: ko('솟은 땅거미') };
+  const BY = { boss: ko('거대 개체의 탄막'), slam: ko('지면 강타'), laser: ko('거상의 광선'), tower: ko('적 방어탑'), pool: ko('바닥 웅덩이'), ember: ko('나방의 불씨'), fire: ko('남은 불길'), net: ko('나방의 빛줄'), swoop: ko('나방의 덮치기'), dark: ko('정전'), shell: ko('포대의 포격'), vent: ko('솟은 용암'), coil: ko('변압기 감전'), burrow: ko('솟은 땅거미') }; Object.assign(BY, HARBOR.BY);
   const byName = (why) => BY[why] || NAMES[why] || ko('알 수 없음');
 
   /* ---------------- 전장마다 다른 거대 개체의 차례 ---------------- */
-  const BOSSES = { city: ['moth', 'colossus', null] };
+  const BOSSES = { city: ['moth', 'colossus', null], harbor: ['ray', null, 'colossus'] };
   // 4, 8, 12… 번째 웨이브의 거대 개체. null 은 공허의 모체
   function bossOf(map, wave, perStage) { const k = Math.floor(wave / perStage); if (k < 1) return null; const list = BOSSES[map]; return list ? list[(k - 1) % list.length] : k >= 2 && k % 2 === 0 ? 'colossus' : null; }
 
@@ -46,17 +48,19 @@
   const PATTERN = [['ember', 'net'], ['ember', 'swoop', 'net'], ['dark', 'swoop', 'ember', 'net']];
 
   function make(R) {
-    const { ev, rand, hurtPlayer, HALF, CORE_Z } = R;
+    const { ev, rand, hurtPlayer, HALF, CORE_Z } = R, ICE = HARBOR.makeFoes(R); // ICE: 서리 항구의 적 (fps-harbor.js)
     const face = (e, x, z) => { e.dir = Math.atan2(-(z - e.z), x - e.x); };
     const say = (g, text, hazard) => ev(g, 'banner', { kind: 'boss', text, hazard }); // hazard: 그 예고가 남아 있을 때만 보여 준다
 
     // 새로 나온 적의 처음 상태
     function born(g, e) {
+      if (ICE.mine(e)) { ICE.born(g, e); return; }
       if (e.variant === 'moth') Object.assign(e, { h: MOTH.h, r: MOTH.r, air: true, mode: null, modeT: 0, modeD: 1, from: null, to: null, left: 0, beat: 0, phase: 0, brk: 0, sum: 10, past: [] });
       else if (e.type === 'gate') Object.assign(e, { mode: 'walk', modeT: 0, modeD: 1, dir: -Math.PI / 2 }); else if (e.type === 'digger') Object.assign(e, { mode: 'sink', modeT: DIG.sink, modeD: DIG.sink, under: false, dir: -Math.PI / 2 });
     }
     /* 맞는 정도: 1 이면 그대로, 작으면 튕겨 낸다. from 은 공격이 온 자리 */
     function guard(g, e, from, src) {
+      if (ICE.mine(e)) return ICE.guard(e, src);
       if (e.type === 'gate') return from && !gateOpen(e) && Math.abs(wrap(Math.atan2(-(from.z - e.z), from.x - e.x) - e.dir)) < GATE.arc ? (src === 'gun' && g.p.weapon === 2 ? GATE.rail : GATE.shut) : 1;
       if (e.variant === 'moth') return e.mode === 'down' ? MOTH.down : e.mode === 'drink' ? 1 : e.mode === 'fly' || e.mode === 'dive' ? MOTH.air : MOTH.shut;
       return 1;
@@ -64,18 +68,20 @@
     const gateOpen = (e) => e.mode !== 'walk' || e.held > 0;
     // 약점의 자리와 크기. 대부분은 머리지만 등불 나방은 가슴의 심장이다
     function weak(e, from) {
+      if (ICE.mine(e)) return ICE.weak(e);
       if (e.type === 'gate') { const c = Math.cos(e.dir), s = -Math.sin(e.dir), behind = from && !gateOpen(e) && Math.abs(wrap(Math.atan2(-(from.z - e.z), from.x - e.x) - e.dir)) < GATE.arc; return { x: e.x - c * 0.55, y: e.y + 1.75, z: e.z - s * 0.55, r: behind ? 0 : 0.5 }; } // 등 위의 등불
       if (e.variant === 'moth') return { x: e.x, y: e.y + e.h * 0.5, z: e.z, r: e.mode === 'drink' || e.mode === 'down' ? 0.95 : 0 };
       return { x: e.x, y: e.y + e.h * 0.92, z: e.z, r: e.r * 0.42 };
     }
     // 맞은 뒤에 생기는 일: 날개를 편 나방의 심장을 충분히 맞히면 떨어진다
-    function struck(g, e, dmg, head) {
+    function struck(g, e, dmg, head, src) {
+      if (ICE.mine(e)) { ICE.struck(g, e, dmg, head, src); return; }
       if (e.variant === 'moth' && e.mode === 'drink' && head && (e.brk += dmg) >= e.max * MOTH.brk) { knock(g, e, MOTH.fall); g.stats.falls++; }
     }
     // 감전되면 날개가 억지로 펴진다
     function jolt(g, e) { if (e.variant !== 'moth' || !['sit', 'cast'].includes(e.mode)) return; died(g, e); e.left = 0; open(g, e); e.modeT = e.modeD = 3.2; }
     // 쓰러지면 그 적이 예고한 공격도 사라진다
-    function died(g, e) { g.hazards = g.hazards.filter((h) => h.id !== e.id || h.kind === 'fire'); }
+    function died(g, e) { if (e.variant === 'ray') { ICE.died(g, e); return; } g.hazards = g.hazards.filter((h) => h.id !== e.id || h.kind === 'fire'); }
     function knock(g, e, sec) { e.mode = 'down'; e.modeT = e.modeD = sec; e.brk = 0; died(g, e); ev(g, 'moth', { what: 'fall', x: e.x, y: e.y, z: e.z }); }
 
     /* ---------------- 철문게 ---------------- */
@@ -88,7 +94,7 @@
         if (!p.dead && p.y < 1.2 && hit(p.x, p.z)) hurtPlayer(g, GATE.dmg, e.x, e.z, 'gate'); for (const a of g.allies) if (a.hp > 0 && hit(a.x, a.z)) a.hp -= GATE.dmg; if (who === 'core' && dist < reach + 0.6) R.hurtCore(g, GATE.dmg); if (who === 'ward' && dist < reach + 0.6) R.hurtWard(g, w, GATE.dmg); return;
       }
       e.dir = wrap(e.dir + clamp(off, -GATE.turn * dt, GATE.turn * dt)); if (dist <= reach && Math.abs(off) < 0.7) { if (e.cool <= 0) { e.mode = 'swing'; e.modeT = e.modeD = GATE.swing; ev(g, 'gate', { what: 'open', x: e.x, z: e.z }); } return; }
-      const s = d.spd * e.spd * (1 + g.wave * 0.012) * (R.inPool(g, e.x, e.z) ? 0.6 : 1) * (e.chillT > 0 ? 1 - e.chill : 1) * (Math.abs(off) > 1.2 ? 0.35 : 1), k = Math.abs(off) < 0.5 ? 1 : 0.6, mx = fx * (1 - k) + dx / dist * k, mz = fz * (1 - k) + dz / dist * k; if (dist > reach) { e.x += mx * s * dt; e.z += mz * s * dt; } R.pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5, dx, dz); e.x = clamp(e.x, -HALF, HALF);
+      const s = d.spd * e.spd * (1 + g.wave * 0.012) * (R.inPool(g, e.x, e.z) ? 0.6 : 1) * (e.chillT > 0 ? 1 - e.chill : 1) * (e.lit > 0 ? HARBOR.LIGHT.slow : 1) * (Math.abs(off) > 1.2 ? 0.35 : 1), k = Math.abs(off) < 0.5 ? 1 : 0.6, mx = fx * (1 - k) + dx / dist * k, mz = fz * (1 - k) + dz / dist * k; if (dist > reach) { e.x += mx * s * dt; e.z += mz * s * dt; } R.pushOut(g, e, e.r * 0.7, d.spd * dt * 1.5, dx, dz); e.x = clamp(e.x, -HALF, HALF);
     }
 
     /* ---------------- 땅거미 ---------------- */
@@ -107,7 +113,7 @@
       return true;
     }
     // 위에서 폭발하거나 감전되면 튀어나와 비틀거린다
-    function unearth(g, e) { if (!e.under) return; died(g, e); e.under = false; e.y = 0; R.pushOut(g, e, e.r * 0.7); digMode(e, 'daze', DIG.knock); ev(g, 'dig', { what: 'out', x: e.x, z: e.z }); }
+    function unearth(g, e) { if (!e.under) return; if (e.variant === 'ray') { ICE.dazzle(g, e, 0.45); return; } died(g, e); e.under = false; e.y = 0; R.pushOut(g, e, e.r * 0.7); digMode(e, 'daze', DIG.knock); ev(g, 'dig', { what: 'out', x: e.x, z: e.z }); }
 
     /* 다음에 앉을 곳: 내 앞 17m 쯤에서, 되도록 지금과 반대쪽 */
     function nextPerch(g, e) {
@@ -205,7 +211,7 @@
     }
     const more = [];
     function strike(g, h) {
-      const p = g.p, alive = !p.dead;
+      if (ICE.KINDS[h.kind]) { ICE.strike(g, h); return; } const p = g.p, alive = !p.dead;
       if (h.kind === 'ember') {
         ev(g, 'boom', { x: h.x, y: 0.4, z: h.z, r: h.r }); if (alive && p.y < 0.9 && Math.hypot(p.x - h.x, p.z - h.z) < h.r) hurtPlayer(g, h.dmg, h.x, h.z, 'ember');
         more.push({ kind: 'fire', id: h.id, x: h.x, z: h.z, r: h.r * 0.8, t: EMBER.burn, max: EMBER.burn, dmg: 5, tick: 0.35 });
@@ -222,6 +228,7 @@
     }
     // 지금 자리가 위험하면 피할 방향, 아니면 null (자동 조종과 시험이 쓴다)
     function escape(g, h) {
+      if (ICE.KINDS[h.kind]) return ICE.escape(g, h);
       const p = g.p, dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz);
       if (h.kind === 'dark') return d > h.r - 1.5 ? { x: -dx, z: -dz } : null;
       if (h.kind === 'net') return segDist(p.x, p.z, h) < h.r + 0.5 ? { x: 0, z: 1 } : null;
@@ -231,7 +238,7 @@
     // 이번 걸음에 새로 생긴 위험(남은 불길)을 더한다
     function settle(g) { if (more.length) g.hazards.push(...more.splice(0)); }
 
-    return { born, guard, weak, struck, died, jolt, knock, unearth, step: (g, e, dt) => { if (e.variant === 'moth') moth(g, e, dt); else if (e.type === 'gate') gate(g, e, dt); else if (e.type === 'digger') return digger(g, e, dt); else return false; return true; }, fires, strike, settle, escape };
+    return { born, guard, weak, struck, died, jolt, knock, unearth, melt: ICE.melt, dazzle: ICE.dazzle, step: (g, e, dt) => { if (ICE.mine(e)) return ICE.step(g, e, dt); if (e.variant === 'moth') moth(g, e, dt); else if (e.type === 'gate') gate(g, e, dt); else if (e.type === 'digger') return digger(g, e, dt); else return false; return true; }, fires, strike, settle, escape };
   }
 
   const api = { NAMES, nameOf, byName, WHY, BOSSES, bossOf, MOTH, GATE, DIG, perches, make };

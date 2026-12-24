@@ -1,9 +1,11 @@
 /* 최전선 — 전장마다 다른 장치의 규칙. 화면과 무관하며 Node에서도 실행된다. 쓰는 규칙 함수(R)는 fps-sim.js 가 넘겨준다.
    평원 battery: 버려진 자동 포대. 곁에 서 있는 쪽이 차지한다 / 협곡 vent: 정해진 때마다 솟는 용암 / 도심 coil: 쏘거나 터뜨리면 방전하는 변압기
-   셋 다 나, 병사, 적을 가리지 않는다 */
+   셋 다 나, 병사, 적을 가리지 않는다. 항구 light: 곁에 서면 보는 쪽을 비추는 탐조등 (fps-harbor.js) */
 (function (root) {
   'use strict';
+  const HARBOR = typeof module !== 'undefined' && module.exports ? require('./fps-harbor.js') : root.NF_FPS_HARBOR;
   const PLACES = {
+    harbor: HARBOR.PLACE,
     field: { kind: 'battery', at: [[-4.5, -18], [4.5, -50], [-4.5, -84], [4.5, -118]] },
     canyon: { kind: 'vent', at: [[1.5, -20], [-2.5, -29], [2, -39], [-1, -56], [0.5, -65.5], [-1, -80], [0.5, -97.5], [1, -114]] },
     city: { kind: 'coil', at: [[-5.6, -25, 0], [8, -15], [4, -52, 1], [-4, -66, 2], [6.4, -84, 3], [2, -103], [-4, -118]] },
@@ -15,7 +17,7 @@
   // 새 판의 장치들
   function place(mapKey, map) {
     const p = PLACES[mapKey]; if (!p) return [];
-    return p.at.map(([x, z, q], i) => p.kind === 'battery' ? { kind: 'battery', id: i, x, z, own: 0, fix: 0, ammo: 0, full: BATTERY.full, cool: 0, rest: 0, aim: Math.PI / 2, state: 'idle', t: 0, solid: BATTERY.solid, r: BATTERY.r }
+    return p.at.map(([x, z, q], i) => p.kind === 'light' ? HARBOR.lightAt(i, x, z) : p.kind === 'battery' ? { kind: 'battery', id: i, x, z, own: 0, fix: 0, ammo: 0, full: BATTERY.full, cool: 0, rest: 0, aim: Math.PI / 2, state: 'idle', t: 0, solid: BATTERY.solid, r: BATTERY.r }
       : p.kind === 'vent' ? { kind: 'vent', id: i, x, z, state: 'idle', t: 5 + (i * 3.7) % 9, max: VENT.idle, tick: 0, r: VENT.r } : { kind: 'coil', id: i, x, y: COIL.y, z, state: 'ready', t: 0, max: 1, pool: q == null ? null : map.pools[q], solid: COIL.solid, r: COIL.r });
   }
   // 변압기를 건드린다. 차오른 것만 반응한다
@@ -70,7 +72,7 @@
       }
     }
 
-    const STEP = { battery, vent, coil };
+    const LIGHT = HARBOR.makeLight(R), STEP = { battery, vent, coil, light: LIGHT.step };
     function step(g, dt) {
       for (const s of g.sites) STEP[s.kind](g, s, dt);
       if (g.mapKey === 'city') for (const q of g.shots) if (q.kind === 'enemy') for (const s of g.sites) if (s.state === 'ready' && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < 1.1) { shock(g, s); q.life = 0; }
@@ -91,6 +93,7 @@
     // 자동 조종이 쓸 만한 장치: 적이 모인 변압기는 쏘고, 비어 있는 포대는 가서 고친다
     function chance(g) {
       const p = g.p; if (p.dead) return null; for (const s of g.sites) {
+        if (s.kind === 'light') { const c = LIGHT.chance(g, s); if (c) return c; continue; }
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         if (s.kind === 'coil' && s.state === 'ready' && d > COIL.r + 1.5 && d < 40 && !(s.pool && wet(s, p, 1)) && g.enemies.filter((e) => e.hp > 0 && e.type !== 'boss' && e.y < 3 && !e.under && wet(s, e, 0)).length >= 3) return { shoot: s };
         if (s.kind === 'battery' && s.own < 1 && s.rest <= 0 && d < 15 && !g.enemies.some((e) => e.hp > 0 && near(e, s, 9))) return { go: s };

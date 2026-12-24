@@ -833,8 +833,7 @@
     }
     if (window.NF_GRADE.weak(gpuName())) grade.humble();
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
-    window.NF_FPS_MODELS.warm(); window.NF_PROPS.warm();
-    const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map; await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
+    const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map, ice = window.NF_FPS_HARBOR_VIEW; window.NF_FPS_MODELS.warm(map); window.NF_PROPS.warm(); if (map === 'harbor') ice.warm(); await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
     await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다
     if (auto()) {
@@ -843,6 +842,7 @@
     }
     frame(performance.now()); await rest();
     L.step(1, ko('준비 끝')); L.done(); booted = true;
+    if (map !== 'harbor') setTimeout(() => { window.NF_FPS_MODELS.warm(); ice.warm(); }, 1500); // 항구에서만 나오는 것은 첫 화면이 뜬 뒤 틈틈이 만든다
     dressUp(); const old = ui.edit((prof) => META.claim(F, prof, F.totals(loadTotal()).got)); // 보상이 생기기 전에 달성한 업적
     ui.show('menu');
     if (old.shards) ui.toast(ko`이미 달성한 업적 ${old.count}개의 보상으로 파편 ${old.shards}개를 받았습니다`);
