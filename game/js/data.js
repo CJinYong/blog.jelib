@@ -72,6 +72,41 @@
       },
     },
   };
+  /* 지휘관: 종족마다 둘. 첫 번째는 위의 hero, 두 번째는 그 종족으로 한 번 이기면 열린다 */
+  const HEROES = {
+    sera: Object.assign(FACTIONS.iron.hero, { id: 'sera', faction: 'iron', short: '세라', trait: '저격: 가장 먼 거리에서 공격합니다', role: '원거리 화력', tip: '긴 사거리로 줄을 꿰뚫고 궤도 폭격으로 전선을 엽니다' }),
+    rowan: {
+      id: 'rowan', faction: 'iron', name: '공병장 로언', short: '로언', role: '전선 장악', tip: '적을 끌어와 묶고, 이동 포탑과 변신으로 자리를 지킵니다', hp: 1100, dmg: 60, range: 55, atk: 1.0, spd: 108, hpUp: 130, dmgUp: 7, splash: 48, tough: 0.36, vsBuilding: 1.8, trait: '중장갑: 받는 피해 −36%, 건물에 1.8배 피해, 넓게 휘두르기',
+      skills: [
+        { key: 'Q', name: '견인 사슬', type: 'hook', cd: 10, dmg: 90, up: 17, range: 330, width: 24, stun: 0.7 },
+        { key: 'W', name: '이동 포탑', type: 'sentry', cd: 16, range: 220, radius: 40, life: 14 },
+        { key: 'E', name: '방벽 전개', type: 'shield', cd: 15, amount: 130, radius: 160 },
+        { key: 'R', name: '거신 장갑', type: 'mode', cd: 60, dur: 11, hp: 0.4, power: 0.5, splash: 70, minLv: 4 },
+      ],
+    },
+    veska: Object.assign(FACTIONS.spore.hero, { id: 'veska', faction: 'spore', short: '베스카', trait: '여왕: 스스로 상처를 낫게 합니다', role: '돌진과 무리', tip: '적진에 뛰어들어 싸우고 무리를 불러냅니다' }),
+    sirak: {
+      id: 'sirak', faction: 'spore', name: '독술사 시라크', short: '시라크', role: '독과 은신', tip: '독으로 서서히 무너뜨리고, 흐려져 달아나거나 뒤를 칩니다', hp: 720, dmg: 44, range: 170, atk: 0.9, spd: 114, hpUp: 94, dmgUp: 6, trait: '맹독: 독으로 쓰러뜨려도 막타로 칩니다',
+      skills: [
+        { key: 'Q', name: '독침', type: 'line', cd: 6, dmg: 50, up: 9, range: 400, width: 26, dot: 9, dotUp: 2, dotT: 4 },
+        { key: 'W', name: '흐려지기', type: 'stealth', cd: 16, dur: 4, ambush: 0.8 },
+        { key: 'E', name: '점액 늪', type: 'zone', cd: 15, dmg: 12, up: 2.4, range: 290, radius: 80, dur: 5, slow: 0.4 },
+        { key: 'R', name: '역병 구름', type: 'zone', cd: 60, dmg: 30, up: 4, range: 370, radius: 135, dur: 6, slow: 0.25, minLv: 4 },
+      ],
+    },
+    neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
+    irion: {
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 840, sh: 160, dmg: 64, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.21, trait: '흡혈: 입힌 피해의 21%만큼 체력을 되찾습니다',
+      skills: [
+        { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 90, up: 16, radius: 70, reset: true },
+        { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
+        { key: 'E', name: '쐐기 파편', type: 'line', cd: 9, dmg: 70, up: 14, range: 270, width: 34, slow: 0.45, slowT: 2 },
+        { key: 'R', name: '천 개의 파편', type: 'storm', cd: 55, dmg: 85, up: 13, radius: 130, dur: 4.5, minLv: 4 },
+      ],
+    },
+  };
+  for (const k in FACTIONS) FACTIONS[k].heroes = Object.values(HEROES).filter((h) => h.faction === k);
+
   const DIFFICULTY = {
     easy: { name: '신병', income: 0.7, think: 1.6, skill: 0.3, score: 0.6 },
     normal: { name: '정예', income: 0.95, think: 0.9, skill: 0.65, score: 1.0 },
@@ -176,7 +211,8 @@
   ];
   const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null })));
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
+  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak' })) STAGES.find((s) => s.no === no).hero = hero;
 
-  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES };
+  const api = { FACTIONS, DIFFICULTY, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);
