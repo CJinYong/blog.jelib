@@ -2,8 +2,8 @@
    글의 자리는 화면 없이도 확인한다(시험은 test/fps-share.test.js) */
 (function (root) {
   'use strict';
-  const node = typeof module !== 'undefined' && module.exports, { ko } = node ? require('./fps-lang.js') : root.NF_FPS_LANG;
-  const W = 1200, H = 630, M = 64, FONT = "system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+  const node = typeof module !== 'undefined' && module.exports, LANG = node ? require('./fps-lang.js') : root.NF_FPS_LANG, { ko } = LANG;
+  const W = 1200, H = 630, M = 64, FONT = LANG.font;
   const INK = '#ffffff', MUTE = '#c3cbf0', GOLD = '#ffd24a', ALLY = '#4ee1ff', TIER = { SS: '#ffd24a', S: '#ffd24a', A: '#7dffb0', B: '#4ee1ff', C: '#c3cbf0', D: '#c3cbf0' };
 
   // 글이 폭을 넘으면 글자를 줄인다. 그래도 넘으면 끝을 자른다

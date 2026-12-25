@@ -83,8 +83,9 @@
   });
   // 어디에 무엇을 쓰는지. 업적과 연구소의 id 는 fps-goals.js, fps-meta.js
   const AWARD = { win: 'trophy', plain: 'planet', canyon: 'peak', city: 'tower', harbor: 'frost', hero: 'rank', nightmare: 'exec', daily: 'day', clean: 'shield', fast: 'watch', nofort: 'fist', sss: 'crown', evo: 'up', evo3: 'rifle', mix: 'link', shatter: 'shatter', boss: 'claw', elite: 'crit', head: 'fire', combo: 'storm', combo100: 'nova', fort: 'turret', endless: 'endless', task: 'check', moth: 'lamp', dark: 'dark', ray: 'fin', beam: 'beam', gear: 'depot', flank: 'lock', spend: 'ore', task30: 'check', thousand: 'exec', eagle: 'fire', veteran: 'rank' };
+  const DAY = { glass: 'dmg', thin: 'shatter', rush: 'ore', vet: 'rank', drone: 'drone', fort: 'turret' }; // 오늘의 작전의 조건
   const LAB = { vital: 'hp', barrier: 'shield', fund: 'ore', core: 'core', pad: 'turret', reroll: 'cards', veteran: 'rank' }, MENU = { sortie: 'fire', daily: 'day', lab: 'up', codex: 'book', records: 'trophy', settings: 'depot', help: 'ask' };
   const has = (id) => !!(GUNS[id] || ICONS[id]);
   const icon = (id) => (GUNS[id] ? `<svg class="ico gun" viewBox="0 0 48 20" aria-hidden="true"><path d="${GUNS[id]}"/></svg>` : `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id] || ''}"/></svg>`);
-  const api = { GUNS, ICONS, AWARD, LAB, MENU, has, icon }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_ICONS = api;
+  const api = { GUNS, ICONS, AWARD, LAB, DAY, MENU, has, icon }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_ICONS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

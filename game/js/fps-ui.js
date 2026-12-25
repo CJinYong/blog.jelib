@@ -6,7 +6,7 @@
   /* ---- 동작과 키 ---- */
   // 다른 게임의 키 설정과 섞이지 않게 저장 이름 앞에 fps. 를 붙인다
   function actions(F) {
-    const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로'), 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
+    const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로 ') /* 단추의 「뒤로」와 말이 갈리는 언어가 있어 빈칸으로 열쇠를 나눈다 */, 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
       ['reload', ko('장전'), 'KeyR'], ['nade', ko('수류탄'), 'KeyG'], ['ult', ko('궤도 폭격'), 'KeyQ'], ['build', ko('포탑 짓기·강화'), 'KeyE']];
     F.SLOTS.forEach((w, i) => list.push(['w' + (i + 1), F.WEAPONS[w].name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
@@ -55,7 +55,7 @@
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
-    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
+    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, num, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: (k) => on.dress(k), model: () => on.model(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
     const MOVE = root.NF_FPS_MOVE.create({ $, store, F, num, line, toast: (t) => toast(t), done: () => on.reload() });
     const SHARE = root.NF_FPS_SHARE.create({ $, toast: (t) => toast(t), shoot: on.shoot });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
@@ -116,10 +116,15 @@
       daily() {
         const rule = META.daily(posted = today(), F), mine = prof.daily[rule.day], [y, m, day] = rule.day.split('-').map(Number);
         $('dailyDay').textContent = LANG.date(y, m, day);
-        $('dailyFacts').innerHTML = facts([[ko('전장'), F.MAPS[rule.map].name], [ko('난이도'), F.DIFF[rule.difficulty].name], [ko('오늘 최고 점수'), mine ? num(mine.score) : ko('기록 없음')], [ko('첫 승리 보상'), mine && mine.win ? ko('받음') : ko`파편 ${40}`]]);
-        $('dailyRules').innerHTML = rule.mutators.map((x) => `<div><b>${x.name}</b><span class="good"><i>${ko('이득')}</i>${x.good}</span><span class="bad"><i>${ko('대가')}</i>${x.bad}</span></div>`).join('');
+        const skulls = '<span class="skulls" aria-hidden="true">' + PIC.icon('exec').repeat(Object.keys(F.DIFF).indexOf(rule.difficulty) + 1) + '</span>', past = META.week(prof, rule.day), named = new Intl.DateTimeFormat(LANG.lang, { weekday: 'short' });
+        $('dailyPic').innerHTML = `${root.NF_FPS_MAP.scene(rule.map, '-day')}<b>${F.MAPS[rule.map].name}</b><span>${F.DIFF[rule.difficulty].name}${skulls}</span>`;
+        $('dailyFacts').innerHTML = facts([[ko('오늘 최고 점수'), mine ? num(mine.score) : ko('기록 없음')], [ko('첫 승리 보상'), mine && mine.win ? ko('받음') : ko`파편 ${40}`]]);
+        $('dailyRules').innerHTML = rule.mutators.map((x) => `<div>${PIC.icon(PIC.DAY[x.id])}<b>${x.name}</b><span class="good"><i>${ko('이득')}</i>${x.good}</span><span class="bad"><i>${ko('대가')}</i>${x.bad}</span></div>`).join('');
+        $('dailyRow').textContent = past.row > 1 ? ko`${past.row}일 연속` : '';
+        $('dailyWeek').innerHTML = past.list.map(({ day: k, got }, i) => { const [a, b, c] = k.split('-').map(Number), name = named.format(new Date(a, b - 1, c)); return `<li class="${got ? (got.win ? 'win' : 'try') : ''}${i === 6 ? ' now' : ''}" title="${got ? num(got.score) : ko('기록 없음')}"><small>${name}</small><i>${got ? PIC.icon(got.win ? 'trophy' : 'fire') : ''}</i><span class="sr">${got ? num(got.score) : ko('기록 없음')}</span></li>`; }).join('');
       },
       lab() {
+        $('labLooks').hidden = !on.model(true); // 싸움이 끝난 자리에서는 총을 세울 전장이 없다
         $('shards').textContent = num(prof.shards);
         $('labList').innerHTML = META.UPGRADES.map((u) => {
           const lv = META.level(prof, u.id), c = META.cost(prof, u.id), next = c == null ? '' : u.at(lv + 1);
@@ -143,7 +148,7 @@
         }).join('');
       },
       codex() { on.codex.draw(); },
-      help() { labels(); },
+      help() { labels(); for (const li of $('help').querySelectorAll('li[data-pic]')) if (!li.firstElementChild) li.insertAdjacentHTML('afterbegin', PIC.icon(li.dataset.pic)); },
       ...MAP.draw,
       ...MOVE.draw,
       ...SHARE.draw,
@@ -152,19 +157,29 @@
 
     const PAD_ONLY = { fire: ko('사격'), aim: ko('정조준'), weaponPrev: ko('이전 무기'), weaponNext: ko('다음 무기') }, padName = (id) => PAD_ONLY[id] || actions(F).find((a) => a.id === 'fps.' + id).name;
     /* 조작 안내: 지금 쓰는 장치(터치·키보드·게임패드)에 맞춰 적는다 */
+    // 휴대폰의 조작 안내: 싸움 화면을 줄여 그린 그림과, 단추마다 한 줄 설명
+    function touchMap() {
+      const at = (x, y, size, pic, name) => `<i class="b" style="left:${x}%;top:${y}%;--s:${size}">${PIC.icon(pic)}<span>${name}</span></i>`, say = (pic, name, text) => `<li>${PIC.icon(pic)}<b>${name}</b><span>${text}</span></li>`;
+      return `<div class="mini" aria-hidden="true">${root.NF_FPS_MAP.scene('field', '-help')}<div class="zone l"><u></u><b>${ko('끌면 이동')}</b></div><div class="zone r"><b>${ko('끌면 조준')}</b></div>${at(90.5, 62, 1.35, 'fire', ko('사격'))}${at(89, 23, 0.9, 'reload', ko('장전'))}${at(78, 48, 0.9, 'dash', ko('대시'))}${at(78, 78, 0.9, 'jump', ko('점프'))}<p>${['rifle', 'shotgun', 'rail', 'nade', 'ult'].map((k, i) => `<i class="${i > 2 ? 'sk' : ''}">${PIC.icon(k)}</i>`).join('')}</p></div>
+        <ul class="hows">${say('fire', ko('사격'), ko('누른 채 끌어도 조준됩니다'))}${say('dash', ko('대시'), ko('움직이는 쪽으로 빠르게 피하고, 그동안은 다치지 않습니다'))}${say('shotgun', ko('무기'), ko('아래 칸을 눌러 바꿉니다'))}${say('nade', ko('수류탄'), ko('몰려오는 적 한가운데에 던지세요'))}${say('ult', ko('궤도 폭격'), ko('싸우면 차오르고, 다 차면 쓸 수 있습니다'))}${say('turret', ko('포탑'), ko('빛나는 표식 곁에 서면 짓는 단추가 나옵니다'))}</ul>`;
+    }
     function labels() {
       const pad = K.usePad; $('foeHint').textContent = pad ? ko('오른쪽 스틱으로 돌려 보기') : ko('끌어서 돌려 보기');
-      $('how').textContent = touch && !pad ? ko('왼쪽을 끌면 이동, 오른쪽을 끌면 조준합니다. 사격 버튼은 누른 채 끌어도 조준됩니다. 가로 화면이 편합니다.')
-        : pad ? ko('왼쪽 스틱으로 이동, 오른쪽 스틱으로 조준합니다. 메뉴에서는 A 선택, B 뒤로입니다.') : ko('마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다');
-      const list = pad ? Object.entries(PADS).map(([b, id]) => [b === 'ls' ? ko('왼쪽 스틱 누르기') : b === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b], padName(id)]) : touch ? [] : actions(F).map((a) => [LANG.word(S.keyName(S.key(a.id))), a.name]);
-      $('keys').innerHTML = list.map(([k, name]) => `<div><kbd>${k}</kbd>${name}</div>`).join('');
+      $('how').textContent = touch && !pad ? ko('가로 화면이 편합니다.') : pad ? ko('메뉴에서는 A 선택, B 뒤로입니다.') : ko('키는 설정에서 바꿀 수 있습니다.');
+      $('touchMap').hidden = !(touch && !pad); if (touch && !pad) { $('touchMap').innerHTML = touchMap(); $('keys').innerHTML = ''; return; }
+      // 쓰임새별로 묶은 키. 패드에 없는 동작은 뺀다
+      const pads = Object.entries(PADS), keyed = (id) => { if (!pad) return id === 'fire' ? ko('왼쪽 클릭') : id === 'aim' ? ko('오른쪽 클릭') : id === 'wheel' ? ko('휠') : id.startsWith('weapon') ? '' : LANG.word(S.keyName(S.key('fps.' + id))); const b = pads.find((q) => q[1] === id); return !b ? '' : b[0] === 'ls' ? ko('왼쪽 스틱 누르기') : b[0] === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b[0]]; };
+      const named = (id) => (id === 'wheel' ? ko('무기 바꾸기') : id.startsWith('shop') ? F.SHOP[id[4] - 1].name : padName(id)), pic = (id) => (/^w\d$/.test(id) ? F.WEAPONS[F.SLOTS[id[1] - 1]].id : id.startsWith('shop') ? F.SHOP[id[4] - 1].id : { fire: 'fire', aim: 'exec', build: 'turret', sprint: 'speed', depot: 'depot', reload: 'reload', jump: 'jump', dash: 'dash', nade: 'nade', ult: 'ult', wheel: 'spare', weaponPrev: 'spare', weaponNext: 'spare' }[id]);
+      const row = (id) => (keyed(id) ? `<div><kbd>${keyed(id)}</kbd>${pic(id) ? PIC.icon(pic(id)) : '<i></i>'}<span>${named(id)}</span></div>` : ''), walk = pad ? `<div><kbd>${ko('왼쪽 스틱')}</kbd><i></i><span>${ko('이동')}</span></div>` : `<p class="wasd">${['forward', 'left', 'back', 'right'].map((id) => `<kbd title="${named(id)}">${keyed(id)}</kbd>`).join('')}</p>`;
+      const look = `<div><kbd>${pad ? ko('오른쪽 스틱') : ko('마우스')}</kbd><i></i><span>${ko('조준')}</span></div>`;
+      $('keys').innerHTML = [[ko('이동'), walk, ['jump', 'dash', 'sprint']], [ko('싸움'), look, ['fire', 'aim', 'reload', 'nade', 'ult', 'build']], [ko('무기'), '', ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'wheel', 'weaponPrev', 'weaponNext']], [ko('그 밖'), '', ['pause', 'skip']], [ko('보급'), '', ['shop1', 'shop2', 'shop3', 'shop4', 'depot']]].map(([title, first, ids]) => `<section><h4>${title}</h4>${first}${ids.map(row).join('')}</section>`).join('');
     }
 
     /* 레벨업 카드 */
     // 이 카드가 어떤 진화·결합의 재료인지. 곧 열리는 것부터 두 개까지
     function hintLine(h) {
       const what = h.tier === 'evo' ? ko`${h.name} 진화` : ko`${h.name} 결합`;
-      return h.opens ? `<em class="open">${ko`고르면 ${what} 열림`}</em>` : `<em>${what} · ${h.locked ? ko`Lv.${h.locked}부터` : h.missing.length ? ko`${h.missing.join(', ')}도 필요` : `${h.have}/${h.want}`}</em>`;
+      return h.opens ? `<em class="open">${ko`고르면 ${what} 열림`}</em>` : `<em>${what}${LANG.lang === 'ja' ? DOT : ' · '}${h.locked ? ko`Lv.${h.locked}부터` : h.missing.length ? ko`${h.missing.join(LANG.comma)}도 필요` : `${h.have}/${h.want}`}</em>`;
     }
     function cardHtml(g, k, i) {
       const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
@@ -212,11 +227,11 @@
       const kit = build(g); $(op ? 'advice' : 'detail').after($('resultBuildT'), $('resultBuild')); $('resultBuild').innerHTML = kit; $('resultBuildT').hidden = $('resultBuild').hidden = !kit;
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
-      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
+      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(LANG.comma)}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const bits = o.pay.haul ? o.pay.haul.bits : 0, date = new Date();
-      SHARE.set({ grade: op ? '' : r.grade, stars: op ? [1, 2, 4].filter((b) => bits & b).length : null, title: $('verdict').textContent, place: $('resultSub').textContent, day: date.toLocaleDateString(LANG.lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }), file: `${META.dayKey(date)}-${op ? g.op.id : g.mapKey}`,
+      SHARE.set({ grade: op ? '' : r.grade, stars: op ? [1, 2, 4].filter((b) => bits & b).length : null, title: $('verdict').textContent, place: $('resultSub').textContent, day: date.toLocaleDateString(LANG.locale, { year: 'numeric', month: 'long', day: 'numeric' }), file: `${META.dayKey(date)}-${op ? g.op.id : g.mapKey}`,
         facts: [op ? [ko('시간'), clock(g.t)] : [ko('점수'), num(r.score)], op ? [ko('레벨'), g.p.level] : [ko('시간'), clock(g.t)], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo]], evos: Object.values(g.p.evo).filter(Boolean).map((id) => F.card(id).name) });
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
       if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
