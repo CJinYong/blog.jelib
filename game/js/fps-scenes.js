@@ -70,7 +70,7 @@
   const wider = (a, l, k) => [Math.max(-11, Math.min(11, l[0] + (a[0] - l[0]) * k)), Math.max(0.7, a[1]), l[2] + (a[2] - l[2]) * k];
 
   /* 장면의 어느 순간: { i 몇째 장면, k 그 안의 진행, pos, look, fov, dip 바뀌는 순간의 어두움 0~1 } */
-  const CUT = 0.17;
+  const CUT = 0.17, HUSH = 1000; // HUSH: 싸움이 끝난 뒤 건너뛰기를 받기까지(밀리초)
   function at(plan, t) {
     let i = 0, from = 0; while (i < plan.shots.length - 1 && t >= from + plan.shots[i].t) from += plan.shots[i++].t;
     const q = plan.shots[i], u = clamp((t - from) / q.t), k = PACE[q.pace || 'drift'](u), when = q.when || (q.when = times(q.pos)), look = (q.eyes || (q.eyes = path(q.look, q.look.length === q.pos.length ? when : null)))(k), pos = (q.way || (q.way = path(q.pos, when)))(k), cut = plan.how === 'calm' ? 0.3 : CUT;
@@ -136,7 +136,7 @@
     return { kind: 'tale', how, t: 16, shots: [{ t: 16, pace: 'land', cast: q.cast, pos: c ? [pos[1]] : pos, look: c ? [q.look[1]] : q.look, fov: c ? [q.fov[1], q.fov[1]] : q.fov }] };
   }
 
-  const api = { free, OPENING, TALE, tale, path, times, angles, kind, intro, at, dodge, length, nameOf, calmOf, victory, eyes, giantOf, WAY, CUT };
+  const api = { free, OPENING, TALE, tale, path, times, angles, kind, intro, at, dodge, length, nameOf, calmOf, victory, eyes, giantOf, WAY, CUT, HUSH };
 
   /* ================ 화면 ================ */
   /* ctx: { F, K, S, touch, still, store, camera, view() 시야각, battle, world, dusk(값), fx, light(세기), sound(이름), shake(세기), lock(), game() 지금 판 } */
@@ -276,10 +276,10 @@
 
     /* ---- 건너뛰기: 아무 키, 누르기, 패드 단추 ---- */
     const IDLE = /^(Shift|Control|Alt|Meta|OS|CapsLock|NumLock|ScrollLock|PrintScreen|Audio|Volume|Media|Brightness|F\d)/; let shut = 0, born = 0;
-    const early = () => root.performance.now() - born < 260; // 단추를 두 번 누른 사람의 두 번째 누름은 세지 않는다
+    const early = () => root.performance.now() - born < (on.watch || on.plan.kind === 'win' ? HUSH : 260); // 단추를 두 번 누른 사람의 두 번째 누름과, 싸움이 끝난 줄 모르고 누르던 점프와 사격은 세지 않는다
     function skip() { if (!on || !on.skip) return false; if (on.watch) { const f = on.done; on = null; if (f) f(); } else finish(); return true; }
     const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
-    root.addEventListener('keydown', (e) => { if (!on || !on.skip || IDLE.test(e.key) || IDLE.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return; stop(e); if (e.repeat) return; if (e.code) K.down.add(e.code); /* 누르고 있던 방향으로 바로 달린다 */ skip(); }, true);
+    root.addEventListener('keydown', (e) => { if (!on || !on.skip || IDLE.test(e.key) || IDLE.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return; stop(e); if (e.repeat) return; if (e.code) K.down.add(e.code); /* 누르고 있던 방향으로 바로 달린다 */ if (!early()) skip(); }, true);
     root.addEventListener('pointerdown', (e) => { if (!on || !on.skip) return; stop(e); shut = root.performance.now() + 400; if (early()) return; skip(); }, true);
     for (const t of ['mousedown', 'click', 'touchstart']) root.addEventListener(t, (e) => { if ((on && on.skip) || root.performance.now() < shut) { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); if (t === 'mousedown' && !(on && on.skip)) ctx.lock(); } }, { capture: true, passive: false });
     function pad(raw, prev) { if (!on || !on.skip) return false; hint(); if (!early() && Object.keys(raw).some((b) => !(prev && prev[b]))) skip(); return true; }

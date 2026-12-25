@@ -142,7 +142,7 @@
   }
   let scouted = false;
   function scout() { // 30초가 지나면 적의 성향을 알려 준다
-    if (scouted || guide || g.t < 30 || hintT > 0) return; scouted = true; const st = STYLES[g.sides[1].style];
+    if (scouted || guide || g.t < 30 || hintT > 0 || !$('banner').hidden) return; scouted = true; const st = STYLES[g.sides[1].style];
     $('enemyName').textContent += ' · ' + st.name; $('hint').innerHTML = ko`<b>적 지휘관 ${g.sides[1].f.hero.name}, ${st.name}</b> ${st.tip}`; $('hint').hidden = false; hintT = 9;
   }
   function toMenu(page) {
@@ -539,8 +539,9 @@
   $('guideOff').onclick = () => { endGuide('skip'); A.play('click'); };
   let hintT = 0, hinted = new Set((store.get('nf_lane_hints') || '').split(',').filter(Boolean));
   function hints(dt) {
-    const box = $('hint'); if (guide) return;
-    if (hintT > 0) { hintT -= dt; if (hintT <= 0) box.hidden = true; return; }
+    const box = $('hint'), busy = !$('banner').hidden; if (guide) return; // 알림이 떠 있는 동안은 비켜 있다가, 남은 시간만큼 다시 보인다
+    if (hintT > 0) { if (!busy) hintT -= dt; box.hidden = busy || hintT <= 0; return; }
+    if (busy) return;
     const next = HINTS.find((h) => !hinted.has(h[0]) && h[1](g.sides[0]));
     if (!next) return;
     hinted.add(next[0]); store.set('nf_lane_hints', [...hinted].join(','));

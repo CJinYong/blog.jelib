@@ -71,7 +71,11 @@
     const bestRun = () => { const m = /^([A-Z]{1,3}) \((\d+)/.exec(store.get('nf_fps_best') || ''); return m && { grade: m[1], score: Number(m[2]) }; };
     const place = (map, diff) => `${F.MAPS[map].name} · ${F.DIFF[diff].name}`;
 
+    // 싸우던 화면 위에 결과나 이야기가 뜨면 잠깐은 누름을 세지 않는다. 점프나 사격을 누르던 손이 결과를 넘기고 다음 판을 시작하지 않게
+    // 그동안 또 누르면 멈출 때까지 조금씩 더 기다린다(길어도 3초)
+    let calmAt = 0, calmMax = 0; const settling = (press) => { const n = root.performance.now(); if (n >= calmAt) return false; if (press) calmAt = Math.min(calmMax, Math.max(calmAt, n + 700)); return true; };
     function show(id) {
+      if (!open && (id === 'result' || id === 'tale')) { calmAt = root.performance.now() + 800; calmMax = calmAt + 2200; }
       if (open) $(open).hidden = true;
       d.body.classList.toggle('opens', !open && !!id); open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
@@ -218,6 +222,7 @@
     }
 
     /* ---- 연결 ---- */
+    d.addEventListener('click', (e) => { if (settling(true) && e.target.closest && e.target.closest('#result,#tale')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('button'); if (!b) return;
       if (b.closest('.screen,.nf-set')) A.play('click');
@@ -237,6 +242,7 @@
     root.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || DIR[e.code] || e.code === 'Enter') d.body.classList.add('keys');
       if (!open || (e.target.tagName === 'TEXTAREA' && e.code !== 'Escape' && e.code !== 'Tab')) return;
+      if ((e.repeat && (e.code === 'Space' || e.code === 'Enter')) || settling(!e.repeat)) { e.preventDefault(); return; } // 누르고 있던 키의 반복은 단추를 누르지 않는다
       // 카드가 뜰 때 이동하느라 누르고 있던 화살표는 무시한다
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
       else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
@@ -248,12 +254,12 @@
         if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
       }
     });
-    root.addEventListener('pointerdown', () => d.body.classList.remove('keys'), true);
+    root.addEventListener('pointerdown', () => { d.body.classList.remove('keys'); if (open) settling(true); }, true);
     function padMenu(state, prev) {
       const hit = (b) => state.raw[b] && !(prev && prev.raw[b]);
       if (state.nav || state.raw.a) d.body.classList.add('keys');
       if (settings.isOpen()) { PAD.menu(settings.box, state, prev, settings.close); return true; }
-      if (!open) return false;
+      if (!open) return false; if (settling(!!Object.keys(state.raw).some((b) => !(prev && prev.raw[b])))) return true;
       if ((open === 'pause' && hit('start')) || (open === 'depot' && hit('back'))) { on.resume(); return true; }
       PAD.menu($(open), state, prev, () => { if (open === 'tale') MAP.endTale(); else if (open === 'depot') on.resume(); else if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;

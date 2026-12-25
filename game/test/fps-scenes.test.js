@@ -114,3 +114,8 @@ test('움직임을 줄이면 카메라가 서 있고, 이미 아는 작전은 �
     const g = begin('f4'); assert.equal(r.cine.begin(g, text, 0), 'calm'); r.play(g, 0.5); const a = JSON.stringify(r.cine.cam); r.play(g, 1.5); assert.equal(JSON.stringify(r.cine.cam), a); r.cine.clear(); assert.equal(r.cine.begin(g, text, 0), 'none'); assert.ok(!r.cine.on);
   } finally { r.end(); } }
 });
+
+test('싸움이 끝난 직후의 누름은 승리 장면을 넘기지 않고, 이름이 보인 뒤에는 넘길 수 있다', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../fps.html'), 'utf8'), delay = Number(/#cine\.win \.card\{animation-delay:([\d.]+)s\}/.exec(css)[1]) * 1000;
+  assert.ok(C.HUSH >= 800 && Math.abs(C.HUSH - delay) <= 100, '작전 이름이 나타날 때부터 받는다'); assert.ok(C.HUSH < C.victory(begin('f1'), 'full').t * 1000 - 1000, '장면이 끝나기 전에 넘길 틈이 있다'); assert.ok(C.HUSH < C.victory(begin('f1'), 'calm').t * 1000 - 1000);
+});
