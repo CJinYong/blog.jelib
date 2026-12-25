@@ -6,7 +6,7 @@
   /* ---- 동작과 키 ---- */
   // 다른 게임의 키 설정과 섞이지 않게 저장 이름 앞에 fps. 를 붙인다
   function actions(F) {
-    const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로'), 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
+    const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로 ') /* 단추의 「뒤로」와 말이 갈리는 언어가 있어 빈칸으로 열쇠를 나눈다 */, 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
       ['reload', ko('장전'), 'KeyR'], ['nade', ko('수류탄'), 'KeyG'], ['ult', ko('궤도 폭격'), 'KeyQ'], ['build', ko('포탑 짓기·강화'), 'KeyE']];
     F.SLOTS.forEach((w, i) => list.push(['w' + (i + 1), F.WEAPONS[w].name, 'Digit' + (i + 1)]));
     F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
@@ -179,7 +179,7 @@
     // 이 카드가 어떤 진화·결합의 재료인지. 곧 열리는 것부터 두 개까지
     function hintLine(h) {
       const what = h.tier === 'evo' ? ko`${h.name} 진화` : ko`${h.name} 결합`;
-      return h.opens ? `<em class="open">${ko`고르면 ${what} 열림`}</em>` : `<em>${what} · ${h.locked ? ko`Lv.${h.locked}부터` : h.missing.length ? ko`${h.missing.join(', ')}도 필요` : `${h.have}/${h.want}`}</em>`;
+      return h.opens ? `<em class="open">${ko`고르면 ${what} 열림`}</em>` : `<em>${what}${LANG.lang === 'ja' ? DOT : ' · '}${h.locked ? ko`Lv.${h.locked}부터` : h.missing.length ? ko`${h.missing.join(LANG.comma)}도 필요` : `${h.have}/${h.want}`}</em>`;
     }
     function cardHtml(g, k, i) {
       const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
@@ -227,11 +227,11 @@
       const kit = build(g); $(op ? 'advice' : 'detail').after($('resultBuildT'), $('resultBuild')); $('resultBuild').innerHTML = kit; $('resultBuildT').hidden = $('resultBuild').hidden = !kit;
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
-      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
+      $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(LANG.comma)}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
       $('advice').textContent = r.endless ? '' : F.depotAdvice(g, r.win);
       $('endless').hidden = !r.win || op; if (op) MAP.result(o);
       const bits = o.pay.haul ? o.pay.haul.bits : 0, date = new Date();
-      SHARE.set({ grade: op ? '' : r.grade, stars: op ? [1, 2, 4].filter((b) => bits & b).length : null, title: $('verdict').textContent, place: $('resultSub').textContent, day: date.toLocaleDateString(LANG.lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }), file: `${META.dayKey(date)}-${op ? g.op.id : g.mapKey}`,
+      SHARE.set({ grade: op ? '' : r.grade, stars: op ? [1, 2, 4].filter((b) => bits & b).length : null, title: $('verdict').textContent, place: $('resultSub').textContent, day: date.toLocaleDateString(LANG.locale, { year: 'numeric', month: 'long', day: 'numeric' }), file: `${META.dayKey(date)}-${op ? g.op.id : g.mapKey}`,
         facts: [op ? [ko('시간'), clock(g.t)] : [ko('점수'), num(r.score)], op ? [ko('레벨'), g.p.level] : [ko('시간'), clock(g.t)], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo]], evos: Object.values(g.p.evo).filter(Boolean).map((id) => F.card(id).name) });
       const next = op && !$('nextOp').hidden; $('again').textContent = op ? ko('다시 하기') : ko('재출격'); $('again').classList.toggle('go', !next); $('again').toggleAttribute('data-focus', !next); $('nextOp').toggleAttribute('data-focus', next);
       if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다

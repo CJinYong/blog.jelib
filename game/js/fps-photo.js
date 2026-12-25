@@ -2,7 +2,7 @@
    눈의 자리를 정하는 셈은 화면 없이도 확인한다(시험은 test/fps-photo.test.js) */
 (function (root) {
   'use strict';
-  const node = typeof module !== 'undefined' && module.exports, { ko } = node ? require('./fps-lang.js') : root.NF_FPS_LANG;
+  const node = typeof module !== 'undefined' && module.exports, LANG = node ? require('./fps-lang.js') : root.NF_FPS_LANG, { ko } = LANG;
   const EYE = 1.7, FAR = 24, LOW = 0.35, HIGH = 15, SPEED = 7, TALL = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); // FAR: 내 자리에서 떠날 수 있는 거리, TALL: 이보다 높으면 바위와 구조물 위를 지난다
 
   const eye = (p) => ({ x: p.x, y: p.y + EYE, z: p.z, yaw: p.yaw, pitch: p.pitch, home: [p.x, p.z] });
@@ -16,7 +16,7 @@
   // 사진 아래에 게임 이름을 작게 적는다
   function sign(x, w, h) {
     const u = Math.min(w, h) / 720, low = x.createLinearGradient(0, h - 90 * u, 0, h); low.addColorStop(0, 'rgba(6,6,20,0)'); low.addColorStop(1, 'rgba(6,6,20,.6)'); x.fillStyle = low; x.fillRect(0, h - 90 * u, w, 90 * u);
-    x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.font = `800 ${Math.round(24 * u)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`; x.fillStyle = '#ffffff'; x.fillText(ko('성운 전선: 최전선'), w - 28 * u, h - 26 * u);
+    x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.font = `800 ${Math.round(24 * u)}px ${LANG.font}`; x.fillStyle = '#ffffff'; x.fillText(ko('성운 전선: 최전선'), w - 28 * u, h - 26 * u);
   }
 
   /* ctx: { $, K, touch } */

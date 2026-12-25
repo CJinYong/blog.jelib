@@ -389,6 +389,7 @@
     // 메뉴와 조작
     '앞으로': 'Forward',
     '뒤로': 'Back',
+    '뒤로 ': 'Back ', // 움직임
     '왼쪽으로': 'Left',
     '오른쪽으로': 'Right',
     '점프': 'Jump',
@@ -503,7 +504,6 @@
     '작전을 중단하고 파편 {0}개를 받았습니다': 'Operation aborted. You received {0} {shard|shards}',
     '업적 보상 {0}개': 'Achievement rewards (×{0})',
     '전장을 준비하는 중입니다': 'Preparing the battlefield',
-    '첫 화면으로 돌아가면 이 언어로 바뀝니다': 'The game will switch to English when you return to the main menu',
     '무늬를 만드는 중': 'Painting textures',
     '이 브라우저에서 3D 화면(WebGL)을 켤 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.': 'This browser cannot show 3D (WebGL). Turn on hardware acceleration in your browser settings, or try another browser.',
     '전장을 만드는 중': 'Building the battlefield',

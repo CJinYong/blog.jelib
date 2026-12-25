@@ -21,7 +21,7 @@
   S.extend({ guide: { tab: '조작', name: ko('첫 판 안내'), def: !store.get('nf_total') && !store.get('nf_hints'), help: ko('켜면 이동부터 전진까지 하나씩 다시 알려 줍니다') } });
   // 언어는 전략 게임과 함께 쓰는 값(nf_settings.lang)이다. 자동이면 브라우저를 따른다
   S.extend({ assist: { tab: '조작', name: ko('조준 보조'), def: 'on', options: { off: ko('끔'), low: ko('약하게'), on: ko('보통'), high: ko('강하게') }, help: ko('휴대폰과 게임패드에서 조준이 적 위에 머물게 돕습니다') } });
-  S.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: 'auto', options: { auto: ko('자동'), ko: '한국어', en: 'English' } } });
+  S.extend({ lang: { tab: '화면', name: ko('언어 (Language)'), def: 'auto', options: { auto: ko('자동'), ko: '한국어', en: 'English', ja: '日本語' } } });
   // 주소창을 치우고 화면을 다 쓴다. 되는 브라우저에서만 항목이 보인다 (아이폰은 홈 화면에 설치하면 전체 화면으로 열린다)
   const canFill = !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
   if (canFill) S.extend({ full: { tab: '화면', name: ko('전체 화면으로 출격'), def: touch } });
@@ -302,7 +302,7 @@
     v3.applyMatrix4(camera.projectionMatrix);
     return { x: (v3.x + 1) / 2 * window.innerWidth, y: (1 - v3.y) / 2 * window.innerHeight };
   }
-  const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif`); } return f; };
+  const SIGNS = [['burnT', '#ff8a2a', '▲'], ['chillT', '#7fd8ff', '◆'], ['mark', '#ffd24a', '●']], fonts = new Map(), fontOf = (px, weight, ui) => { const k = px * 1e4 + weight + ui; let f = fonts.get(k); if (!f) { if (fonts.size > 99) fonts.clear(); fonts.set(k, f = `${weight} ${Math.round(px * ui)}px ${LANG.font}`); } return f; };
   function overlay(dt) {
     const x = octx, W = window.innerWidth, H = window.innerHeight, p = g.p, cx = W / 2, cy = H / 2;
     x.clearRect(0, 0, W, H); x.textAlign = 'center'; const quiet = fading() || rise() || cine.hide || photo.on; $('hud').style.visibility = quiet ? 'hidden' : ''; if (quiet) return;
@@ -809,7 +809,7 @@
   // 언어를 바꾸면 새 언어로 다시 연다. 싸우는 중이면 그 판을 잃지 않게 첫 화면으로 돌아갈 때까지 미룬다
   function retell() {
     if (!LANG.differs(S.get('lang'))) return;
-    if (live()) ui.toast(LANG.other(() => ko('첫 화면으로 돌아가면 이 언어로 바뀝니다'))); else window.location.reload();
+    if (live()) ui.toast(LANG.turn(S.get('lang'))); else window.location.reload();
   }
   S.on((k, v) => {
     if (k === 'master') A.setVolume(v.master);
