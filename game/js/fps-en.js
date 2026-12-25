@@ -698,6 +698,12 @@
     '자유 출격, 오늘의 작전, 연구소가 열렸습니다': 'Free Sortie, Daily Operation and the Lab are now open',
     '이야기 다시 보기': 'Replay story',
     '작전 설명으로': 'Back to briefing',
+    // 조준 보조
+    '조준 보조': 'Aim assist',
+    '약하게': 'Light',
+    '보통': 'Normal',
+    '강하게': 'Strong',
+    '휴대폰과 게임패드에서 조준이 적 위에 머물게 돕습니다': 'Helps your aim stay on enemies when you play by touch or gamepad',
     // 사진 찍기
     '사진 찍기': 'Photo Mode',
     '사진': 'Photo',
