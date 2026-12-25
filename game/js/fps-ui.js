@@ -1,6 +1,7 @@
 /* 최전선 — 전투 밖의 화면(메뉴·연구소·오늘의 작전·결과…), 동작 목록과 키 */
 (function (root) {
   'use strict';
+  const PIC = root.NF_FPS_ICONS; // 그림 기호(fps-icons.js)
   const LANG = typeof module !== 'undefined' && module.exports ? require('./fps-lang.js') : root.NF_FPS_LANG, { ko } = LANG;
   /* ---- 동작과 키 ---- */
   // 다른 게임의 키 설정과 섞이지 않게 저장 이름 앞에 fps. 를 붙인다
@@ -93,6 +94,7 @@
     }
     function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, Math.max(3500, text.length * 130)); }
 
+    for (const [id, pic] of Object.entries(PIC.MENU)) $('nav').querySelector(`[data-open="${id}"]`).insertAdjacentHTML('beforeend', PIC.icon(pic));
     const draw = {
       menu() {
         const rule = META.daily(today(), F), best = bestRun(), won = prof.daily[rule.day], t = F.totals(ctx.totals());
@@ -105,11 +107,11 @@
       sortie() {
         on.map(picked.map, true);
         const fill = (box, entries, cur, pick) => {
-          box.innerHTML = entries.map(([k, name, note]) => `<button data-k="${k}" aria-pressed="${k === cur}">${name}<small>${note}</small></button>`).join('');
+          box.innerHTML = entries.map(([k, name, note, pic]) => `<button data-k="${k}" aria-pressed="${k === cur}">${pic}<b>${name}</b><small>${note}</small></button>`).join('');
           for (const b of box.children) b.onclick = () => { pick(b.dataset.k); for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); store.set('nf_fps_pick', JSON.stringify(picked)); };
         };
-        fill($('maps'), Object.entries(F.MAPS).map(([k, m]) => [k, m.name, MAP_NOTE[k] || '']), picked.map, (k) => { picked.map = k; on.map(k); });
-        fill($('diffs'), Object.entries(F.DIFF).map(([k, v]) => [k, v.name, ko`적 체력 ${pct(v.hp)}<br>적 공격 ${pct(v.dmg)}<br>점수 ×${v.score}`]), picked.difficulty, (k) => { picked.difficulty = k; });
+        fill($('maps'), Object.entries(F.MAPS).map(([k, m]) => [k, m.name, MAP_NOTE[k] || '', root.NF_FPS_MAP.scene(k, '-pick')]), picked.map, (k) => { picked.map = k; on.map(k); });
+        fill($('diffs'), Object.entries(F.DIFF).map(([k, v], i) => [k, v.name, ko`적 체력 ${pct(v.hp)}<br>적 공격 ${pct(v.dmg)}<br>점수 ×${v.score}`, `<span class="skulls" aria-hidden="true">${PIC.icon('exec').repeat(i + 1)}</span>`]), picked.difficulty, (k) => { picked.difficulty = k; });
       },
       daily() {
         const rule = META.daily(posted = today(), F), mine = prof.daily[rule.day], [y, m, day] = rule.day.split('-').map(Number);
@@ -121,7 +123,7 @@
         $('shards').textContent = num(prof.shards);
         $('labList').innerHTML = META.UPGRADES.map((u) => {
           const lv = META.level(prof, u.id), c = META.cost(prof, u.id), next = c == null ? '' : u.at(lv + 1);
-          return `<div class="lab"><div><b>${u.name}</b>${pips(lv, u.max)}<p>${(lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D*?(?=\+?\d)/, '') : '') : next).replace(/(\d) /g, '$1\u00a0')}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${c == null ? ko`${u.name} ${lv}/${u.max}단계` : ko`${u.name} ${lv}/${u.max}단계, 파편 ${c}개로 올리기`}">${c == null ? ko('최고 단계') : ko`파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? ko`${c - prof.shards} 부족` : ko('올리기')}</small></button></div>`;
+          return `<div class="lab">${PIC.icon(PIC.LAB[u.id])}<div><b>${u.name}</b>${pips(lv, u.max)}<p>${(lv ? u.at(lv) + (next ? ' → ' + next.replace(/^\D*?(?=\+?\d)/, '') : '') : next).replace(/(\d) /g, '$1\u00a0')}</p></div><button data-id="${u.id}" ${c == null || c > prof.shards ? 'disabled' : ''} aria-label="${c == null ? ko`${u.name} ${lv}/${u.max}단계` : ko`${u.name} ${lv}/${u.max}단계, 파편 ${c}개로 올리기`}">${c == null ? ko('최고 단계') : ko`파편 ${c}`}<small>${c == null ? '' : c > prof.shards ? ko`${c - prof.shards} 부족` : ko('올리기')}</small></button></div>`;
         }).join('');
         for (const b of $('labList').querySelectorAll('button')) b.onclick = () => {
           const id = b.dataset.id; if (!edit((s) => META.buy(s, id))) { draw.lab(); return; }
@@ -132,12 +134,12 @@
       },
       records() {
         const t = F.totals(ctx.totals()), best = bestRun();
-        $('totals').innerHTML = facts([[ko('출격 횟수'), num(t.games)], [ko('승리 횟수'), num(t.wins)], [ko('깬 작전'), `${MAP.progress().cleared}/${root.NF_FPS_OPS.OPS.length}`], [ko('누적 처치'), num(t.kills)], [ko('머리 처치'), num(t.heads)], [ko('장치 처치'), num(t.gear)], [ko('완료한 임무'), num(t.tasks)], [ko('최고 웨이브'), num(t.bestWave)], [ko('최고 기록'), best ? ko`${best.grade} · ${num(best.score)}점` : ko('없음'), true], [ko('모은 파편'), num(prof.earned)]]);
+        $('totals').innerHTML = facts([[ko('출격 횟수'), num(t.games)], [ko('승리 횟수'), num(t.wins)], [ko('깬 작전'), `${MAP.progress().cleared}/${root.NF_FPS_OPS.OPS.length}`], [ko('누적 처치'), num(t.kills)], [ko('머리 처치'), num(t.heads)], [ko('장치 처치'), num(t.gear)], [ko('완료한 임무'), num(t.tasks)], [ko('최고 웨이브'), num(t.bestWave)], [ko('최고 기록'), best ? ko`${best.grade} · ${num(best.score)}점` : ko('없음'), true], [ko('모은 파편'), num(prof.earned), true]]);
         const has = (a) => t.got.includes(a.id), list = F.ACHIEVEMENTS;
         $('achT').textContent = ko`업적 ${list.filter(has).length}/${list.length}`;
         $('achList').innerHTML = list.map((a) => {
           const got = has(a), [n, max] = !got && a.at ? a.at(t) : [0, 0];
-          return `<div class="ach${got ? ' got' : ''}"><b>${a.name}</b>${a.desc}<em>${got ? ko('달성') : line(max && `${num(n)}/${num(max)}`, ko`파편 ${a.pay}`)}</em></div>`;
+          return `<div class="ach${got ? ' got' : ''}">${PIC.icon(PIC.AWARD[a.id])}<b>${a.name}</b>${a.desc}<em>${got ? ko('달성') : line(max && `${num(n)}/${num(max)}`, ko`파편 ${a.pay}`)}</em></div>`;
         }).join('');
       },
       codex() { on.codex.draw(); },
@@ -167,7 +169,7 @@
     function cardHtml(g, k, i) {
       const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
       const foot = evo ? `<em>${ko`${from} 진화는 한 번뿐입니다`}</em>` : F.hints(g, k.id).slice(0, 2).map(hintLine).join('');
-      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small>${root.NF_FPS_ICONS.icon(evo ? k.weapon : k.id)}<b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
+      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small>${PIC.icon(evo ? k.weapon : k.id)}<b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
     }
     function choice(g) {
       $('choiceT').textContent = ko`레벨 ${g.p.level - g.pendingLevels + 1} 달성`;
@@ -183,7 +185,7 @@
 
     /* 정비소: 여는 동안 전투가 멈춘다. 마지막 줄은 상점과 같은 보급 */
     function depot(g, keep) {
-      const card = (key, pic, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}>${root.NF_FPS_ICONS.icon(pic)}<b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
+      const card = (key, pic, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}>${PIC.icon(pic)}<b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
       $('depotOre').textContent = num(g.p.credits); $('depotGun').textContent = ko`지금 든 무기: ${F.arm(g, g.p.weapon).name}`;
       $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, { mod: F.WEAPONS[g.p.weapon].id, tower: 'turret', gear: 'depot' }[d.id] || d.id, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
       $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].id, F.SHOP[i].name, i === 2 ? ko('코어의 체력을 350 고칩니다') : ko('병사 셋이 전선에 섭니다'), 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
@@ -195,6 +197,11 @@
     // 가장 여러 번 쓰러뜨린 공격. 같으면 먼저 당한 것
     const worst = (why) => { const l = Object.entries(why).sort((a, b) => b[1] - a[1])[0]; return l ? ko`${F.byName(l[0])} ${l[1]}번` : ''; };
     /* 결과: { g, rating, pay, fresh, newBest } */
+    // 이번 판에 싸운 방식: 적을 쓰러뜨린 무기와 그 수, 고른 강화와 단계
+    function build(g) {
+      const chip = (cls, pic, name, n) => `<li class="${cls}" title="${name}">${PIC.icon(pic)}<span class="sr">${name}</span>${n}</li>`, arms = F.SLOTS.map((i) => [i, g.stats.arms[F.WEAPONS[i].id] || 0]).filter(([i, n]) => n || g.p.evo[F.WEAPONS[i].id]);
+      return arms.map(([i, n]) => chip(g.p.evo[F.WEAPONS[i].id] ? 'evo' : 'arm', F.WEAPONS[i].id, F.arm(g, i).name, num(n))).join('') + Object.entries(g.p.perks).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => chip(F.card(id).tier, id, F.card(id).name, n > 1 ? n : '')).join('');
+    }
     function result(o) {
       const g = o.g, r = o.rating, s = g.stats, op = !!g.op;
       for (const id of ['resultStars', 'resultRows', 'toMap']) $(id).hidden = !op; for (const id of ['grade', 'toMenu']) $(id).hidden = op; $('resultTalkBox').hidden = $('nextOp').hidden = true;
@@ -202,6 +209,7 @@
       $('verdict').textContent = r.endless ? ko`무한 모드 웨이브 ${g.wave}에서 종료` : r.win ? ko('적 둥지를 파괴했습니다') : ko('코어가 파괴되었습니다');
       $('resultSub').textContent = line(g.daily && ko('오늘의 작전'), place(g.mapKey, g.diffKey), o.newBest && ko('최고 점수 갱신'));
       $('detail').innerHTML = facts((op ? [] : [[ko('점수'), num(r.score)], [ko('시간'), clock(g.t)], [ko('웨이브'), g.wave]]).concat([[ko('레벨'), g.p.level], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo], [ko('장치 처치'), num(s.gear)]], op ? [] : [[ko('쓴 광석'), num(s.spent)]], [[ko('쓰러진 횟수'), s.deaths]], worst(s.why) ? [[ko('가장 많이 쓰러진 까닭'), worst(s.why), true]] : [], s.moths ? [[ko('나방을 떨어뜨린 횟수'), s.falls, true]] : []));
+      const kit = build(g); $(op ? 'advice' : 'detail').after($('resultBuildT'), $('resultBuild')); $('resultBuild').innerHTML = kit; $('resultBuildT').hidden = $('resultBuild').hidden = !kit;
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
@@ -214,9 +222,9 @@
       if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
-      const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
+      const tag = (pic, text) => `<span class="perk">${PIC.icon(pic)}${text}</span>`, perks = Object.values(g.p.evo).map((id) => tag(F.card(id).weapon, F.card(id).name)).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => tag(id, F.card(id).name + (n > 1 ? ' ×' + n : ''))));
       MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && g.op.night && glue(ko('깊은 밤')), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
-      $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
+      $('pausePerks').innerHTML = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? perks.join(' ') : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');
     }

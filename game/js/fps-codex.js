@@ -67,7 +67,7 @@
     function draw() {
       const t = ctx.totals(), B = BOOKS[book]; for (const [k, id] of [['foe', 'bookFoe'], ['gun', 'bookGun']]) { const b = $(id); b.setAttribute('aria-pressed', String(k === book)); b.lastElementChild.textContent = tally(k, t); b.onclick = () => { if (book !== k) { book = k; draw(); } }; }
       if (!B.seen(t, B.list.find((q) => q.id === B.at))) B.at = (B.list.find((q) => B.seen(t, q)) || B.list[0]).id;
-      $('foes').innerHTML = B.list.map((q) => { const on = B.seen(t, q); return `<button data-id="${q.id}" class="${on ? '' : 'dark '}${B.look(q)}" aria-pressed="false"${q.id === B.at ? ' data-focus' : ''}>${on ? B.name(q) : '???'}</button>`; }).join(''); $('foes').scrollTop = 0;
+      $('foes').innerHTML = B.list.map((q) => { const on = B.seen(t, q); return `<button data-id="${q.id}" class="${on ? '' : 'dark '}${B.look(q)}" aria-pressed="false"${q.id === B.at ? ' data-focus' : ''}>${q.gun ? root.NF_FPS_ICONS.icon(q.gun) : ''}<span>${on ? B.name(q) : '???'}</span></button>`; }).join(''); $('foes').scrollTop = 0;
       for (const b of $('foes').children) b.onfocus = b.onclick = () => { if (b.dataset.id !== BOOKS[book].at) pick(b.dataset.id); }; // 방향 키와 게임패드로 옮겨 가면 바로 보여 준다
       pick(B.at, true);
     }
