@@ -1126,6 +1126,8 @@
     '맞상대: {0}': 'Best answer: {0}',
     '최대 {0}기': 'Max {0}',
     '<small>전선에 {0}기까지 세울 수 있습니다</small>': '<small>Up to {0} on the field at once</small>',
+    '적이 {0}을(를) 에이스로 키웠습니다. 가장 잘 맞서는 {1}을(를) 더 뽑아 보세요. 적이 키우는 병과는 전투 화면 오른쪽 아래에 보입니다.': 'The enemy raised {0} to Ace. Your best answer is {1}, so buy more of them. The troops the enemy is raising are shown at the bottom right of the battle screen.',
+    '오른쪽 아래 얼굴은 적이 키우는 병과입니다. 누르면 가장 잘 맞서는 내 병과를 알려 줍니다': 'The faces at the bottom right are the troops the enemy is raising. Tap one to see your best answer',
     '연속 막타': 'Last-hit streak',
   };
   if (typeof module !== 'undefined') module.exports = EN; else root.NF_EN = EN;

@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -773,9 +773,11 @@
   function pickUnit(g, team) {
     const s = g.sides[team], d = dirOf(team), foes = g.ents.filter((e) => e.team === 1 - team && living(e) && e.kind === 'unit'), mine = g.ents.filter((e) => e.team === team && living(e) && e.kind === 'unit');
     const heavy = foes.filter((e) => e.armor === 'heavy').length, light = foes.length - heavy, invade = foes.filter((e) => (e.x - W / 2) * d < -250).length, fort = g.forts.filter((f) => f.team !== team && f.hp > 0 && vulnerable(g, f))[0];
+    const count = {}, paid = foes.filter((e) => MATCH[e.type]); for (const e of paid) count[e.type] = (count[e.type] || 0) + 1; const top = Object.keys(count).sort((a, b) => count[b] - count[a])[0], rival = count[top] >= 3 && count[top] * 2 >= paid.length ? MATCH[top][s.key] : ''; // 물결의 병사를 빼고, 한 병과로 몰려오면 맞서는 병과
     const siege = !!fort && mine.some((e) => Math.abs(e.x - fort.x) < 620), w = s.f.units.map((u, i) => {
       let k = STYLES[s.style].units[i]; if (room(g, s, u) <= 0) return 0;
       const like = (v) => { k *= Math.max(0.05, 1 + (v - 1) * s.diff.skill); };
+      if (u.id === rival) like(1.8);
       if (u.splash && light >= 5) like(light >= 8 ? 2.6 : 1.8);
       if (u.vsHeavy && heavy >= 3) like(2.6);
       if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);

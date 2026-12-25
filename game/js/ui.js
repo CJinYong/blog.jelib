@@ -354,7 +354,7 @@
   function reroll() { if (!paused && give({ type: 'reroll' })) { A.play('click'); draft(); } }
   function peek(on) { if (!g || !g.sides[0].offer) return; $('draft').hidden = on; $('peek').hidden = !on; if (on) $('peek').focus(); }
   $('rerollBtn').onclick = reroll; $('peekBtn').onclick = () => peek(true); $('peek').onclick = () => peek(false);
-  function showTip(c, right) { const t = $('tip'); t.style.setProperty('--c', c.color || TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
+  function showTip(c, right, low) { const t = $('tip'); t.classList.toggle('low', !!low); t.style.setProperty('--c', c.color || TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
   function drawDecks() {
     const now = g.sides.map((s) => s.cards.join()).join('|'); if (now === decks) return; decks = now;
     ['myCards', 'foeCards'].forEach((id, k) => {
@@ -372,7 +372,7 @@
   function drawGear() {
     $('gearBtn').hidden = !!guide || rookie && !film; const s = g.sides[0], can = !film && canBuy(), key = g.sides.map((q) => q.gear.map((o) => o.id + o.lv).join()).join('|') + can + pad.on; if (key === gearKey) return; gearKey = key;
     const b = $('gearBtn'); b.classList.toggle('can', can); b.innerHTML = [0, 1, 2].map((i) => { const o = s.gear[i], q = o && gearOf(o.id); return q ? `<span class="slot on" style="--c:${kindCol(q)}">${art(q)}${pips(o.lv)}</span>` : '<span class="slot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>'; }).join('') + `<span>${can ? ko('장비 사기') : ko('장비')}</span>${tag('gear') && !pad.on ? `<kbd>${tag('gear')}</kbd>` : ''}`;
-    $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
+    $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
   }
   // 적이 키우는 병과: 한 번이라도 산 병과의 얼굴, 계급, 다음 승급까지의 줄. 누르면 무엇이 잘 맞서는지 알려 준다
   let foeKey = null;
@@ -382,7 +382,7 @@
     s.f.units.forEach((u) => {
       const n = s.buys[u.id] || 0, lv = S.rankOf(s, u.id); if (!n) return; const from = lv ? S.needOf(s, u, lv) : 0, c = document.createElement('button'); c.className = 'chip' + (lv ? ' vet' : ''); c.innerHTML = face(u.id, { team: 1 }) + (lv ? CHEVRON(lv) : '') + `<u class="rb" style="transform:scaleX(${lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from)})"></u>`;
       const name = ko`적 ${u.name}` + (lv ? ' · ' + RANKS[lv - 1].name : ''), mine = g.sides[0].f.units.find((q) => q.id === MATCH[u.id][g.sides[0].key]); c.setAttribute('aria-label', name);
-      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}`, color: '#ff8a96' }, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
+      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
     });
   }
   function drawShop() {
@@ -532,6 +532,7 @@
     ['lasthit', () => g.t > 28, () => ko('지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다')],
     ['skill', () => g.t > 45, () => (pad.on ? ko('오른쪽 스틱으로 겨누고 X Y B 로 스킬을 씁니다. 스틱을 가만두면 자동으로 겨냥합니다') : touchUi ? ko('스킬 버튼을 누르면 자동으로 겨냥합니다. 누른 채 끌면 원하는 쪽으로 쏩니다') : ko`${['q', 'w', 'e', 'r'].map(keyOf).join(' ')} 스킬은 마우스가 가리키는 곳으로 나갑니다`)],
     ['rank', (s) => s.f.units.some((u) => (s.buys[u.id] || 0) >= 2), () => ko('같은 병사를 거듭 사면 그 병과 모두가 승급합니다. 단추 위의 금빛 줄이 다 차면 고참, 한 번 더 차면 에이스입니다')],
+    ['foe', () => g.t > 60 && !guide && !g.rules.horde && g.sides[1].f.units.some((u) => S.rankOf(g.sides[1], u.id)), () => ko('오른쪽 아래 얼굴은 적이 키우는 병과입니다. 누르면 가장 잘 맞서는 내 병과를 알려 줍니다')],
     ['siege', () => g.t > 70 && !g.rules.horde, () => ko('적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다')],
     ['cannon', () => g.map.cannon && g.t > 14, () => ko('발전기 곁에 병력을 두면 차지합니다. 위의 시계가 다 되면 더 많이 쥔 쪽을 위해 궤도포가 적의 맨 앞 탑을 칩니다')],
     ['wells', () => g.wells.length && !g.map.cannon && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],

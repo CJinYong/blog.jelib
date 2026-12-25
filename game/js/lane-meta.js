@@ -181,6 +181,12 @@
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
+  // 적이 에이스로 키운 병과에 잘 맞서는 내 병과를 거의 안 뽑았으면 알려 준다
+  function answer(r) {
+    if (!r.ranks) return ''; const { MATCH } = node ? require('./data.js') : root.NF_DATA, mine = r.ranks[0], all = mine.reduce((a, q) => a + q.n, 0), top = r.ranks[1].filter((q) => q.lv > 1).sort((a, b) => b.n - a.n)[0]; if (!top) return '';
+    const best = mine.find((q) => q.id === MATCH[top.id][r.faction]); if (!best || best.n * 4 >= all) return ''; const name = (id) => Object.values(FACTIONS).flatMap((f) => f.units).find((u) => u.id === id).name;
+    return ko`적이 ${name(top.id)}을(를) 에이스로 키웠습니다. 가장 잘 맞서는 ${name(best.id)}을(를) 더 뽑아 보세요. 적이 키우는 병과는 전투 화면 오른쪽 아래에 보입니다.`;
+  }
   // 졌을 때 가장 크게 모자랐던 것 하나를 짚어 준다
   function advice(r) {
     const min = r.time / 60, d = r.dmg[0], sum = d.hero + d.unit + d.fort || 1, map = MAPS[r.map], back = r.track.filter((p) => p.v < 0.42).length / (r.track.length || 1);
@@ -188,6 +194,7 @@
     if (r.deaths >= 3) return ko`지휘관이 ${r.deaths}번 쓰러졌습니다. 체력이 3분의 1쯤 남으면 귀환하세요.`;
     if (!r.eco && min > 3) return ko('채굴 강화를 한 번도 하지 않았습니다. 1~2분쯤 첫 강화를 하면 뒤로 갈수록 차이가 커집니다.');
     if (r.shop && min > 6 && !r.gear[0].length) return ko('지휘관 장비를 하나도 사지 않았습니다. 귀환했을 때 본진에서 장비부터 맞추면 싸움이 한결 쉬워집니다.');
+    const rival = answer(r); if (rival) return rival;
     if (r.foeBosses > r.bosses) return ko('적이 수호자를 가져갔습니다. 수호자가 깨어나면 병력과 함께 먼저 잡으세요.');
     if (r.lastHits < min * 4) return ko`막타가 ${r.lastHits}번이었습니다. 적 병사의 체력이 바닥일 때 때리면 광석을 네 배로 받습니다.`;
     if (map.fire && !r.wells) return ko('화로를 하나도 쥐지 못했습니다. 화로를 먼저 차지하고, 눈보라가 칠 때 짧아진 탑을 노리세요.');
