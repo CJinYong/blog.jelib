@@ -135,3 +135,10 @@ test('새 무기는 쓰임새와 함께, 레벨 5와 10은 무기 승급으로 �
   assert.ok(said.some(([lv, t]) => lv === 5 && t.includes('Mk.2'))); assert.ok(said.some(([lv, t]) => lv === 10 && t.includes('Mk.3')));
   const wait = (lv) => { const q = quiet(); q.p.level = lv; q.p.ammo[0] = 0; F.reload(q); return q.p.reloadT; }; assert.ok(wait(10) < wait(5) && wait(5) < wait(1));
 });
+
+test('넣어 둔 무기는 천천히 저절로 장전되고, 직전 무기로 돌아갈 수 있다', () => {
+  const g = quiet(); g.p.level = 9; g.p.ammo[0] = 0; g.p.ammo[2] = 1; F.reload(g); assert.ok(F.switchWeapon(g, 2)); assert.equal(g.p.last, 0); assert.equal(g.p.reloadT, 0);
+  run(g, 1, {}); assert.equal(g.p.ammo[0], 0); run(g, 1.5, {}); assert.equal(g.p.ammo[0], F.magSize(g, 0)); assert.equal(g.p.ammo[2], 1); // 들고 있는 무기는 그대로
+  assert.ok(F.switchWeapon(g, g.p.last)); assert.equal(g.p.weapon, 0); assert.equal(g.p.last, 2); run(g, 4, {}); assert.equal(g.p.ammo[2], F.magSize(g, 2));
+  const fresh = quiet(); assert.ok(!F.switchWeapon(fresh, fresh.p.last)); // 아직 바꾼 적이 없다
+});
