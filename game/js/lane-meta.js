@@ -177,10 +177,13 @@
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(), gear: [a.gear, b.gear].map((l) => l.map((q) => Object.assign({}, q))),
-      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, shots: a.stats.shots, foeShots: b.stats.shots, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, ranks: [a, b].map((s) => s.f.units.map((u) => ({ id: u.id, lv: S.rankOf(s, u.id), n: s.buys[u.id] || 0 }))), aces: a.f.units.filter((u) => S.rankOf(a, u.id) > 1).length, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, shots: a.stats.shots, foeShots: b.stats.shots, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, ranks: [a, b].map((s) => s.f.units.map((u) => ({ id: u.id, lv: S.rankOf(s, u.id), n: s.buys[u.id] || 0, dmg: Math.round(deed(s, u.id).dmg), kills: deed(s, u.id).kills }))), aces: a.f.units.filter((u) => S.rankOf(a, u.id) > 1).length, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
+  const deed = (s, id) => (s.stats.by || {})[id] || { dmg: 0, kills: 0 };
+  // 우리 편에서 가장 많이 때린 병과
+  function star(r) { const l = ((r.ranks || [])[0] || []).filter((q) => q.dmg > 0).sort((a, b) => b.dmg - a.dmg); return l[0] || null; }
   // 적이 에이스로 키운 병과에 잘 맞서는 내 병과를 거의 안 뽑았으면 알려 준다
   function answer(r) {
     if (!r.ranks) return ''; const { MATCH } = node ? require('./data.js') : root.NF_DATA, mine = r.ranks[0], all = mine.reduce((a, q) => a + q.n, 0), top = r.ranks[1].filter((q) => q.lv > 1).sort((a, b) => b.n - a.n)[0]; if (!top) return '';
@@ -251,6 +254,6 @@
   function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
   function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, heroNeed, starCount, bitCount, ruleGame, stageGame, leagueGame, leagueRules, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
+  const api = { star, deed, seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, heroNeed, starCount, bitCount, ruleGame, stageGame, leagueGame, leagueRules, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

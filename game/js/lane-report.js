@@ -38,9 +38,12 @@
   }
   // 두 진영이 키운 병과: 고참은 갈매기 하나, 에이스는 둘
   const UNITS = Object.assign({}, ...Object.values(DATA.FACTIONS).map((f) => Object.fromEntries(f.units.map((u) => [u.id, u.name]))));
-  function ranks(r) {
+  // 병과별 활약: 산 병과마다 준 피해(막대)와 처치. 두 진영의 막대는 같은 자로 잰다
+  function ranks(r, col) {
     if (!r.ranks || !r.ranks.some((l) => l.some((q) => q.n))) return ''; const up = (q) => (q.lv ? `<svg viewBox="0 0 16 18" role="img" aria-label="${DATA.RANKS[q.lv - 1].name}">${q.lv > 1 ? '<path d="M2 9l6-5 6 5"/>' : ''}<path d="M2 15l6-5 6 5"/></svg>` : '');
-    return `<h3>${ko('병과 승급')}</h3>${r.ranks.map((l, i) => `<div class="dg"><span>${i ? ko('적') : ko('우리')}</span><div>${l.filter((q) => q.n).map((q) => `<span style="--c:#ffd24a">${up(q)}${ko`${UNITS[q.id]} ${q.n}번`}</span>`).join('') || `<em>${ko('없음')}</em>`}</div></div>`).join('')}`;
+    const most = Math.max(1, ...r.ranks.flat().map((q) => q.dmg || 0)), best = root.NF_LANE_META.star(r);
+    const row = (q, i) => `<div class="pf"><span>${up(q)}${ko`${UNITS[q.id]} ${q.n}번`}</span><i><u style="width:${((q.dmg || 0) / most * 100).toFixed(1)}%;background:${i ? col.enemy : col.ally}"></u></i><b>${big(q.dmg || 0)}</b><em>${q.kills || 0}</em></div>`;
+    return `<h3>${ko('병과별 활약')}${best ? `<output>${ko`가장 큰 활약: ${UNITS[best.id]}`}</output>` : ''}</h3>${r.ranks.map((l, i) => { const on = l.filter((q) => q.n).sort((a, b) => (b.dmg || 0) - (a.dmg || 0)); return `<div class="pg"><div class="pf hd"><span>${i ? ko('적') : ko('우리')}</span><i></i><b>${ko('피해')}</b><em>${ko('처치')}</em></div>${on.map((q) => row(q, i)).join('') || `<em>${ko('없음')}</em>`}</div>`; }).join('')}`;
   }
   function table(r) {
     const rows = []; for (let t = 60; t < r.time; t += 60) { const p = r.track.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), r.track[0] || { t: 0, v: 0.5 }); rows.push([t, place(p.v)]); }
@@ -53,7 +56,7 @@
   function draw(box, r, col) {
     if (!r.track || r.track.length < 3) { box.innerHTML = ''; return; }
     const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = ko`평균 ${place(avg)}`;
-    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') || has.has('cannon') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + ranks(r) + gear(r)}${table(r)}`;
+    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') || has.has('cannon') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + ranks(r, col) + gear(r)}${table(r)}`;
     const svg = box.querySelector('svg'), cur = svg.querySelector('.cur'), out = box.querySelector('output'); let at = -1;
     const show = (i) => {
       at = Math.max(0, Math.min(c.pts.length - 1, i)); const p = c.pts[at], x = c.x(p.t); cur.removeAttribute('hidden');
