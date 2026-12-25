@@ -16,7 +16,7 @@ test('카드마다 등급·짧은 이름·설명이 있고, 결합과 진화의 
   assert.ok(C.PERKS.length >= 20); assert.equal(C.EVOS.length, F.WEAPONS.length * 2);
   const ids = new Set([...C.PERKS, ...C.EVOS].map((k) => k.id)); assert.equal(ids.size, C.PERKS.length + C.EVOS.length);
   for (const k of [...C.PERKS, ...C.EVOS]) {
-    assert.ok(C.TIERS[k.tier], k.id); assert.ok(k.name && k.desc && k.desc.length <= 40, k.id); assert.ok(k.tag.length <= 3, k.id);
+    assert.ok(C.TIERS[k.tier], k.id); assert.ok(k.name && k.desc && k.desc.length <= 40, k.id); assert.ok(k.tier !== 'evo' || k.tag.length <= 3, k.id);
     for (const [id, n] of k.need || []) { const n0 = C.PERKS.find((p) => p.id === id); assert.ok(n0 && n <= n0.max && !n0.need, `${k.id} <- ${id}`); }
   }
   for (const w of F.WEAPONS) assert.equal(C.EVOS.filter((e) => e.weapon === w.id).length, 2, w.id);

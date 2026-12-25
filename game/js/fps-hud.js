@@ -112,14 +112,14 @@
       text('taskText', v.goal && !v.wait ? `${v.name} ${v.have}/${v.goal}` : v.name); text('taskTime', v.wait ? ko('다음 웨이브부터') : ko`${Math.ceil(v.left)}초`); text('taskPay', `◆ ${v.pay}`); width('taskBar', v.left / v.max);
     }
 
-    // 배운 강화: 진화와 결합을 앞에, 나머지는 많이 올린 것부터 짧은 이름과 단계로
+    // 배운 강화: 결합을 앞에(진화한 무기는 아래 무기 칸이 금색으로 보여 준다), 나머지는 많이 올린 것부터 카드와 같은 그림과 단계로
     function drawPerks(g) {
-      const key = JSON.stringify([g.p.perks, g.p.evo]);
+      const key = JSON.stringify(g.p.perks);
       if (key === tiles) return;
       tiles = key;
-      const rank = { evo: 100, combo: 50 }, list = Object.values(g.p.evo).map((id) => [F.card(id), 1]).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.card(id), n]));
+      const rank = { combo: 50 }, list = Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => [F.card(id), n]);
       list.sort((a, b) => (rank[b[0].tier] || 0) + b[1] - (rank[a[0].tier] || 0) - a[1]);
-      $('perks').innerHTML = list.map(([k, n]) => `<span class="${k.tier}" title="${k.name}">${k.tag}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
+      $('perks').innerHTML = list.map(([k, n]) => `<span class="${k.tier}" title="${k.name}">${icon(k.id)}<i class="sr">${k.name}</i>${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
     }
 
     function drawNotice(g, dt) {
