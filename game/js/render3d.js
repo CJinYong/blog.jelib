@@ -565,8 +565,11 @@
   }
 
   // 고참은 갈매기 하나, 에이스는 둘
-  function chevrons(x, cx, y, k, n) {
-    x.lineCap = x.lineJoin = 'round'; for (const [w, c] of [[4.6, 'rgba(8,10,24,.8)'], [2.2, '#ffd24a']]) { x.lineWidth = w * k; x.strokeStyle = c; x.beginPath(); for (let i = 0; i < n; i++) { const v = y - i * 4.6 * k; x.moveTo(cx - 5.5 * k, v); x.lineTo(cx, v - 4 * k); x.lineTo(cx + 5.5 * k, v); } x.stroke(); }
+  const vets = [];
+  function chevrons(x, k) { // vets: [가로, 세로, 단계] 를 이어 붙인 것. 모두를 두 획으로 긋는다
+    if (!vets.length) return; x.lineCap = x.lineJoin = 'round'; x.beginPath();
+    for (let j = 0; j < vets.length; j += 3) for (let i = 0; i < vets[j + 2]; i++) { const cx = vets[j], v = vets[j + 1] - i * 4.6 * k; x.moveTo(cx - 5.5 * k, v); x.lineTo(cx, v - 4 * k); x.lineTo(cx + 5.5 * k, v); }
+    x.lineWidth = 4.6 * k; x.strokeStyle = 'rgba(8,10,24,.8)'; x.stroke(); x.lineWidth = 2.2 * k; x.strokeStyle = '#ffd24a'; x.stroke(); x.lineCap = 'butt'; x.lineJoin = 'miter'; vets.length = 0;
   }
   // 승급한 병과의 병사마다 금빛 기둥이 솟는다
   function promoted(f) {
@@ -584,7 +587,7 @@
       const h = GIANT[e.type] || (e.kind === 'unit' ? e.r * 3.2 : e.kind === 'hero' ? (e.wake ? 142 : 84) : e.kind === 'core' ? 150 : e.kind === 'tower' ? 110 : e.kind === 'boss' ? 110 : 80);
       const r = rec.get(e.id), o = r && r.x != null ? r : e, p = project(view, o.x, o.y, h);
       if (!p.front || p.x < -80 || p.x > view.cw + 80) continue;
-      if (e.grade) { chevrons(x, p.x, p.y - 3.5 * k, k, e.grade); if (e.hp >= e.maxHp && e.sh >= e.maxSh) continue; }
+      if (e.grade) { vets.push(p.x, p.y - 3.5 * k, e.grade); if (e.hp >= e.maxHp && e.sh >= e.maxSh) continue; }
       const giant = GIANT[e.type], w = (giant ? 60 : e.kind === 'unit' ? 24 : e.kind === 'hero' ? (e.wake ? 84 : 56) : e.kind === 'core' ? 120 : 68) * k, bh = (giant ? 6 : e.kind === 'unit' ? 3.5 : 7) * k;
       const x0 = p.x - w / 2, total = e.maxHp + e.maxSh, hw = w * Math.max(0, e.hp) / total;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(x0 - 1, p.y - 1, w + 2, bh + 2);
@@ -594,7 +597,7 @@
       if (e.kind === 'hero') { x.fillStyle = '#ffd24a'; x.font = `bold ${13 * k}px sans-serif`; x.textAlign = 'right'; x.fillText(e.level, x0 - 4, p.y + bh); }
       if (e.lv > 1) { x.fillStyle = '#ffd24a'; x.font = `${11 * k}px sans-serif`; x.textAlign = 'center'; x.fillText('★'.repeat(e.lv - 1), p.x, p.y - 3); }
     }
-    x.textAlign = 'center'; put = [];
+    chevrons(x, k); x.textAlign = 'center'; put = [];
     for (const f of view.fx) {
       if (f.type !== 'gold' && f.type !== 'level') continue;
       if (f.row === undefined) { const used = view.fx.filter((o) => o !== f && o.type === 'gold' && o.row >= 0 && Math.abs(o.x - f.x) < 60 && Math.abs(o.y - f.y) < 40).map((o) => o.row); f.row = 0; while (f.type === 'gold' && used.includes(f.row)) f.row++; } // 한꺼번에 받은 광석은 층층이 쌓아 겹치지 않게
