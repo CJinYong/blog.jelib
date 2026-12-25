@@ -432,6 +432,7 @@
   function act(id) {
     if (!id) return;
     if (id === 'weaponNext' || id === 'weaponPrev') { cycle(id === 'weaponNext' ? 1 : -1); return; }
+    if (id === 'last') { if (!F.switchWeapon(g, g.p.last)) cycle(1); return; }
     if (id === 'dash') { dashQ = true; return; }
     if (id === 'jump') { jumpQ = true; return; } // 화면이 느릴 때 짧게 누른 점프도 놓치지 않는다
     if (id === 'skip') { skip(); return; }

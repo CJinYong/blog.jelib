@@ -13,9 +13,9 @@
   function create(ctx) {
     const { F, K, S, store } = ctx, $ = (id) => root.document.getElementById(id);
     const ICE = root.NF_FPS_HARBOR_OPS.hud(F), G = root.NF_FPS_GUIDE, notice = G.notices(), guide = G.guide(F);
-    let mine = null; const born = []; // mine: 칸을 그려 준 판. 새 판의 첫 그림에서는 새 무기로 치지 않는다. born: 칸이 열린 때(25초 동안 빛난다)
+    let mine = null; const born = [], left = []; // mine: 칸을 그려 준 판. 새 판의 첫 그림에서는 새 무기로 치지 않는다. born: 칸이 열린 때(25초 동안 빛난다)
     const slots = [...root.document.querySelectorAll('.wp')], tips = new Set((store.get('nf_hints') || '').split(','));
-    slots.forEach((b, k) => b.lastElementChild.insertAdjacentHTML('beforebegin', icon(F.WEAPONS[F.SLOTS[k]].id))); for (const [id, name] of [['nade', 'nade'], ['ult', 'ult'], ['fireBtn', 'fire'], ['jumpBtn', 'jump'], ['dashBtn', 'dash'], ['reloadBtn', 'reload']]) $(id).lastElementChild.insertAdjacentHTML('beforebegin', icon(name));
+    slots.forEach((b, k) => { b.lastElementChild.insertAdjacentHTML('beforebegin', icon(F.WEAPONS[F.SLOTS[k]].id) + '<em><u></u></em>'); }); const bars = slots.map((b) => b.querySelector('em u')); for (const [id, name] of [['nade', 'nade'], ['ult', 'ult'], ['fireBtn', 'fire'], ['jumpBtn', 'jump'], ['dashBtn', 'dash'], ['reloadBtn', 'reload']]) $(id).lastElementChild.insertAdjacentHTML('beforebegin', icon(name));
     const fill = (id, k) => { const v = Math.round(Math.max(0, Math.min(1, k)) * 50) * 2 + '%', s = $(id).style; if (s.getPropertyValue('--full') !== v) s.setProperty('--full', v); }; let wait = 9; // 칸이 아래에서부터 차오른다. wait: 이번 수류탄을 기다리는 시간
     let shown = null, lesson = '', tiles = '', bottom = 0, measured = 0;
     const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
@@ -47,6 +47,7 @@
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => ko('보랏빛 장막 안으로 들어가서 쏘세요')],
       ['anchor', (g) => F.unlocked(g, 5), () => ko`${K.tag('w' + (F.SLOTS.indexOf(5) + 1))}중력닻은 적을 모으고 장막을 끕니다`],
       ['rail', (g) => F.unlocked(g, 2) && F.unlocked(g, 0) && g.p.weapon !== 2 && g.enemies.some((e) => e.type === 'boss' && !e.variant), () => ko`${K.tag('w' + (F.SLOTS.indexOf(2) + 1))}거대 개체에는 레일건이 잘 듣습니다. 머리를 노리세요`, (g) => g.enemies.some((e) => e.type === 'boss')],
+      ['rest', (g) => g.p.level >= 4 && g.p.reloadT > 0, () => ko`${K.tag('last')}넣어 둔 무기는 저절로 장전됩니다. 장전 대신 무기를 바꿔 보세요`],
       ['charge', (g) => g.enemies.some((e) => e.wind > 0), () => ko('노란 선은 돌진할 길입니다. 옆으로 피하세요')],
     ];
     function tip(g) {
@@ -155,7 +156,7 @@
         const [a, b] = gauges(g); text('wave', waveLine(g)); text('coreName', a[0]); width('coreBar', a[1]);
         $('towerBox').hidden = !b; if (b) { text('towerName', b[0]); width('towerBar', b[1]); $('towerBox').classList.toggle('shut', !!b[3]); $('towerBox').classList.toggle('ours', b[2]); }
         // fresh: 새로 얻고 아직 들어 보지 않은 무기
-        slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); if (ok && b.classList.contains('locked') && g.p === mine) { b.classList.add('fresh'); born[k] = g.t; } if (i === p.weapon || !ok || g.t - born[k] > 25) b.classList.remove('fresh'); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : LANG.tail(a.tag || a.name); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; }); mine = g.p;
+        slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); if (ok && b.classList.contains('locked') && g.p === mine) { b.classList.add('fresh'); born[k] = g.t; } if (i === p.weapon || !ok || g.t - born[k] > 25) b.classList.remove('fresh'); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : LANG.tail(a.tag || a.name); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; const r = Math.round(p.ammo[i] / F.magSize(g, i) * 20) / 20; if (left[k] !== r) { left[k] = r; bars[k].style.transform = `scaleX(${r})`; } /* 칸 밑의 줄: 남은 탄 */ }); mine = g.p;
         if (p.nadeCd <= 0 || p.nadeCd > wait) wait = p.nadeCd; fill('nade', wait ? 1 - p.nadeCd / wait : 1); fill('ult', p.ult / 100); $('nade').classList.toggle('wait', p.nadeCd > 0); text('nadeText', p.nadeCd > 0 ? ko`${Math.ceil(p.nadeCd)}초` : ko('수류탄'));
         text('ultText', p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'); $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');

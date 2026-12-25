@@ -9,7 +9,7 @@
     const list = [['forward', ko('앞으로'), 'KeyW'], ['back', ko('뒤로 ') /* 단추의 「뒤로」와 말이 갈리는 언어가 있어 빈칸으로 열쇠를 나눈다 */, 'KeyS'], ['left', ko('왼쪽으로'), 'KeyA'], ['right', ko('오른쪽으로'), 'KeyD'], ['jump', ko('점프'), 'Space'], ['dash', ko('대시'), 'KeyF'], ['sprint', ko('달리기'), 'ShiftLeft'],
       ['reload', ko('장전'), 'KeyR'], ['nade', ko('수류탄'), 'KeyG'], ['ult', ko('궤도 폭격'), 'KeyQ'], ['build', ko('포탑 짓기·강화'), 'KeyE']];
     F.SLOTS.forEach((w, i) => list.push(['w' + (i + 1), F.WEAPONS[w].name, 'Digit' + (i + 1)]));
-    F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
+    list.push(['last', ko('직전 무기로'), 'KeyT']); F.SHOP.forEach((it, i) => list.push(['shop' + (i + 1), ko`보급: ${it.name}`, 'Key' + 'ZXCV'[i]]));
     list.push(['depot', ko('정비소 열기'), 'KeyB'], ['pause', ko('일시정지'), 'KeyP'], ['skip', ko('안내 건너뛰기'), 'KeyH']);
     return list.map(([id, name, code]) => ({ id: 'fps.' + id, name, code }));
   }
@@ -169,10 +169,10 @@
       $('touchMap').hidden = !(touch && !pad); if (touch && !pad) { $('touchMap').innerHTML = touchMap(); $('keys').innerHTML = ''; return; }
       // 쓰임새별로 묶은 키. 패드에 없는 동작은 뺀다
       const pads = Object.entries(PADS), keyed = (id) => { if (!pad) return id === 'fire' ? ko('왼쪽 클릭') : id === 'aim' ? ko('오른쪽 클릭') : id === 'wheel' ? ko('휠') : id.startsWith('weapon') ? '' : LANG.word(S.keyName(S.key('fps.' + id))); const b = pads.find((q) => q[1] === id); return !b ? '' : b[0] === 'ls' ? ko('왼쪽 스틱 누르기') : b[0] === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b[0]]; };
-      const named = (id) => (id === 'wheel' ? ko('무기 바꾸기') : id.startsWith('shop') ? F.SHOP[id[4] - 1].name : padName(id)), pic = (id) => (/^w\d$/.test(id) ? F.WEAPONS[F.SLOTS[id[1] - 1]].id : id.startsWith('shop') ? F.SHOP[id[4] - 1].id : { fire: 'fire', aim: 'exec', build: 'turret', sprint: 'speed', depot: 'depot', reload: 'reload', jump: 'jump', dash: 'dash', nade: 'nade', ult: 'ult', wheel: 'spare', weaponPrev: 'spare', weaponNext: 'spare' }[id]);
+      const named = (id) => (id === 'wheel' ? ko('무기 바꾸기') : id.startsWith('shop') ? F.SHOP[id[4] - 1].name : padName(id)), pic = (id) => (/^w\d$/.test(id) ? F.WEAPONS[F.SLOTS[id[1] - 1]].id : id.startsWith('shop') ? F.SHOP[id[4] - 1].id : { fire: 'fire', aim: 'exec', build: 'turret', sprint: 'speed', depot: 'depot', reload: 'reload', jump: 'jump', dash: 'dash', nade: 'nade', ult: 'ult', last: 'spare', wheel: 'spare', weaponPrev: 'spare', weaponNext: 'spare' }[id]);
       const row = (id) => (keyed(id) ? `<div><kbd>${keyed(id)}</kbd>${pic(id) ? PIC.icon(pic(id)) : '<i></i>'}<span>${named(id)}</span></div>` : ''), walk = pad ? `<div><kbd>${ko('왼쪽 스틱')}</kbd><i></i><span>${ko('이동')}</span></div>` : `<p class="wasd">${['forward', 'left', 'back', 'right'].map((id) => `<kbd title="${named(id)}">${keyed(id)}</kbd>`).join('')}</p>`;
       const look = `<div><kbd>${pad ? ko('오른쪽 스틱') : ko('마우스')}</kbd><i></i><span>${ko('조준')}</span></div>`;
-      $('keys').innerHTML = [[ko('이동'), walk, ['jump', 'dash', 'sprint']], [ko('싸움'), look, ['fire', 'aim', 'reload', 'nade', 'ult', 'build']], [ko('무기'), '', ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'wheel', 'weaponPrev', 'weaponNext']], [ko('그 밖'), '', ['pause', 'skip']], [ko('보급'), '', ['shop1', 'shop2', 'shop3', 'shop4', 'depot']]].map(([title, first, ids]) => `<section><h4>${title}</h4>${first}${ids.map(row).join('')}</section>`).join('');
+      $('keys').innerHTML = [[ko('이동'), walk, ['jump', 'dash', 'sprint']], [ko('싸움'), look, ['fire', 'aim', 'reload', 'nade', 'ult', 'build']], [ko('무기'), '', ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'last', 'wheel', 'weaponPrev', 'weaponNext']], [ko('그 밖'), '', ['pause', 'skip']], [ko('보급'), '', ['shop1', 'shop2', 'shop3', 'shop4', 'depot']]].map(([title, first, ids]) => `<section><h4>${title}</h4>${first}${ids.map(row).join('')}</section>`).join('');
     }
 
     /* 레벨업 카드 */
