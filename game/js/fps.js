@@ -329,7 +329,7 @@
     goalMark(x, W, cy, font, ui);
     // 조준점
     if (!p.dead) {
-      const arm = F.arm(g, p.weapon); feel.draw(x, cx, cy, { id: F.WEAPONS[p.weapon].id, gap: 6 + arm.spread * 260, cool: p.cool / F.WEAPONS[p.weapon].rate, reload: p.reloadT > 0 ? was.r : 0, over: g.over_ > 0, accent: col.ally, own: ownSight, still: still || !(setting('shake', 1) > 0) });
+      const arm = F.arm(g, p.weapon); feel.draw(x, cx, cy, { id: F.WEAPONS[p.weapon].id, gap: 6 + arm.spread * 260, flare: arm.flat ? 1 : arm.flare, cool: p.cool / F.WEAPONS[p.weapon].rate, reload: p.reloadT > 0 ? was.r : 0, over: g.over_ > 0, accent: col.ally, own: ownSight, still: still || !(setting('shake', 1) > 0) });
       if (p.reloadT > 0) { x.font = font(14, 700); ink(ko('재장전 중'), cx, cy + 36 + 14 * ui, '#ffd24a'); }
     }
     // 피격 방향 & 비네트
