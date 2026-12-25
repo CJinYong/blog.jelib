@@ -25,5 +25,26 @@
   }
   const mark = (p, c, part) => { p.flags[flag(c, part)] = 1; };
   const seen = (p, c) => ['open', 'close'].filter((part) => p.flags[flag(c, part)] || (p.stars[edge(c, part).id] || 0) & 1);
-  const api = { STORY, FLAGS, chapters, due, mark, seen }; if (node) module.exports = api; else root.NF_LANE_STORY = api;
+  /* 싸우는 동안 상대 지휘관이 하는 말. open 시작, fell 우리 지휘관을 쓰러뜨림, down 자기가 쓰러짐, tower 우리 탑을 부숨, lost 자기 탑을 잃음, ace 병과를 에이스로 키움, low 본진이 위태로움 */
+  const SAY = {
+    sera: { open: [ko('정면으로 오는군. 마음에 든다.')], fell: [ko('조준선에 오래 서 있었다.'), ko('귀환할 틈은 주었을 텐데.')], down: [ko('계산이 틀렸나. 다시 잰다.'), ko('좋은 한 발이었다. 다음은 내 차례다.')], tower: [ko('방벽 하나가 걷혔다. 전진.')], lost: [ko('탑 하나로 전선이 끝나진 않는다.')], ace: [ko('이 병사들은 내가 가장 믿는 부대다.')], low: [ko('본진까지 왔나. 모두 제자리를 지켜라!')] },
+    rowan: { open: [ko('자, 땅부터 고르게 다져 볼까?')], fell: [ko('거긴 내가 말뚝을 박아 둔 자리야.'), ko('조심하라고 표지판이라도 세울걸.')], down: [ko('아이고, 공구부터 챙겨 줘!'), ko('부서지면 고치면 되지. 나도 그래.')], tower: [ko('허무는 건 짓는 것보다 빠르지.')], lost: [ko('그거 세우는 데 얼마나 걸렸는지 알아?')], ace: [ko('손발이 이만큼 맞으면 뭐든 짓지.')], low: [ko('본진 기둥이 흔들린다! 받침목 가져와!')] },
+    harin: { open: [ko('전원 정렬. 한 사람도 잃지 않겠습니다.')], fell: [ko('지휘관이 비면 대열도 무너집니다.'), ko('대열을 벗어난 대가입니다.')], down: [ko('대열을 유지하십시오. 곧 돌아옵니다.'), ko('제 실책입니다. 병사들 탓이 아닙니다.')], tower: [ko('문이 열렸습니다. 발맞추어 앞으로.')], lost: [ko('탑은 잃어도 병사는 남았습니다.')], ace: [ko('훈련은 거짓말을 하지 않습니다.')], low: [ko('여기가 마지막 줄입니다. 물러서지 마십시오!')] },
+    veska: { open: [ko('냄새가 난다. 잘 익은 전쟁이구나.')], fell: [ko('아이들이 배불리 먹겠어.'), ko('달아나지 그랬니. 더 재미있었을 텐데.')], down: [ko('하나가 쓰러지면 열이 깨어난다.'), ko('이 몸은 껍질일 뿐이야.')], tower: [ko('껍데기를 벗겼다. 이제 속살이다.')], lost: [ko('둥지 하나쯤은 내주마.')], ace: [ko('보렴, 내 아이들이 다 자랐단다.')], low: [ko('둥지에 손대지 마라!')] },
+    sirak: { open: [ko('들이마셔. 이미 시작됐으니까.')], fell: [ko('언제 물렸는지도 몰랐지?'), ko('천천히 퍼지는 게 제일 확실해.')], down: [ko('쿨럭… 해독제는 없는데.'), ko('그림자가 잠깐 옅어졌을 뿐.')], tower: [ko('쇠도 결국은 녹슬어.')], lost: [ko('하나 가져가. 손에 독이 묻을 거야.')], ace: [ko('이 녀석들 독은 나도 못 풀어.')], low: [ko('너무 깊이 들어왔어. 나갈 길은 없어.')] },
+    morna: { open: [ko('서두르지 마라. 숲은 기다릴 줄 안다.')], fell: [ko('흙으로 돌아가 쉬어라.'), ko('뿌리를 밟으면 뿌리도 너를 잡는다.')], down: [ko('겨울이 왔을 뿐이다. 봄도 온다.'), ko('씨앗은 이미 뿌려 두었다.')], tower: [ko('돌담 사이로 싹이 텄구나.')], lost: [ko('가지 하나가 꺾였다. 나무는 서 있다.')], ace: [ko('이만큼 자라는 데 오래 걸렸단다.')], low: [ko('숲의 심장이다. 더는 못 들어온다.')] },
+    neris: { open: [ko('그대에게 물러설 기회를 주겠다.')], fell: [ko('빛 앞에서는 모두 드러난다.'), ko('그대의 깃발은 내가 맡아 두지.')], down: [ko('성좌는 한 번 진다고 사라지지 않는다.'), ko('무례하구나. 기억해 두겠다.')], tower: [ko('길이 열렸다. 성좌의 뜻이다.')], lost: [ko('그 탑은 그대에게 내리는 것으로 하지.')], ace: [ko('나의 근위대다. 고개를 들 자격이 있지.')], low: [ko('옥좌까지 발을 들이다니!')] },
+    irion: { open: [ko('칼을 뽑아라. 말은 끝났다.')], fell: [ko('한 걸음 늦었다.'), ko('세 번째 박자가 비어 있었다.')], down: [ko('…좋은 칼이다.'), ko('춤은 아직 끝나지 않았다.')], tower: [ko('벽은 베는 맛이 없군.')], lost: [ko('벽에 기댄 적은 한 번도 없다.')], ace: [ko('이제야 나와 걸음이 맞는군.')], low: [ko('여기서부터는 내가 직접 벤다.')] },
+    orbel: { open: [ko('이 전투의 끝은 어젯밤 별에서 보았네.')], fell: [ko('궤도를 벗어난 별은 떨어지는 법이지.'), ko('자네가 설 자리까지 계산해 두었네.')], down: [ko('흠, 오차가 있었군.'), ko('일식은 잠깐이라네.')], tower: [ko('예측한 시각에서 조금도 틀리지 않았군.')], lost: [ko('작은 별 하나가 꺼졌을 뿐이네.')], ace: [ko('제자리를 찾은 별은 밝기부터 다르지.')], low: [ko('이런 별자리는 본 적이 없는데!')] },
+  };
+  const QUIET = 14; // 한마디 하고 나서 다음 말까지 쉬는 시간(초)
+  const talker = (hero) => ({ hero, at: -99, n: {} });
+  // 방금 일어난 일(f)이나 지금 판세를 보고 할 말이 있으면 돌려준다. 같은 말은 한 판에 한 번만 한다
+  function remark(w, g, f) {
+    const own = (kind) => g.forts.some((o) => o.id === f.id && o.kind === kind), core = g.forts.find((o) => o.team === 1 && o.kind === 'core');
+    const why = f ? (f.type === 'rank' && f.team === 1 && f.lv > 1 ? 'ace' : f.type !== 'die' ? '' : f.kind === 'hero' ? (f.team ? 'down' : 'fell') : f.kind === 'tower' && own('tower') ? (f.team ? 'lost' : 'tower') : '') : core && core.hp > 0 && core.hp < core.maxHp * 0.35 ? 'low' : g.t > 5 && g.t < 20 ? 'open' : '';
+    const line = why && SAY[w.hero] && SAY[w.hero][why][w.n[why] || 0]; if (!line || g.t - w.at < QUIET) return '';
+    w.n[why] = (w.n[why] || 0) + 1; w.at = g.t; return line;
+  }
+  const api = { SAY, QUIET, talker, remark, STORY, FLAGS, chapters, due, mark, seen }; if (node) module.exports = api; else root.NF_LANE_STORY = api;
 })(typeof window !== 'undefined' ? window : globalThis);
