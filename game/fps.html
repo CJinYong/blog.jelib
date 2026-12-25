@@ -10,15 +10,16 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="fps.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="최전선">
 <script>
-/* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙이다 */
+/* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙에 일본어만 더했다: 아는 말 가운데 일본어를 맨 앞에 둔 사람 */
 window.NF_TONGUE = function (v) {
-  if (v === 'ko' || v === 'en') return v;
+  if (v === 'ko' || v === 'en' || v === 'ja') return v;
   var list = navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language || 'ko'];
+  if (/^ja/i.test(list.filter(function (l) { return /^(ko|en|ja)/i.test(l); })[0] || '')) return 'ja';
   return list.some(function (l) { return /^ko/i.test(l); }) ? 'ko' : 'en';
 };
 (function () {
   var v = null; try { v = JSON.parse(localStorage.getItem('nf_settings')).lang; } catch (e) { v = null; }
-  document.documentElement.lang = window.NF_TONGUE(v); if (document.documentElement.lang === 'en') document.title = 'Nebula Front: First Line — First-Person Defense';
+  v = document.documentElement.lang = window.NF_TONGUE.now = window.NF_TONGUE(v); if (v !== 'ko') document.title = v === 'ja' ? '星雲戦線：最前線 — 一人称の成長ディフェンス' : 'Nebula Front: First Line — First-Person Defense';
 })();
 </script>
 <meta name="claude:search" content="성운 전선: 최전선은 1인칭 시점으로 한 줄 전선에 몰려오는 외계 생명체를 쏘아 막는 성장형 디펜스 슈팅입니다. 레벨업 강화 카드, 진화하는 무기, 포탑 건설을 거쳐 적 방어탑을 부수고 전진합니다. 우주 소행성 전장의 3D 그래픽입니다.">
@@ -200,6 +201,11 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 :lang(en) .wp,:lang(en) .skill{font-size:min(calc(.72*var(--u)),calc(var(--slot)*.205));letter-spacing:-.02em}
 :lang(en) #depotList{grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr))}
 :lang(en) #comboOver{display:block}
+/* 일본어: 낱말 사이에 빈칸이 없어 keep-all 이면 넘친다. 글자마다 줄을 바꾸되 금칙을 지키고, 되는 브라우저에서는 어절에서 끊는다. 한자가 한국어 글꼴로 나오지 않게 일본어 글꼴을 부른다 */
+:lang(ja) body{font-family:system-ui,'Hiragino Sans','Noto Sans JP','Yu Gothic',Meiryo,sans-serif}
+:lang(ja) :not(textarea,pre){word-break:normal!important;word-break:auto-phrase!important;line-break:strict;overflow-wrap:break-word}
+:lang(ja) .wp,:lang(ja) .skill{font-size:min(calc(.72*var(--u)),calc(var(--slot)*.185));letter-spacing:-.06em}:lang(ja) .tbtn:not(#fireBtn){letter-spacing:-.05em}:lang(ja) :is(#goOn,.look span,.ach b){text-wrap:balance}
+:lang(ja) #comboOver{display:block}
 #codex,#looks{justify-content:flex-start;padding-left:max(4vw,env(safe-area-inset-left));background:linear-gradient(90deg,#060818e6,#06081866 45%,#06081800 62%)}:is(#codex,#looks) .sheet{width:min(30rem,46vw);max-height:100%}#looks footer{min-height:4.2rem}#looksAll{white-space:nowrap;font-size:min(1rem,3.4vmin + .15rem)}.look .shut{color:var(--mute)}.look .shut i.paint,.look .shut canvas{opacity:.6}.look .peek{border-color:var(--ally);box-shadow:inset 0 0 0 1px var(--ally)}#codex .body{display:flex;flex-direction:column;gap:.7rem}#foe{flex:none;min-height:12.4rem}#foeHead{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}#foeName{font-size:1.25rem;color:#fff}#foeKills{color:var(--gold);font-weight:800;white-space:nowrap}#foeText{margin-top:.3rem}#foeWeakBox{margin-top:.45rem;padding:.4rem .7rem;border-left:3px solid var(--accent,#4ee1ff);background:#141a42}#foeWeakBox b{color:#4ee1ff}#foeBars{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;margin:.55rem 0 0;font-size:.86rem}#foeBars div{display:flex;align-items:center}#foeBars dt{color:var(--mute)}#foeBars dd{margin:0}
 #foes{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}#foes button{padding:.35rem .4rem;font-size:.88rem;line-height:1.25}#foes button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#foes .big{border-color:#a0486e}#foes .evo{border-color:#8a7434}#foeBars .fact dd{margin-left:.4rem;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}#books{display:flex;gap:.4rem}#books button{padding:.3rem .8rem;min-height:44px}#books b{margin-left:.25em;color:var(--mute);font-size:.86em;font-variant-numeric:tabular-nums}#books button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#books button[aria-pressed=true] b{color:var(--gold)}#foes .dark{color:var(--mute)}#foeHint{align-self:center;color:var(--mute);font-size:.84rem}
 @media (orientation:portrait){#codex,#looks{align-items:flex-end;padding-left:12px;background:linear-gradient(0deg,#060818f2,#06081880 50%,#06081800 62%)}#codex .sheet{width:100%;max-height:max(54%,min(23.5rem,68%))}#looks .sheet{width:100%;max-height:62%}}
@@ -310,9 +316,9 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   </div>
 </section>
 <script>
-/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다. 다른 파일을 받기 전에도 맞는 언어로 보이게 이 화면의 영어는 여기에 적는다 */
+/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다. 다른 파일을 받기 전에도 맞는 언어로 보이게 이 화면의 영어와 일본어는 여기에 적는다 */
 (function () {
-  var done = 0, bad = [], errors = [], over = false, started = false, english = document.documentElement.lang === 'en';
+  var done = 0, bad = [], errors = [], over = false, started = false, lang = document.documentElement.lang;
   var EN = {
     '성운 전선': 'Nebula Front',
     '최전선': 'First Line',
@@ -323,8 +329,18 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})': 'Something went wrong while getting ready. If it happens again, try another browser. ({0})',
     '알 수 없음': 'Unknown'
   };
-  var $ = function (id) { return document.getElementById(id); }, say = function (s, v) { return (english && EN[s] || s).replace('{0}', function () { return v; }); };
-  if (english) (function put(e) { if (e.nodeType === 3) { var t = e.data.trim(); if (EN[t]) e.data = EN[t]; } else { var a = e.getAttribute('aria-label'); if (a) e.setAttribute('aria-label', say(a)); [].forEach.call(e.childNodes, put); } })($('load'));
+  var JA = {
+    '성운 전선': '星雲戦線',
+    '최전선': '最前線',
+    '불러오는 중': '読み込み中',
+    '게임을 시작하지 못했습니다': 'ゲームを開始できませんでした',
+    '다시 시도': 'もう一度試す',
+    '받지 못한 파일: {0}. 인터넷 연결을 확인하고 다시 시도해 주세요.': '読み込めなかったファイル：{0}。インターネット接続を確かめて、もう一度試してください。',
+    '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})': 'ゲームの準備中に問題が起きました。もう一度試しても同じなら、別のブラウザで開いてください。（{0}）',
+    '알 수 없음': '不明'
+  };
+  var OWN = lang === 'en' ? EN : lang === 'ja' ? JA : null, $ = function (id) { return document.getElementById(id); }, say = function (s, v) { return (OWN && OWN[s] || s).replace('{0}', function () { return v; }); };
+  if (OWN) (function put(e) { if (e.nodeType === 3) { var t = e.data.trim(); if (OWN[t]) e.data = OWN[t]; } else { var a = e.getAttribute('aria-label'); if (a) e.setAttribute('aria-label', say(a)); [].forEach.call(e.childNodes, put); } })($('load'));
   var L = window.NF_LOAD = {
     step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
     ok: function () { if (bad.length || errors.length) L.fail(); return !over; },
@@ -487,7 +503,10 @@ THE SOFTWARE.</pre>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>
-<script src="js/fps-en.js"></script>
+<script>
+/* 영어와 일본어 글은 쓰는 사람에게만 싣는다. 일꾼(fps-sw.js)은 여기 적힌 js 파일을 모두 간직하므로 인터넷이 없을 때 언어를 바꿔도 열린다 */
+(function (v) { if (v === 'en') document.write('<script src="js/fps-en.js"><\/script>'); if (v === 'ja') document.write('<script src="js/fps-ja.js"><\/script>'); })(window.NF_TONGUE.now);
+</script>
 <script src="js/lane-lang.js"></script>
 <script src="js/fps-lang.js"></script>
 <script src="js/fps-icons.js"></script>

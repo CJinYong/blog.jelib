@@ -152,7 +152,7 @@
         text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
         const [a, b] = gauges(g); text('wave', waveLine(g)); text('coreName', a[0]); width('coreBar', a[1]);
         $('towerBox').hidden = !b; if (b) { text('towerName', b[0]); width('towerBar', b[1]); $('towerBox').classList.toggle('shut', !!b[3]); $('towerBox').classList.toggle('ours', b[2]); }
-        slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : (a.tag || a.name).split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
+        slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : LANG.tail(a.tag || a.name); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
         if (p.nadeCd <= 0 || p.nadeCd > wait) wait = p.nadeCd; fill('nade', wait ? 1 - p.nadeCd / wait : 1); fill('ult', p.ult / 100); $('nade').classList.toggle('wait', p.nadeCd > 0); text('nadeText', p.nadeCd > 0 ? ko`${Math.ceil(p.nadeCd)}초` : ko('수류탄'));
         text('ultText', p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'); $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');
