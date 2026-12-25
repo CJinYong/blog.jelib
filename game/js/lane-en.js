@@ -156,7 +156,7 @@
     '공명 파열': 'Resonant Shatter',
     '병사와 지휘관의 보호막이 깨지면 주변 적에게 피해 49': 'Breaking shields deal 49 damage around troops and commander',
     '거상 소환': 'Summon Golems',
-    '고대의 거상 2기가 바로 본진에서 출격한다. 즉시 광석 +200': 'Two ancient golems march out of your base at once, plus 200 ore now',
+    '고대의 거상 2기가 바로 본진에서 출격한다. 즉시 광석 +500': 'Two ancient golems march out of your base at once, plus 500 ore now',
     '총동원': 'Total Mobilization',
     '병력 물결마다 근접 1명·원거리 1명이 더 나온다': 'One more melee and one more ranged troop join every wave',
     '황금 시대': 'Golden Age',
