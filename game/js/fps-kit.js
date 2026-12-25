@@ -221,9 +221,11 @@
   const trim = (g, seen) => whole(trimming(g, seen));
   function* trimming(g, seen) {
     const P = g.attributes.position.array, I = g.index.array, keep = []; for (let k = 0; k < I.length; k += 3) { if (k % 1200 === 1197) yield; const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if (seen(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], I[k])) keep.push(I[k], I[k + 1], I[k + 2]); }
-    yield; const map = new Int32Array(P.length / 3).fill(-1); let n = 0; for (const i of keep) if (map[i] < 0) map[i] = n++;
-    for (const [name, at] of Object.entries(g.attributes)) { const s = at.itemSize, src = at.array, to = new src.constructor(n * s); for (let i = 0; i < map.length; i++) if (map[i] >= 0) for (let k = 0; k < s; k++) to[map[i] * s + k] = src[i * s + k]; g.setAttribute(name, new T.BufferAttribute(to, s, at.normalized)); }
-    g.setIndex(new T.BufferAttribute((n > 65535 ? Uint32Array : Uint16Array).from(keep, (i) => map[i]), 1)); return g;
+    // 옮겨 담는 일도 나누어 한다. 다 담은 뒤에 한꺼번에 갈아 끼우므로 쉬는 동안 그려도 모양이 깨지지 않는다
+    yield; const map = new Int32Array(P.length / 3).fill(-1), from = [], to = []; for (const i of keep) if (map[i] < 0) { map[i] = from.length; from.push(i); } const n = from.length;
+    for (const [name, { itemSize: s, array: src, normalized }] of Object.entries(g.attributes)) { yield; const a = new src.constructor(n * s); for (let i = 0, j = 0; i < n; i++) for (let k = 0, f = from[i] * s; k < s; k++) a[j++] = src[f + k]; to.push([name, a, s, normalized]); }
+    yield; const idx = new (n > 65535 ? Uint32Array : Uint16Array)(keep.length); for (let k = 0; k < idx.length; k++) idx[k] = map[keep[k]];
+    for (const [name, a, s, normalized] of to) g.setAttribute(name, new T.BufferAttribute(a, s, normalized)); g.setIndex(new T.BufferAttribute(idx, 1)); return g;
   }
   // 상자 [x0, y0, z0, x1, y1, z1] 안을 돌아다니는 눈에 한 번이라도 앞면이 보이는지
   const facing = ([x0, y0, z0, x1, y1, z1]) => (ax, ay, az, bx, by, bz, cx, cy, cz) => {
