@@ -44,7 +44,17 @@
     if (!quad) { const s = new T.Scene(), m = new T.Mesh(new T.PlaneGeometry(2, 2)); m.frustumCulled = false; s.add(m); quad = { s, m, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }
     const mat = new T.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LIB + body, uniforms: uniforms || {}, depthTest: false, depthWrite: false, toneMapped: false });
     const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: wrap || T.RepeatWrapping, wrapT: wrap || T.RepeatWrapping, anisotropy: 8 });
-    return { rt, mat, paint() { const old = renderer.getRenderTarget(); quad.m.material = mat; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); mat.dispose(); } };
+    // y 줄부터 n 줄만 칠한다. 마지막 띠까지 칠하면 작은 그림들(밉맵)을 만든다
+    return { rt, mat, w, h, paint(y, n) { const old = renderer.getRenderTarget(), last = y + n >= h; quad.m.material = mat; rt.scissorTest = true; rt.scissor.set(0, y, w, n); rt.texture.generateMipmaps = last; renderer.setRenderTarget(rt); renderer.render(quad.s, quad.cam); renderer.setRenderTarget(old); if (last) mat.dispose(); } };
+  }
+  /* 그림 하나가 수백만 번의 잡음 계산이라 한 번에 칠하면 뒤에서 짓는 동안 첫 화면이 길게 멈춘다. 가로 띠로 나누어 맡기고, 앞 띠가 빨리 끝나면 다음 띠를 두 배로, 오래 걸리면 반으로 한다.
+     막대를 보며 기다리는 동안(run.bar)에는 멈출 화면이 없으므로 한 번에 칠해 빨리 끝낸다 */
+  let band = 131072; // 한 띠의 점 수
+  function* paint(renderer, run, job, k) {
+    for (let y = 0; y < job.h;) {
+      const whole = run.hurry || run.bar, t = performance.now(), n = whole ? job.h - y : Math.min(job.h - y, Math.ceil(band / job.w)); yield* K.heavy(renderer, run, k, () => job.paint(y, n)); y += n; if (whole) continue;
+      while (!run.hurry && !K.idle()) yield -k; const took = performance.now() - t; if (took > 40) band = Math.max(65536, band / 2); else if (took < 20) band = Math.min(1048576, band * 2);
+    }
   }
 
   // 주변 반사 그림. 기기가 섞어 읽을 수 있는 형식으로 옮겨 재질이 읽는 횟수를 4분의 1로 줄인다(NF_KIT.soft)
@@ -289,8 +299,24 @@
       if (m.group) { scene.remove(m.group); const seen = new Set(); m.group.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.dispose) o.dispose(); }); }
       for (const o of m.lods) for (const g of [...o.g, o.shade]) if (g) g.dispose(); for (const t of m.targets) t.dispose(); if (m.env) m.env.dispose();
     }
+    /* 토막 안의 삼각형을 길을 따라 늘어놓고 6m 남짓한 조각으로 나누어, 조각마다 길 왼쪽과 오른쪽을 감싸는 상자를 적어 둔다. 그릴 때는 화면에 걸치는 조각의 범위만 그린다(그리기 호출은 그대로 한 번).
+       내가 서 있는 토막은 가장 세밀한데 대개 반 넘게 등 뒤에 있다 */
+    function cut(g) {
+      const P = g.attributes.position.array, I = g.index.array, n = I.length / 3, z = new Float32Array(n); let lo = 1e9, hi = -1e9;
+      for (let k = 0; k < n; k++) { const v = z[k] = (P[I[k * 3] * 3 + 2] + P[I[k * 3 + 1] * 3 + 2] + P[I[k * 3 + 2] * 3 + 2]) / 3; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const m = Math.max(1, Math.min(8, Math.round((hi - lo) / 6))), slot = (k) => Math.max(0, Math.min(m - 1, Math.floor((hi - z[k]) / (hi - lo + 1e-6) * m))), list = Array.from({ length: m }, () => ({ at: 0, n: 0, box: [0, 1].map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]) })), out = new I.constructor(I.length);
+      for (let k = 0; k < n; k++) list[slot(k)].n += 3; for (let i = 1; i < m; i++) list[i].at = list[i - 1].at + list[i - 1].n; const to = list.map((q) => q.at);
+      for (let k = 0; k < n; k++) { const i = slot(k), b = list[i].box[P[I[k * 3] * 3] + P[I[k * 3 + 1] * 3] + P[I[k * 3 + 2] * 3] < 0 ? 0 : 1]; for (let j = 0; j < 3; j++) { const v = out[to[i]++] = I[k * 3 + j]; for (let a = 0; a < 3; a++) { const w = P[v * 3 + a]; if (w < b[a]) b[a] = w; if (w > b[a + 3]) b[a + 3] = w; } } }
+      g.setIndex(new T.BufferAttribute(out, 1)); for (const q of list) q.box = q.box.filter((b) => b[0] <= b[3]); g.userData.cuts = list.filter((q) => q.n); return g;
+    }
+    // 화면에(shade 이면 그림자가) 걸치는 조각의 범위를 고른다. 하나도 없으면 거짓
+    function span(g, shade) {
+      const C = g.userData.cuts; let a = -1, b = -1; for (let i = 0; i < C.length; i++) { const q = C[i].box; if (K.sees(q[0], shade) || (q.length > 1 && K.sees(q[1], shade))) { if (a < 0) a = i; b = i; } }
+      if (a >= 0) g.setDrawRange(C[a].at, C[b].at + C[b].n - C[a].at); return a >= 0;
+    }
+    function* making(o, n) { return cut(yield* n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)); }
     /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) 조금씩 만든다 }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
-    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), making = (o, n) => (n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
+    const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
     let eye = 4;
     const aim = (o) => fine(K.level(reach(o, eye), o.level, FAR)), wear = (o, n) => { o.level = n; o.mesh.geometry = form(o, n); o.mesh.visible = true; };
     function pickForms(z) { eye = z; for (const o of now.lods) { const n = aim(o); if (n !== o.level && o.g[n]) wear(o, n); } }
@@ -354,14 +380,14 @@
         for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다
         for (const o of m.lods) { const k = aim(o), it = making(o, k); let q; while (!(q = it.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.g[k] = q.value; wear(o, k); yield 0.15 + 0.4 * ++n / m.lods.length; }
         for (const w of wait) while (!run.hurry && !w.next().done) yield -0.55;
-        n = 0; for (const q of jobs) yield* K.heavy(renderer, run, 0.6 + 0.15 * ++n / jobs.length, () => q.paint());
+        n = 0; for (const q of jobs) yield* paint(renderer, run, q, 0.6 + 0.15 * ++n / jobs.length);
         // 화면에 내보이기 전에 구석에 몇 점씩 그려, 모양과 무늬를 올리고 셰이더를 마무리하는 시간을 나눈다
-        if (!run.hurry) { m.group.updateMatrixWorld(true); const all = []; m.group.traverse((o) => { if (o.isMesh || o.isPoints) all.push(o); }); for (const k of K.touch(renderer, scene, camera, target(), all, K.high, run)) yield Math.sign(k) * (0.75 + 0.25 * Math.abs(k)); }
+        if (!run.hurry) { m.group.updateMatrixWorld(true); const all = []; m.group.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine) all.push(o); }); for (const k of K.touch(renderer, scene, camera, target(), all, K.high, run)) yield Math.sign(k) * (0.75 + 0.25 * Math.abs(k)); }
         ok = true; return m;
       } finally { if (!ok) drop(m); }
     }
     function show(m) {
-      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; if (K.high) api.reflect(); apply();
+      const old = now, L = LOOKS[m.key]; now = m; scene.add(m.group); drop(old); first = true; sky.mask.value = m.mask; K.sky(L.env.sky, L.env.horizon, L.env.ground); shared.uHorizon.value.copy(lin(L.env.horizon)); shared.uZenith.value.copy(lin(L.env.sky)); K.light(L.sunAt); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1]; if (K.high) api.reflect(); apply();
     }
     const api = {
       shadows, sky, shared, time, get lods() { return now.lods; }, get key() { return now.key; },
@@ -370,21 +396,21 @@
         if (job && job.key !== g.mapKey) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
         const run = job || { hurry: true }; run.hurry = true; run.it = run.it || build(g, run); let q; do q = run.it.next(); while (!q.done); job = null; if (q.value) show(q.value);
       },
-      // 조금씩 지어서 바꾼다. 다 지을 때까지 yield 로 진행 정도를 알린다. 도중에 setMap 을 부르면 남은 일을 바로 끝낸다
-      *load(g) {
+      // 조금씩 지어서 바꾼다. 다 지을 때까지 yield 로 진행 정도를 알린다. 도중에 setMap 을 부르면 남은 일을 바로 끝낸다. bar: 막대를 보며 기다리는 중(next(켜짐) 으로 도중에 바꿀 수 있다)
+      *load(g, bar) {
         if (job) { job.it.return(); job = null; } if (g.mapKey === now.key) return;
-        const run = job = { key: g.mapKey, hurry: false }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } yield q.value; }
+        const run = job = { key: g.mapKey, hurry: false, bar: !!bar }; run.it = build(g, run); for (;;) { const q = run.it.next(); if (job !== run) return; if (q.done) { job = null; show(q.value); return; } const v = yield q.value; if (v !== undefined) run.bar = v; }
       },
       setQuality(v) { K.high = v; apply(); pickForms(eye); },
       // 저화질로 지은 전장에는 주변 반사가 없다. 고화질로 바꾸기 전에 만든다
       reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = reflection(renderer, LOOKS[now.key].env); return now.env && now.env.texture; },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
-      shadow(on) { for (const o of now.lods) if (o.shade) o.mesh.geometry = on ? o.shade : o.g[o.level]; },
+      shadow(on) { for (const o of now.lods) if (o.shadow && o.level) o.mesh.visible = span(o.mesh.geometry = (on && o.shade) || o.g[o.level], on); },
       snap() { first = true; }, // 다음 장면에서 하늘과 안개를 서서히 바꾸지 않고 바로 맞춘다
       sunAt: () => LOOKS[now.key].sunAt,
       update(dt, stage, z) {
-        if (z != null) pickForms(z);
+        if (z != null) pickForms(z); K.look(camera); for (const o of now.lods) if (o.level) o.mesh.visible = span(o.g[o.level], false); // 카메라의 자리는 이미 정해져 있다
         time.value += dt; const t = now.themes[stage % 4], k = first ? 1 : Math.min(1, dt * 0.6); if (!t) return; first = false;
         sky.zen.value.lerp(t[0], k); scene.fog.color.lerp(t[1], k); sky.glow.value.lerp(t[2], k);
         for (const f of now.moving) f(time.value, dt);

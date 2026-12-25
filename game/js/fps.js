@@ -605,7 +605,7 @@
   }
   // 한 번에 ms 밀리초까지만 짓는다
   function pump(ms) {
-    const end = performance.now() + ms, { it, then } = load; let q; do q = it.next(); while (!q.done && q.value >= 0 && performance.now() < end);
+    const end = performance.now() + ms, { it, then } = load; let q; do q = it.next(!!then); while (!q.done && q.value >= 0 && performance.now() < end);
     if (!q.done) { if (then) window.NF_LOAD.step(Math.abs(q.value)); return; }
     load = null; if (then) { $('load').hidden = true; then(); } else title();
   }
@@ -850,7 +850,7 @@
     const all = KIT.todo[2].length + KIT.todo[3].length; while (KIT.shapeNext(false)) yield 0.6 - 0.5 * (KIT.todo[2].length + KIT.todo[3].length) / Math.max(1, all);
     guns.set('rifle', 1); yield 0.7;
     for (const w of jobs) while (!w.next().done) yield -0.75;
-    title(); prime(); const to = high && bloom ? bloom.warm.main : null, find = (s) => { const a = []; s.traverse((o) => { if (o.isMesh || o.isSprite) a.push(o); }); return a; };
+    title(); prime(); guns.cover(vCamera); const to = high && bloom ? bloom.warm.main : null, find = (s) => { const a = []; s.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) a.push(o); }); return a; };
     for (const k of KIT.touch(renderer, scene, camera, to, find(scene), true)) yield Math.sign(k) * (0.8 + 0.18 * Math.abs(k));
     for (const k of KIT.touch(renderer, vScene, vCamera, to, find(vScene))) yield Math.sign(k) * (0.98 + 0.01 * Math.abs(k));
     if (to) yield* KIT.heavy(renderer, {}, 1, () => bloom.render(new T.Scene(), camera));
@@ -870,7 +870,7 @@
     }
     if (window.NF_GRADE.weak(gpuName())) grade.humble();
     if (S.get('quality') === 'low' || (auto() && !grade.step.high)) { setTier(false); resize(); }
-    const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map, ice = window.NF_FPS_HARBOR_VIEW; window.NF_FPS_MODELS.warm(map); window.NF_PROPS.warm(); if (map === 'harbor') ice.warm(); await run(world.load({ mapKey: map, map: F.MAPS[map] }), 0.75, 0.9, ko('전장을 만드는 중'));
+    const next = ui.MAP.progress().next, map = view = next ? next.map : ui.picked.map, ice = window.NF_FPS_HARBOR_VIEW; window.NF_FPS_MODELS.warm(map); window.NF_PROPS.warm(); if (map === 'harbor') ice.warm(); await run(world.load({ mapKey: map, map: F.MAPS[map] }, true), 0.75, 0.9, ko('전장을 만드는 중'));
     await run(armory(), 0.9, 0.99, ko('병력을 배치하는 중'));
     // 자동 화질의 첫 단계: 한 장면을 그려 다 끝날 때까지 걸린 시간을 재어 고른다
     if (auto()) {

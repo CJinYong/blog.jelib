@@ -83,7 +83,7 @@
   function forget(r) { if (r.kit) scene.remove(r.kit); if (r.aura) scene.remove(r.aura); if (r.dome) r.dome.material.dispose(); if (r.mark) { scene.remove(r.mark); r.mark.geometry.dispose(); r.mark.material.dispose(); } crowd.remove(r.group); }
 
   function reset(g) {
-    game = g; time = 0; setWorld(g); fx.clear();
+    game = g; time = 0; setWorld(g); fx.clear(); if (!spell) spell = root.NF_SPELL.create({ scene, fx, X, Z, C, TEAM }); spell.reset();
     for (const r of rec.values()) forget(r);
     rec = new Map();
     for (const f of fallen) forget(f.r);
@@ -146,7 +146,7 @@
   }
 
   /* 스킬 조준 표시: 사거리 고리, 직선 띠, 떨어질 자리 */
-  let aim = null;
+  let aim = null, spell = null; const SPOT = { area: 1, zone: 1, sentry: 1, mark: 1, smoke: 1, bloom: 1, pull: 1, drop: 1, grove: 1, wall: 1 }; // 한 곳을 겨누는 기술
   function drawAim(g, view) {
     const a = view.aim, h = g.sides[0].hero;
     if (!a || h.dead) { if (aim) aim.grp.visible = false; return; }
@@ -157,7 +157,7 @@
     const o = at(h, view), x = X(o.x), z = Z(o.y); aim.grp.visible = true; for (const m of aim.grp.children) { m.material.color.copy(C(TEAM[0])); m.position.set(x, 4, z); }
     aim.reach.visible = a.range > 0; aim.reach.scale.set(a.range || 1, 1, a.range || 1);
     const dx = (a.x == null ? h.x : a.x) - h.x, dz = (a.y == null ? h.y : a.y) - h.y, d = Math.hypot(dx, dz), aimed = a.x != null && d > 1, near = Math.min(d, a.range);
-    const line = a.type === 'line' || a.type === 'hook'; aim.band.visible = aimed && a.type !== 'area' && a.type !== 'zone' && a.type !== 'sentry'; aim.band.rotation.y = -Math.atan2(dz, dx); aim.band.scale.set(line ? a.range : Math.max(1, near), 1, line ? a.width * 2 : 10);
+    const line = a.type === 'line' || a.type === 'hook' || a.type === 'rain'; aim.band.visible = aimed && !SPOT[a.type]; aim.band.rotation.y = -Math.atan2(dz, dx); aim.band.scale.set(line ? a.range : Math.max(1, near), 1, line ? a.width * 2 : 10);
     const r = line ? 0 : a.radius || (a.type === 'dash' ? 26 : 0), here = !a.range, on = r > 0 && (aimed || here);
     aim.disc.visible = aim.edge.visible = on; if (on) for (const m of [aim.disc, aim.edge]) { m.position.set(here ? x : x + dx / d * near, 4.5, here ? z : z + dz / d * near); m.scale.set(r, 1, r); }
   }
@@ -201,10 +201,11 @@
   const flashMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6, emissive: C('#ffb890'), emissiveIntensity: 0.32 });
   flashMat.onBeforeCompile = M.skinMat.onBeforeCompile;
   const ghostMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.26, emissive: C('#7affc4'), emissiveIntensity: 0.25 }); ghostMat.onBeforeCompile = M.skinMat.onBeforeCompile;
-  const SKINS = new Set([M.skinMat, flashMat, ghostMat]);
-  function makeCrowd() { crowd = root.NF_CROWD.create(scene, [M.skinMat, flashMat, ghostMat, M.glowMat]); }
+  const mirageMat = ghostMat.clone(); mirageMat.onBeforeCompile = M.skinMat.onBeforeCompile; mirageMat.opacity = 0.62; mirageMat.emissive = C('#a06bff'); mirageMat.emissiveIntensity = 0.55; // 허상
+  const SKINS = new Set([M.skinMat, flashMat, ghostMat, mirageMat]);
+  function makeCrowd() { crowd = root.NF_CROWD.create(scene, [M.skinMat, flashMat, ghostMat, M.glowMat, mirageMat]); }
   function lit(r, on, ghost) { // 맞은 순간 번쩍이고, 숨으면 흐려진다
-    const m = ghost ? ghostMat : on ? flashMat : M.skinMat; if ((r.skin || M.skinMat) === m) return; r.skin = m;
+    const m = ghost ? ghostMat : on ? flashMat : r.type === 'mirage' ? mirageMat : M.skinMat; if ((r.skin || M.skinMat) === m) return; r.skin = m;
     r.group.traverse((o) => { if (o.isMesh && SKINS.has(o.material)) o.material = m; });
   }
   const muzzleOf = (r, out) => { const m = r.muzzle; out.set(m[0], m[1], m[2] * (r.shots % 2 ? -1 : 1)); return (r.building ? r.top : r.body).localToWorld(out); };
@@ -257,6 +258,8 @@
     } else if (f.type === 'veil') { fx.puff(x, 14, z, '#3f6a4c', 14, { size: 26, grow: 44, spread: 20, speed: 40, rise: 20, life: 1, alpha: 0.5 }); fx.burst(x, 20, z, '#7affc4', 26, 90, 0.7, -20, 8); }
     else if (f.type === 'guard') { fx.shockwave(x, z, 62, '#e6ccff', 0.5); fx.flash(x, 26, z, '#e6ccff', 90, 0.18); }
     else if (f.type === 'blast' && f.soft) { fx.shockwave(x, z, f.r * 1.4, col, 0.4); fx.puff(x, 4, z, '#6a6478', 8, { size: 16, grow: 30, spread: 16, speed: 40, rise: 12, life: 0.9 }); fx.burst(x, 12, z, '#ffd9a0', 16, 100, 0.4, 200, 7); }
+    else if (f.type === 'zone') spell.cast(f, x, z, col);
+    else if (f.type === 'mark') { const r = rec.get(game.sides[f.team].hero.id), a = new T.Vector3(X(f.px), 30, Z(f.py)); if (r) { r.recoil = 1; r.aim = Math.atan2(-(z - a.z), x - a.x); r.aimT = 0.6; } fx.laser(a, new T.Vector3(x, 20, z), 3, '#ffb347', 0.4); fx.shockwave(x, z, 70, '#ffb347', 0.45); fx.shockwave(x, z, 40, '#ffffff', 0.3); fx.flash(x, 24, z, '#ffb347', 90, 0.2); }
     else if (f.type === 'blast') castBlast(f, key, col, x, z);
     else if (f.type === 'skill') castSelf(f, key, x, z);
     else if (f.type === 'pop') { shoveAll(x, z, f.r + 8, f.team, 1.2); const c = key === 'crystal' ? '#c99bff' : key === 'spore' ? '#c8f531' : '#ffa040'; fx.shockwave(x, z, f.r * 1.2, c, 0.32); fx.burst(x, 14, z, c, 12, 110, 0.4, 200, 8); }
@@ -315,10 +318,15 @@
       const dome = new T.Mesh(fx.geo.ball, fx.glow(tone, 0.3)); dome.position.set(x, 0, z); fx.effect(dome, 0.7, (q) => { const s = f.r * (0.15 + 0.85 * (1 - Math.pow(1 - q, 3))); dome.scale.set(s, s * 0.55, s); dome.material.opacity = 0.34 * (1 - q); });
       fx.shockwave(x, z, f.r, tone, 0.6); fx.flash(x, 26, z, tone, 110, 0.22); for (const e of game.ents) if (e.team === f.team && e.hp > 0 && !e.dead && e.armor !== 'building' && Math.hypot(e.x - f.x, e.y - f.y) < f.r) { fx.flash(X(e.x), 18, Z(e.y), tone, 46, 0.34); fx.shockwave(X(e.x), Z(e.y), 24, tone, 0.5); }
     } else if (k === 'mode') { fx.shockwave(x, z, 92, '#ffb347', 0.5); fx.shockwave(x, z, 50, '#ffffff', 0.3); fx.flash(x, 30, z, '#ffb347', 150, 0.28); fx.burst(x, 26, z, '#ffd9a0', 40, 170, 0.5, 220, 9); fx.puff(x, 8, z, '#c9ccd8', 14, { size: 20, grow: 46, spread: 20, speed: 60, rise: 26, life: 1, alpha: 0.5 }); fx.scorch.put(x, z, 120, 8); fx.jolt(7); if (r) ghost(r, x, z, '#ffb347', 0.5, 0.9); }
+    else if (k === 'rally') { // 나팔 소리가 퍼지고 병사들이 하나씩 빛난다
+      [0.35, 0.7, 1].forEach((q, i) => fx.shockwave(x, z, f.r * q, i % 2 ? '#ffffff' : '#ffd24a', 0.4 + i * 0.22)); fx.flash(x, 34, z, '#ffd24a', 130, 0.24); spiral(x, z, 24, 40, '#ffd24a'); fx.jolt(3); if (r) r.recoil = 1;
+      for (const e of game.ents) if (e.team === f.team && e.kind === 'unit' && e.hp > 0 && e.hasteT > 0) { const ex = X(e.x), ez = Z(e.y); fx.shockwave(ex, ez, 26, '#ffd24a', 0.5); for (let i = 0; i < 8; i++) fx.spark.emit({ x: ex + Math.random() * 20 - 10, y: 4, z: ez + Math.random() * 20 - 10, vy: 90 + Math.random() * 60, life: 0.7, size: 9, color: '#ffd24a', power: 1.6 }); }
+    } else if (k === 'decoy') { const ax = X(f.px), az = Z(f.py); fx.lightning(new T.Vector3(ax, 28, az), new T.Vector3(x, 28, z), tone, 0.3); fx.shockwave(ax, az, 62, '#fff3cf', 0.5); fx.flash(ax, 30, az, '#ffffff', 110, 0.22); fx.burst(ax, 24, az, '#ecd9ff', 22, 120, 0.6, 30, 10); fx.shockwave(x, z, 50, tone, 0.4); fx.flash(x, 26, z, tone, 80, 0.2); }
     else if (k === 'summon') { fx.shockwave(x, z, f.r, '#c8f531', 0.5); fx.jolt(4); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, px = x + Math.cos(a) * 45, pz = z + Math.sin(a) * 45; fx.burst(px, 5, pz, '#c8f531', 8, 120, 0.6, 280, 9); fx.chunks.throw(px, 3, pz, '#4a4236', 3, 110, 3.6); fx.puff(px, 4, pz, '#5a5244', 2, { size: 14, grow: 30, spread: 8, speed: 26, rise: 16, life: 0.9, alpha: 0.5 }); fx.scorch.put(px, pz, 42, 7); } }
   }
   function castBlast(f, key, col, x, z) {
     if (f.r >= 60) shoveAll(x, z, f.r + 12, f.team, 2);
+    const own = spell.blast(f); if (own) { own(f, x, z, col); return; }
     if (f.look === 'golem') { // 지진
       fx.shockwave(x, z, f.r * 1.25, '#ffcf8a', 0.5); fx.shockwave(x, z, f.r * 0.7, '#ffb347', 0.35); fx.chunks.throw(x, 4, z, '#6a5d50', 20, 170, 7); fx.puff(x, 4, z, '#7a6a58', 12, { size: 22, grow: 46, spread: f.r * 0.5, speed: 60, rise: 16, life: 1.2, alpha: 0.5 }); fx.scorch.put(x, z, f.r * 1.9, 10); fx.jolt(9); return;
     }
@@ -359,8 +367,9 @@
   function drawZones(g, dt) {
     g.zones.forEach((q, i) => {
       let p = pools[i]; if (!p) { const d = new T.CircleGeometry(1, 40); d.rotateX(-Math.PI / 2); p = pools[i] = { disc: new T.Mesh(d, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })), edge: ringMesh(0.95, 1, '#ffffff', 0.7) }; p.disc.renderOrder = 2; scene.add(p.disc, p.edge); }
-      const x = X(q.x), z = Z(q.y), k = Math.min(1, (q.t0 - q.t) * 5, q.t * 2.5), foe = q.team === 1, col = q.follow ? '#c99bff' : q.big ? '#a24bd8' : '#9ad02a';
+      const x = X(q.x), z = Z(q.y), k = Math.min(1, (q.t0 - q.t) * 5, q.t * 2.5), foe = q.team === 1, own = spell.zone(q), col = own ? own.col : q.follow ? '#c99bff' : q.big ? '#a24bd8' : '#9ad02a';
       p.disc.visible = p.edge.visible = true; p.disc.position.set(x, 1.6, z); p.edge.position.set(x, 2.2, z); p.disc.scale.setScalar(q.r * k); p.edge.scale.setScalar(q.r * k); p.disc.material.color.copy(C(q.follow ? '#5a2c9a' : q.big ? '#4a1f66' : '#3f6a12')); p.disc.material.opacity = q.follow ? 0.16 : 0.42 + Math.sin(time * 3) * 0.05; p.edge.material.color.copy(C(foe ? TEAM[1] : col)); p.edge.rotation.z = time * 0.4;
+      if (own) { p.disc.material.color.copy(C(own.disc)); p.disc.material.opacity = own.dim; own.draw(q, x, z, k, dt, time); return; }
       if (!dt) return; const n = dt * (q.follow ? 130 : q.big ? 80 : 34);
       for (let c = Math.floor(n + Math.random()); c > 0; c--) {
         const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * q.r * 0.95, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
@@ -474,7 +483,7 @@
       r.born = Math.min(1, r.born + dt * (r.building ? 1.1 : 3.5));
       // 반동은 1에서 0으로, 맞으면 잠깐 번쩍
       if (r.recoil > 0) { r.kick = 1; r.recoil = 0; } r.kick = Math.max(0, (r.kick || 0) - dt * (r.attack === 'melee' ? 4.2 : 6));
-      const vital = e.hp + e.sh; if (vital < r.vital - e.maxHp * 0.012 && !fx.opt.calm && e.kind !== 'core' && r.flash < -0.3) r.flash = 0.06; r.vital = vital; r.flash -= dt; lit(r, r.flash > 0, e.hideT > 0 && !(e.revealT > g.t));
+      const vital = e.hp + e.sh; if (vital < r.vital - e.maxHp * 0.012 && !fx.opt.calm && e.kind !== 'core' && r.flash < -0.3) r.flash = 0.06; r.vital = vital; r.flash -= dt; lit(r, r.flash > 0, e.team < 2 && S.veiled(g, e) && !(e.revealT > g.t));
       blobs.put(X(q.x), Z(q.y), (r.building ? (e.kind === 'core' ? 190 : e.kind === 'tower' ? 128 : 88) : e.r * 4.2) * r.born);
       r.aimT -= dt; let want = r.yaw;
       if (r.aimT > 0) want = r.aim; else if (moved > 0.05) want = Math.atan2(-dy, dx);
@@ -517,7 +526,7 @@
     time += dt; if (fin) { if (fin.g !== g) fin = null; else drawFinale(dt); }
     aimCamera(view);
     world.update(time, { cx: camera.position.x, storm: g.stormT > 0 ? 1 : 0, scale: view.ch * view.dpr / (2 * Math.tan(camera.fov * Math.PI / 360)) }); world.setBorder(border(g));
-    sync(g, view, dt); drawWells(g); drawZones(g, dt); drawAim(g, view);
+    sync(g, view, dt); drawWells(g); spell.begin(); drawZones(g, dt); for (const p of g.pending) if (p.look) spell.fall(p, dt); spell.end(dt); spell.marks(g.ents.filter((e) => e.markT > 0 && e.hp > 0 && !e.dead && (view.all || S.visibleTo(g, 0, e))), time); drawAim(g, view);
     for (const f of view.fx) if (!f.seen) { f.seen = true; spawnFx(f); }
     fx.update(dt); lagStep = dt; for (const n of nums) { n.age += dt; n.idle += dt; n.pop = Math.max(0, n.pop - dt * 7); }
 

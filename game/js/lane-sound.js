@@ -38,6 +38,13 @@
     swarm: { like: 'roar', v: 2.4, f({ tone, noise, sweep }) { sweep(0.5, 0.26, 300, 1300, 'lowpass'); for (let i = 0; i < 6; i++) tone(520 + i * 70, 0.06, 'sawtooth', 0.03, 0.6, 0.08 + i * 0.05); noise(0.3, 0.14, 900, 0.1); } },
     combo: { like: 'gold', v: 1.7, f({ tone }) { const k = Math.pow(2, step / 12); tone(784 * k, 0.09, 'triangle', 0.09, 1); tone(1175 * k, 0.16, 'triangle', 0.08, 1, 0.05); } }, // 이어질수록 높아진다
     veil: { like: 'dash', v: 1.53, f({ tone, sweep }) { sweep(0.5, 0.16, 2400, 300, 'bandpass', 0, 0.06); tone(320, 0.4, 'sine', 0.06, 0.4); } },
+    horn: { like: 'level', v: 1, f({ tone, sweep }) { [[196, 0, 0.26], [294, 0.2, 0.2], [392, 0.36, 0.62]].forEach(([n, at, len]) => { tone(n, len, 'sawtooth', 0.11, 1, at); tone(n * 2, len, 'triangle', 0.06, 1, at); }); sweep(0.9, 0.04, 900, 2600, 'bandpass', 0.05, 0.3); } },
+    lock: { like: 'warn', v: 1, f({ tone, sweep }) { sweep(0.04, 0.14, 5200, 2600, 'highpass'); [1319, 1319, 1976].forEach((n, i) => tone(n, 0.07, 'square', 0.05, 1, i * 0.08)); tone(165, 0.16, 'triangle', 0.2, 0.5); } },
+    hiss: { like: 'dash', v: 1.5, f({ tone, noise, sweep }) { noise(0.07, 0.2, 900); sweep(1.3, 0.2, 3600, 1100, 'bandpass', 0.04, 0.1); tone(110, 0.16, 'triangle', 0.2, 0.5); } },
+    grow: { like: 'shieldup', v: 1, f({ tone, sweep }) { sweep(0.6, 0.12, 300, 1500, 'bandpass'); [330, 415, 494, 659, 831].forEach((n, i) => tone(n, 0.34, 'sine', 0.07, 1.02, i * 0.07)); tone(165, 0.5, 'triangle', 0.14, 1.2); } },
+    roots: { like: 'blast', v: 0.9, f({ tone, noise, sweep }) { tone(62, 0.6, 'triangle', 0.36, 1.4); sweep(0.7, 0.26, 260, 1300, 'lowpass'); for (let i = 0; i < 6; i++) noise(0.05, 0.16, 1100 + i * 160, 0.05 + i * 0.07); } },
+    void: { like: 'implode', v: 1, f({ tone, sweep }) { tone(220, 1.1, 'sawtooth', 0.09, 0.2); tone(55, 1.4, 'triangle', 0.4, 0.7); sweep(1.2, 0.2, 5200, 260, 'bandpass', 0, 0.2); [1760, 1480, 1175].forEach((n, i) => tone(n, 0.3, 'sine', 0.04, 0.6, i * 0.12)); } },
+    starfall: { like: 'blast', v: 0.8, f({ tone, noise, sweep }) { sweep(0.18, 0.2, 7000, 1500, 'highpass'); tone(74, 0.5, 'triangle', 0.34, 0.45); noise(0.24, 0.18, 1200); [2093, 2637, 3136].forEach((n, i) => tone(n, 0.24, 'triangle', 0.045, 0.9, i * 0.03)); } },
     deploy: { like: 'build', v: 1.86, f({ tone, noise }) { noise(0.1, 0.16, 1200); tone(160, 0.14, 'triangle', 0.2, 0.6); [520, 700].forEach((n, i) => tone(n, 0.05, 'square', 0.04, 0, 0.1 + i * 0.07)); } },
     pop: { like: 'hit', v: 1.8, f({ tone, noise }) { noise(0.14, 0.18, 1200); tone(170, 0.14, 'triangle', 0.18, 0.4); } },
     crit: { like: 'hit', v: 1.66, f({ tone, sweep }) { sweep(0.05, 0.14, 5000, 2600, 'highpass'); tone(1760, 0.1, 'triangle', 0.07, 0.75); tone(110, 0.12, 'triangle', 0.2, 0.5); } },
@@ -71,11 +78,14 @@
     if (f.type === 'beam') return out(LINE[key], f.team ? 0.75 : 1);
     if (f.type === 'arc') return out('zap', 0.3);
     if (f.type === 'hook') return out('chain', 1);
+    if (f.type === 'zone') return out({ smoke: 'hiss', bloom: 'grow', pull: 'void', wall: 'roots' }[f.look], f.team ? 0.6 : 1);
+    if (f.type === 'mark') return out('lock', f.team ? 0.7 : 1);
+    if (f.type === 'blast' && { drop: 1, grove: 1, star: 1 }[f.look]) return out({ drop: 'orbital', grove: 'roots', star: 'starfall' }[f.look], f.look === 'star' ? 0.6 : f.team ? 0.7 : 1);
     if (f.type === 'blast') return f.look === 'golem' ? out('quake', 1) : f.look === 'warden' ? out('frost', 1) : f.look === 'keeper' ? out('bolt', 1.3) : key === 'boss' ? out('lava', 0.8) : f.soft ? out('deploy', 0.8) : f.r < 60 ? out('pulse', 0.8) : out(AREA[key], f.wake ? 0.5 : f.team ? 0.8 : 1);
     if (f.type === 'pop') return out('pop', 0.5);
     if (f.type === 'crit') return f.team === 0 ? out('crit', 0.7) : null;
     if (f.type === 'veil') return out('veil', f.team ? 0.6 : 1);
-    if (f.type === 'skill') return out({ haste: 'surge', dash: key === 'crystal' ? 'blink' : 'roll', heal: 'pulse', shield: 'pulse', mode: 'armor', summon: 'swarm' }[f.kind], f.team ? 0.6 : 1);
+    if (f.type === 'skill') return out({ haste: 'surge', dash: key === 'crystal' ? 'blink' : 'roll', heal: 'pulse', shield: 'pulse', mode: 'armor', summon: 'swarm', rally: 'horn', decoy: 'blink' }[f.kind], f.team ? 0.6 : 1);
     if (f.type === 'guard') return out('pulse', f.team ? 0.6 : 1);
     if (f.type === 'hatch') return out('dieSpore', 0.6);
     if (f.type === 'cast') return out('growl', 0.8);
