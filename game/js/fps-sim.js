@@ -63,7 +63,7 @@
   // 무기마다 잘하는 상대가 다르다: 전격포는 흩어진 무리, 발사기는 뭉친 무리와 덩치, 레일건은 덩치와 거대 개체, 소총은 먼 곳과 머리, 산탄총은 코앞 (tools/fps-weapons.js)
   const WEAPONS = [
     { id: 'rifle', name: ko('돌격 소총'), lv: 1, dmg: 15, rate: 0.11, mag: 32, reload: 1.3, spread: 0.012, pellets: 1, auto: true },
-    { id: 'shotgun', name: ko('분쇄 산탄총'), fit: ko('코앞의 떼에 강합니다'), lv: 3, dmg: 19, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26, pierce: 1, shove: 0.16 },
+    { id: 'shotgun', name: ko('분쇄 산탄총'), fit: ko('코앞의 적을 세게 밀어냅니다'), lv: 3, dmg: 19, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26, pierce: 1, shove: 0.16 },
     { id: 'rail', name: ko('관통 레일건'), fit: ko('덩치와 거대 개체에 강합니다'), lv: 6, dmg: 215, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
     { id: 'rocket', name: ko('유성 발사기'), fit: ko('뭉친 떼에 강합니다'), lv: 9, dmg: 165, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
     { id: 'arc', name: ko('연쇄 전격포'), fit: ko('흩어진 떼에 강합니다'), lv: 12, dmg: 38, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
@@ -501,7 +501,7 @@
     const ends = []; g.tool = p.evo[w.id] || w.id; // 이 무기로 쓰러뜨린 수를 센다(도감)
     for (let n = 0; n < w.pellets; n++) {
       const fan = w.fan ? (n - (w.pellets - 1) / 2) * w.fan : 0;
-      const d = aimDir(p.yaw - fan + (rand(g) - 0.5) * w.spread * 2, p.pitch + (rand(g) - 0.5) * w.spread * 2);
+      const d = aimDir(p.yaw - fan + (rand(g) - 0.5) * w.spread * 2 * (w.shove && !w.flat ? 1.6 : 1) /* 산탄은 옆으로 넓게 */, p.pitch + (rand(g) - 0.5) * w.spread * 2);
       const shot = (kind, v, o2) => g.shots.push(Object.assign({ kind, x: o.x, y: o.y - 0.25, z: o.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, dmg: w.dmg * power, grav: 0, tool: g.tool }, o2));
       if (w.anchor) { shot('anchor', w.anchor, { life: 1.6, radius: 6.5 + tier * 0.5 + (w.wide || 0), well: w.hold ? { t: w.hold, grind: w.grind } : null }); continue; }
       if (w.rocket) { shot('rocket', w.rocket, { life: 4, radius: (w.radius || 5.5) + tier * 0.5, pull: w.pull }); continue; }
