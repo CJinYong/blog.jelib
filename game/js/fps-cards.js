@@ -34,7 +34,7 @@
     { id: 'rifle_twin', weapon: 'rifle', tag: ko('쌍열'), name: ko('쌍열 소총'), desc: ko('한 번에 두 발을 나란히 쏩니다'), need: [['rate', 2]], set: { pellets: 2, fan: 0.012, dmg: 11 } },
     { id: 'rifle_bounce', weapon: 'rifle', tag: ko('도탄'), name: ko('도탄 소총'), desc: ko('탄이 다른 적에게 두 번 튑니다'), need: [['crit', 2]], set: { bounce: 2 } },
     { id: 'shotgun_flame', weapon: 'shotgun', tag: ko('화염'), name: ko('화염 산탄총'), desc: ko('불길이 적을 뚫고 지나가며 크게 불태웁니다'), need: [['burn', 1]], set: { pierce: 2, burn: 24 } },
-    { id: 'shotgun_slug', weapon: 'shotgun', tag: ko('철갑'), name: ko('철갑탄 산탄총'), desc: ko('탄을 하나로 모아 멀리 꿰뚫습니다'), need: [['mag', 2]], set: { pellets: 1, spread: 0, dmg: 150, range: 80, pierce: 3, flat: true } },
+    { id: 'shotgun_slug', weapon: 'shotgun', tag: ko('철갑'), name: ko('철갑탄 산탄총'), desc: ko('탄을 하나로 모아 멀리 꿰뚫습니다'), need: [['mag', 2]], set: { pellets: 1, spread: 0, dmg: 190, range: 80, pierce: 3, flat: true } },
     { id: 'rail_fork', weapon: 'rail', tag: ko('삼지창'), name: ko('삼지창 레일건'), desc: ko('광선 세 줄기를 부채꼴로 쏩니다'), need: [['dmg', 3]], set: { pellets: 3, fan: 0.12, dmg: 175 } },
     { id: 'rail_burst', weapon: 'rail', tag: ko('폭열'), name: ko('폭열 레일건'), desc: ko('꿰뚫은 적마다 폭발을 일으킵니다'), need: [['blast', 1]], set: { burst: 0.4 } },
     { id: 'rocket_split', weapon: 'rocket', tag: ko('분열'), name: ko('분열 발사기'), desc: ko('작은 로켓 세 발을 부채꼴로 쏩니다'), need: [['nade', 1]], set: { pellets: 3, fan: 0.1, dmg: 88, radius: 4.5 } },

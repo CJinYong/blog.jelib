@@ -122,3 +122,16 @@ test('자동 조종은 진화 카드를 고르고, 새 카드로 끝까지 싸�
   for (let seed = 1; seed <= 12; seed++) { const q = F.createGame({ seed, difficulty: 'easy' }); while (!q.over && q.t < 1200) { F.step(q, 1 / 30, F.bot(q, 0.6)); q.ev.length = 0; } assert.ok(q.over, `seed ${seed}`); evos += Object.keys(q.p.evo).length; for (const id in q.p.perks) seen.add(id); }
   assert.ok(evos >= 12, `진화 ${evos}`); assert.ok(seen.size >= 19, [...seen].join());
 });
+
+test('산탄총은 가까울수록 세고, 가벼운 적을 뒤로 밀어낸다', () => {
+  const hit = (z, type) => { const g = quiet(); g.p.weapon = 1; g.p.level = 3; const e = tank(g, 0, g.p.z - z, type); const at = e.z; let sum = 0; for (let i = 0; i < 6; i++) { const was = e.hp; e.x = 0; e.z = at; e.px = e.pz = 0; shoot(g, e); sum += was - e.hp; } const from = e.z; run(g, 0.5, {}); return { dmg: sum / 6, back: from - e.z }; };
+  const near = hit(4, 'ram'), far = hit(22, 'ram'); assert.ok(near.dmg > far.dmg * 2.2, `${near.dmg} ${far.dmg}`); assert.ok(Math.abs(near.back) < 0.05);
+  const crawl = hit(4, 'crawler'); assert.ok(crawl.back > 0.5, String(crawl.back)); assert.ok(hit(18, 'crawler').back < 0.05); assert.ok(Math.abs(hit(5, 'boss').back) < 0.05);
+});
+
+test('새 무기는 쓰임새와 함께, 레벨 5와 10은 무기 승급으로 알린다', () => {
+  const g = quiet(), said = []; for (let n = 0; n < 12; n++) { g.ev.length = 0; F.gainXp(g, F.xpNeed(g.p.level)); while (g.choice) F.choose(g, 0); said.push(...g.ev.filter((e) => e.type === 'banner').map((e) => [g.p.level, e.text, !!e.arm])); }
+  for (const w of F.WEAPONS.slice(1)) { assert.ok(w.fit, w.id); assert.ok(said.some(([lv, t, arm]) => arm && lv === w.lv && t.includes(w.name) && t.includes(w.fit)), w.id); }
+  assert.ok(said.some(([lv, t]) => lv === 5 && t.includes('Mk.2'))); assert.ok(said.some(([lv, t]) => lv === 10 && t.includes('Mk.3')));
+  const wait = (lv) => { const q = quiet(); q.p.level = lv; q.p.ammo[0] = 0; F.reload(q); return q.p.reloadT; }; assert.ok(wait(10) < wait(5) && wait(5) < wait(1));
+});

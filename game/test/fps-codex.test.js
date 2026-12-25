@@ -38,7 +38,7 @@ test('도감: 카메라가 걷는 적을 옆으로 따라가, 좁은 세로 화�
 test('도감: 무기 여섯과 진화 열둘이 빠짐없이 있고 글과 영어가 있다', () => {
   const L = C.arms(F); assert.equal(L.length, F.WEAPONS.length + F.EVOS.length); assert.deepEqual(L.map((q) => q.id).sort(), [...F.WEAPONS.map((w) => w.id), ...F.EVOS.map((e) => e.id)].sort());
   L.forEach((q, i) => { assert.equal(!!q.evo, i % 3 > 0, q.id); assert.ok(q.name && q.text && (q.evo ? q.need : q.tip), q.id); }); for (const a of C.ARMS) assert.ok(EN[a.text] && EN[a.tip], a.id);
-  const slug = L.find((q) => q.id === 'shotgun_slug'); assert.equal(slug.spec.dmg, 150); assert.equal(slug.spec.mag, 7); // 진화는 바뀐 수치만 덮는다
+  const slug = L.find((q) => q.id === 'shotgun_slug'); assert.equal(slug.spec.dmg, 190); assert.equal(slug.spec.mag, 7); // 진화는 바뀐 수치만 덮는다
 });
 
 test('도감: 무기로 쓰러뜨린 수를 센다. 진화는 본래 무기에도 세고, 포탑이 잡은 것은 세지 않는다', () => {
