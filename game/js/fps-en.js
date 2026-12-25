@@ -651,6 +651,7 @@
     '나래': 'Narae',
     '이야기': 'Story',
     '작전에서 받은 별이나 모은 파편으로 엽니다. 능력에는 영향이 없습니다.': 'Unlock these with stars from operations or with shards. They never affect your strength.',
+    '지난 7일': 'Last 7 days', '{0}일 연속': '{0} days in a row',
     '파편 {0}개로 열기': 'Unlock for {0} {shard|shards}', '파편 {0}개 부족': '{0} {shard|shards} short',
     '옻칠 빨강': 'Lacquer Red', '청자 비취': 'Celadon Jade', '먹빛 검정': 'Ink Black', '단청 초록': 'Temple Green', '자개 보라': 'Mother-of-Pearl', '꽃잎': 'Petals', '문살': 'Lattice', '파편을 모으는 이': 'Shard Keeper',
     '전장 하나를 처음부터 끝까지 밀어붙입니다. 이기면 무한 모드로 이어 갈 수 있습니다.': 'Push through one battlefield from start to finish. Win and you can carry on in Endless.',

@@ -59,6 +59,11 @@
     const maps = Object.keys(F.MAPS).filter((k) => k !== 'harbor' || day >= FOUR), first = next(MUTATORS.length), second = (first + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
     return { day, seed: next(99999) + 1, map: maps[next(maps.length)], difficulty: ['normal', 'normal', 'hard'][next(3)], mutators: [MUTATORS[first], MUTATORS[second]] };
   }
+  // 그날까지 이레의 기록과, 하루도 빠지지 않고 싸운 날의 수(오늘 아직 싸우지 않았으면 어제까지)
+  function week(s, day) {
+    const [y, m, d] = day.split('-').map(Number), back = (i) => dayKey(new Date(y, m - 1, d - i)), list = [6, 5, 4, 3, 2, 1, 0].map((i) => ({ day: back(i), got: s.daily[back(i)] || null }));
+    let row = 0; for (let i = s.daily[day] ? 0 : 1; s.daily[back(i)]; i++) row++; return { list, row };
+  }
   // 일반 판은 성장 효과를, 오늘의 작전은 모두 같은 조건을 쓴다
   function start(F, s, opt) {
     const d = opt.daily ? daily(opt.daily, F) : null;
@@ -108,6 +113,6 @@
     s.ach = s.ach.concat(list.map((a) => a.id)); s.shards += shards; s.earned += shards;
     return { shards, count: list.length, fresh: list };
   }
-  const api = { claim, UPGRADES, MUTATORS, load, level, cost, buy, unlock, refund, daily, dayKey, start, reroll, reward };
+  const api = { claim, UPGRADES, MUTATORS, load, level, cost, buy, unlock, refund, daily, week, dayKey, start, reroll, reward };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

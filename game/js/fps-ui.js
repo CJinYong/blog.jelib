@@ -116,8 +116,12 @@
       daily() {
         const rule = META.daily(posted = today(), F), mine = prof.daily[rule.day], [y, m, day] = rule.day.split('-').map(Number);
         $('dailyDay').textContent = LANG.date(y, m, day);
-        $('dailyFacts').innerHTML = facts([[ko('전장'), F.MAPS[rule.map].name], [ko('난이도'), F.DIFF[rule.difficulty].name], [ko('오늘 최고 점수'), mine ? num(mine.score) : ko('기록 없음')], [ko('첫 승리 보상'), mine && mine.win ? ko('받음') : ko`파편 ${40}`]]);
-        $('dailyRules').innerHTML = rule.mutators.map((x) => `<div><b>${x.name}</b><span class="good"><i>${ko('이득')}</i>${x.good}</span><span class="bad"><i>${ko('대가')}</i>${x.bad}</span></div>`).join('');
+        const skulls = '<span class="skulls" aria-hidden="true">' + PIC.icon('exec').repeat(Object.keys(F.DIFF).indexOf(rule.difficulty) + 1) + '</span>', past = META.week(prof, rule.day), named = new Intl.DateTimeFormat(LANG.lang, { weekday: 'short' });
+        $('dailyPic').innerHTML = `${root.NF_FPS_MAP.scene(rule.map, '-day')}<b>${F.MAPS[rule.map].name}</b><span>${F.DIFF[rule.difficulty].name}${skulls}</span>`;
+        $('dailyFacts').innerHTML = facts([[ko('오늘 최고 점수'), mine ? num(mine.score) : ko('기록 없음')], [ko('첫 승리 보상'), mine && mine.win ? ko('받음') : ko`파편 ${40}`]]);
+        $('dailyRules').innerHTML = rule.mutators.map((x) => `<div>${PIC.icon(PIC.DAY[x.id])}<b>${x.name}</b><span class="good"><i>${ko('이득')}</i>${x.good}</span><span class="bad"><i>${ko('대가')}</i>${x.bad}</span></div>`).join('');
+        $('dailyRow').textContent = past.row > 1 ? ko`${past.row}일 연속` : '';
+        $('dailyWeek').innerHTML = past.list.map(({ day: k, got }, i) => { const [a, b, c] = k.split('-').map(Number), name = named.format(new Date(a, b - 1, c)); return `<li class="${got ? (got.win ? 'win' : 'try') : ''}${i === 6 ? ' now' : ''}" title="${got ? num(got.score) : ko('기록 없음')}"><small>${name}</small><i>${got ? PIC.icon(got.win ? 'trophy' : 'fire') : ''}</i><span class="sr">${got ? num(got.score) : ko('기록 없음')}</span></li>`; }).join('');
       },
       lab() {
         $('labLooks').hidden = !on.model(true); // 싸움이 끝난 자리에서는 총을 세울 전장이 없다
