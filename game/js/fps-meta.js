@@ -28,7 +28,8 @@
 
   const PRICED = Object.values(OPS.LOOKS).flat().filter((k) => k.cost); // 파편으로 여는 겉모습. 연구소와 달리 돌려받지 않는다
   function unlock(s, id) { const k = PRICED.find((x) => x.id === id); if (!k || s.own.includes(id) || s.shards < k.cost) return false; s.shards -= k.cost; s.own.push(id); return true; }
-  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {}, own: [] }); // own: 파편으로 연 겉모습, ach: 보상을 이미 준 업적, ops: 작전마다 받은 별과 달(비트), look: 고른 겉모습
+  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {}, own: [], since: '' }); // since: 오늘의 작전을 이어 온 첫날(날짜별 기록은 30일만 남긴다), own: 파편으로 연 겉모습, ach: 보상을 이미 준 업적, ops: 작전마다 받은 별과 달(비트), look: 고른 겉모습
+  const KEEP = 30, DAY = /^\d{4}-\d\d-\d\d$/;
   // 깨지거나 조작된 저장값도 안전하게 읽는다
   function load(raw) {
     const s = fresh(); let r = raw;
@@ -41,7 +42,8 @@
     if (r.ops && typeof r.ops === 'object') for (const o of OPS.OPS) { const b = n(r.ops[o.id], 15); if (b & 1) s.ops[o.id] = b; } // 깨지 않은 작전에는 별도 달도 없다
     if (r.look && typeof r.look === 'object') for (const kind of Object.keys(OPS.LOOKS)) if (OPS.LOOKS[kind].some((k) => k.id === r.look[kind])) s.look[kind] = r.look[kind];
     if (Array.isArray(r.own)) s.own = [...new Set(r.own.filter((id) => PRICED.some((k) => k.id === id)))];
-    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && r.daily[k]).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
+    if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => DAY.test(k) && r.daily[k]).sort().slice(-KEEP)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
+    if (typeof r.since === 'string' && DAY.test(r.since)) s.since = r.since;
     return s;
   }
   const level = (s, id) => s.up[id] || 0;
@@ -60,9 +62,12 @@
     return { day, seed: next(99999) + 1, map: maps[next(maps.length)], difficulty: ['normal', 'normal', 'hard'][next(3)], mutators: [MUTATORS[first], MUTATORS[second]] };
   }
   // 그날까지 이레의 기록과, 하루도 빠지지 않고 싸운 날의 수(오늘 아직 싸우지 않았으면 어제까지)
+  const ago = (day, i) => { const [y, m, d] = day.split('-').map(Number); return dayKey(new Date(y, m - 1, d - i)); };
   function week(s, day) {
-    const [y, m, d] = day.split('-').map(Number), back = (i) => dayKey(new Date(y, m - 1, d - i)), list = [6, 5, 4, 3, 2, 1, 0].map((i) => ({ day: back(i), got: s.daily[back(i)] || null }));
-    let row = 0; for (let i = s.daily[day] ? 0 : 1; s.daily[back(i)]; i++) row++; return { list, row };
+    const back = (i) => ago(day, i), list = [6, 5, 4, 3, 2, 1, 0].map((i) => ({ day: back(i), got: s.daily[back(i)] || null }));
+    const from = s.daily[day] ? 0 : 1; let row = 0; while (s.daily[back(from + row)]) row++;
+    if (row >= KEEP && s.since) row = Math.max(row, Math.round((Date.parse(back(from)) - Date.parse(s.since)) / 864e5) + 1 || 0); // 남은 기록이 빈틈없이 찼으면 이어 온 첫날부터 센다
+    return { list, row };
   }
   // 일반 판은 성장 효과를, 오늘의 작전은 모두 같은 조건을 쓴다
   function start(F, s, opt) {
@@ -98,6 +103,7 @@
     if (r.endless && g.wave > g.winWave) lines.push([ko`무한 모드 ${g.wave - g.winWave}웨이브`, (g.wave - g.winWave) * 2]);
     if (g.daily) {
       const old = s.daily[g.daily.day];
+      if (!old) { const day = g.daily.day; if (!s.daily[ago(day, 1)]) s.since = day; else if (!s.since) { let i = 1; while (s.daily[ago(day, i + 1)]) i++; s.since = ago(day, i); } }
       if (won && !(old && old.win)) g.firstWin = true;
       if (g.firstWin) lines.push([ko('오늘의 작전 첫 승리'), 40]);
       s.daily[g.daily.day] = { score: Math.max(r.score, old ? old.score : 0), win: won || !!(old && old.win) };
