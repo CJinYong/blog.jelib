@@ -122,7 +122,7 @@
     const r = rng(61), g = kit.g;
     // 왼쪽은 짐 부리는 마당, 오른쪽은 얼어붙은 바다
     kit.sides(side, (s, x, z) => (s > 0 ? -2.1 + noise(x * 0.2, z * 0.16) * 0.5 : noise(x * 0.16, z * 0.12 + 3) * 1.1 - 0.35), 74, 26);
-    const A = bag(kit, true), B = bag(kit, false, null, 24);
+    const A = bag(kit, true, null, 24), B = A.still;
     // 문형 기중기: 길을 가로지르는 들보와 매달린 갈고리
     GATES.forEach((z, q) => {
       for (const s of [-1, 1]) {
@@ -160,7 +160,7 @@
     }
     // 얼음에 갇힌 화물선: 조금 기울었다
     ship(B, r, 35, -2.1, -50, 1, 0.075); ship(B, r, 27.5, -2.1, 2, 0.34, -0.12); ship(B, r, 26, -2.1, -112, 0.4, 0.1);
-    A.done(); B.done();
+    A.done();
     // 배 둘레와 물가로 밀려 올라간 얼음 조각들
     const ice = kit.rockMaterial({ scale: 0.3, bump: 0.12, flat: true }), tone = (c, k) => c.setRGB(0.42 * k, 0.60 * k, 0.68 * k);
     strew(kit, [rockGeo(7, 1, 0.55), rockGeo(7, 0, 0.55)], ice, 84, false, (d, i, c) => { const s = i % 3 ? 1 : -1, near = i % 3 === 1, k = 0.5 + r() * r() * 2.6, z = 16 - r() * 176; tone(c, 0.8 + r() * 0.5); if (s > 0) { const edge = near ? 35 + (r() < 0.5 ? -7 - r() * 2 : 7 + r() * 2) : 19 + r() * 40; d.position.set(edge, -2.2 + k * 0.15, near ? -26 - r() * 50 : z); } else d.position.set(-26 - r() * 26, -0.4, z); d.scale.set(k * (0.5 + r()), k * (0.35 + r() * 0.9), k * (0.7 + r() * 0.6)); d.rotation.set(r() * 0.8 - 0.4, r() * 6, r() * 1.2 - 0.6); });
