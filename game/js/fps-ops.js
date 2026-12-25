@@ -39,7 +39,7 @@
   const PUMP = { key: 'pump', r: 1.7, name: [ko('왼쪽 펌프'), ko('오른쪽 펌프')], lost: [ko('왼쪽 펌프가 멈췄습니다. 오른쪽을 지키세요'), ko('오른쪽 펌프가 멈췄습니다. 왼쪽을 지키세요')], come: [ko('왼쪽 펌프로 몰려옵니다'), ko('오른쪽 펌프로 몰려옵니다'), ko('두 펌프로 나뉘어 몰려옵니다')] };
   const LAMP = { key: 'lamp', r: 1.5, name: [ko('왼쪽 등탑'), ko('오른쪽 등탑')], lost: [ko('왼쪽 등탑이 꺼졌습니다. 오른쪽을 지키세요'), ko('오른쪽 등탑이 꺼졌습니다. 왼쪽을 지키세요')], come: [ko('왼쪽 등탑으로 몰려옵니다'), ko('오른쪽 등탑으로 몰려옵니다'), ko('두 등탑으로 나뉘어 몰려옵니다')] };
   const OPS = [
-    { id: 'f1', map: 'field', name: ko('첫 불빛'), guide: true, stage: 0, z: 4, power: [0.9, 0.55], night: [3.2, 2.8], kit: { credits: 150 },
+    { id: 'f1', map: 'field', name: ko('첫 불빛'), guide: true, stage: 0, z: 4, power: [0.9, 0.55], night: [3.8, 3.4], kit: { credits: 150 },
       goal: ko('여섯 웨이브를 막고 방어탑을 부수세요'), teach: ko('가운데 뒤의 코어가 등대의 불입니다. 꺼지지 않게 지키세요'),
       intro: ko('성운 항로를 비추던 등대들이 하나씩 꺼졌습니다. 빛을 먹는 벌레 떼가 몰려든 탓입니다. 당신은 불을 다시 켜러 가는 첫불대의 새 대원입니다.'), outro: ko('평원 끝에 불 하나가 돌아왔어요. 멀리서 기다리던 배들이 이 빛을 봤대요.'),
       phases: [{ hold: ['crawler 9', 'crawler 11, spitter 2', 'crawler 13, spitter 4', 'crawler 14, spitter 4, bomber 3', 'crawler 16, spitter 5, bomber 4', 'crawler 18, spitter 6, bomber 5'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],

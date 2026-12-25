@@ -1,7 +1,7 @@
 /* 최전선 — 전투 화면의 막대·글자·알림. 규칙(g)을 읽어 보여 주기만 한다 */
 (function (root) {
   'use strict';
-  const LANG = root.NF_FPS_LANG, { ko } = LANG;
+  const LANG = root.NF_FPS_LANG, { ko } = LANG, { icon } = root.NF_FPS_ICONS;
   const bossName = (e) => root.NF_FPS.nameOf(e);
   // 등불 나방은 때를 노려야 하므로 지금 무엇을 할지를 체력 자리에 적는다
   const MOTH = { drink: ko('심장이 드러났습니다 · 지금 쏘세요'), down: ko('떨어졌습니다 · 지금 몰아치세요') };
@@ -14,6 +14,8 @@
     const { F, K, S, store } = ctx, $ = (id) => root.document.getElementById(id);
     const ICE = root.NF_FPS_HARBOR_OPS.hud(F), G = root.NF_FPS_GUIDE, notice = G.notices(), guide = G.guide(F);
     const slots = [...root.document.querySelectorAll('.wp')], tips = new Set((store.get('nf_hints') || '').split(','));
+    slots.forEach((b, k) => b.lastElementChild.insertAdjacentHTML('beforebegin', icon(F.WEAPONS[F.SLOTS[k]].id))); for (const [id, name] of [['nade', 'nade'], ['ult', 'ult'], ['fireBtn', 'fire'], ['jumpBtn', 'jump'], ['dashBtn', 'dash'], ['reloadBtn', 'reload']]) $(id).lastElementChild.insertAdjacentHTML('beforebegin', icon(name));
+    const fill = (id, k) => { const v = Math.round(Math.max(0, Math.min(1, k)) * 50) * 2 + '%', s = $(id).style; if (s.getPropertyValue('--full') !== v) s.setProperty('--full', v); }; let wait = 9; // 칸이 아래에서부터 차오른다. wait: 이번 수류탄을 기다리는 시간
     let shown = null, lesson = '', tiles = '', bottom = 0, measured = 0;
     const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
     const width = (id, k) => { $(id).style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; };
@@ -151,8 +153,8 @@
         const [a, b] = gauges(g); text('wave', waveLine(g)); text('coreName', a[0]); width('coreBar', a[1]);
         $('towerBox').hidden = !b; if (b) { text('towerName', b[0]); width('towerBar', b[1]); $('towerBox').classList.toggle('shut', !!b[3]); $('towerBox').classList.toggle('ours', b[2]); }
         slots.forEach((b, k) => { const i = F.SLOTS[k], ok = F.unlocked(g, i); b.classList.toggle('on', i === p.weapon); b.classList.toggle('locked', !ok); const s = b.lastElementChild, a = F.arm(g, i), t = !ok ? (g.op && g.op.def.only != null ? ko('멈춤') : 'Lv.' + a.lv) : (a.tag || a.name).split(' ').pop(); b.classList.toggle('evo', !!a.tag); if (s.textContent !== t) s.textContent = t; });
-        $('nade').lastElementChild.textContent = p.nadeCd > 0 ? Math.ceil(p.nadeCd) : ko('수류탄');
-        $('ult').lastElementChild.textContent = p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'; $('ult').classList.toggle('ready', p.ult >= 100);
+        if (p.nadeCd <= 0 || p.nadeCd > wait) wait = p.nadeCd; fill('nade', wait ? 1 - p.nadeCd / wait : 1); fill('ult', p.ult / 100); $('nade').classList.toggle('wait', p.nadeCd > 0); text('nadeText', p.nadeCd > 0 ? ko`${Math.ceil(p.nadeCd)}초` : ko('수류탄'));
+        text('ultText', p.ult >= 100 ? ko('폭격') : Math.floor(p.ult) + '%'); $('ult').classList.toggle('ready', p.ult >= 100);
         const site = F.nearPad(g), bb = $('buildBtn');
         bb.hidden = !site || site.lv >= 3 || p.dead > 0;
         if (!bb.hidden) { text('buildBtn', `${K.tag('build')}${site.lv ? ko`포탑 강화 Mk.${site.lv + 1}` : ko('포탑 건설')} · ${F.turretCost(site)}◆`); bb.classList.toggle('poor', p.credits < F.turretCost(site)); }

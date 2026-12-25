@@ -167,7 +167,7 @@
     function cardHtml(g, k, i) {
       const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
       const foot = evo ? `<em>${ko`${from} 진화는 한 번뿐입니다`}</em>` : F.hints(g, k.id).slice(0, 2).map(hintLine).join('');
-      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small><b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
+      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small>${root.NF_FPS_ICONS.icon(evo ? k.weapon : k.id)}<b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
     }
     function choice(g) {
       $('choiceT').textContent = ko`레벨 ${g.p.level - g.pendingLevels + 1} 달성`;
@@ -183,10 +183,10 @@
 
     /* 정비소: 여는 동안 전투가 멈춘다. 마지막 줄은 상점과 같은 보급 */
     function depot(g, keep) {
-      const card = (key, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}><b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
+      const card = (key, pic, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}>${root.NF_FPS_ICONS.icon(pic)}<b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
       $('depotOre').textContent = num(g.p.credits); $('depotGun').textContent = ko`지금 든 무기: ${F.arm(g, g.p.weapon).name}`;
-      $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
-      $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].name, i === 2 ? ko('코어의 체력을 350 고칩니다') : ko('병사 셋이 전선에 섭니다'), 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
+      $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, { mod: F.WEAPONS[g.p.weapon].id, tower: 'turret', gear: 'depot' }[d.id] || d.id, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
+      $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].id, F.SHOP[i].name, i === 2 ? ko('코어의 체력을 350 고칩니다') : ko('병사 셋이 전선에 섭니다'), 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
       for (const b of $('depot').querySelectorAll('.fit')) b.onclick = () => { const k = b.dataset.k; on.fit(k[0], Number(k.slice(1))); depot(g, k); };
       if (!keep) { opened = root.performance.now(); show('depot'); return; }
       const again = $('depot').querySelector(`[data-k="${keep}"]`); (again.disabled ? $('depotClose') : again).focus({ preventScroll: true });
