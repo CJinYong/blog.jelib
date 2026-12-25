@@ -91,7 +91,7 @@
       stats: { kills: 0, heads: 0, headHits: 0, deaths: 0, towers: 0, elites: 0, bosses: 0, built: 0, bought: 0, evos: 0, shatters: 0, tasks: 0, hpLost: 0, falls: 0, darkHits: 0, gear: 0, fixed: 0, flanks: 0, spent: 0, moths: 0, rays: 0, flips: 0, shells: 0, dazzles: 0, beam: 0, why: {}, foes: {}, arms: {} }, tool: null, hold: false, task: null,
       p: {
         x: 0, z: 4, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, sh: 50, maxSh: 50, hitT: 9, dead: 0,
-        level: 1, xp: 0, credits: START_CREDITS, weapon: 0, ammo: WEAPONS.map((w) => w.mag), cool: 0, reloadT: 0,
+        level: 1, xp: 0, credits: START_CREDITS, weapon: 0, last: -1, ammo: WEAPONS.map((w) => w.mag), rest: WEAPONS.map(() => 0), cool: 0, reloadT: 0,
         nadeCd: 0, dashCd: 0, dashT: 0, ult: 0, drone: 0, droneT: 0, perks: {}, evo: {}, arms: WEAPONS.slice(), ventT: 0, novaCd: 0, why: null, safe: 0, rise: null,
       },
     };
@@ -474,17 +474,22 @@
     }
   }
 
+  const reloadTime = (g, i) => arm(g, i).reload * (1 - 0.15 * perk(g, 'mag')) * (1 - 0.06 * (weaponTier(g) - 1));
   function reload(g) {
-    const p = g.p, w = arm(g, p.weapon);
+    const p = g.p;
     if (p.reloadT > 0 || p.ammo[p.weapon] >= magSize(g, p.weapon)) return false;
-    p.reloadT = w.reload * (1 - 0.15 * perk(g, 'mag')) * (1 - 0.06 * (weaponTier(g) - 1));
+    p.reloadT = reloadTime(g, p.weapon);
     ev(g, 'reload', {});
     return true;
   }
   function switchWeapon(g, i) {
     if (i === g.p.weapon || !WEAPONS[i] || !unlocked(g, i)) return false;
-    g.p.weapon = i; g.p.reloadT = 0; g.p.cool = 0.25;
+    g.p.last = g.p.weapon; g.p.weapon = i; g.p.reloadT = 0; g.p.cool = 0.25; g.p.rest[i] = 0;
     return true;
+  }
+  // 넣어 둔 무기는 손으로 할 때의 1.5배쯤 걸려 저절로 장전된다. 상황에 맞게 돌려 쓰라고
+  function rested(g, dt) {
+    const p = g.p; for (let i = 0; i < WEAPONS.length; i++) { if (i === p.weapon || p.ammo[i] >= magSize(g, i)) { p.rest[i] = 0; continue; } p.rest[i] += dt; if (p.rest[i] >= reloadTime(g, i) * 1.5) { p.ammo[i] = magSize(g, i); p.rest[i] = 0; } }
   }
   // 가까이서 맞은 산탄이 적을 뒤로 민다. 덩치와 거대 개체, 박혀 있는 것은 밀리지 않는다
   function shove(g, e, d, by) {
@@ -629,7 +634,7 @@
     const fast = g.over_ > 0 ? 1 + perk(g, 'frenzy') : 1;
     p.dashCd -= dt * fast; p.nadeCd = Math.max(0, p.nadeCd - dt * fast);
     if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { p.ammo[p.weapon] = magSize(g, p.weapon); if (perk(g, 'vent')) p.ventT = 4; } }
-    movePlayer(g, dt, input);
+    rested(g, dt); movePlayer(g, dt, input);
     g.over_ = Math.max(0, g.over_ - dt);
     if (g.comboT > 0) { g.comboT -= dt; if (g.comboT <= 0) g.combo = 0; }
     for (const u of g.pickups) {
@@ -878,7 +883,7 @@
     const st = g.stats;
     let score = st.kills * 12 + st.heads * 15 + g.wave * 200 + st.towers * 900 - st.deaths * 400;
     if (g.over.win || g.endless) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
-    score = Math.max(0, Math.round(score * g.diff.score));
+    score = Math.max(g.endless && g.peak || 0, Math.round(score * g.diff.score)); // 무한 모드로 이어 갔다가 코어를 잃어도 이겼을 때 받은 점수보다 내려가지 않는다
     const table = [['SSS', 27000], ['SS', 23500], ['S', 18000], ['A', 12000], ['B', 8000], ['C', 4500], ['D', 2000], ['F', 0]];
     let grade = table.find((r) => score >= r[1])[0];
     if (!g.over.win && !g.endless && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';
