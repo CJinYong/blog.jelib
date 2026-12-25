@@ -8,7 +8,7 @@
       units: [
         { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 250, dmg: 23, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리', rank: [6, 15], ace: { range: 45, text: '사거리 +45' } },
         { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커', rank: [4, 12], ace: { ward: 0.12, wardR: 130, text: '곁의 병사가 받는 피해 −12%' } },
-        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, cap: 4, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리', rank: [4, 10], ace: { splash: 30, text: '포탄이 더 넓게 터짐' } },
+        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 58, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, cap: 4, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리', rank: [4, 10], ace: { splash: 30, text: '포탄이 더 넓게 터짐' } },
       ],
       finisher: { id: 'juggernaut', name: '초중전차', from: 300, cost: 520, cd: 50, hp: 2300, dmg: 92, range: 210, atk: 1.7, spd: 40, armor: 'heavy', r: 24, splash: 60, vsBuilding: 1.5, ward: 0.15, wardR: 190, desc: '결전 병기. 곁의 병사가 받는 피해 −15%' },
       towers: [
@@ -54,8 +54,8 @@
       name: '수정 성좌', color: '#c58bff', tagline: '비싸지만 강력한 정예와 재생 보호막',
       passive: '공명 보호막: 전투에서 벗어나면 보호막 재충전',
       units: [
-        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 310, sh: 140, dmg: 36, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사', rank: [4, 11], ace: { drain: 0.3, text: '준 피해의 30%만큼 회복' } },
-        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 220, sh: 120, dmg: 28, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 68, desc: '물량 상대에 강함', rank: [4, 9], ace: { slow: 0.3, text: '맞은 적이 30% 느려짐' } },
+        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 335, sh: 140, dmg: 36, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사', rank: [4, 11], ace: { drain: 0.3, text: '준 피해의 30%만큼 회복' } },
+        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 220, sh: 120, dmg: 30, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 68, desc: '물량 상대에 강함', rank: [4, 9], ace: { slow: 0.3, text: '맞은 적이 30% 느려짐' } },
         { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 270, atk: 2.5, spd: 38, armor: 'heavy', r: 17, cap: 3, vsBuilding: 2.1, desc: '장거리 공성', rank: [3, 7], ace: { chain: 2, text: '광선이 곁의 적에게 두 번 더 튐' } },
       ],
       finisher: { id: 'avatar', name: '성광 화신', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1110, dmg: 80, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
@@ -145,6 +145,8 @@
   };
   /* 병과 승급: 같은 병과를 rank 에 적힌 수만큼 사면 그 병과 모두가 한 단계 오른다. 몫은 단계마다 곱해지고, 에이스는 병과마다 다른 특기(ace)를 얻는다 */
   // 상대 병과에 가장 잘 맞서는 내 병과. 같은 광석어치를 붙여 잰 값이고(tools/duel.js match) test/cap.test.js 가 지금 수치와 맞는지 확인한다
+  // 혼성 편제: 세 병과가 모두 전선에 서 있는 동안 병사의 공격이 이만큼 는다
+  const MIX = { dmg: 0.12 };
   const MATCH = {
     rifle: { iron: 'rifle', spore: 'fang', crystal: 'orb' }, bulwark: { iron: 'rifle', spore: 'ram', crystal: 'lancer' }, cannon: { iron: 'bulwark', spore: 'ram', crystal: 'resonator' },
     fang: { iron: 'cannon', spore: 'fang', crystal: 'orb' }, spitter: { iron: 'rifle', spore: 'fang', crystal: 'orb' }, ram: { iron: 'rifle', spore: 'fang', crystal: 'lancer' },
@@ -312,7 +314,7 @@
     ['5장 꺼지지 않는 방벽', [
       ['벽 앞의 파도', 'plain', 'iron', 'normal', [], '적의 관문이 열렸다. 부술 수 없다면, 쏟아지는 물결을 모두 막아라', [['core', 70], ['lastHits', 12]], null, 10],
       ['다급한 새벽', 'rift', 'spore', 'normal', ['gale'], '빠른 적이 용암을 돌아온다. 숨 돌릴 틈이 나면 먼저 불러들여라', [['calls', 3], ['deaths', 3]], null, 10],
-      ['유리 방패', 'plain', 'crystal', 'hard', ['glass'], '서로 스치기만 해도 부서진다. 방어탑 뒤에서 침착하게 버텨라', [['lost', 1], ['lastHits', 18]], null, 10],
+      ['유리 방패', 'plain', 'crystal', 'hard', ['glass'], '서로 스치기만 해도 부서진다. 방어탑 뒤에서 침착하게 버텨라', [['lost', 1], ['lastHits', 16]], null, 10],
       ['밀물', 'frost', 'spore', 'normal', ['swarm'], '좁은 빙벽 사이로 무리가 끝없이 밀려든다', [['core', 60], ['bosses', 1]], null, 12],
       ['꺼지지 않는 등불', 'rift', 'crystal', 'nightmare', ['meteor'], '성운에 남은 마지막 등불. 동이 틀 때까지 지켜라', [['deaths', 5], ['grade', 'S']], null, 12],
     ]],
@@ -350,6 +352,6 @@
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
   Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
-  const api = { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
+  const api = { FACTIONS, RANKS, MIX, MATCH, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

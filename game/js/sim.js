@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, RANKS, MIX, MATCH, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -30,7 +30,7 @@
       const diff = DIFFICULTY[team === 1 ? g.difficulty : (opt.allyDifficulty || 'normal')];
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
-        cards: [], gear: [], buys: {}, mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
+        mix: false, cards: [], gear: [], buys: {}, mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
         stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 }, by: {} },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
@@ -246,6 +246,8 @@
   const NONE = {}, MARK = 0.25, AURA = 190; // 지목된 적이 더 받는 피해, 지휘관의 힘이 미치는 거리
   const PROPS = { sentry: 1, thornwall: 1, mirage: 1 }; // 지휘관이 세운 것: 병력으로 세지 않는다
   const aura = (g, e, k) => { const h = e.kind === 'unit' && e.team < 2 ? g.sides[e.team].hero : null; return h && h[k] && !h.dead && dist(e, h) < AURA ? h[k] : 0; };
+  // 혼성 편제: 세 병과가 모두 살아 있는가
+  const mixed = (g, team) => g.sides[team].f.units.every((u) => g.ents.some((e) => e.type === u.id && e.team === team && living(e)));
   // 병과별 활약: 준 피해와 처치
   function deeds(g, src) { const st = g.sides[src.team].stats, by = st.by || (st.by = {}); return by[src.type] || (by[src.type] = { dmg: 0, kills: 0 }); }
   function damage(g, src, tgt, amount) {
@@ -258,6 +260,7 @@
     if (tgt.recallT > 0) tgt.recallT = 0;
     if (g.rules.frail && !isBuilding(tgt) && tgt.kind !== 'boss') amount *= g.rules.frail;
     const m = src && src.team < 2 ? g.sides[src.team].mods : NONE, hero = src && src.kind === 'hero';
+    if (src && src.kind === 'unit' && src.team < 2 && g.sides[src.team].mix) amount *= 1 + MIX.dmg;
     if (m.siege && isBuilding(tgt) && (hero || src.kind === 'unit')) amount *= 1 + m.siege;
     if (m.heroSiege && hero && isBuilding(tgt)) amount *= 1 + m.heroSiege;
     if (m.boss && tgt.kind === 'boss') amount *= 1 + m.boss;
@@ -781,6 +784,7 @@
       let k = STYLES[s.style].units[i]; if (room(g, s, u) <= 0) return 0;
       const like = (v) => { k *= Math.max(0.05, 1 + (v - 1) * s.diff.skill); };
       if (u.id === rival) like(1.8);
+      if (mine.length >= 3 && !mine.some((e) => e.type === u.id)) like(1.6); // 혼성 편제를 채운다
       if (u.splash && light >= 5) like(light >= 8 ? 2.6 : 1.8);
       if (u.vsHeavy && heavy >= 3) like(2.6);
       if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);
@@ -945,6 +949,7 @@
     }
     // 방어전: 마지막 물결까지 모두 쓰러뜨리면 이긴다
     if (lastWave(g)) { g.waveT = HORDE.every; if (!attackers(g) && !g.sides[1].hero.wake) { g.over = { winner: 0, time: g.t, held: true }; return; } }
+    for (const s of g.sides) { const on = mixed(g, s.team); if (on && !s.mix) g.fx.push({ type: 'mix', t: 0.1, team: s.team, x: s.hero.x, y: s.hero.y }); s.mix = on; }
     g.waveT -= dt;
     if (g.waveT <= 0) { g.waveT += g.rules.horde ? HORDE.every : 24; spawnWave(g); }
 
@@ -1066,6 +1071,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, rankOf, needOf, room, WELL_INCOME, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, rankOf, needOf, room, mixed, WELL_INCOME, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
