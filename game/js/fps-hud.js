@@ -38,7 +38,7 @@
       ['vent', (g) => byGear(g, 'vent', (s, d) => d < 26 && s.state === 'warn'), () => ko('물결치는 땅에서 곧 용암이 솟습니다. 적은 그 위로 끌어들이세요')],
       ['coil', (g) => g.wave && byGear(g, 'coil', (s, d) => d < 24 && s.state === 'ready'), () => ko('빛나는 변압기를 쏘면 방전해 둘레의 적이 마비됩니다')],
       ['gate', (g) => g.enemies.some((e) => e.type === 'gate' && Math.hypot(e.x - g.p.x, e.z - g.p.z) < 28), () => ko('철문게는 정면을 막습니다. 옆이나 뒤로 돌아 등불을 쏘세요')],
-      ['burrow', (g) => g.enemies.some((e) => e.under), () => ko('땅 위로 솟은 등가시는 땅거미입니다. 흙이 도는 원에서 솟습니다')],
+      ['burrow', (g) => g.enemies.some((e) => e.under), () => ko('땅 위로 솟은 등가시는 땅거미입니다. 바닥이 들썩이는 원에서 솟습니다')],
       ['depot', (g) => F.shopOpen(g) && g.p.credits >= 600, () => ko`${K.tag('depot')}정비소에서 광석으로 무기와 병사를 강화하세요`, (g) => F.shopOpen(g)],
       ['laser', (g) => g.hazards.some((h) => h.line), () => ko('붉은 띠는 광선이 지나갈 자리입니다')],
       ['veil', (g) => g.enemies.some((e) => e.type === 'veil'), () => ko('보랏빛 장막 안으로 들어가서 쏘세요')],

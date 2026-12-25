@@ -116,7 +116,7 @@
       $('briefT').textContent = o.name; $('briefWhere').textContent = place(o); $('briefIcon').innerHTML = icon(open ? o.id : 'lock'); $('briefStory').textContent = o.intro; $('briefStory').hidden = !open; $('briefGoal').textContent = o.goal; $('briefTeach').textContent = o.teach; $('briefTeachBox').hidden = !open;
       $('briefStars').innerHTML = rows(o, bits); $('briefPay').textContent = (bits & 7) === 7 ? ko('별을 모두 받은 작전입니다. 다시 깨면 작전 성공 보상만 받습니다.') : ko`새 별 하나에 파편 ${OPS.REWARD.star}개, 작전을 깰 때마다 ${OPS.REWARD.win}개를 받습니다. 별은 여러 판에 나누어 모아도 됩니다.`;
       const late = open && bits === 7, N = $('briefNight'), G = $('briefGo'); for (const [b, on] of [[N, late], [G, open && !late]]) { b.classList.toggle('go', on || (b === G && !late)); b.toggleAttribute('data-focus', on); } // 별을 다 모았으면 깊은 밤을 먼저 권한다
-      $('briefDusk').hidden = $('briefNight').hidden = !(bits & 1); $('briefDuskPay').textContent = bits & OPS.MOON ? ko`깰 때마다 파편 ${OPS.REWARD.night}개를 받습니다.` : ko`처음 깨면 달과 파편 ${OPS.REWARD.moon + OPS.REWARD.night}개를 받습니다.`;
+      $('briefTale').hidden = !(o.ending && bits & 1); $('briefDusk').hidden = $('briefNight').hidden = !(bits & 1); $('briefDuskPay').textContent = bits & OPS.MOON ? ko`깰 때마다 파편 ${OPS.REWARD.night}개를 받습니다.` : ko`처음 깨면 달과 파편 ${OPS.REWARD.moon + OPS.REWARD.night}개를 받습니다.`;
       $('briefLock').hidden = open; $('briefLock').textContent = p.lock(o); $('briefGo').disabled = !open; $('briefBack').toggleAttribute('data-focus', !open);
     }
 
@@ -160,7 +160,7 @@
     const start = (night) => { const o = OPS.byId(state.op), p = now(); if (p.open(o) && (!night || p.has(o) & 1)) ctx.start({ op: o.id, night }); };
     // 처음 하는 사람에게는 첫 작전 앞에 짧은 이야기를 한 번 들려준다
     $('goOn').onclick = () => { const p = now(), o = p.next || p.dusk; if (!o) ctx.go('ops'); else if (state.fold && ctx.opening && ctx.opening()) tale(ctx.opening(true), () => { ctx.show('menu'); brief(o.id); }, 'open', ko('첫 작전 보기')); else brief(o.id); };
-    $('mapGo').onclick = () => { const p = now(), o = p.next || p.dusk; if (o) brief(o.id); }; $('briefGo').onclick = () => start(false); $('briefNight').onclick = () => start(true); $('taleNext').onclick = turnPage; $('taleSkip').onclick = endTale;
+    $('mapGo').onclick = () => { const p = now(), o = p.next || p.dusk; if (o) brief(o.id); }; $('briefGo').onclick = () => start(false); $('briefNight').onclick = () => start(true); $('briefTale').onclick = () => { const o = OPS.byId(state.op); tale([o.outro, ...o.ending], () => { ctx.show('brief'); $('briefTale').focus({ preventScroll: true }); }, o.id, ko('작전 설명으로')); }; $('taleNext').onclick = turnPage; $('taleSkip').onclick = endTale;
     root.addEventListener('resize', () => { if (ctx.open() === 'ops') road(); });
     return { had: (id) => ctx.prof().ops[id] || 0, draw: { ops: map, brief: drawBrief, looks, tale: drawTale }, menu, result, pause, tale, endTale, road, wear, place, progress: now, state };
   }
