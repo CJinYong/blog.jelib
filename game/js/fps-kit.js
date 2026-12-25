@@ -511,13 +511,14 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   kit.EYE = facing([-16, 0.3, -142, 16, 3.9, 10.5]);
   /* 움직이지 않는 부품들을 길 방향으로 토막 내어, 거리에 맞는 모양으로 그린다. set(부품들) 으로 갈아 끼우고 매 장면 look(눈의 z) 을 부른다 */
   kit.strips = (mat, size) => {
-    const root = new T.Group(); let list = [];
+    const root = new T.Group(), make = (o, n) => (o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE)); let list = [];
     return { root,
       set(parts) {
         for (const o of list) { root.remove(o.mesh); for (const g of o.g) if (g) g.dispose(); } const by = new Map(); for (const q of parts) { const k = Math.floor((q[2] ? q[2][2] : 0) / size); by.set(k, [...(by.get(k) || []), q]); }
         list = [...by].map(([k, q]) => { const mesh = new T.Mesh(kit.stub(), mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh); return { q, mesh, g: [], level: 0, z0: k * size, z1: (k + 1) * size }; });
+        for (const o of list) for (let n = 1; n <= 4; n++) kit.todo[n].push(() => { if (list.includes(o) && (kit.high || n > 1)) make(o, n); }); // 걸어가다 처음 만들며 끊기지 않게 틈틈이 만들어 둔다
       },
-      look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
+      look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = make(o, n); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
   };
   for (const [k, f] of Object.entries({ box, rib, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
   Object.assign(kit, { lin, build, building, trim, trimming, whole, facing, tris, material, rig, model, prepare, BUMP, STEPS });

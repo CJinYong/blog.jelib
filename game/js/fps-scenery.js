@@ -191,13 +191,18 @@
     const boulder = kit.rockMaterial({ scale: 0.24, bump: 0.2, hot: '#c83c08' });
     strew(kit, [rockGeo(21, 2, 0.5), rockGeo(21, 1, 0.5)], boulder, g.map.rocks.length * 3, true, (d, i, c) => { const q = g.map.rocks[Math.floor(i / 3)], j = i % 3, a = i * 2.1; c.setRGB(0.19, 0.155, 0.165); if (!j) { d.position.set(q.x, 1.25, q.z); d.scale.set(q.r * 1.02, 2.25, q.r * 1.02); } else { const k = q.r * (0.62 - j * 0.12); d.position.set(q.x + Math.cos(a) * q.r * 0.75, k * 0.4, q.z + Math.sin(a) * q.r * 0.75); d.scale.set(k, k * 0.9, k); } d.rotation.set(j ? a : 0, i * 1.7, j ? a * 2 : 0.12); });
     // 거대한 짐승의 갈비뼈가 이룬 문
-    const A = bag(kit, true, { scale: 0.3, bump: 0.035 }), bone = { c: '#4a4040', c2: '#a89a88', m: 0, r: 0.72, w: 0 }, spine = { c: '#94887a', m: 0, r: 0.75, w: 0 };
+    const A = bag(kit, true, { scale: 0.3, bump: 0.035 }), bone = { c: '#4a4040', c2: '#a89a88', m: 0, r: 0.72, w: 0 }, spine = { c: '#8e8272', m: 0, r: 0.75, w: 0, shade: 0.45 }, disc = { c: '#4e4440', m: 0, r: 0.85, w: 0 };
     GATES.forEach((z, q) => {
       for (let i = 0; i < 3; i++) {
         const k = 1 - Math.abs(i - 1) * 0.1 - q * 0.02, zz = z + (i - 1) * 5.2;
-        for (const s of [-1, 1]) { const broken = (q * 3 + i + (s > 0 ? 1 : 0)) % 5 === 4, pts = [[17.8, -1, 1.4], [18.6, 5, 0.4], [16.4, 10.6, -0.2], [10.4, 14.4, 0], [2.0, 15.8, 0.3]], n = broken ? 3 : 5; A(tube(pts.slice(0, n).map(([x, y, w]) => [s * x * k, y * k, w]), [0.86, 0.74, 0.62, 0.52, 0.44].slice(0, n - 1).concat(broken ? 0.12 : 0.34), 7, broken ? 5 : 9), bone, [0, 0, zz]); }
+        for (const s of [-1, 1]) { const broken = (q * 3 + i + (s > 0 ? 1 : 0)) % 5 === 4, pts = [[17.8, -1, 1.4], [18.6, 5, 0.4], [16.4, 10.6, -0.2], [10.4, 14.4, 0], [0.5, 15.9, 0.3]], n = broken ? 3 : 5; A(tube(pts.slice(0, n).map(([x, y, w]) => [s * x * k, y * k, w]), [1.08, 0.74, 0.62, 0.54, 0.5].slice(0, n - 1).concat(broken ? 0.12 : 0.42), 8, broken ? 5 : 9), bone, [0, 0, zz]); }
       }
-      for (let i = -3; i <= 3; i++) { A(blob(1.45, 1.05, 1.2, 9, 6, (d) => 1 + 0.12 * Math.cos(d[0] * 9)), spine, [0, 15.6 - Math.abs(i) * 0.12, z + i * 2.5], [0, H, 0]); A(tube([[0, 0.6, 0], [0, 2.1, 0.9]], [0.5, 0.12], 6, 3), spine, [0, 15.8 - Math.abs(i) * 0.12, z + i * 2.5]); }
+      // 등뼈: 갈비뼈가 만나는 높이를 따라 휘고, 마디마다 위와 양옆으로 돌기가 솟는다
+      for (let i = -3; i <= 3; i++) {
+        const d = i * 2.5, y = 15.85 * (1 - Math.abs(d) / 52 - q * 0.02), tip = 1 - Math.abs(i) * 0.05, at = [0, y, z + d], lean = [Math.sign(i) * 0.3, 0, 0];
+        A(blob(1.02 * tip, 0.92 * tip, 1.05 * tip, 10, 7, (e) => 1 - 0.2 * Math.max(0, 1 - Math.abs(e[0]) * 1.6) + 0.1 * Math.max(0, -e[1])), spine, at, [0, H, 0]); A.still(blob(0.86, 0.6, 0.62, 7, 4), disc, [0, y - Math.sign(i + 0.5) * 0.1, z + d + 1.25], [0, H, 0], 0, 0.16);
+        A(tube([[0, 0.5, 0], [0, 1.5, 0.5], [0, 2.5 - Math.abs(i) * 0.2, 1.3]], [0.46, 0.3, 0.06], 6, 5), bone, at, lean); for (const s of [-1, 1]) A.still(tube([[s * 0.6, 0.1, 0], [s * 1.5, 0.35, 0.25], [s * 2.2, 0.2, 0.7]], [0.42, 0.26, 0.05], 5, 3), bone, at, 0, 0, 0.16);
+      }
     });
     A.done();
     // 벽을 타고 흐르는 용암 폭포
