@@ -38,7 +38,7 @@
     for (const k in ZERO) p.stats[k] = num(obj(o.stats)[k]);
     p.factionWins = pickNum(o.factionWins, Object.keys(FACTIONS)); p.mapWins = pickNum(o.mapWins, Object.keys(MAPS)); p.diffWins = pickNum(o.diffWins, Object.keys(DIFFICULTY));
     p.best = pickNum(o.best, ['score', 'lastHits', 'kills', 'fast', 'grade']);
-    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'geared', 'gunner', 'guide', 'menu', ...STORY.FLAGS], 1);
+    p.flags = pickNum(o.flags, ['perfect', 'nodeath', 'comeback', 'wells', 'legend', 'geared', 'gunner', 'aces', 'guide', 'menu', ...STORY.FLAGS], 1);
     p.horde = pickNum(o.horde, Object.keys(MAPS), 999); // 무한 방어: 전장마다 가장 멀리 간 물결
     p.mastery = pickNum(o.mastery, Object.keys(SKINS), 1e6); p.skins = pickNum(o.skins, Object.keys(SKINS)); for (const id in p.skins) if (p.skins[id] > 3) delete p.skins[id];
     p.day = typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : ''; p.quest = QUEST.clean(o.quest);
@@ -154,6 +154,7 @@
     { id: 'gunner', name: ko('궤도 포수'), desc: ko('한 전투에서 궤도포를 5번 쏘고 이기기'), pay: 80, at: flag('gunner') },
     { id: 'legend', name: ko('전설을 쥐다'), desc: ko('전설 카드를 고른 판에서 이기기'), pay: 60, at: flag('legend') },
     { id: 'geared', name: ko('완전 무장'), desc: ko('장비 세 개를 모두 2단계로 맞추고 이기기'), pay: 80, at: flag('geared') },
+    { id: 'aces', name: ko('최정예 부대'), desc: ko('세 병과를 모두 에이스로 올리고 이기기'), pay: 100, at: flag('aces') },
     { id: 'hits60', name: ko('마지막 한 방'), desc: ko('한 판에서 막타 60번'), pay: 80, at: (p) => [p.best.lastHits || 0, 60] },
     { id: 'hits1000', name: ko('광석 사냥꾼'), desc: ko('막타 모두 1,000번'), pay: 200, at: stat('lastHits', 1000) },
     { id: 'kills2000', name: ko('전쟁 기계'), desc: ko('적 모두 2,000명 처치'), pay: 200, at: stat('kills', 2000) },
@@ -176,7 +177,7 @@
     return Object.assign({ mode: 'free' }, ctx, {
       win: r.win, grade: r.grade, score: r.score, difficulty: g.difficulty, faction: a.key, hero: a.f.hero.id, enemy: b.key, map: g.map.id, time: Math.round(g.over ? g.over.time : g.t),
       kills: a.stats.kills, lastHits: a.stats.lastHits, towers: a.stats.towers, lost: b.stats.towers, bosses: a.stats.bosses, deaths: a.stats.deaths, wells: g.wells.filter((w) => w.owner === 0).length, cards: a.cards.slice(), gear: [a.gear, b.gear].map((l) => l.map((q) => Object.assign({}, q))),
-      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, shots: a.stats.shots, foeShots: b.stats.shots, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
+      wave: g.rules.horde ? g.waveN : 0, hold: g.rules.hold || 0, calls: g.calls, slain: a.stats.slain, shots: a.stats.shots, foeShots: b.stats.shots, awoke: !!g.awoke, core: Math.max(0, Math.floor(home.hp / home.maxHp * 100)), eco: a.eco, ranks: [a, b].map((s) => s.f.units.map((u) => ({ id: u.id, lv: S.rankOf(s, u.id), n: s.buys[u.id] || 0 }))), aces: a.f.units.filter((u) => S.rankOf(a, u.id) > 1).length, built: g.slots.filter((q) => q.team === 0 && q.ent).length, foeBosses: b.stats.bosses, dmg: [a.stats.dmg, b.stats.dmg], track: g.track, log: g.log,
     });
   }
   function guided(p) { if (p.flags.guide) return 0; p.flags.guide = 1; p.shards += 40; return 40; } // 첫 전투 길잡이를 마친 상. 한 번만
@@ -220,7 +221,7 @@
       const inc = (o, k) => { o[k] = (o[k] || 0) + 1; }; st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
       inc(p.factionWins, r.faction); inc(p.mapWins, r.map); inc(p.diffWins, r.difficulty);
       if (!r.hold) p.best.fast = Math.max(1, Math.min(p.best.fast || 1e9, r.time));
-      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, gunner: r.shots >= 5, geared: !!r.gear && r.gear[0].length > 2 && r.gear[0].every((q) => q.lv > 1), legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
+      const f = { perfect: r.lost === 0, nodeath: r.deaths === 0, comeback: r.lost >= 2, wells: r.wells >= 2, gunner: r.shots >= 5, aces: r.aces >= 3, geared: !!r.gear && r.gear[0].length > 2 && r.gear[0].every((q) => q.lv > 1), legend: r.cards.some((id) => { const c = (node ? require('./data.js') : root.NF_DATA).CARDS.find((x) => x.id === id); return c && c.tier === 3; }) };
       for (const k in f) if (f[k]) p.flags[k] = 1;
       if (r.mode === 'stage' && stage(r.stage)) {
         const old = p.stars[r.stage] || 0, all = old | stageBits(stage(r.stage), r); newStars = bitCount(all) - bitCount(old); p.stars[r.stage] = all; pay(ko`새 별 ${newStars}개`, newStars * 40);
