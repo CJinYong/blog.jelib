@@ -8,7 +8,7 @@
       units: [
         { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 250, dmg: 23, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리', rank: [6, 15], ace: { range: 45, text: '사거리 +45' } },
         { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커', rank: [4, 12], ace: { ward: 0.12, wardR: 130, text: '곁의 병사가 받는 피해 −12%' } },
-        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리', rank: [4, 10], ace: { splash: 30, text: '포탄이 더 넓게 터짐' } },
+        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, cap: 4, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리', rank: [4, 10], ace: { splash: 30, text: '포탄이 더 넓게 터짐' } },
       ],
       finisher: { id: 'juggernaut', name: '초중전차', from: 300, cost: 520, cd: 50, hp: 2300, dmg: 92, range: 210, atk: 1.7, spd: 40, armor: 'heavy', r: 24, splash: 60, vsBuilding: 1.5, ward: 0.15, wardR: 190, desc: '결전 병기. 곁의 병사가 받는 피해 −15%' },
       towers: [
@@ -54,9 +54,9 @@
       name: '수정 성좌', color: '#c58bff', tagline: '비싸지만 강력한 정예와 재생 보호막',
       passive: '공명 보호막: 전투에서 벗어나면 보호막 재충전',
       units: [
-        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 255, sh: 140, dmg: 32, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사', rank: [4, 11], ace: { drain: 0.3, text: '준 피해의 30%만큼 회복' } },
-        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 120, dmg: 25, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함', rank: [4, 9], ace: { slow: 0.3, text: '맞은 적이 30% 느려짐' } },
-        { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성', rank: [3, 7], ace: { chain: 2, text: '광선이 곁의 적에게 두 번 더 튐' } },
+        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 310, sh: 140, dmg: 36, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사', rank: [4, 11], ace: { drain: 0.3, text: '준 피해의 30%만큼 회복' } },
+        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 220, sh: 120, dmg: 28, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 68, desc: '물량 상대에 강함', rank: [4, 9], ace: { slow: 0.3, text: '맞은 적이 30% 느려짐' } },
+        { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 270, atk: 2.5, spd: 38, armor: 'heavy', r: 17, cap: 3, vsBuilding: 2.1, desc: '장거리 공성', rank: [3, 7], ace: { chain: 2, text: '광선이 곁의 적에게 두 번 더 튐' } },
       ],
       finisher: { id: 'avatar', name: '성광 화신', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1110, dmg: 80, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
       towers: [
@@ -99,7 +99,7 @@
     },
     neris: Object.assign(FACTIONS.crystal.hero, { id: 'neris', faction: 'crystal', short: '네리스', trait: '공명: 보호막이 다시 차오릅니다', role: '보호와 제압', tip: '병사에게 보호막을 씌우고 시간 감옥으로 적을 묶습니다' }),
     irion: {
-      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1140, sh: 175, dmg: 74, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.3, trait: '흡혈: 입힌 피해의 30%만큼 체력을 되찾습니다',
+      id: 'irion', faction: 'crystal', name: '검무관 이리온', short: '이리온', role: '근접 암살', tip: '베고 지나가며 처치할 때마다 다시 뛰어듭니다', hp: 1210, sh: 175, dmg: 80, range: 50, atk: 0.8, spd: 122, hpUp: 108, dmgUp: 8, splash: 38, drain: 0.3, trait: '흡혈: 입힌 피해의 30%만큼 체력을 되찾습니다',
       skills: [
         { key: 'Q', name: '섬광 베기', type: 'dash', cd: 8, range: 210, dmg: 94, up: 16, radius: 70, reset: true },
         { key: 'W', name: '거울 자세', type: 'guard', cd: 14, dur: 2.6, cut: 0.5, back: 0.5 },
@@ -108,7 +108,7 @@
       ],
     },
     harin: {
-      id: 'harin', faction: 'iron', name: '군기관 하린', short: '하린', role: '병사 지휘', tip: '조명탄으로 표적을 비추고 나팔로 병사를 몰아, 부대의 힘으로 이깁니다', hp: 980, dmg: 52, range: 150, atk: 0.9, spd: 110, hpUp: 108, dmgUp: 7, splash: 36, lead: 0.25, trait: '사기: 곁의 아군 병사가 25% 빨리 공격합니다',
+      id: 'harin', faction: 'iron', name: '군기관 하린', short: '하린', role: '병사 지휘', tip: '조명탄으로 표적을 비추고 나팔로 병사를 몰아, 부대의 힘으로 이깁니다', hp: 960, dmg: 49, range: 150, atk: 0.9, spd: 110, hpUp: 108, dmgUp: 7, splash: 36, lead: 0.25, trait: '사기: 곁의 아군 병사가 25% 빨리 공격합니다',
       skills: [
         { key: 'Q', name: '조명탄', type: 'mark', cd: 7, dmg: 112, up: 20, range: 340, radius: 68, dur: 4.5 },
         { key: 'W', name: '진군 나팔', type: 'rally', cd: 16, dur: 5, radius: 220 },
@@ -117,7 +117,7 @@
       ],
     },
     morna: {
-      id: 'morna', faction: 'spore', name: '숲지기 모르나', short: '모르나', role: '치유와 방벽', tip: '뿌리로 묶고 벽으로 막으며, 다친 무리를 다시 일으킵니다', hp: 1160, dmg: 55, range: 62, atk: 1.0, spd: 110, hpUp: 130, dmgUp: 6, splash: 36, tough: 0.12, sap: 0.016, trait: '수액: 곁의 아군 병사가 초마다 체력의 1.6%만큼 낫습니다',
+      id: 'morna', faction: 'spore', name: '숲지기 모르나', short: '모르나', role: '치유와 방벽', tip: '뿌리로 묶고 벽으로 막으며, 다친 무리를 다시 일으킵니다', hp: 1090, dmg: 52, range: 62, atk: 1.0, spd: 110, hpUp: 130, dmgUp: 6, splash: 36, tough: 0.12, sap: 0.016, trait: '수액: 곁의 아군 병사가 초마다 체력의 1.6%만큼 낫습니다',
       skills: [
         { key: 'Q', name: '뿌리 채찍', type: 'line', cd: 8, dmg: 80, up: 13, range: 250, width: 34, stun: 0.6 },
         { key: 'W', name: '치유의 꽃', type: 'bloom', cd: 16, range: 240, radius: 115, dur: 5, heal: 0.055 },
@@ -144,6 +144,12 @@
     grades: [['SSS', 30], ['SS', 25], ['S', 20], ['A', 16], ['B', 12], ['C', 8], ['D', 4], ['F', 0]],
   };
   /* 병과 승급: 같은 병과를 rank 에 적힌 수만큼 사면 그 병과 모두가 한 단계 오른다. 몫은 단계마다 곱해지고, 에이스는 병과마다 다른 특기(ace)를 얻는다 */
+  // 상대 병과에 가장 잘 맞서는 내 병과. 같은 광석어치를 붙여 잰 값이고(tools/duel.js match) test/cap.test.js 가 지금 수치와 맞는지 확인한다
+  const MATCH = {
+    rifle: { iron: 'rifle', spore: 'fang', crystal: 'orb' }, bulwark: { iron: 'rifle', spore: 'ram', crystal: 'lancer' }, cannon: { iron: 'bulwark', spore: 'ram', crystal: 'resonator' },
+    fang: { iron: 'cannon', spore: 'fang', crystal: 'orb' }, spitter: { iron: 'rifle', spore: 'fang', crystal: 'orb' }, ram: { iron: 'rifle', spore: 'fang', crystal: 'lancer' },
+    lancer: { iron: 'rifle', spore: 'fang', crystal: 'orb' }, orb: { iron: 'cannon', spore: 'ram', crystal: 'orb' }, resonator: { iron: 'bulwark', spore: 'ram', crystal: 'lancer' },
+  };
   const RANKS = [{ name: '고참', hp: 0.15, dmg: 0.12 }, { name: '에이스', hp: 0.15, dmg: 0.13 }];
   const DIFFICULTY = {
     // hit: 적이 우리에게 주는 피해, rest: 적이 병력을 사지 않고 기다리는 처음 몇 초, most: 적이 한꺼번에 거느리는 산 병력의 수, lift: 몰렸을 때 늘어나는 수입
@@ -344,6 +350,6 @@
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
   Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
-  const api = { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
+  const api = { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

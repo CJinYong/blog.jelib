@@ -1,7 +1,8 @@
 // 병과 승급: 같은 병과를 여러 번 사면 고참, 에이스가 된다. node --test
 const test = require('node:test'), assert = require('node:assert'), S = require('../js/sim.js'), D = require('../js/data.js');
 const make = (faction, o) => { const g = S.createGame(Object.assign({ faction, enemy: 'iron', seed: 5, styles: ['balanced', 'balanced'] }, o)); g.waveT = g.bossT = 1e9; g.cardN = 9; g.sides[1].isAI = false; g.sides[1].hero.x = 3300; return g; };
-const buy = (g, i, n, team = 0) => { const s = g.sides[team], id = s.f.units[i].id; for (let k = 0; k < n; k++) { s.gold = 5000; s.unitCd[id] = 0; assert.ok(S.command(g, team, { type: 'unit', i })); } return g.ents.filter((e) => e.team === team && e.type === id); };
+// 공성 병과의 한도는 cap.test.js 가 따로 본다. 여기서는 풀어 두고 승급만 센다
+const buy = (g, i, n, team = 0) => { const s = g.sides[team], u = s.f.units[i], id = u.id, cap = u.cap; u.cap = 0; for (let k = 0; k < n; k++) { s.gold = 5000; s.unitCd[id] = 0; assert.ok(S.command(g, team, { type: 'unit', i })); } u.cap = cap; return g.ents.filter((e) => e.team === team && e.type === id); };
 const put = (g, team, x, o) => { const e = S.spawnUnit(g, team, g.sides[team].f.units[0], x, 380); return Object.assign(e, { hp: 5000, maxHp: 5000, sh: 0, maxSh: 0, dmg: 0, spd: 0, armor: 'light' }, o); };
 const run = (g, t) => { for (let i = 0; i < t * 30; i++) S.step(g, 1 / 30); };
 const ALL = Object.values(D.FACTIONS).flatMap((f) => f.units.map((u, i) => ({ f, u, i, key: Object.keys(D.FACTIONS).find((k) => D.FACTIONS[k] === f) })));

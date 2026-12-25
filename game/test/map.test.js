@@ -33,7 +33,7 @@ test('지휘관은 호수를 가로지르라고 해도 돌아가고, 용암 속�
 test('광맥 거점을 지키고 서면 차지하고, 차지한 만큼 수입이 는다', () => {
   const g = make(); far(g); const h = g.sides[0].hero, w = g.wells[0], s = g.sides[0]; const base = S.incomeRate(g, s);
   assert.equal(w.owner, -1); h.x = w.x; h.y = w.y; run(g, 7);
-  assert.equal(w.owner, 0); assert.ok(S.incomeRate(g, s) - base > 1.5);
+  assert.equal(w.owner, 0); const more = S.incomeRate(g, s); w.owner = -1; assert.ok(S.WELL_INCOME > 1 && Math.abs(more - S.incomeRate(g, s) - S.WELL_INCOME) < 1e-9 && more > base); w.owner = 0;
   h.x = 300; h.y = 380; h.order = null; run(g, 3); assert.equal(w.owner, 0); // 떠나도 유지된다
   const f = g.sides[1].hero; f.x = w.x; f.y = w.y; run(g, 5); assert.equal(w.owner, -1); run(g, 7); assert.equal(w.owner, 1);
 });
