@@ -105,11 +105,14 @@
   /* ---------------- 소행성 평원: 달 표면에 놓인 활주로 기지 ---------------- */
   function field(kit, side) {
     const r = rng(5);
-    kit.sides(side, (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, 58, 28);
+    const rise = (s, x, z) => (x - 16) * 0.16 + noise(x * 0.09 + s * 9, z * 0.05) * (x - 14) * 0.42 + noise(x * 0.3, z * 0.25 + s * 4) * 0.9, ground = (s, x, z) => (x <= 16 ? 0 : rise(s, x, z) * Math.min(1, (x - 16) / 5)); // ground: 그 자리의 땅 높이. 바위와 결정이 떠 있거나 묻히지 않게
+    kit.sides(side, rise, 58, 28);
+    const CRATES = [[19.6, 5, 0.2, 0.1, 'warn'], [19.9, 1.6, 0.2, -0.05, 'hull'], [19.7, 4.0, 2.2, 0.3, 'plate'], [19.8, -34, 0.2, 0.2, 'hull'], [20.2, -37.6, 0.2, 0, 'warn'], [19.8, -68, 0.2, -0.2, 'plate'], [20, -71.5, 0.2, 0.06, 'warn'], [20, -98, 0.2, 0.2, 'hull']];
     const rock = kit.rockMaterial({ scale: 0.16 }), tone = (c, k) => c.setRGB(0.32 * k, 0.29 * k, 0.36 * k);
     strew(kit, [rockGeo(3, 1, 0.5), rockGeo(3, 0, 0.5)], rock, 100, false, (d, i, c) => {
-      const s = i % 2 ? 1 : -1, big = r() < 0.4, k = big ? 2.6 + r() * 3.6 : 0.4 + r() * 1.2, x = big ? 23 + r() * 20 : 17 + r() * 9; tone(c, 0.55 + r() * 0.4);
-      d.position.set(s * x, k * 0.12 + (x - 16) * 0.22, 26 - (i / 100) * 176 + r() * 3); d.scale.set(k * (0.8 + r() * 0.5), k * (0.6 + r() * 0.9), k * (0.8 + r() * 0.5)); d.rotation.set(r() * 6, r() * 6, r() * 6);
+      const s = i % 2 ? 1 : -1, big = r() < 0.4, k = big ? 2.6 + r() * 3.6 : 0.4 + r() * 1.2, z = 26 - (i / 100) * 176; let x = big ? 23 + r() * 20 : 17 + r() * 9; tone(c, 0.55 + r() * 0.4); const w = z + r() * 3;
+      if (CRATES.some((q) => Math.abs((s > 0 ? q[1] : q[1] - 13) - w) < 2.2 + k && x < 21.5 + k)) x = 21.8 + k * 1.2; // 쌓아 둔 상자를 뚫지 않게 뒤로 물린다
+      d.position.set(s * x, ground(s, x, w) - k * 0.05, w); d.scale.set(k * (0.8 + r() * 0.5), k * (0.6 + r() * 0.9), k * (0.8 + r() * 0.5)); d.rotation.set(r() * 6, r() * 6, r() * 6);
     });
     // 떠다니는 소행성: 무리째 아주 천천히 돈다. 여러 개를 한 번에 그리는 것과 재질을 나눠 쓰면 매 장면 셰이더를 다시 고르므로 따로 둔다
     const rocky = kit.rockMaterial({ scale: 0.16 }), sizes = Array.from({ length: 34 }, () => 2 + r() * r() * 11), belts = [[1, sizes.filter((k) => k > 4.5)], [0, sizes.filter((k) => k <= 4.5)]].filter((q) => q[1].length).map(([detail, list]) => scatter(kit, rockGeo(11, detail, 0.62), rocky, list.length, false, (d, i, c) => { const a = -2.6 + r() * 2.1, q = 95 + r() * 90, k = list[i]; tone(c, 0.75); d.position.set(Math.cos(a) * q * 1.1, 34 + r() * 62, -40 + Math.sin(a) * q); d.scale.set(k, k * (0.6 + r() * 0.4), k * (0.7 + r() * 0.4)); d.rotation.set(r() * 6, r() * 6, r() * 6); }));
@@ -119,8 +122,8 @@
     // 결정 무리
     const c1 = bag(kit, false, { rim: '#5a78ff', scale: 0.8, bump: 0.02 }, 36);
     for (let i = 0; i < 26; i++) {
-      const s = i % 2 ? 1 : -1, x = s * (17.4 + r() * 6), z = 14 - i * 6.1 + r() * 3, y = (Math.abs(x) - 16) * 0.2, n = 2 + Math.floor(r() * 3);
-      for (let k = 0; k < n; k++) { const h = (0.7 + r() * 1.8) * (k ? 0.65 : 1), w = h * 0.2; c1(gem(w, h, h * 0.35, 6, h * 0.24), { c: '#1c34b0', c2: '#6f9cff', m: 0.1, r: 0.16, g: 0.22, w: 0 }, [x + (r() - 0.5) * 1.3 * (k ? 1 : 0), y + h * 0.3, z + (r() - 0.5) * 1.3 * (k ? 1 : 0)], [(r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9]); }
+      const s = i % 2 ? 1 : -1, x = s * (17.4 + r() * 6), z = 14 - i * 6.1 + r() * 3, n = 2 + Math.floor(r() * 3);
+      for (let k = 0; k < n; k++) { const h = (0.7 + r() * 1.8) * (k ? 0.65 : 1), w = h * 0.2, u = x + (r() - 0.5) * 1.3 * (k ? 1 : 0), v = z + (r() - 0.5) * 1.3 * (k ? 1 : 0); c1(gem(w, h, h * 0.35, 6, h * 0.24), { c: '#1c34b0', c2: '#6f9cff', m: 0.1, r: 0.16, g: 0.22, w: 0 }, [u, ground(s, Math.abs(u), v) + h * 0.22, v], [(r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9]); }
     }
     c1.done();
     const M = { hull: { c: '#5a6276', m: 0.75, r: 0.42, w: 0.6 }, dark: { c: '#23283a', m: 0.7, r: 0.5, w: 0.5 }, plate: { c: '#a0a8ba', m: 0.55, r: 0.45, w: 0.7 }, warn: { c: '#c98a1e', m: 0.3, r: 0.5, w: 0.8 }, black: { c: '#15171f', m: 0.4, r: 0.6, w: 0.3 }, cyan: { c: '#0a9cff', g: 1.2, w: 0 }, warm: { c: '#ffb45a', g: 1.4, w: 0 } };
@@ -144,7 +147,7 @@
         A(box(0.34, 3.5, 0.5, 0.08), M.dark, [s * 16.3, 1.75, z - 3.5]); A(box(0.62, 0.5, 0.8, 0.1), M.hull, [s * 16.3, 0.25, z - 3.5]); A(slab([[0.2, 0], [0.2, 0.16], [-0.2, 0.2], [-0.2, 0]], 1.5, 0.04), M.hull, [s * 15.75, 3.45, z - 3.5]); A(box(1.0, 0.06, 0.26, 0), M.cyan, [s * 15.55, 3.42, z - 3.5]);
       }
       // 겹쳐 쌓은 보급 상자
-      for (const [x, z, y, yaw, m] of [[19.6, 5, 0.2, 0.1, 'warn'], [19.9, 1.6, 0.2, -0.05, 'hull'], [19.7, 4.0, 2.2, 0.3, 'plate'], [19.8, -34, 0.2, 0.2, 'hull'], [20.2, -37.6, 0.2, 0, 'warn'], [19.8, -68, 0.2, -0.2, 'plate'], [20, -71.5, 0.2, 0.06, 'warn'], [20, -98, 0.2, 0.2, 'hull']]) {
+      for (const [x, z, y, yaw, m] of CRATES) {
         const q = s > 0 ? z : z - 13, c = Math.cos(yaw), n = Math.sin(yaw); A(box(2, 1.95, 3, 0.09), M[m], [s * x, y + 0.98, q], [0, yaw, 0]); for (const k of [-1, 0, 1]) A(box(2.12, 2.05, 0.18, 0), M.dark, [s * x + n * k * 1.15, y + 0.98, q + c * k * 1.15], [0, yaw, 0]);
       }
     }
