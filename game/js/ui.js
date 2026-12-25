@@ -383,15 +383,21 @@
     $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
   }
   // 적이 키우는 병과: 한 번이라도 산 병과의 얼굴, 계급, 다음 승급까지의 줄. 누르면 무엇이 잘 맞서는지 알려 준다
-  let foeKey = null;
+  let foeKey = null, foeOn = '';
+  // 적 병과가 전선에 남아 있는지, 셋이 모여 혼성 편제인지
+  function markFoe() {
+    const s = g.sides[1], l = $('foeTroops').children; if (!l.length) return; const on = s.f.units.filter((u) => s.buys[u.id]).map((u) => +g.ents.some((e) => e.type === u.id && e.team === 1 && e.hp > 0)), now = on.join('') + s.mix; if (now === foeOn) return; foeOn = now;
+    $('foeTroops').classList.toggle('mix', !!s.mix); on.forEach((v, i) => l[i] && l[i].classList.toggle('none', !v));
+  }
   const CHEVRON = (n) => `<svg class="rk" viewBox="0 0 16 18" aria-hidden="true">${n > 1 ? '<path d="M2 9l6-5 6 5"/>' : ''}<path d="M2 15l6-5 6 5"/></svg>`;
   function drawFoe() {
-    const s = g.sides[1], key = g.rules.horde || guide ? '' : s.f.units.map((u) => [s.buys[u.id] || 0, S.rankOf(s, u.id)]).join(); if (key === foeKey) return; foeKey = key; const box = $('foeTroops'); box.innerHTML = ''; if (!key) return;
+    const s = g.sides[1], key = g.rules.horde || guide ? '' : s.f.units.map((u) => [s.buys[u.id] || 0, S.rankOf(s, u.id)]).join(); if (key === foeKey) return markFoe(); foeKey = key; foeOn = ''; const box = $('foeTroops'); box.innerHTML = ''; box.classList.remove('mix'); if (!key) return;
     s.f.units.forEach((u) => {
       const n = s.buys[u.id] || 0, lv = S.rankOf(s, u.id); if (!n) return; const from = lv ? S.needOf(s, u, lv) : 0, c = document.createElement('button'); c.className = 'chip' + (lv ? ' vet' : ''); c.innerHTML = face(u.id, { team: 1 }) + (lv ? CHEVRON(lv) : '') + `<u class="rb" style="transform:scaleX(${lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from)})"></u>`;
       const name = ko`적 ${u.name}` + (lv ? ' · ' + RANKS[lv - 1].name : ''), mine = g.sides[0].f.units.find((q) => q.id === MATCH[u.id][g.sides[0].key]); c.setAttribute('aria-label', name);
-      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}${deedText(s, u.id) ? '<br>' + deedText(s, u.id) : ''}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
+      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}${s.mix ? '<br>' + ko('적이 혼성 편제입니다. 한 병과를 먼저 없애면 풀립니다') : ''}${deedText(s, u.id) ? '<br>' + deedText(s, u.id) : ''}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
     });
+    markFoe();
   }
   function drawShop() {
     const s = g.sides[0], home = S.canShop(s), liked = s.f.hero.gear || [], box = $('shop').querySelector('.racks'), at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.gear : null; box.innerHTML = '';
