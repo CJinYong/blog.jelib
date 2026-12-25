@@ -38,13 +38,14 @@
     const { $, toast, shoot } = ctx, nav = root.navigator; let blob = null, url = '', name = '', last = null;
     const file = () => { try { return new root.File([blob], name, { type: 'image/png' }); } catch (e) { return null; } };
     async function draw() {
-      const c = root.document.createElement('canvas'); c.width = W; c.height = H; let photo = null; try { photo = shoot(); } catch (e) { /* 배경 없이 만든다 */ }
-      paint(c.getContext('2d'), last, photo); name = `nebula-front-${last.file}.png`; $('bragShare').hidden = $('bragSave').disabled = true; $('bragShare').disabled = true;
+      let c = last.pic, photo = null; $('bragT').textContent = c ? ko('사진') : ko('결과 그림'); // pic: 사진 찍기에서 온 그림은 그대로 쓴다
+      if (!c) { c = root.document.createElement('canvas'); c.width = W; c.height = H; try { photo = shoot(); } catch (e) { /* 배경 없이 만든다 */ } paint(c.getContext('2d'), last, photo); }
+      name = `nebula-front-${last.file}.png`; $('bragShare').hidden = $('bragSave').disabled = true; $('bragShare').disabled = true;
       $('bragPic').alt = [last.title, last.place, last.grade, ...last.facts.map((f) => f.join(' '))].filter(Boolean).join(', ');
-      blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!blob) return; if (url) root.URL.revokeObjectURL(url); url = root.URL.createObjectURL(blob); $('bragPic').src = url; $('bragSave').disabled = false;
+      blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!blob) return; if (url) root.URL.revokeObjectURL(url); url = root.URL.createObjectURL(blob); $('bragPic').style.aspectRatio = `${c.width}/${c.height}`; $('bragPic').src = url; $('bragSave').disabled = false;
       const f = file(); let can = false; try { can = !!(f && nav.canShare && nav.canShare({ files: [f] })); } catch (e) { /* 나누기를 쓸 수 없다 */ } $('bragShare').hidden = !can; $('bragShare').disabled = !can;
     }
-    $('bragShare').onclick = () => { if (!blob) return; nav.share({ files: [file()], title: ko('성운 전선: 최전선'), text: `${last.title} · ${last.place}` }).catch((e) => { if (e && e.name !== 'AbortError') toast(ko('나누지 못했습니다. 그림을 저장해 주세요')); }); };
+    $('bragShare').onclick = () => { if (!blob) return; nav.share({ files: [file()], title: ko('성운 전선: 최전선'), text: [last.title, last.place].filter(Boolean).join(' · ') }).catch((e) => { if (e && e.name !== 'AbortError') toast(ko('나누지 못했습니다. 그림을 저장해 주세요')); }); };
     $('bragSave').onclick = () => { if (!url) return; const a = root.document.createElement('a'); a.href = url; a.download = name; root.document.body.appendChild(a); a.click(); a.remove(); toast(ko('저장이 시작되지 않으면 그림을 길게 누르거나 오른쪽 단추로 저장하세요')); };
     return { set: (o) => { last = o; }, draw: { brag() { if (last) draw(); } } };
   }
