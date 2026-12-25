@@ -148,7 +148,7 @@
         }).join('');
       },
       codex() { on.codex.draw(); },
-      help() { labels(); },
+      help() { labels(); for (const li of $('help').querySelectorAll('li[data-pic]')) if (!li.firstElementChild) li.insertAdjacentHTML('afterbegin', PIC.icon(li.dataset.pic)); },
       ...MAP.draw,
       ...MOVE.draw,
       ...SHARE.draw,
@@ -157,12 +157,22 @@
 
     const PAD_ONLY = { fire: ko('사격'), aim: ko('정조준'), weaponPrev: ko('이전 무기'), weaponNext: ko('다음 무기') }, padName = (id) => PAD_ONLY[id] || actions(F).find((a) => a.id === 'fps.' + id).name;
     /* 조작 안내: 지금 쓰는 장치(터치·키보드·게임패드)에 맞춰 적는다 */
+    // 휴대폰의 조작 안내: 싸움 화면을 줄여 그린 그림과, 단추마다 한 줄 설명
+    function touchMap() {
+      const at = (x, y, size, pic, name) => `<i class="b" style="left:${x}%;top:${y}%;--s:${size}">${PIC.icon(pic)}<span>${name}</span></i>`, say = (pic, name, text) => `<li>${PIC.icon(pic)}<b>${name}</b><span>${text}</span></li>`;
+      return `<div class="mini" aria-hidden="true">${root.NF_FPS_MAP.scene('field', '-help')}<div class="zone l"><u></u><b>${ko('끌면 이동')}</b></div><div class="zone r"><b>${ko('끌면 조준')}</b></div>${at(90.5, 62, 1.35, 'fire', ko('사격'))}${at(89, 23, 0.9, 'reload', ko('장전'))}${at(78, 48, 0.9, 'dash', ko('대시'))}${at(78, 78, 0.9, 'jump', ko('점프'))}<p>${['rifle', 'shotgun', 'rail', 'nade', 'ult'].map((k, i) => `<i class="${i > 2 ? 'sk' : ''}">${PIC.icon(k)}</i>`).join('')}</p></div>
+        <ul class="hows">${say('fire', ko('사격'), ko('누른 채 끌어도 조준됩니다'))}${say('dash', ko('대시'), ko('움직이는 쪽으로 빠르게 피하고, 그동안은 다치지 않습니다'))}${say('shotgun', ko('무기'), ko('아래 칸을 눌러 바꿉니다'))}${say('nade', ko('수류탄'), ko('몰려오는 적 한가운데에 던지세요'))}${say('ult', ko('궤도 폭격'), ko('싸우면 차오르고, 다 차면 쓸 수 있습니다'))}${say('turret', ko('포탑'), ko('빛나는 표식 곁에 서면 짓는 단추가 나옵니다'))}</ul>`;
+    }
     function labels() {
       const pad = K.usePad; $('foeHint').textContent = pad ? ko('오른쪽 스틱으로 돌려 보기') : ko('끌어서 돌려 보기');
-      $('how').textContent = touch && !pad ? ko('왼쪽을 끌면 이동, 오른쪽을 끌면 조준합니다. 사격 버튼은 누른 채 끌어도 조준됩니다. 가로 화면이 편합니다.')
-        : pad ? ko('왼쪽 스틱으로 이동, 오른쪽 스틱으로 조준합니다. 메뉴에서는 A 선택, B 뒤로입니다.') : ko('마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · 휠 무기 바꾸기 · 키는 설정에서 바꿀 수 있습니다');
-      const list = pad ? Object.entries(PADS).map(([b, id]) => [b === 'ls' ? ko('왼쪽 스틱 누르기') : b === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b], padName(id)]) : touch ? [] : actions(F).map((a) => [LANG.word(S.keyName(S.key(a.id))), a.name]);
-      $('keys').innerHTML = list.map(([k, name]) => `<div><kbd>${k}</kbd>${name}</div>`).join('');
+      $('how').textContent = touch && !pad ? ko('가로 화면이 편합니다.') : pad ? ko('메뉴에서는 A 선택, B 뒤로입니다.') : ko('키는 설정에서 바꿀 수 있습니다.');
+      $('touchMap').hidden = !(touch && !pad); if (touch && !pad) { $('touchMap').innerHTML = touchMap(); $('keys').innerHTML = ''; return; }
+      // 쓰임새별로 묶은 키. 패드에 없는 동작은 뺀다
+      const pads = Object.entries(PADS), keyed = (id) => { if (!pad) return id === 'fire' ? ko('왼쪽 클릭') : id === 'aim' ? ko('오른쪽 클릭') : id === 'wheel' ? ko('휠') : id.startsWith('weapon') ? '' : LANG.word(S.keyName(S.key('fps.' + id))); const b = pads.find((q) => q[1] === id); return !b ? '' : b[0] === 'ls' ? ko('왼쪽 스틱 누르기') : b[0] === 'rs' ? ko('오른쪽 스틱 누르기') : PAD.LABELS[b[0]]; };
+      const named = (id) => (id === 'wheel' ? ko('무기 바꾸기') : id.startsWith('shop') ? F.SHOP[id[4] - 1].name : padName(id)), pic = (id) => (/^w\d$/.test(id) ? F.WEAPONS[F.SLOTS[id[1] - 1]].id : id.startsWith('shop') ? F.SHOP[id[4] - 1].id : { fire: 'fire', aim: 'exec', build: 'turret', sprint: 'speed', depot: 'depot', reload: 'reload', jump: 'jump', dash: 'dash', nade: 'nade', ult: 'ult', wheel: 'spare', weaponPrev: 'spare', weaponNext: 'spare' }[id]);
+      const row = (id) => (keyed(id) ? `<div><kbd>${keyed(id)}</kbd>${pic(id) ? PIC.icon(pic(id)) : '<i></i>'}<span>${named(id)}</span></div>` : ''), walk = pad ? `<div><kbd>${ko('왼쪽 스틱')}</kbd><i></i><span>${ko('이동')}</span></div>` : `<p class="wasd">${['forward', 'left', 'back', 'right'].map((id) => `<kbd title="${named(id)}">${keyed(id)}</kbd>`).join('')}</p>`;
+      const look = `<div><kbd>${pad ? ko('오른쪽 스틱') : ko('마우스')}</kbd><i></i><span>${ko('조준')}</span></div>`;
+      $('keys').innerHTML = [[ko('이동'), walk, ['jump', 'dash', 'sprint']], [ko('싸움'), look, ['fire', 'aim', 'reload', 'nade', 'ult', 'build']], [ko('무기'), '', ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'wheel', 'weaponPrev', 'weaponNext']], [ko('그 밖'), '', ['pause', 'skip']], [ko('보급'), '', ['shop1', 'shop2', 'shop3', 'shop4', 'depot']]].map(([title, first, ids]) => `<section><h4>${title}</h4>${first}${ids.map(row).join('')}</section>`).join('');
     }
 
     /* 레벨업 카드 */
