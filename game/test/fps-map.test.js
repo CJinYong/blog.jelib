@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const F = require('../js/fps-sim.js'), OPS = F.ops, MAP = require('../js/fps-map.js'), FEEL = require('../js/fps-feel.js'), META = require('../js/fps-meta.js');
-const items = (html) => html.split('<li').slice(1).map((s) => ({ cls: /class="(\w*)"/.exec(s)[1], say: /<em>(.*?)<\/em>/.exec(s)[1].replace(/<[^>]*>/g, '') }));
+const items = (html) => html.split('<li').slice(1).map((s) => ({ cls: /class="([\w ]*)"/.exec(s)[1], say: /<em>(.*?)<\/em>/.exec(s)[1].replace(/<[^>]*>/g, '') }));
 const begin = (id, seed) => META.start(F, META.load(null), { op: id, seed: seed || 1 });
 // 그림판 흉내: 그은 선을 글로 남긴다
 function paper() { const log = [], x = { log }; for (const k of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'quadraticCurveTo', 'fillRect', 'stroke', 'fill', 'save', 'restore']) x[k] = (...a) => log.push(k + a.map((v) => Math.round(v * 10) / 10).join()); return x; }
@@ -14,7 +14,8 @@ test('작전마다 그림이 따로 있고, 별 줄은 조건 셋을 모두 적�
 test('싸우는 중의 별 줄은 지금 값과 놓친 것을 알리고, 받은 별은 그대로 표시한다', () => {
   const o = OPS.byId('f3'), g = begin('f3'); assert.deepStrictEqual(items(MAP.rows(o, 0, g)).map((r) => r.cls), ['', 'now', 'now']); assert.strictEqual(items(MAP.rows(o, 0, g))[0].say, '진행 중');
   g.op.wards[0].hp = g.op.wards[0].max * 0.5; assert.match(items(MAP.rows(o, 0, g))[2].say, /50%|놓침/);
-  assert.deepStrictEqual(items(MAP.rows(o, 5)).map((r) => r.cls), ['got', '', 'got']);
+  assert.deepStrictEqual(items(MAP.rows(o, 5)).map((r) => r.cls), ['got', '', 'got', 'moon'], '깨 본 작전에는 깊은 밤의 줄이 붙는다'); assert.deepStrictEqual(items(MAP.rows(o, 13)).map((r) => r.cls)[3], 'moon got'); assert.strictEqual(items(MAP.rows(o, 0)).length, 3);
+  const n = F.createGame({ op: 'f3', seed: 1, night: true }); assert.strictEqual(items(MAP.rows(o, 1, n))[3].say, '진행 중'); n.over = { win: true, time: 9 }; assert.strictEqual(items(MAP.rows(o, 1, n))[3].say, '새 달'); n.over.win = false; assert.strictEqual(items(MAP.rows(o, 1, n))[3].cls, 'moon miss');
 });
 test('끝난 판의 별 줄: 이기면 새 별과 다시 딴 별을 나누고, 지면 하나도 켜지지 않는다', () => {
   const g = begin('f1'); while (!g.over && g.t < 900) { F.step(g, 1 / 30, F.bot(g, 0.6)); g.ev.length = 0; } assert.ok(g.over.win);

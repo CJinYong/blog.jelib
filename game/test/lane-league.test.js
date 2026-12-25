@@ -14,7 +14,7 @@ test('이기면 오르고, 잘 이길수록·이어서 이길수록 더 오른�
 });
 test('다음 상대는 정해져 있고, 고르게 만나며, 리그가 오를수록 세진다', () => {
   for (const pts of [0, 450, 1000, 1700, 2100]) for (let n = 0; n < 60; n++) { const q = L.match(pts, n); assert.deepEqual(q, L.match(pts, n)); assert.equal(D.HEROES[q.hero].faction, q.enemy); assert.ok(D.MAPS[q.map] && D.STYLES[q.style] && D.DIFFICULTY[q.difficulty]); if (n) assert.notEqual(q.hero, L.match(pts, n - 1).hero, `${pts} ${n}`); if (pts < 900) assert.equal(q.rules.length, 0); }
-  const met = {}; for (let n = 0; n < 60; n++) { const q = L.match(1000, n); met[q.hero] = (met[q.hero] || 0) + 1; met[q.map] = (met[q.map] || 0) + 1; } for (const h in D.HEROES) assert.equal(met[h], 10); for (const m in D.MAPS) assert.ok(met[m] >= 12);
+  const met = {}; for (let n = 0; n < 90; n++) { const q = L.match(1000, n); met[q.hero] = (met[q.hero] || 0) + 1; met[q.map] = (met[q.map] || 0) + 1; } for (const h in D.HEROES) assert.equal(met[h], 10); for (const m in D.MAPS) assert.ok(met[m] >= 18);
   const power = (pts) => { const q = L.match(pts, 3), d = D.DIFFICULTY[q.difficulty]; return d.income * 10 + (q.lesson ? q.lesson.hit * 5 - 5 : 0) + (q.boost.heroHp || 0) * 4 + (q.boost.hp || 0) * 6 + (q.boost.heroDmg || 0); }; let was = -9; for (let v = 0; v <= L.TOP + 1000; v += 100) { const now = power(v); assert.ok(now >= was - 1e-9, `${v}점에서 약해짐`); was = now; } assert.ok(power(L.TOP) > power(L.TOP - 100));
 });
 test('끝내지 않고 버린 판은 진 것으로 친다', () => {

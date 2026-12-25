@@ -64,6 +64,9 @@
     sirak: [[ko('푸른 독'), '#3a78c8', { FLESH: '#14264a', BONE: '#d6e6ff' }], [ko('이끼 돌'), '#8f9a86', { FLESH: '#39423a', BONE: '#5f6a52' }], [ko('검은 늪'), '#26302a', { FLESH: '#101611', BONE: '#b8f06a' }]],
     neris: [[ko('새벽빛'), '#58a8f0', { GOLD: '#e6f4ff' }], [ko('백수정'), '#e4e9f7', { GOLD: '#9fb4dc' }], [ko('한밤의 별'), '#2b2d5e', { GOLD: '#ffd24a' }]],
     irion: [[ko('비취 칼날'), '#37b592', { GOLD: '#e8f5d8' }], [ko('은의 가면'), '#b7c3d6', { GOLD: '#6f86b4' }], [ko('흑요석'), '#2a2636', { GOLD: '#ffc552' }]],
+    harin: [[ko('야전 상의'), '#5f8a4a', { DARK: '#2c3020', GOLD: '#f0dca0' }], [ko('의장대'), '#e6e2d6', { DARK: '#23315a', GUN: '#3d4d78', GOLD: '#e8b84a' }], [ko('그림자 부대'), '#2f3a36', { DARK: '#141a18', GUN: '#22302a', GOLD: '#a8ff9a' }]],
+    morna: [[ko('은행나무'), '#d4c04a', { FLESH: '#4a3a18', BONE: '#fff2c8' }], [ko('자작나무'), '#dcd8c4', { FLESH: '#4a4a3c', BONE: '#8f8a72' }], [ko('흑단'), '#30281f', { FLESH: '#16120d', BONE: '#7fe0c0' }]],
+    orbel: [[ko('새벽 하늘'), '#3fb0c8', { GOLD: '#ffe9c2' }], [ko('은하수'), '#cfd8ff', { GOLD: '#8a9be0' }], [ko('월식'), '#2c2140', { GOLD: '#ff7a4a' }]],
   }).map(([id, list]) => [id, [{ id: 0, name: ko('기본'), at: 1 }, ...list.map(([name, color, dye], i) => ({ id: i + 1, name, at: SKIN_AT[i + 1], color, dye }))]]));
   const MASTER = 10;
   function mastery(p, id) { let level = 1, now = p.mastery[id] || 0; for (;;) { const next = 100 + (level - 1) * 50; if (level >= MASTER) return { level, now: 0, next: 0 }; if (now < next) return { level, now, next }; now -= next; level++; } }
@@ -103,8 +106,8 @@
   const stage = (id) => STAGES.find((s) => s.id === id);
   const stageBits = (s, r) => (r.win ? 1 | (goalMet(r, s.goals[0]) ? 2 : 0) | (goalMet(r, s.goals[1]) ? 4 : 0) : 0);
   function unlocked(p, id) { const i = STAGES.findIndex((s) => s.id === id); return i === 0 || (i > 0 && !!((p.stars[STAGES[i - 1].id] || 0) & 1)); }
-  // 첫 지휘관은 처음부터, 두 번째는 그 종족으로 한 번 이기면
-  const heroOpen = (p, id) => { const h = HEROES[id]; return !!h && (FACTIONS[h.faction].heroes[0] === h || (p.factionWins[h.faction] || 0) > 0); };
+  // 첫 지휘관은 처음부터, 두 번째와 세 번째는 그 종족으로 need 번 이기면
+  const heroNeed = (id) => (HEROES[id] ? HEROES[id].need : Infinity), heroOpen = (p, id) => { const h = HEROES[id]; return !!h && (p.factionWins[h.faction] || 0) >= h.need; };
   const starCount = (p) => Object.values(p.stars).reduce((a, b) => a + bitCount(b), 0);
   const ruleGame = (ids) => ({ rules: Object.assign({}, ...ids.map((id) => MUTATORS.find((m) => m.id === id).rules)) });
   // 지원: 같은 단계에서 두 번 연달아 지면 받을 수 있다. 적이 덜 아프게 때리고 늦게, 적게 온다. 별과 보상은 그대로다
@@ -120,7 +123,7 @@
     const next = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h ^= h >>> 13; h >>>= 0; return h % n; }, of = (o) => Object.keys(o)[next(Object.keys(o).length)];
     const a = next(MUTATORS.length), b = (a + 1 + next(MUTATORS.length - 1)) % MUTATORS.length;
     const r = { day, map: of(MAPS), enemy: of(FACTIONS), difficulty: ['normal', 'normal', 'hard'][next(3)], rules: [MUTATORS[a].id, MUTATORS[b].id], style: of(STYLES), seed: next(1e6) };
-    r.hero = FACTIONS[r.enemy].heroes[next(2)].id; return r;
+    r.hero = FACTIONS[r.enemy].heroes[next(3)].id; return r;
   }
 
   // 성운 리그의 다음 판. 연구의 힘은 붙지 않는다
@@ -225,7 +228,7 @@
       if (r.mode === 'daily' && r.day && r.day !== p.day) { p.day = r.day; st.dailies++; pay(ko('오늘의 작전 첫 승리'), 120); }
     } else st.streak = 0;
     const league = r.mode === 'league' ? LEAGUE.settle(p, r, pay) : null, quests = QUEST.advance(p, r, r.today, pay), fresh = grant(p, pay);
-    const joined = r.win && p.factionWins[r.faction] === 1 ? FACTIONS[r.faction].heroes[1].id : null; // 첫 승리로 새 지휘관이 합류
+    const recruit = r.win && FACTIONS[r.faction].heroes.find((h) => h.need && h.need === p.factionWins[r.faction]), joined = recruit ? recruit.id : null; // 이긴 횟수가 차면 새 지휘관이 합류
     const xp = Math.round((r.win ? 90 + grade * 10 : 35) * d + newStars * 30); p.xp += xp;
     return { league, quests, joined, mastery: train(p, r, r.win ? 90 + grade * 6 : 45), lines, shards: p.shards - had, xp, newStars, bits: r.mode === 'stage' && stage(r.stage) ? stageBits(stage(r.stage), r) : 0, fresh, rankUp: rank(p.xp).level > before };
   }
@@ -240,6 +243,6 @@
   function pack(p) { const o = {}; for (const k in p) if (typeof p[k] !== 'object' || Object.keys(p[k]).length) o[k] = p[k]; return seal('NF1', o); }
   function unpack(code) { const o = open('NF1', code); return o && typeof o === 'object' ? load(o) : null; }
 
-  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, starCount, bitCount, ruleGame, stageGame, leagueGame, leagueRules, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
+  const api = { seal, open, pack, unpack, SKINS, mastery, skinOpen, skinOf, wear, RESEARCH, ACHIEVEMENTS, load, level, cost, buy, boost, rank, goalText, goalMet, goalState, unlocked, heroOpen, heroNeed, starCount, bitCount, ruleGame, stageGame, leagueGame, leagueRules, stage, daily, summary, settle, advice, guided, navOpen, navAll, AID, aidLevel, aidText };
   if (node) module.exports = api; else root.NF_LANE_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

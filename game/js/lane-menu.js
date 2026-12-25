@@ -74,14 +74,15 @@ THE SOFTWARE.`;
       }
       return box;
     }
-    // 고른 종족의 지휘관 둘. 잠긴 쪽은 여는 방법을 알려 준다
+    // 고른 종족의 지휘관 셋. 잠긴 쪽은 여는 방법을 알려 준다
+    const joinText = (p, h) => { const name = FACTIONS[h.faction].name; return h.need > 1 ? ko`${name}(으)로 ${h.need}번 이기면 합류 (${Math.min(h.need, p.factionWins[h.faction] || 0)}/${h.need})` : ko`${name}(으)로 한 번 이기면 합류`; };
     function heroRow(p, full) {
       const box = el(`<div class="row heroes${full ? ' full' : ''}" role="group" aria-label="${ko('지휘관')}"></div>`);
       const fill = () => {
         box.textContent = ''; const f = FACTIONS[pick.faction], cur = M.heroOpen(p, pick.heroes[f.heroes[0].faction]) ? pick.heroes[pick.faction] : f.heroes[0].id;
         for (const h of f.heroes) {
-          const open = M.heroOpen(p, h.id), src = opt.face(pick.faction, h.id), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<span><b>${h.name}</b><em>${open ? h.role : ko`${f.name}(으)로 한 번 이기면 합류`}</em>${full && open ? `<small>${h.tip}</small><small>${h.trait}</small><small>${h.skills.map((k) => k.name).join(' · ')}</small>` : ''}</span>`, () => { pick.heroes[pick.faction] = h.id; opt.savePick(); opt.sound('click'); fill(); }, 'opt' + (h.id === cur ? ' on' : ''));
-          b.disabled = !open; b.title = open ? h.tip : ''; b.setAttribute('aria-pressed', String(h.id === cur)); box.appendChild(b);
+          const open = M.heroOpen(p, h.id), src = opt.face(pick.faction, h.id), b = btn(`${src ? `<img src="${src}" alt="">` : ''}<span><b>${h.name}</b><em>${open ? h.role : full ? joinText(p, h) : ko`${h.need}승에 합류 ${Math.min(h.need, p.factionWins[h.faction] || 0)}/${h.need}`}</em>${full && open ? `<small>${h.tip}</small><small>${h.trait}</small><small>${h.skills.map((k) => k.name).join(' · ')}</small>` : ''}</span>`, () => { pick.heroes[pick.faction] = h.id; opt.savePick(); opt.sound('click'); fill(); }, 'opt' + (h.id === cur ? ' on' : ''));
+          b.disabled = !open; b.title = open ? h.tip : joinText(p, h); b.setAttribute('aria-pressed', String(h.id === cur)); box.appendChild(b);
         }
       };
       fill(); box.fill = fill; return box;
@@ -91,7 +92,7 @@ THE SOFTWARE.`;
     const go = (text, ctx) => btn(text, () => opt.start(ctx), 'big go');
     const label = (t) => el(`<h3>${t}</h3>`);
 
-    // 지휘관: 여섯 명의 능력, 숙련도, 겉모습. 열리지 않은 겉모습도 미리 입혀 본다
+    // 지휘관: 아홉 명의 능력, 숙련도, 겉모습. 열리지 않은 겉모습도 미리 입혀 본다
     let who = null, look = null;
     const PAGES = {
       heroes(body, p) {
@@ -110,7 +111,7 @@ THE SOFTWARE.`;
           <p class="master"><b>${ko`숙련 ${ms.level}`}</b><span class="bar"><i style="width:${ms.next ? ms.now / ms.next * 100 : 100}%"></i></span><small>${ms.next ? `${ms.now}/${ms.next}` : ko('최고')}</small></p></div></div>`), wear,
           el(`<p class="note">${cur !== worn ? ko`미리 보는 중입니다. 「${skin.name}」 겉모습은 숙련 ${skin.at}단계에 열립니다.` : ko('이 지휘관으로 싸울수록 숙련이 오릅니다. 겉모습은 색만 바뀌고 능력은 같습니다.')}</p>`),
           el(`<ul class="arts">${h.skills.map((k) => `<li>${opt.skill(k, h.faction)}</li>`).join('')}</ul>`));
-        const b = btn(open ? ko`${h.short} 출격` : ko`${f.name}(으)로 한 번 이기면 합류`, () => { pick.faction = h.faction; pick.heroes[h.faction] = id; opt.savePick(); look = null; show('free'); }, 'big go'); b.disabled = !open; info.append(b);
+        const b = btn(open ? ko`${h.short} 출격` : joinText(p, h), () => { pick.faction = h.faction; pick.heroes[h.faction] = id; opt.savePick(); look = null; show('free'); }, 'big go'); b.disabled = !open; info.append(b);
       },
       about(body) {
         body.classList.add('one'); const box = el('<div class="about"></div>'), pre = document.createElement('pre'); pre.lang = 'en'; pre.textContent = LICENSE;

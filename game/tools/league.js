@@ -4,7 +4,7 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const S = require('../js/sim.js'), M = require('../js/lane-meta.js'), L = require('../js/lane-league.js'), D = require('../js/data.js'), H = Object.values(D.HEROES);
 function play(pts, n, who, k) {
-  const p = M.load({ league: { pts, best: pts, n } }), o = Object.assign(M.leagueGame(p), { faction: H[k % 6].faction }); o.heroes[0] = H[k % 6].id; o.seed += k * 977; if (who !== 'learn') Object.assign(o, { autoplay: true, allyDifficulty: who });
+  const p = M.load({ league: { pts, best: pts, n } }), o = Object.assign(M.leagueGame(p), { faction: H[k % H.length].faction }); o.heroes[0] = H[k % H.length].id; o.seed += k * 977; if (who !== 'learn') Object.assign(o, { autoplay: true, allyDifficulty: who });
   const N = require('./novice.js'), g = S.createGame(o); let i = 0;
   while (!g.over && g.t < 1300) { if (who === 'learn') { if (g.sides[0].offer) S.command(g, 0, { type: 'card', i: k % 3 }); N.WHO.learn(g, i++); S.step(g, 1 / 30); } else S.step(g, 1 / 20); g.fx.length = 0; }
   const r = S.rating(g) || {}; return { win: !!g.over && g.over.winner === 0, grade: r.grade || 'F' };

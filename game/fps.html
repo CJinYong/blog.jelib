@@ -23,7 +23,7 @@ window.NF_TONGUE = function (v) {
 </script>
 <meta name="claude:search" content="성운 전선: 최전선은 1인칭 시점으로 한 줄 전선에 몰려오는 외계 생명체를 쏘아 막는 성장형 디펜스 슈팅입니다. 레벨업 강화 카드, 진화하는 무기, 포탑 건설을 거쳐 적 방어탑을 부수고 전진합니다. 우주 소행성 전장의 3D 그래픽입니다.">
 <style>
-:root{--ally:#4ee1ff;--enemy:#ff5d6c;--warn:#ff3a5a;--gold:#ffd24a;--ink:#e8ecff;--mute:#a9b2de;--line:#4a55a0;--ui:1}
+:root{--ally:#4ee1ff;--enemy:#ff5d6c;--warn:#ff3a5a;--gold:#ffd24a;--moon:#b9c6ff;--ink:#e8ecff;--mute:#a9b2de;--line:#4a55a0;--ui:1}
 /* 글자·버튼 크기 설정은 rem 하나로 모든 화면에 적용된다 */
 html{font-size:calc(16px*var(--ui))}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -126,7 +126,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 #cine:before,#cine:after{content:"";position:absolute;left:0;right:0;height:max(7vh,env(safe-area-inset-top));background:#04050f}#cine:before{top:0}#cine:after{bottom:0}#cine .card{position:absolute;left:0;bottom:7vh;max-width:min(62rem,96%);padding:4.4rem 8rem 1.4rem max(5vw,calc(env(safe-area-inset-left) + 1rem));isolation:isolate;word-break:keep-all;text-wrap:balance;animation:cineIn .5s .12s backwards ease-out}
 #cine .card:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04050fe0,#04050fc7 calc(100% - 7.5rem),#04050f00);-webkit-mask-image:linear-gradient(transparent,#000 4rem);mask-image:linear-gradient(transparent,#000 4rem)}
 #cineWhere{display:block;color:var(--gold);font-weight:700;font-size:1rem}#cineName{font-size:clamp(1.9rem,5.4vw,3.3rem);line-height:1.2;font-weight:900;text-shadow:0 2px 14px #000}#cineGoal{margin-top:.35rem;font-size:clamp(1rem,2vw,1.25rem);font-weight:600;color:#eef1ff;line-height:1.45}#cineSkip{position:absolute;right:max(1rem,env(safe-area-inset-right));bottom:0;height:7vh;display:flex;align-items:center;font-size:.86rem;color:#c9d1f5;z-index:1}
-#cine.win .card{animation-delay:1.05s}#cineName{display:block}#cine.out .card,#cine.out #cineSkip{opacity:0;transition:opacity .35s}#cine.out:before,#cine.out:after{transform:scaleY(0);transition:transform .4s ease-in}#cine:before{transform-origin:top}#cine:after{transform-origin:bottom}@keyframes cineIn{from{opacity:0;transform:translateY(14px)}}#cine.soft .card{animation-name:cineFade}@keyframes cineFade{from{opacity:0}}
+#cine.win .card{animation-delay:1.05s}#cine.win #cineSkip{animation:cineFade .3s 1s backwards}#cineName{display:block}#cine.out .card,#cine.out #cineSkip{opacity:0;transition:opacity .35s}#cine.out:before,#cine.out:after{transform:scaleY(0);transition:transform .4s ease-in}#cine:before{transform-origin:top}#cine:after{transform-origin:bottom}@keyframes cineIn{from{opacity:0;transform:translateY(14px)}}#cine.soft .card{animation-name:cineFade}@keyframes cineFade{from{opacity:0}}
 @media (orientation:portrait){#cine .card{right:0;max-width:none;padding:4.4rem 1.2rem 1.5rem;text-align:center}#cine .card:before{background:#04050fd1}#cineSkip{left:0;right:0;justify-content:center}}
 .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:#060818c9;line-height:1.5;word-break:keep-all}
 .screen button{min-height:2.75rem;min-width:2.75rem;touch-action:manipulation;background:#1a2050;border-color:#3d4687;border-radius:8px;padding:.35rem 1rem;font-weight:700;line-height:1.3}
@@ -171,7 +171,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .screen .node{display:flex;flex-direction:column;align-items:center;gap:.12rem;min-width:0;padding:.25rem .1rem;background:none;border-color:transparent;font-size:.86rem;line-height:1.2;text-shadow:0 1px 3px #000,0 0 6px #000}
 .spot{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:#1a2050;border:2px solid #8b96cf;color:#e8edff}.spot svg{width:1.6rem;height:1.6rem}svg:not(.view) path{fill:currentColor}
 .node.done .spot{border-color:var(--gold);background:#3a3010;color:var(--gold)}.node.next .spot{background:var(--ally);border-color:#fff;color:#04121c;box-shadow:0 0 0 5px color-mix(in srgb,var(--ally) 35%,transparent)}.node.lock{color:#aab3dc}.node.lock .spot{background:#0d1130;border-color:#4a5490;color:#7c87bd}.node.lock .stars{visibility:hidden}
-.stars{display:inline-flex;gap:1px}.stars i{color:#0b0f2ad9}.stars svg{width:.95rem;height:.95rem;display:block}.stars svg path{stroke:var(--gold);stroke-width:1.6}.stars .on{color:var(--gold)}
+.stars{display:inline-flex;gap:1px}.stars i{color:#0b0f2ad9}.stars svg{width:.95rem;height:.95rem;display:block}.stars svg path{stroke:var(--gold);stroke-width:1.6}.stars .on{color:var(--gold)}.stars .moon,.rows .moon.got svg,#resultStars .moon.on{color:var(--moon)}.stars .moon svg path,.rows .moon svg path,#resultStars .moon svg path{stroke:var(--moon)}.rows .moon.got em,#briefDusk b{color:var(--moon)}
 .sheet .why{text-wrap:wrap}.why{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.4rem .7rem;background:#060818d9;font-size:.86rem;text-align:center}.why svg{flex:none;width:1.1rem;height:1.1rem;color:var(--gold)}
 #opsSay{margin-top:.6rem;min-height:1.5em;color:#c9d1f5;font-size:.9rem}#opsSay b{color:#fff;margin-right:.4rem}
 /* 작전 설명, 별 줄, 겉모습, 이야기 */
@@ -361,8 +361,8 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 </div></section>
 <section class="screen" id="brief" role="dialog" aria-modal="true" aria-labelledby="briefT" hidden><div class="sheet">
   <header><i id="briefIcon"></i><div><h2 id="briefT"></h2><p id="briefWhere"></p></div></header>
-  <div class="body split"><div><p id="briefStory"></p><h3>목표</h3><p id="briefGoal"></p><p id="briefTeachBox"><b>알아 둘 것</b> <span id="briefTeach"></span></p></div><div><h3>별 조건</h3><ul class="rows" id="briefStars"></ul><p class="note" id="briefPay"></p><p id="briefLock" hidden></p></div></div>
-  <footer><button data-back id="briefBack">뒤로</button><span class="gap"></span><button class="go" id="briefGo" data-focus>출격</button></footer>
+  <div class="body split"><div><p id="briefStory"></p><h3>목표</h3><p id="briefGoal"></p><p id="briefTeachBox"><b>알아 둘 것</b> <span id="briefTeach"></span></p></div><div><h3>별 조건</h3><ul class="rows" id="briefStars"></ul><p class="note" id="briefPay"></p><p class="note" id="briefDusk" hidden><b>깊은 밤</b> <span>적이 더 단단하고 사나우며, 정예가 훨씬 자주 섞입니다.</span> <span id="briefDuskPay"></span></p><p id="briefLock" hidden></p></div></div>
+  <footer><button data-back id="briefBack">뒤로</button><span class="gap"></span><button id="briefNight" hidden>깊은 밤에 출격</button><button class="go" id="briefGo" data-focus>출격</button></footer>
 </div></section>
 <section class="screen" id="looks" role="dialog" aria-modal="true" aria-labelledby="looksT" hidden><div class="sheet">
   <header><h2 id="looksT">겉모습</h2><span class="purse"><b id="looksAll"></b></span></header>

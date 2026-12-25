@@ -4,7 +4,7 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), D = require('../js/data.js'), S = require('../js/sim.js'), H = Object.keys(D.HEROES), M = Object.keys(D.MAPS);
 D.STYLES.none = Object.assign({}, D.STYLES.balanced, { kit: [] }); for (const q of D.GEAR) D.STYLES['only_' + q.id] = Object.assign({}, D.STYLES.balanced, { kit: [q.id] });
 function play(id, i) {
-  const me = i % 2, mine = H[(i >> 1) % 6], foe = H[((i >> 1) + 1 + Math.floor(i / 12) % 5) % 6], h = me ? [foe, mine] : [mine, foe], g = S.createGame({ faction: D.HEROES[h[0]].faction, enemy: D.HEROES[h[1]].faction, heroes: h, styles: me ? ['none', 'only_' + id] : ['only_' + id, 'none'], autoplay: true, seed: 7000 + i * 53, map: M[Math.floor(i / 2) % M.length] });
+  const me = i % 2, n = H.length, mine = H[(i >> 1) % n], foe = H[((i >> 1) + 1 + Math.floor(i / (2 * n)) % (n - 1)) % n], h = me ? [foe, mine] : [mine, foe], g = S.createGame({ faction: D.HEROES[h[0]].faction, enemy: D.HEROES[h[1]].faction, heroes: h, styles: me ? ['none', 'only_' + id] : ['only_' + id, 'none'], autoplay: true, seed: 7000 + i * 53, map: M[Math.floor(i / 2) % M.length] });
   while (!g.over && g.t < 1300) { S.step(g, 1 / 20); g.fx.length = 0; } return { id, hero: mine, win: !!g.over && g.over.winner === me, lv: (g.sides[me].gear[0] || { lv: 0 }).lv };
 }
 if (!isMainThread) for (const j of workerData) parentPort.postMessage(play(...j));

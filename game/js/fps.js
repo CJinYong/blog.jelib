@@ -583,7 +583,7 @@
   function start(opt) {
     if (!ok3d) return;
     settle(); fill(); lastStart = opt || {}; A.init(); // 소리는 누른 바로 그때 켜야 한다
-    const next = ui.start(lastStart.daily ? lastStart : lastStart.op ? { op: lastStart.op, seed: (Date.now() % 100000) + 1 } : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
+    const next = ui.start(lastStart.daily ? lastStart : lastStart.op ? { op: lastStart.op, night: lastStart.night, seed: (Date.now() % 100000) + 1 } : { difficulty: ui.picked.difficulty, map: ui.picked.map, seed: (Date.now() % 100000) + 1 });
     ui.show(null); ready(next, () => begin(next));
   }
   const guided = () => !g.daily && (!g.op || !!g.op.def.guide); // 안내는 첫 작전과 자유 출격에서만 한다. 오늘의 작전은 모두 같은 조건이어야 한다
@@ -595,7 +595,7 @@
     if (!HUD.guide.on && !said) HUD.notice.push('wave', g.daily ? ko`오늘의 작전: ${g.daily.mutators.map((m) => m.name).join(' · ')}` : g.op ? g.op.def.goal : ko('적이 정면에서 옵니다. 코어를 지키세요'));
   }
   // 연출 장면에 크게 적는 글
-  const card = (g) => ({ where: g.op ? ui.MAP.place(g.op.def) : g.daily ? ko('오늘의 작전') : ko('자유 출격'), name: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, goal: g.op ? g.op.def.goal : ko('적의 방어탑을 부수며 둥지까지 나아가세요') });
+  const card = (g) => ({ where: g.op ? ui.MAP.place(g.op.def) + (g.op.night ? ' · ' + ko('깊은 밤') : '') : g.daily ? ko('오늘의 작전') : ko('자유 출격'), name: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, goal: g.op ? g.op.def.goal : ko('적의 방어탑을 부수며 둥지까지 나아가세요') });
   /* 전장은 옆에서 조금씩 짓는다(fps-world.js 의 load). 첫 화면에서는 지금 전장을 그리면서 짓고, 다 짓기 전에 출격하면 막대를 보여 주며 마저 짓는다 */
   let load = null; // { key, it: 짓는 일, then: 다 지으면 할 일(없으면 첫 화면을 새 전장으로 바꾼다) }
   function ready(next, then) {

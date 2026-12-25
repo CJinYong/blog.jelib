@@ -57,7 +57,7 @@
   }
 
   // 개체는 모두 같은 칸을 같은 차례로 갖는다. 모양이 하나뿐이면 칸을 읽는 일이 훨씬 빠르다(재 보니 전투 계산의 3분의 1이 여기에 들었다)
-  const u = undefined, blank = () => ({ x: 0, y: 0, hp: 0, sh: 0, dmg: 0, range: 0, atk: 0, spd: 0, r: 0, id: 0, maxHp: 0, maxSh: 0, cool: 0, slowT: 0, slow: 0, stunT: 0, hitT: 0, face: 0, team: u, kind: u, type: u, armor: u, splash: u, vsBuilding: u, vsHeavy: u, bounty: u, ward: u, wardR: u, brood: u, broodT: u, chain: u, revealT: u, cold: u, path: u, slow_: u, lv: u, cost: u, slot: u, tier: u, recallT: u, gate: u, level: u, xp: u, skillCd: u, order: u, hasteT: u, aggroT: u, dead: u, hid: u, cleave: u, tough: u, drain: u, hideT: u, guardT: u, modeT: u, retreat: u, dotT: u, dot: u, dotTeam: u, dotKind: u, ramp: u, rampId: u, castT: u, foe: u, mode: u, mom: u, guard: u, ambush: u, life: u, combo: u, wake: u, gone: u });
+  const u = undefined, blank = () => ({ x: 0, y: 0, hp: 0, sh: 0, dmg: 0, range: 0, atk: 0, spd: 0, r: 0, id: 0, maxHp: 0, maxSh: 0, cool: 0, slowT: 0, slow: 0, stunT: 0, markT: 0, hitT: 0, face: 0, team: u, kind: u, type: u, armor: u, splash: u, vsBuilding: u, vsHeavy: u, bounty: u, ward: u, wardR: u, brood: u, broodT: u, chain: u, revealT: u, cold: u, path: u, slow_: u, lv: u, cost: u, slot: u, tier: u, recallT: u, gate: u, level: u, xp: u, skillCd: u, order: u, hasteT: u, aggroT: u, dead: u, hid: u, cleave: u, tough: u, drain: u, hideT: u, guardT: u, modeT: u, retreat: u, dotT: u, dot: u, dotTeam: u, dotKind: u, ramp: u, rampId: u, castT: u, foe: u, mode: u, mom: u, guard: u, ambush: u, life: u, combo: u, wake: u, gone: u, lead: u, sap: u, tune: u, boom: u });
   function add(g, o) {
     const e = Object.assign(blank(), o); e.id = g.nextId++;
     e.maxHp = e.hp;
@@ -174,7 +174,7 @@
     const e = add(g, {
       team, kind: 'hero', x: BASE_X[team] + dirOf(team) * 90, y: LANE_Y, hp: h.hp * k * (1 + (b.heroHp || 0)), sh: h.sh || 0, dmg: h.dmg * k * (1 + (b.heroDmg || 0)),
       range: h.range, atk: h.atk, spd: h.spd, armor: 'heavy', r: 17, level: 1, xp: 0, skillCd: [0, 0, 0, 0],
-      order: null, recallT: 0, hasteT: 0, aggroT: 0, dead: 0, hid: h.id, splash: h.splash || 0, cleave: h.splash || 0, tough: h.tough || 0, drain: h.drain || 0, vsBuilding: h.vsBuilding || 1, hideT: 0, guardT: 0, modeT: 0,
+      order: null, recallT: 0, hasteT: 0, aggroT: 0, dead: 0, hid: h.id, splash: h.splash || 0, cleave: h.splash || 0, tough: h.tough || 0, drain: h.drain || 0, lead: h.lead || 0, sap: h.sap || 0, tune: h.tune || 0, vsBuilding: h.vsBuilding || 1, hideT: 0, guardT: 0, modeT: 0,
     });
     g.sides[team].hero = e;
     return e;
@@ -191,9 +191,10 @@
 
   function bushOf(g, e) { return g.map.bushes.findIndex((b) => len(e.x - b.x, e.y - b.y) < b.r); }
 
+  const veiled = (g, e) => e.hideT > 0 || g.zones.some((z) => z.smoke && z.team === e.team && len(e.x - z.x, e.y - z.y) < z.r); // 은신했거나 연막 속
   function visibleTo(g, team, e) {
     if (e.team === team || isBuilding(e)) return true;
-    const b = bushOf(g, e), hid = e.hideT > 0;
+    const b = bushOf(g, e), hid = veiled(g, e);
     if ((b < 0 && !hid) || e.revealT > g.t) return true;
     return g.ents.some((o) => o.team === team && living(o) && (dist(o, e) < 75 || (!hid && bushOf(g, o) === b)));
   }
@@ -207,7 +208,7 @@
     let best = null, bd = radius;
     for (const e of g.ents) {
       if (e.team === src.team) continue;
-      const d = dist(src, e) - e.r;
+      const d = dist(src, e) - e.r - (e.markT > 0 && src.kind === 'unit' ? 120 : 0); // 지목된 적부터 노린다
       if (d >= bd || (filter && !filter(e)) || !canHit(g, src, e)) continue;
       bd = d; best = e;
     }
@@ -221,7 +222,9 @@
     return m;
   }
 
-  const NONE = {};
+  const NONE = {}, MARK = 0.25, AURA = 190; // 지목된 적이 더 받는 피해, 지휘관의 힘이 미치는 거리
+  const PROPS = { sentry: 1, thornwall: 1, mirage: 1 }; // 지휘관이 세운 것: 병력으로 세지 않는다
+  const aura = (g, e, k) => { const h = e.kind === 'unit' && e.team < 2 ? g.sides[e.team].hero : null; return h && h[k] && !h.dead && dist(e, h) < AURA ? h[k] : 0; };
   function damage(g, src, tgt, amount) {
     if (!living(tgt) || !vulnerable(g, tgt)) return;
     tgt.hitT = 0; if (src && src.team === 1 && tgt.team === 0) amount *= (g.rules.lesson || DIFFICULTY[g.difficulty]).hit || 1; // 쉬운 난이도에서는 적이 덜 아프게 때린다
@@ -240,14 +243,14 @@
     if (m.comeback && g.sides[1 - src.team].stats.towers > g.sides[src.team].stats.towers) amount *= 1 + m.comeback;
     if (m.overcharge && src.sh > 0) amount *= 1 + m.overcharge;
     if (tgt.team < 2 && !isBuilding(tgt)) { const k = g.sides[tgt.team].mods.guard; if (k) amount *= 1 - k; }
-    if (tgt.tough) amount *= 1 - tgt.tough;
+    if (tgt.tough) amount *= 1 - tgt.tough; if (tgt.markT > 0) amount *= 1 + MARK;
     if (tgt.kind === 'unit' && !tgt.ward && g.wards.length) { const w = g.wards.find((o) => o.team === tgt.team && living(o) && dist(o, tgt) < o.wardR); if (w) amount *= 1 - w.ward; }
     if (tgt.guardT > 0 && src && src.kind !== 'reflect') {
       const back = amount * tgt.guard.back; amount *= 1 - tgt.guard.cut;
       if (src.id && living(src)) damage(g, { team: tgt.team, kind: 'reflect' }, src, isBuilding(src) ? back * 0.3 : back);
     }
     if (src && src.team < 2 && src.team !== tgt.team) { // 준 피해를 지휘관·병력·방어탑 몫으로 나눠 센다 (스킬, 독, 이동 포탑은 지휘관 몫)
-      const k = hero || src.kind === 'dot' || src.kind === 'reflect' || src.type === 'sentry' ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
+      const k = hero || src.kind === 'dot' || src.kind === 'reflect' || PROPS[src.type] ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
       g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
     }
     if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
@@ -288,12 +291,14 @@
     if (isBuilding(o) || o.kind === 'boss' || !living(o)) return;
     if (sk.dot) { o.dotT = sk.dotT; o.dot = sk.dot + (sk.dotUp || 0) * (lv - 1); o.dotTeam = team; o.dotKind = 'dot'; }
     if (sk.slow) { o.slowT = Math.max(o.slowT, sk.slowT || 0.3); o.slow = sk.slow; }
+    if (sk.stun) o.stunT = Math.max(o.stunT, sk.stun);
   }
   // 남아 있는 구역(늪, 구름, 지휘관을 따라다니는 파편)
   function thinkZones(g, dt) {
     for (const z of g.zones) {
       z.t -= dt; const h = g.sides[z.team].hero; if (z.follow) { if (h.dead) { z.t = 0; continue; } z.x = h.x; z.y = h.y; }
-      for (const o of g.ents.filter((e) => e.team !== z.team && living(e) && vulnerable(g, e) && len(e.x - z.x, e.y - z.y) < z.r + e.r)) { damage(g, h.dead ? { team: z.team, kind: 'dot' } : z.follow ? h : { team: z.team, kind: 'dot' }, o, z.dps * dt * (isBuilding(o) ? 0.3 : 1)); afflict(o, z, 1, z.team); }
+      for (const o of g.ents.filter((e) => e.team !== z.team && living(e) && vulnerable(g, e) && len(e.x - z.x, e.y - z.y) < z.r + e.r)) { if (z.pull && !isBuilding(o) && o.kind !== 'boss' && o.type !== 'colossus') { const dx = z.x - o.x, dy = z.y - o.y, d = len(dx, dy); if (d > 10) { o.x += dx / d * z.pull * dt; o.y += dy / d * z.pull * dt; o.recallT = 0; } } if (z.dps) damage(g, h.dead ? { team: z.team, kind: 'dot' } : z.follow ? h : { team: z.team, kind: 'dot' }, o, z.dps * dt * (isBuilding(o) ? 0.3 : 1)); afflict(o, z, 1, z.team); }
+      if (z.heal) for (const o of g.ents) if (o.team === z.team && living(o) && !isBuilding(o) && len(o.x - z.x, o.y - z.y) < z.r + o.r) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * z.heal * dt * (o.kind === 'hero' ? 0.6 : 1));
     }
     g.zones = g.zones.filter((z) => z.t > 0);
   }
@@ -340,6 +345,7 @@
         gainXp(g, team, e.x, e.y, 14 + e.bounty);
       }
       const m = e.team < 2 && g.sides[e.team].mods;
+      if (e.boom) burst(g, e, e.x, e.y, 90, e.boom);
       if (m && m.burst && src && src.kind !== 'burst') burst(g, e, e.x, e.y, 60, m.burst, m.burstSlow);
     } else if (e.kind === 'hero') {
       const s = g.sides[e.team];
@@ -401,7 +407,7 @@
     if (dist(e, tgt) - tgt.r > reach(e)) return false;
     e.face = tgt.x >= e.x ? 1 : -1;
     if (e.cool > 0) return true;
-    e.cool = e.atk * (e.hasteT > 0 ? 0.6 : 1) / (!isBuilding(e) && powerOf(g, e.team) === 'keeper' ? 1.18 : 1);
+    e.cool = e.atk * (e.hasteT > 0 ? (e.kind === 'unit' ? 0.74 : 0.6) : 1) / (1 + aura(g, e, 'lead')) / (!isBuilding(e) && powerOf(g, e.team) === 'keeper' ? 1.18 : 1);
     e.revealT = g.t + 1.2;
     const power = isBuilding(e) ? '' : powerOf(g, e.team), buff = powerOf(g, e.team) === 'golem' ? 1.2 : 1;
     let amount = e.dmg * buff * (e.mode ? 1 + e.mode.power : 1);
@@ -433,6 +439,7 @@
   }
 
   function thinkUnit(g, e, dt) {
+    if (!e.dmg && !e.spd) return; // 벽은 서 있기만 한다
     const tgt = nearest(g, e, Math.max(reach(e), 170), (o) => o.kind !== 'boss');
     if (tgt) {
       if (!tryAttack(g, e, tgt)) moveToward(g, e, tgt.x, tgt.y, dt);
@@ -589,6 +596,10 @@
     const src = { team, kind: 'hero', id: h.id, x: h.x, y: h.y, aggroT: 0 };
     const hurt = (o, amt) => { damage(g, h, o, isBuilding(o) ? amt * 0.3 : amt); };
     const px = h.x, py = h.y, show = (r) => g.fx.push({ type: 'skill', kind: sk.type, id: h.id, x: h.x, y: h.y, px, py, r: r || 60, t: 0.5, team }); // 화면에 보여 줄 일
+    const bomb = (bx, by, t, more) => g.pending.push(Object.assign({ t, t0: t, team, x: bx, y: by, radius: sk.radius, dmg: power, stun: sk.stun || 0, tune: h.tune || 0 }, more)); // 예고 뒤에 터진다
+    let prey = null; if (sk.type === 'mark') { // 겨눈 곳에서 가장 가까운 적. 지휘관을 먼저 본다
+      let bd = 130; for (const o of g.ents) { if (isBuilding(o) || !canHit(g, src, o) || dist(o, h) > sk.range + o.r) continue; const v = len(o.x - x, o.y - y) - o.r - (o.kind === 'hero' ? 45 : 0); if (v < bd) { bd = v; prey = o; } } if (!prey) return false;
+    }
     let again = false; h.recallT = 0; h.revealT = g.t + 1.2; h.face = ux >= 0 ? 1 : -1;
     if (sk.type === 'line') {
       for (const o of g.ents.filter((e) => canHit(g, src, e))) {
@@ -598,7 +609,7 @@
       }
       g.fx.push({ type: 'beam', x: h.x, y: h.y, tx: h.x + ux * sk.range, ty: h.y + uy * sk.range, w: sk.width, t: 0.25, team });
     } else if (sk.type === 'area') {
-      g.pending.push({ t: sk.delay, t0: sk.delay, team, x: h.x + ux * reach, y: h.y + uy * reach, radius: sk.radius, dmg: power, stun: sk.stun || 0 });
+      bomb(h.x + ux * reach, h.y + uy * reach, sk.delay);
     } else if (sk.type === 'dash') {
       h.x = clamp(h.x + ux * reach, 20, W - 20); h.y = clamp(h.y + uy * reach, 40, H - 40);
       h.order = null; show(sk.radius);
@@ -626,6 +637,19 @@
     else if (sk.type === 'shield') {
       for (const o of g.ents) if (o.team === team && living(o) && !isBuilding(o) && dist(o, h) < sk.radius) o.sh = Math.max(o.sh, sk.amount + h.level * 12);
       show(sk.radius);
+    } else if (sk.type === 'mark') { g.fx.push({ type: 'mark', id: prey.id, x: prey.x, y: prey.y, r: sk.radius, px, py, t: 0.6, team }); const cx = prey.x, cy = prey.y; for (const o of g.ents.filter((e) => !isBuilding(e) && canHit(g, src, e) && len(e.x - cx, e.y - cy) < sk.radius + e.r)) { hurt(o, power); o.markT = sk.dur; o.revealT = g.t + sk.dur; } }
+    else if (sk.type === 'rally') { for (const o of g.ents) if (o.team === team && living(o) && (o === h || o.kind === 'unit' && dist(o, h) < sk.radius)) o.hasteT = sk.dur; show(sk.radius); }
+    else if (sk.type === 'smoke' || sk.type === 'bloom' || sk.type === 'pull') {
+      const k = sk.type; g.zones.push({ x: h.x + ux * reach, y: h.y + uy * reach, r: sk.radius, t: sk.dur, t0: sk.dur, dps: power, slow: sk.slow || 0, team, follow: false, big: false, look: k, smoke: k === 'smoke', heal: sk.heal || 0, pull: sk.pull || 0 }); g.fx.push({ type: 'zone', look: k, x: h.x + ux * reach, y: h.y + uy * reach, r: sk.radius, t: 0.5, team });
+    } else if (sk.type === 'drop') bomb(h.x + ux * reach, h.y + uy * reach, sk.delay, { look: 'drop', drop: sk.count });
+    else if (sk.type === 'grove') bomb(h.x + ux * reach, h.y + uy * reach, sk.delay, { look: 'grove', leave: { r: sk.radius, t: sk.dur, t0: sk.dur, dps: 0, slow: sk.slow, team, follow: false, big: false, look: 'grove', heal: sk.heal } });
+    else if (sk.type === 'rain') { for (let n = 0; n < sk.n; n++) { const f = (n + 1) / sk.n * sk.range; bomb(clamp(h.x + ux * f, 20, W - 20), clamp(h.y + uy * f, 40, H - 40), sk.delay + n * sk.step, { look: 'star' }); } }
+    else if (sk.type === 'wall') { // 겨눈 쪽을 가로막는 세 그루
+      const wx = h.x + ux * reach, wy = h.y + uy * reach; for (let n = 0; n < sk.count; n++) { const q = (n - (sk.count - 1) / 2) * 44, e = spawnUnit(g, team, { id: 'thornwall', hp: 230 + h.level * 48, dmg: 0, range: 0, atk: 1, spd: 0, armor: 'heavy', r: 17, cost: 0 }, wx - uy * q, clamp(wy + ux * q, 40, H - 40), { life: sk.life, bounty: 0 }); e.guard = { cut: 0, back: sk.back }; e.guardT = 99; }
+      g.fx.push({ type: 'zone', look: 'wall', x: wx, y: wy, r: 60, t: 0.5, team });
+    } else if (sk.type === 'decoy') { // 허상을 세우고 겨눈 반대쪽으로 물러난다
+      spawnUnit(g, team, { id: 'mirage', hp: 210 + h.level * 42, dmg: 10 + h.level * 2, range: 180, atk: 1.1, spd: 0, armor: 'light', r: h.r, cost: 0 }, h.x, h.y, { life: sk.life, bounty: 0, boom: power });
+      h.x = clamp(h.x - ux * sk.range, 20, W - 20); h.y = clamp(h.y - uy * sk.range, 40, H - 40); h.order = null; h.aggroT = 0; show(sk.radius);
     } else if (sk.type === 'summon') {
       show(90);
       for (let n = 0; n < sk.count; n++) {
@@ -705,7 +729,7 @@
   }
 
   // 물결이 온 지 5초가 지나고 적이 셋 이하로 남으면 다음 물결을 일찍 부를 수 있다. 남은 시간만큼 광석을 더 받는다
-  const callGold = (t) => Math.round(t * 3), attackers = (g) => g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && e.type !== 'sentry' && living(e)).length;
+  const callGold = (t) => Math.round(t * 3), attackers = (g) => g.ents.filter((e) => e.team === 1 && e.kind === 'unit' && !PROPS[e.type] && living(e)).length;
   const lastWave = (g) => !!g.rules.hold && g.waveN >= g.rules.hold, callable = (g) => !!g.rules.horde && g.waveN > 0 && g.waveT > 2 && g.waveT <= HORDE.every - 5 && !lastWave(g) && attackers(g) <= 3;
 
   function spawnWave(g) {
@@ -807,17 +831,24 @@
         else if (sk.dmg && hpf > 0.6 && heroNear && eh.hp / eh.maxHp < 0.5 && safe(eh)) command(g, team, { type: 'skill', i, x: eh.x, y: eh.y });
         else if (sk.reset && hpf > 0.45) { const weak = pool.find((e) => e.hp + e.sh < (sk.dmg + sk.up * (h.level - 1)) && dist(e, h) < sk.range && safe(e)); if (weak) command(g, team, { type: 'skill', i, x: weak.x, y: weak.y }); }
       } else if (sk.type === 'hook') { const tgt = heroNear && hpf > 0.4 ? eh : pool.find((e) => dist(e, h) > 90); if (tgt) command(g, team, { type: 'skill', i, x: tgt.x, y: tgt.y }); }
+      else if (sk.type === 'mark') { if (aim && (heroNear || crowd(aim) > 1)) command(g, team, { type: 'skill', i, x: aim.x, y: aim.y }); }
+      else if (sk.type === 'rally') { if (danger.length > 1 && mine.filter((e) => e.kind === 'unit' && dist(e, h) < sk.radius).length > 2) command(g, team, { type: 'skill', i }); }
+      else if (sk.type === 'smoke') { const shot = foes.some((e) => isBuilding(e) && e.range && dist(e, h) < e.range + 60), pack = mine.filter((e) => e.kind === 'unit' && dist(e, h) < 150); if (hpf < 0.4 && danger.length) command(g, team, { type: 'skill', i, x: h.x - d * 40, y: h.y }); else if (pack.length > 2 && (shot || danger.length > 3)) command(g, team, { type: 'skill', i, x: pack[0].x, y: pack[0].y }); }
+      else if (sk.type === 'bloom') { const sore = mine.filter((e) => !isBuilding(e) && dist(e, h) < sk.range && e.hp < e.maxHp * 0.65); if (sore.length > 2 || hpf < 0.55) { const to = hpf < 0.55 ? h : sore[0]; command(g, team, { type: 'skill', i, x: to.x, y: to.y }); } }
+      else if (sk.type === 'wall') { if (danger.length > 2 || (hpf < 0.45 && danger.length)) command(g, team, { type: 'skill', i, x: h.x + d * 90, y: h.y }); }
+      else if (sk.type === 'decoy') { if (danger.length && (hpf < 0.55 || danger.some((e) => dist(e, h) < 90))) command(g, team, { type: 'skill', i, x: danger[0].x, y: danger[0].y }); }
+      else if (sk.type === 'pull') { if (aim && (heroNear || crowd(aim) > 2)) command(g, team, { type: 'skill', i, x: aim.x, y: aim.y }); }
       else if (sk.type === 'sentry') { if (heroNear || pool.length > 1) command(g, team, { type: 'skill', i, x: h.x + d * 60, y: h.y }); }
       else if (sk.type === 'mode' || sk.type === 'storm') { if ((heroNear && dist(eh, h) < 170) || near(sk.radius || 160, (e) => e.kind === 'unit').length > 3) command(g, team, { type: 'skill', i }); }
       else if (sk.type === 'guard') { if (danger.length > 1 && h.hitT < 0.6 && hpf < 0.85) command(g, team, { type: 'skill', i }); }
       else if (sk.type === 'stealth') { if ((hpf < 0.35 && danger.length) || (hpf > 0.6 && !eh.dead && dist(eh, h) < 420 && dist(eh, h) > h.range)) command(g, team, { type: 'skill', i }); }
-      else if ((sk.type === 'line' || sk.type === 'area' || sk.type === 'zone') && aim && (heroNear || pool.length > 2)) {
+      else if ((sk.type === 'line' || sk.type === 'area' || sk.type === 'zone' || sk.type === 'drop' || sk.type === 'grove' || sk.type === 'rain') && aim && (heroNear || pool.length > 2)) {
         command(g, team, { type: 'skill', i, x: aim.x, y: aim.y });
       }
     });
 
     // 이동
-    const zone = g.pending.concat(g.zones.map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && len(h.x - p.x, h.y - p.y) < p.radius + 30);
+    const zone = g.pending.concat(g.zones.filter((z) => z.dps || z.pull).map((z) => ({ team: z.team, x: z.x, y: z.y, radius: z.r }))).find((p) => p.team !== team && len(h.x - p.x, h.y - p.y) < p.radius + 30);
     if (zone && rand(g) < skill) { const away = Math.abs(h.x - zone.x) < 6 ? -d : Math.sign(h.x - zone.x); command(g, team, { type: 'move', x: zone.x + away * (zone.radius + 70), y: h.y }); return; }
     if (h.wake) { // 각성하면 물러나지 않고 본진 앞을 지키며, 다가온 지휘관부터 덮친다. 방어전에서는 우리 본진까지 온다
       const reachX = g.rules.horde ? 1e9 : 900, ours = (e) => Math.abs(e.x - BASE_X[team]) < reachX && canHit(g, h, e), to = !eh.dead && dist(eh, h) < 460 && ours(eh) ? eh : near(460, (e) => ours(e) && (!isBuilding(e) || g.rules.horde)).sort((a, b) => dist(a, h) - dist(b, h))[0];
@@ -871,7 +902,7 @@
   // 전선 위치: 양쪽에서 가장 앞선 병사의 가운데. 0 은 우리 본진, 1 은 적 본진
   function trackLine(g) {
     const front = [0, 1].map((team) => {
-      const d = dirOf(team), list = g.ents.filter((e) => e.team === team && living(e) && !isBuilding(e) && e.type !== 'sentry'), units = list.filter((e) => e.kind === 'unit');
+      const d = dirOf(team), list = g.ents.filter((e) => e.team === team && living(e) && !isBuilding(e) && !PROPS[e.type]), units = list.filter((e) => e.kind === 'unit');
       return (units.length ? units : list).reduce((x, e) => ((e.x - x) * d > 0 ? e.x : x), BASE_X[team]);
     });
     const v = clamp(((front[0] + front[1]) / 2 - BASE_X[0]) / (BASE_X[1] - BASE_X[0]), 0, 1); g.line += (v - g.line) * 0.5; g.track.push({ t: g.t, v: g.line });
@@ -922,13 +953,17 @@
       p.t -= dt;
       if (p.t > 0) continue;
       const src = p.cannon ? { team: p.team, kind: 'cannon', armor: 'building' } : { team: p.team, kind: p.team < 2 ? 'hero' : 'lava' }, hero = p.team < 2 && !p.cannon ? g.sides[p.team].hero : src, share = p.cannon && g.map.cannon;
-      for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && len(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
+      let hits = 0; for (const o of g.ents.filter((e) => e.team !== p.team && living(e) && !(p.team > 1 && isBuilding(e)) && len(e.x - p.x, e.y - p.y) < p.radius + e.r)) {
+        hits++;
         if (p.stun && !isBuilding(o) && o.kind !== 'boss') o.stunT = p.stun;
         if (p.slow && !isBuilding(o) && !(o.slowT > 0 && o.slow > p.slow)) { o.slowT = 2; o.slow = p.slow; }
         if (p.burn) ignite(o, p.burn + g.t / 40, 3, p.team);
         if (p.push && !isBuilding(o)) { const s = (o.y - p.y) * p.ux - (o.x - p.x) * p.uy >= 0 ? 1 : -1; o.x = clamp(o.x - p.uy * s * p.push, 20, W - 20); o.y = clamp(o.y + p.ux * s * p.push, 40, H - 40); o.recallT = 0; }
         damage(g, hero.dead ? src : hero, o, share && isBuilding(o) ? o.maxHp * (o.kind === 'core' ? share.core : share.fort) : isBuilding(o) ? p.dmg * 0.3 : p.dmg);
       }
+      if (p.tune && hits) for (let k = 0; k < 4; k++) hero.skillCd[k] = Math.max(0, hero.skillCd[k] - p.tune * Math.min(3, hits));
+      if (p.leave) g.zones.push(Object.assign({ x: p.x, y: p.y }, p.leave));
+      for (let n = 0; n < (p.drop || 0); n++) { const a = n / p.drop * Math.PI * 2; spawnUnit(g, p.team, g.sides[p.team].f.units[0], p.x + even(Math.cos(a)) * 42, clamp(p.y + even(Math.sin(a)) * 42, 40, H - 40)); }
       g.fx.push({ type: 'blast', x: p.x, y: p.y, r: p.radius, t: 0.45, team: p.team, look: p.look, wake: p.wake });
     }
     g.pending = g.pending.filter((p) => p.t > 0);
@@ -947,11 +982,12 @@
         continue;
       }
       if (!living(e)) continue;
-      e.cool -= dt; e.hitT += dt; e.slowT -= dt; e.stunT -= dt;
+      e.cool -= dt; e.hitT += dt; e.slowT -= dt; e.stunT -= dt; if (e.markT > 0) e.markT -= dt;
       if (e.dotT > 0) { e.dotT -= dt; damage(g, { team: e.dotTeam, kind: e.dotKind || 'dot' }, e, e.dot * dt); if (!living(e)) continue; }
-      if (e.life && (e.life -= dt) <= 0) { e.hp = 0; e.gone = true; g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind }); continue; } // 이동 포탑의 수명
+      if (e.life && (e.life -= dt) <= 0) { if (e.boom) burst(g, e, e.x, e.y, 90, e.boom); e.hp = 0; e.gone = true; g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind }); continue; } // 이동 포탑의 수명
       const key = e.team < 2 ? g.sides[e.team].key : null, m = e.team < 2 ? g.sides[e.team].mods : NONE;
       if (e.sh < e.maxSh && e.hitT > 5 - (m.shDelay && !isBuilding(e) ? m.shDelay : 0)) e.sh = Math.min(e.maxSh, e.sh + e.maxSh * 0.2 * dt);
+      if (e.kind === 'unit') { if (e.hasteT > 0) e.hasteT -= dt; const sap = aura(g, e, 'sap'); if (sap && !PROPS[e.type]) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * sap * dt); }
       if (key === 'spore' && e.kind === 'unit') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.032 * (1 + (m.regen || 0)) * dt);
       if (key === 'iron' && e.kind === 'turret' && e.hitT > 4 && !doomed(g)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.012 * dt);
       if (m.repair && isBuilding(e) && !doomed(g)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * m.repair * dt);
@@ -980,6 +1016,10 @@
       const push = Math.max(0, min - d) * 0.25 + (wide > min ? (wide - Math.max(d, min)) * 0.05 : 0), ny = d > 0.01 ? dy / d : 1, nx = d > 0.01 ? (b.x - a.x) / d : 0;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
     }
+    for (const w of mob) if (w.type === 'thornwall') for (const e of mob) { // 가시벽은 적의 길만 막는다
+      if (e.team === w.team || e.kind === 'boss' || e.type === 'colossus') continue; const min = w.r + 8, dx = e.x - w.x, dy = e.y - w.y, d = len(dx, dy); if (d >= min) continue;
+      const nx = d > 0.01 ? dx / d : 1, ny = d > 0.01 ? dy / d : 0; e.x += nx * (min - d); e.y += ny * (min - d);
+    }
     for (const L of g.map.blocks) for (const e of mob) shore(L, e, Math.min(18, e.r));
     g.ents = g.ents.filter((e) => e.hp > 0 || e.kind === 'hero');
   }
@@ -998,6 +1038,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

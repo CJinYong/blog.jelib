@@ -75,7 +75,7 @@
       },
     },
   };
-  /* 지휘관: 종족마다 둘. 첫 번째는 위의 hero, 두 번째는 그 종족으로 한 번 이기면 열린다 */
+  /* 지휘관: 종족마다 셋. 첫 번째는 위의 hero, 나머지는 그 종족으로 need 번 이기면 합류한다 */
   const HEROES = {
     sera: Object.assign(FACTIONS.iron.hero, { id: 'sera', faction: 'iron', short: '세라', trait: '저격: 가장 먼 거리에서 공격합니다', role: '원거리 화력', tip: '긴 사거리로 줄을 꿰뚫고 궤도 폭격으로 전선을 엽니다' }),
     rowan: {
@@ -107,8 +107,35 @@
         { key: 'R', name: '천 개의 파편', type: 'storm', cd: 55, dmg: 85, up: 13, radius: 130, dur: 4.5, minLv: 4 },
       ],
     },
+    harin: {
+      id: 'harin', faction: 'iron', name: '군기관 하린', short: '하린', role: '병사 지휘', tip: '조명탄으로 표적을 비추고 나팔로 병사를 몰아, 부대의 힘으로 이깁니다', hp: 980, dmg: 52, range: 150, atk: 0.9, spd: 110, hpUp: 108, dmgUp: 7, splash: 36, lead: 0.25, trait: '사기: 곁의 아군 병사가 25% 빨리 공격합니다',
+      skills: [
+        { key: 'Q', name: '조명탄', type: 'mark', cd: 7, dmg: 112, up: 20, range: 340, radius: 68, dur: 4.5 },
+        { key: 'W', name: '진군 나팔', type: 'rally', cd: 16, dur: 5, radius: 220 },
+        { key: 'E', name: '연막탄', type: 'smoke', cd: 18, range: 260, radius: 100, dur: 4.5, slow: 0.3 },
+        { key: 'R', name: '증원 강하', type: 'drop', cd: 60, dmg: 215, up: 33, range: 380, radius: 110, delay: 0.95, stun: 0.7, count: 5, minLv: 4 },
+      ],
+    },
+    morna: {
+      id: 'morna', faction: 'spore', name: '숲지기 모르나', short: '모르나', role: '치유와 방벽', tip: '뿌리로 묶고 벽으로 막으며, 다친 무리를 다시 일으킵니다', hp: 1160, dmg: 55, range: 62, atk: 1.0, spd: 110, hpUp: 130, dmgUp: 6, splash: 36, tough: 0.12, sap: 0.016, trait: '수액: 곁의 아군 병사가 초마다 체력의 1.6%만큼 낫습니다',
+      skills: [
+        { key: 'Q', name: '뿌리 채찍', type: 'line', cd: 8, dmg: 80, up: 13, range: 250, width: 34, stun: 0.6 },
+        { key: 'W', name: '치유의 꽃', type: 'bloom', cd: 16, range: 240, radius: 115, dur: 5, heal: 0.055 },
+        { key: 'E', name: '가시벽', type: 'wall', cd: 17, range: 230, radius: 70, count: 3, life: 8, back: 0.3 },
+        { key: 'R', name: '뿌리 감옥', type: 'grove', cd: 60, dmg: 170, up: 26, range: 340, radius: 140, delay: 0.7, stun: 1.5, dur: 5, heal: 0.05, slow: 0.35, minLv: 4 },
+      ],
+    },
+    orbel: {
+      id: 'orbel', faction: 'crystal', name: '천문관 오르벨', short: '오르벨', role: '원거리 포격', tip: '적을 한데 모아 별을 떨어뜨리고, 허상을 남기며 물러섭니다', hp: 640, sh: 150, dmg: 47, range: 180, atk: 1.1, spd: 109, hpUp: 90, dmgUp: 7, tune: 0.6, trait: '별의 인도: 포격으로 적을 맞힐 때마다 모든 스킬이 0.6초 빨리 돌아옵니다',
+      skills: [
+        { key: 'Q', name: '별 포탄', type: 'area', cd: 6, dmg: 108, up: 19, range: 430, radius: 64, delay: 0.5 },
+        { key: 'W', name: '중력 붕괴', type: 'pull', cd: 15, dmg: 26, up: 4, range: 360, radius: 125, dur: 2, pull: 85 },
+        { key: 'E', name: '허상', type: 'decoy', cd: 17, range: 150, dmg: 80, up: 14, radius: 90, life: 5 },
+        { key: 'R', name: '유성우', type: 'rain', cd: 58, dmg: 115, up: 17, range: 480, radius: 76, n: 6, step: 0.16, delay: 0.55, minLv: 4 },
+      ],
+    },
   };
-  for (const k in FACTIONS) FACTIONS[k].heroes = Object.values(HEROES).filter((h) => h.faction === k);
+  for (const k in FACTIONS) { FACTIONS[k].heroes = Object.values(HEROES).filter((h) => h.faction === k); FACTIONS[k].heroes.forEach((h, i) => { h.need = [0, 1, 5][i]; }); }
 
   /* 무한 방어: 네 가지 물결이 돌아가며 오고, 다섯 번째마다 결전 병기가 이끈다. mix: 병력 셋의 비중, grades: 몇 번째 물결까지 버텼나 */
   const HORDE = {
@@ -227,7 +254,7 @@
     { id: 'boots', kind: 'sup', name: '추진 장화', cost: [200, 300], desc: ['지휘관 이동 속도 +10%, 귀환 1초 빠름', '지휘관 이동 속도 +21%, 귀환 2초 빠름'], icon: 'M7 3h6v9l7 3v4H5v-7zM5 22h4M12 22h5', mods: { heroSpd: 0.1, recall: 1 } },
     { id: 'drone', kind: 'sup', name: '회수 드론', cost: [220, 320], desc: ['지휘관 막타 광석 +30%', '지휘관 막타 광석 +60%'], icon: 'M12 8l4 4-4 4-4-4zM4 6h4M16 6h4M6 6v4l3 2M18 6v4l-3 2M12 16v5', mods: { lastHit: 0.3 } },
   ];
-  Object.entries({ sera: 'core rapid boots', rowan: 'plate core warhead', veska: 'blood plate core', sirak: 'cool core boots', neris: 'cool shield core', irion: 'core blood plate' }).forEach(([k, v]) => { HEROES[k].gear = v.split(' '); }); // 지휘관마다 어울리는 장비(상점의 추천 표시)
+  Object.entries({ sera: 'core rapid boots', rowan: 'plate core warhead', veska: 'blood plate core', sirak: 'cool core boots', neris: 'cool shield core', irion: 'core blood plate', harin: 'boots shield cool', morna: 'plate blood shield', orbel: 'cool core rapid' }).forEach(([k, v]) => { HEROES[k].gear = v.split(' '); }); // 지휘관마다 어울리는 장비(상점의 추천 표시)
   Object.entries({ balanced: 'core', rush: 'rapid', fort: 'shield', eco: 'drone', hunter: 'boots' }).forEach(([k, v]) => { STYLES[k].gear = v; }); // 성향마다 맨 먼저 맞추는 장비. 그다음은 지휘관에게 어울리는 차례로
 
   /* 특수 규칙: 원정과 오늘의 작전에서 양쪽 모두에게 적용된다 */
@@ -284,7 +311,7 @@
       ['다시 켜진 불', 'orbit', 'iron', 'normal', [], '관문 너머에 주인 잃은 정거장이 떠 있다. 발전기를 되살려 궤도포를 우리 것으로 만들어라', [['shots', 3], ['lost', 1]]],
       ['뿌리내린 선체', 'orbit', 'spore', 'normal', ['swarm'], '선체 틈마다 무리가 둥지를 틀었다. 포구가 그들을 향하게 하라', [['shots', 5], ['deaths', 3]]],
       ['얇은 장갑판', 'orbit', 'crystal', 'hard', ['crumble'], '낡은 요새는 몇 발을 버티지 못한다. 먼저 겨누는 쪽이 이긴다', [['shots', 3], ['time', 840]]],
-      ['문을 지키는 밤', 'orbit', 'crystal', 'hard', [], '문이 열리고 물결이 쏟아진다. 궤도포를 놓치면 그 불이 우리에게 떨어진다', [['shots', 2], ['core', 60]], null, 12],
+      ['문을 지키는 밤', 'orbit', 'crystal', 'hard', [], '문이 열리고 물결이 쏟아진다. 궤도포를 놓치면 그 불이 우리에게 떨어진다', [['shots', 2], ['core', 60]], null, 13],
       ['궤도의 주인', 'orbit', 'spore', 'nightmare', [], '정거장 깊은 곳에서 어미 개체가 깨어났다. 궤도의 주인을 정할 때다', [['slain', 1], ['grade', 'SS']]],
     ]],
   ];
@@ -297,10 +324,13 @@
     sirak: { name: '포자 폭우', shape: 'rain', n: 8, gap: 190, step: 0.14, radius: 68, warn: 1.1, blow: 2, hit: { slow: 0.45 } },
     neris: { name: '시간 붕괴', shape: 'row', n: 4, gap: 150, step: 0.3, radius: 105, warn: 1.3, blow: 2, hit: { slow: 0.6 } },
     irion: { name: '거울 세례', shape: 'ring', n: 7, gap: 105, step: 0.1, radius: 60, warn: 1, blow: 2, hit: {} },
+    harin: { name: '총공격 명령', shape: 'rain', n: 7, gap: 180, step: 0.18, radius: 74, warn: 1.2, blow: 2, hit: { stun: 0.4 } },
+    morna: { name: '숲의 분노', shape: 'row', n: 5, gap: 120, step: 0.22, radius: 84, warn: 1.3, blow: 2.1, hit: { slow: 0.5 } },
+    orbel: { name: '별의 무덤', shape: 'ring', n: 6, gap: 130, step: 0.16, radius: 78, warn: 1.2, blow: 2.1, hit: {} },
   };
   const STAGES = STAGE_LIST.flatMap(([chapter, list], c) => list.map(([name, map, enemy, difficulty, rules, story, goals, foe, hold], i) => ({ id: 's' + (c * 5 + i + 1), chapter, no: `${c + 1}-${i + 1}`, name, map, enemy, difficulty, rules, story, goals, foe: foe || null, hold: hold || 0 })));
   'balanced eco hunter rush fort rush hunter fort rush hunter eco hunter rush hunter balanced fort hunter balanced rush eco balanced rush hunter hunter balanced balanced rush eco hunter fort'.split(' ').forEach((style, i) => { STAGES[i].style = style; });
-  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-2': 'sirak', '4-4': 'irion', '4-5': 'rowan', '5-3': 'irion', '5-4': 'sirak', '6-1': 'rowan', '6-2': 'sirak', '6-3': 'irion' })) STAGES.find((s) => s.no === no).hero = hero;
+  for (const [no, hero] of Object.entries({ '2-2': 'irion', '2-3': 'rowan', '2-4': 'sirak', '3-1': 'irion', '3-2': 'rowan', '3-5': 'sirak', '4-1': 'harin', '4-2': 'sirak', '4-3': 'orbel', '4-4': 'irion', '4-5': 'rowan', '5-1': 'harin', '5-2': 'morna', '5-3': 'irion', '5-4': 'sirak', '6-1': 'rowan', '6-2': 'sirak', '6-3': 'irion', '6-4': 'orbel' })) STAGES.find((s) => s.no === no).hero = hero;
 
   Object.entries({ '1-5': [1.25, 1, 11], '2-5': [1.3, 1, 10], '3-5': [1.35, 1, 10], '4-5': [1.4, 1, 9], '5-5': [1, 0.75, 14], '6-5': [1.4, 1, 9] }).forEach(([no, [hp, dmg, every]]) => { STAGES.find((s) => s.no === no).awaken = { hp, dmg, every }; });
 
@@ -309,7 +339,7 @@
   STAGES.slice(3, 14).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.037 * i) * 100) / 100, rest: Math.max(0, 50 - i * 5), most: 6 + Math.round(i * 1.3) }; });
 
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
-  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.9, 8, 19], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
+  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
   const api = { FACTIONS, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;

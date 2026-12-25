@@ -67,10 +67,11 @@
 
   /* ---------------- 어둠 ----------------
      안개를 당기고 빛을 낮추고 화면을 한 겹 누른다. 등불·총구·적의 눈은 그 위에 그려져 그대로 밝다. 안개와 빛은 fps-world.js 의 것이므로 그 갱신 앞에서 돌려놓고(lift) 뒤에서 다시 낮춘다(fall) */
+  const LATE = 0.46; // 깊은 밤: 앞이 보이는 만큼만 어둡다
   const dusk = { k: 0, kept: new T.Color(), lights: [], on: false, left: false }, NIGHT = new T.Color('#04050f').convertSRGBToLinear();
   function lift(scene) { if (!dusk.on) return; dusk.on = false; scene.fog.color.copy(dusk.kept); for (const l of dusk.lights) if (l.o.intensity === l.set) l.o.intensity = l.base; }
   function fall(scene, g, dt, calm) {
-    const o = g.op, want = o && o.dark ? (OPS.lit(g) ? 0.12 : 1) : 0; dusk.k += (want - dusk.k) * Math.min(1, dt * (want < dusk.k ? (calm ? 1.4 : 5) : 1.3)); if (Math.abs(want - dusk.k) < 0.004) dusk.k = want;
+    const o = g.op, want = !o ? 0 : o.dark ? (OPS.lit(g) ? 0.12 : 1) : o.night ? LATE : 0; dusk.k += (want - dusk.k) * Math.min(1, dt * (want < dusk.k ? (calm ? 1.4 : 5) : 1.3)); if (Math.abs(want - dusk.k) < 0.004) dusk.k = want;
     const k = dusk.k, F = root.NF_WORLD.LOOKS[g.mapKey].fog; if (k <= 0 && !dusk.left) return; dusk.left = k > 0; scene.fog.near = F[0] + (6 - F[0]) * k; scene.fog.far = F[1] + (OPS.SIGHT * 1.75 - F[1]) * k; if (k <= 0) return;
     dusk.on = true; dusk.kept.copy(scene.fog.color); scene.fog.color.lerp(NIGHT, k * 0.88); if (!dusk.lights.length) scene.traverse((l) => { if (l.isHemisphereLight || l.isDirectionalLight) dusk.lights.push({ o: l, base: 0, set: 0 }); });
     for (const l of dusk.lights) { l.base = l.o.intensity; l.set = l.o.intensity = l.base * (1 - 0.72 * k); }

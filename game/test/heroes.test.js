@@ -7,8 +7,8 @@ const run = (g, t) => { const end = g.t + t; while (g.t < end - 1e-6 && !g.over)
 const dummy = (g, x, y, o) => Object.assign(S.spawnUnit(g, 1, Object.assign({ id: 'dummy', hp: 5000, dmg: 0, range: 20, atk: 1, spd: 0, armor: 'light', r: 10, cost: 60 }, o), x, y));
 const cast = (g, i, x, y) => S.command(g, 0, { type: 'skill', i, x, y });
 
-test('종족마다 지휘관이 둘이고, 고르지 않으면 첫 번째가 나온다', () => {
-  for (const k in D.FACTIONS) { const l = D.FACTIONS[k].heroes; assert.equal(l.length, 2); assert.equal(l[0], D.FACTIONS[k].hero); for (const h of l) { assert.equal(h.faction, k); assert.equal(D.HEROES[h.id], h); assert.equal(h.skills.length, 4); assert.ok(h.role && h.short); } }
+test('종족마다 지휘관이 셋이고, 고르지 않으면 첫 번째가 나온다', () => {
+  for (const k in D.FACTIONS) { const l = D.FACTIONS[k].heroes; assert.equal(l.length, 3); assert.equal(l[0], D.FACTIONS[k].hero); for (const h of l) { assert.equal(h.faction, k); assert.equal(D.HEROES[h.id], h); assert.equal(h.skills.length, 4); assert.ok(h.role && h.short); } }
   assert.equal(S.createGame({ faction: 'iron', enemy: 'spore' }).sides[0].f.hero.id, 'sera');
   assert.equal(S.createGame({ faction: 'iron', enemy: 'spore', heroes: ['sirak', 'sirak'] }).sides[0].f.hero.id, 'sera', '다른 종족의 지휘관은 고를 수 없다');
   assert.equal(S.createGame({ faction: 'iron', enemy: 'spore', heroes: [null, 'sirak'] }).sides[1].f.hero.id, 'sirak');
@@ -80,8 +80,8 @@ test('지휘관이 준 피해는 숫자로 띄울 수 있게 알려 주고, 병�
   h.x = 300; h.order = null; S.spawnUnit(g, 0, { id: 'x', hp: 500, dmg: 30, range: 200, atk: 0.5, spd: 0, armor: 'light', r: 10, cost: 60 }, a.x - 100, a.y); const was = a.hp; let n = 0; for (let i = 0; i < 60; i++) { S.step(g, 1 / 30); n += g.fx.filter((f) => f.type === 'num').length; g.fx.length = 0; } assert.ok(a.hp < was); assert.equal(n, 0);
 });
 test('눈에 보이는 결과가 없는 스킬도 연출 사건을 남긴다', () => {
-  const seen = {}; for (const id in D.HEROES) { const h0 = D.HEROES[id]; for (let i = 0; i < 4; i++) { const g = S.createGame({ faction: h0.faction, enemy: 'iron', seed: 2, heroes: [id, null] }), h = g.sides[0].hero; h.level = 6; h.x = 900; h.y = 380; g.fx.length = 0; assert.ok(S.command(g, 0, { type: 'skill', i, x: 1100, y: 380 }), `${id} ${i}`); const f = g.fx.find((q) => q.type === 'skill'), type = h0.skills[i].type;
-    if (['haste', 'dash', 'heal', 'shield', 'mode', 'summon'].includes(type)) { assert.ok(f, `${id} ${type}`); assert.equal(f.kind, type); assert.equal(f.id, h.id); assert.deepEqual([f.px, f.py], [900, 380]); assert.deepEqual([f.x, f.y], [h.x, h.y]); seen[type] = 1; } else assert.equal(f, undefined, type);
+  const seen = {}; for (const id in D.HEROES) { const h0 = D.HEROES[id]; for (let i = 0; i < 4; i++) { const g = S.createGame({ faction: h0.faction, enemy: 'iron', seed: 2, heroes: [id, null] }), h = g.sides[0].hero; h.level = 6; h.x = 900; h.y = 380; if (h0.skills[i].type === 'mark') dummy(g, 1100, 380); g.fx.length = 0; assert.ok(S.command(g, 0, { type: 'skill', i, x: 1100, y: 380 }), `${id} ${i}`); const f = g.fx.find((q) => q.type === 'skill'), type = h0.skills[i].type;
+    if (['haste', 'dash', 'heal', 'shield', 'mode', 'summon', 'rally', 'decoy'].includes(type)) { assert.ok(f, `${id} ${type}`); assert.equal(f.kind, type); assert.equal(f.id, h.id); assert.deepEqual([f.px, f.py], [900, 380]); assert.deepEqual([f.x, f.y], [h.x, h.y]); seen[type] = 1; } else { assert.equal(f, undefined, type); assert.ok(g.fx.some((q) => ['beam', 'hook', 'zone', 'mark', 'veil', 'guard', 'blast'].includes(q.type)) || g.pending.length || g.zones.length, `${id} ${type}: 보이는 것이 없다`); }
     assert.ok(!g.fx.some((q) => q.type === 'level'), '레벨이 오른 것으로 보이지 않는다'); } }
-  assert.equal(Object.keys(seen).length, 6);
+  assert.equal(Object.keys(seen).length, 8);
 });
