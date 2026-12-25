@@ -695,7 +695,7 @@
   }
   // 싸우다 다른 앱으로 넘어가면 그 판을 끝낸 셈 친 누적 기록을 맡겨 둔다. 돌아오면 버리고, 돌아오지 못한 채 닫혔으면 다음에 켤 때 찾아온다
   function bank(leaving) {
-    if (leaving && !g.over && g.t > 30) { const was = loadTotal(); store.set('nf_left', JSON.stringify({ was, total: F.record(was, g).total })); }
+    if (leaving && !g.over && g.t > 30) { const was = loadTotal(), kept = g.recorded, { total } = F.record(was, g); g.recorded = kept; store.set('nf_left', JSON.stringify({ was, total })); } // 아직 끝난 판이 아니므로 적었다는 표시는 되돌린다
     else if (store.get('nf_left')) store.set('nf_left', '');
   }
   function unbank() { try { const q = JSON.parse(store.get('nf_left') || 'null'); if (q && q.total && JSON.stringify(q.was) === JSON.stringify(loadTotal())) store.set('nf_total', JSON.stringify(q.total)); } catch (e) { /* 깨진 것은 버린다 */ } if (store.get('nf_left')) store.set('nf_left', ''); }
