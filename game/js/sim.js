@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -31,7 +31,7 @@
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], gear: [], buys: {}, mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 }, by: {} },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
@@ -246,6 +246,8 @@
   const NONE = {}, MARK = 0.25, AURA = 190; // 지목된 적이 더 받는 피해, 지휘관의 힘이 미치는 거리
   const PROPS = { sentry: 1, thornwall: 1, mirage: 1 }; // 지휘관이 세운 것: 병력으로 세지 않는다
   const aura = (g, e, k) => { const h = e.kind === 'unit' && e.team < 2 ? g.sides[e.team].hero : null; return h && h[k] && !h.dead && dist(e, h) < AURA ? h[k] : 0; };
+  // 병과별 활약: 준 피해와 처치
+  function deeds(g, src) { const st = g.sides[src.team].stats, by = st.by || (st.by = {}); return by[src.type] || (by[src.type] = { dmg: 0, kills: 0 }); }
   function damage(g, src, tgt, amount) {
     if (!living(tgt) || !vulnerable(g, tgt)) return;
     tgt.hitT = 0; if (src && src.team === 1 && tgt.team === 0) amount *= (g.rules.lesson || DIFFICULTY[g.difficulty]).hit || 1; // 쉬운 난이도에서는 적이 덜 아프게 때린다
@@ -272,7 +274,7 @@
     }
     if (src && src.team < 2 && src.team !== tgt.team) { // 준 피해를 지휘관·병력·방어탑 몫으로 나눠 센다 (스킬, 독, 이동 포탑은 지휘관 몫)
       const k = hero || src.kind === 'dot' || src.kind === 'reflect' || PROPS[src.type] ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
-      g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
+      const dealt = Math.max(0, Math.min(amount, tgt.hp + tgt.sh)); g.sides[src.team].stats.dmg[k] += dealt; if (k === 'unit' && src.type) deeds(g, src).dmg += dealt;
     }
     if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
     const drink = (hero ? m.leech || 0 : 0) + (src && src.drain || 0);
@@ -355,6 +357,7 @@
     g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
+    if (side && src && src.kind === 'unit' && src.type && !PROPS[src.type] && !isBuilding(e)) deeds(g, src).kills++;
     if (e.kind !== 'unit') g.log.push({ t: g.t, type: e.kind, team: e.team, by: team });
     if (e.kind === 'unit') {
       if (side) {
@@ -773,9 +776,11 @@
   function pickUnit(g, team) {
     const s = g.sides[team], d = dirOf(team), foes = g.ents.filter((e) => e.team === 1 - team && living(e) && e.kind === 'unit'), mine = g.ents.filter((e) => e.team === team && living(e) && e.kind === 'unit');
     const heavy = foes.filter((e) => e.armor === 'heavy').length, light = foes.length - heavy, invade = foes.filter((e) => (e.x - W / 2) * d < -250).length, fort = g.forts.filter((f) => f.team !== team && f.hp > 0 && vulnerable(g, f))[0];
+    const count = {}, paid = foes.filter((e) => MATCH[e.type]); for (const e of paid) count[e.type] = (count[e.type] || 0) + 1; const top = Object.keys(count).sort((a, b) => count[b] - count[a])[0], rival = count[top] >= 3 && count[top] * 2 >= paid.length ? MATCH[top][s.key] : ''; // 물결의 병사를 빼고, 한 병과로 몰려오면 맞서는 병과
     const siege = !!fort && mine.some((e) => Math.abs(e.x - fort.x) < 620), w = s.f.units.map((u, i) => {
       let k = STYLES[s.style].units[i]; if (room(g, s, u) <= 0) return 0;
       const like = (v) => { k *= Math.max(0.05, 1 + (v - 1) * s.diff.skill); };
+      if (u.id === rival) like(1.8);
       if (u.splash && light >= 5) like(light >= 8 ? 2.6 : 1.8);
       if (u.vsHeavy && heavy >= 3) like(2.6);
       if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);

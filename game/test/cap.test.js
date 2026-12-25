@@ -25,3 +25,11 @@ test('맞상대 안내가 지금 수치로 실제로 붙여 본 결과와 같다
   const T = require('../tools/duel.js'), m = T.match(); assert.deepEqual(Object.keys(D.MATCH).sort(), Object.keys(m).sort());
   for (const id in m) for (const key in m[id]) { const list = m[id][key], best = list[0][1], told = list.find((q) => q[0] === D.MATCH[id][key]); assert.ok(told && told[1] >= best - 8, `${key} 가 ${id} 에: 안내 ${D.MATCH[id][key]}, 실제 ${JSON.stringify(list)}`); }
 });
+test('인공지능은 상대가 한 병과로 몰리면 잘 맞서는 병과를 더 뽑고, 실력이 좋을수록 더 그런다', () => {
+  const table = require('../tools/duel.js').match(), iron = D.FACTIONS.iron.units, own = D.FACTIONS.crystal.units;
+  const score = (difficulty, n, id) => { // 상대의 병과 n 명을 보고 고른 병과들이 그 병과와 맞붙었을 때의 점수 평균
+    const g = S.createGame({ faction: 'iron', enemy: 'crystal', seed: 9, difficulty, styles: ['balanced', 'balanced'] }), worth = Object.fromEntries(table[iron[id].id].crystal); let sum = 0;
+    for (let k = 0; k < n; k++) S.spawnUnit(g, 0, iron[id], 1500, 380); for (let k = 0; k < 6; k++) S.spawnUnit(g, 1, own[k % 2], 2200, 380); for (let k = 0; k < 1500; k++) sum += worth[own[S.pickUnit(g, 1)].id]; return sum / 1500;
+  };
+  for (const id of [0, 1]) { const calm = score('hard', 2, id), sharp = score('hard', 4, id), dull = score('easy', 4, id); assert.ok(sharp > calm + 5, `${iron[id].id}: ${calm} → ${sharp}`); assert.ok(sharp > dull + 1, `실력: ${dull} < ${sharp}`); }
+});
