@@ -36,7 +36,7 @@
     '이동 포탑': 'Field Turret',
     '방벽 전개': 'Barrier',
     '거인 장갑': 'Titan Armor',
-    '포자 군락': 'Spore Colony',
+    '포자 군락': 'Spore Thicket',
     '값싼 물량과 끈질긴 재생으로 밀어붙이기': 'Overruns you with cheap numbers and constant regrowth',
     '번식: 유닛 체력이 서서히 재생, 저렴한 생산': 'Proliferate: troops slowly regenerate and cost less',
     '송곳니 무리': 'Fang Pack',
