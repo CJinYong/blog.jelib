@@ -314,7 +314,7 @@
     ['5장 꺼지지 않는 방벽', [
       ['벽 앞의 파도', 'plain', 'iron', 'normal', [], '적의 관문이 열렸다. 부술 수 없다면, 쏟아지는 물결을 모두 막아라', [['core', 70], ['lastHits', 12]], null, 10],
       ['다급한 새벽', 'rift', 'spore', 'normal', ['gale'], '빠른 적이 용암을 돌아온다. 숨 돌릴 틈이 나면 먼저 불러들여라', [['calls', 3], ['deaths', 3]], null, 10],
-      ['유리 방패', 'plain', 'crystal', 'hard', ['glass'], '서로 스치기만 해도 부서진다. 방어탑 뒤에서 침착하게 버텨라', [['lost', 1], ['lastHits', 16]], null, 10],
+      ['유리 방패', 'plain', 'crystal', 'hard', ['glass'], '서로 스치기만 해도 부서진다. 방어탑 뒤에서 침착하게 버텨라', [['lost', 1], ['lastHits', 16]], null, 11],
       ['밀물', 'frost', 'spore', 'normal', ['swarm'], '좁은 빙벽 사이로 무리가 끝없이 밀려든다', [['core', 60], ['bosses', 1]], null, 12],
       ['꺼지지 않는 등불', 'rift', 'crystal', 'nightmare', ['meteor'], '성운에 남은 마지막 등불. 동이 틀 때까지 지켜라', [['deaths', 5], ['grade', 'S']], null, 12],
     ]],
@@ -350,7 +350,7 @@
   STAGES.slice(3, 14).forEach((s, i) => { if (s.difficulty !== 'easy') s.lesson = { hit: Math.round((0.55 + 0.037 * i) * 100) / 100, rest: Math.max(0, 50 - i * 5), most: 6 + Math.round(i * 1.3) }; });
 
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
-  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
+  Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '5-4': [0.88, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
   const api = { FACTIONS, RANKS, MIX, MATCH, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
