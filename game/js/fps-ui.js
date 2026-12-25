@@ -215,7 +215,7 @@
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
-      MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
+      MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && g.op.night && glue(ko('깊은 밤')), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
       $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');

@@ -23,7 +23,7 @@ window.NF_TONGUE = function (v) {
 </script>
 <meta name="claude:search" content="성운 전선: 최전선은 1인칭 시점으로 한 줄 전선에 몰려오는 외계 생명체를 쏘아 막는 성장형 디펜스 슈팅입니다. 레벨업 강화 카드, 진화하는 무기, 포탑 건설을 거쳐 적 방어탑을 부수고 전진합니다. 우주 소행성 전장의 3D 그래픽입니다.">
 <style>
-:root{--ally:#4ee1ff;--enemy:#ff5d6c;--warn:#ff3a5a;--gold:#ffd24a;--ink:#e8ecff;--mute:#a9b2de;--line:#4a55a0;--ui:1}
+:root{--ally:#4ee1ff;--enemy:#ff5d6c;--warn:#ff3a5a;--gold:#ffd24a;--moon:#b9c6ff;--ink:#e8ecff;--mute:#a9b2de;--line:#4a55a0;--ui:1}
 /* 글자·버튼 크기 설정은 rem 하나로 모든 화면에 적용된다 */
 html{font-size:calc(16px*var(--ui))}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -171,7 +171,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .screen .node{display:flex;flex-direction:column;align-items:center;gap:.12rem;min-width:0;padding:.25rem .1rem;background:none;border-color:transparent;font-size:.86rem;line-height:1.2;text-shadow:0 1px 3px #000,0 0 6px #000}
 .spot{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:#1a2050;border:2px solid #8b96cf;color:#e8edff}.spot svg{width:1.6rem;height:1.6rem}svg:not(.view) path{fill:currentColor}
 .node.done .spot{border-color:var(--gold);background:#3a3010;color:var(--gold)}.node.next .spot{background:var(--ally);border-color:#fff;color:#04121c;box-shadow:0 0 0 5px color-mix(in srgb,var(--ally) 35%,transparent)}.node.lock{color:#aab3dc}.node.lock .spot{background:#0d1130;border-color:#4a5490;color:#7c87bd}.node.lock .stars{visibility:hidden}
-.stars{display:inline-flex;gap:1px}.stars i{color:#0b0f2ad9}.stars svg{width:.95rem;height:.95rem;display:block}.stars svg path{stroke:var(--gold);stroke-width:1.6}.stars .on{color:var(--gold)}
+.stars{display:inline-flex;gap:1px}.stars i{color:#0b0f2ad9}.stars svg{width:.95rem;height:.95rem;display:block}.stars svg path{stroke:var(--gold);stroke-width:1.6}.stars .on{color:var(--gold)}.stars .moon,.rows .moon.got svg,#resultStars .moon.on{color:var(--moon)}.stars .moon svg path,.rows .moon svg path,#resultStars .moon svg path{stroke:var(--moon)}.rows .moon.got em,#briefDusk b{color:var(--moon)}
 .sheet .why{text-wrap:wrap}.why{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.4rem .7rem;background:#060818d9;font-size:.86rem;text-align:center}.why svg{flex:none;width:1.1rem;height:1.1rem;color:var(--gold)}
 #opsSay{margin-top:.6rem;min-height:1.5em;color:#c9d1f5;font-size:.9rem}#opsSay b{color:#fff;margin-right:.4rem}
 /* 작전 설명, 별 줄, 겉모습, 이야기 */
@@ -361,8 +361,8 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 </div></section>
 <section class="screen" id="brief" role="dialog" aria-modal="true" aria-labelledby="briefT" hidden><div class="sheet">
   <header><i id="briefIcon"></i><div><h2 id="briefT"></h2><p id="briefWhere"></p></div></header>
-  <div class="body split"><div><p id="briefStory"></p><h3>목표</h3><p id="briefGoal"></p><p id="briefTeachBox"><b>알아 둘 것</b> <span id="briefTeach"></span></p></div><div><h3>별 조건</h3><ul class="rows" id="briefStars"></ul><p class="note" id="briefPay"></p><p id="briefLock" hidden></p></div></div>
-  <footer><button data-back id="briefBack">뒤로</button><span class="gap"></span><button class="go" id="briefGo" data-focus>출격</button></footer>
+  <div class="body split"><div><p id="briefStory"></p><h3>목표</h3><p id="briefGoal"></p><p id="briefTeachBox"><b>알아 둘 것</b> <span id="briefTeach"></span></p></div><div><h3>별 조건</h3><ul class="rows" id="briefStars"></ul><p class="note" id="briefPay"></p><p class="note" id="briefDusk" hidden><b>깊은 밤</b> <span>적이 더 단단하고 사나우며, 정예가 훨씬 자주 섞입니다.</span> <span id="briefDuskPay"></span></p><p id="briefLock" hidden></p></div></div>
+  <footer><button data-back id="briefBack">뒤로</button><span class="gap"></span><button id="briefNight" hidden>깊은 밤에 출격</button><button class="go" id="briefGo" data-focus>출격</button></footer>
 </div></section>
 <section class="screen" id="looks" role="dialog" aria-modal="true" aria-labelledby="looksT" hidden><div class="sheet">
   <header><h2 id="looksT">겉모습</h2><span class="purse"><b id="looksAll"></b></span></header>
