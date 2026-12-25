@@ -60,14 +60,15 @@
     veil: { hp: 120, spd: 2.2, dmg: 10, range: 2, rate: 1.4, h: 2.4, r: 1.0, xp: 30, cr: 22, veil: 6 },
     boss: { hp: 1500, spd: 1.35, dmg: 30, range: 24, rate: 2.6, h: 5.2, r: 2.4, xp: 200, cr: 150, shot: 15 },
   };
+  // 무기마다 잘하는 상대가 다르다: 전격포는 흩어진 무리, 발사기는 뭉친 무리와 덩치, 레일건은 덩치와 거대 개체, 소총은 먼 곳과 머리, 산탄총은 코앞 (tools/fps-weapons.js)
   const WEAPONS = [
     { id: 'rifle', name: ko('돌격 소총'), lv: 1, dmg: 15, rate: 0.11, mag: 32, reload: 1.3, spread: 0.012, pellets: 1, auto: true },
-    { id: 'shotgun', name: ko('분쇄 산탄총'), lv: 3, dmg: 13, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26 },
-    { id: 'rail', name: ko('관통 레일건'), lv: 6, dmg: 170, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
-    { id: 'rocket', name: ko('유성 발사기'), lv: 9, dmg: 130, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
-    { id: 'arc', name: ko('연쇄 전격포'), lv: 12, dmg: 48, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
+    { id: 'shotgun', name: ko('분쇄 산탄총'), fit: ko('코앞의 떼에 강합니다'), lv: 3, dmg: 13, rate: 0.7, mag: 7, reload: 1.7, spread: 0.075, pellets: 9, range: 26 },
+    { id: 'rail', name: ko('관통 레일건'), fit: ko('덩치와 거대 개체에 강합니다'), lv: 6, dmg: 215, rate: 1.05, mag: 5, reload: 2.0, spread: 0, pellets: 1, pierce: 9 },
+    { id: 'rocket', name: ko('유성 발사기'), fit: ko('뭉친 떼에 강합니다'), lv: 9, dmg: 165, rate: 0.85, mag: 4, reload: 2.3, spread: 0.004, pellets: 1, rocket: 38 },
+    { id: 'arc', name: ko('연쇄 전격포'), fit: ko('흩어진 떼에 강합니다'), lv: 12, dmg: 38, rate: 0.26, mag: 24, reload: 1.8, spread: 0.01, pellets: 1, range: 45, chain: 3, auto: true },
     // 특이점 중력닻: 피해는 작지만 적을 한 점에 모아 붙잡는다 (anchor = 탄속)
-    { id: 'anchor', name: ko('특이점 중력닻'), lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
+    { id: 'anchor', name: ko('특이점 중력닻'), fit: ko('적을 한곳에 모읍니다'), lv: 8, dmg: 60, rate: 1.4, mag: 3, reload: 2.4, spread: 0, pellets: 1, anchor: 30 },
   ];
   const SLOTS = WEAPONS.map((w, i) => i).sort((a, b) => WEAPONS[a].lv - WEAPONS[b].lv); // 화면의 칸과 숫자 키는 열리는 순서대로 놓는다
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -123,8 +124,9 @@
     const p = g.p;
     p.xp += n;
     while (p.xp >= xpNeed(p.level)) {
-      p.xp -= xpNeed(p.level); p.level++; g.pendingLevels++;
-      for (const w of WEAPONS) if (w.lv === p.level && unlocked(g, WEAPONS.indexOf(w))) ev(g, 'banner', { kind: 'news', text: ko`새 무기: ${w.name}` });
+      const mk = weaponTier(g); p.xp -= xpNeed(p.level); p.level++; g.pendingLevels++;
+      if (weaponTier(g) > mk) ev(g, 'banner', { kind: 'news', arm: true, text: ko`모든 무기가 Mk.${weaponTier(g)}로 승급. 재장전이 빨라집니다` });
+      for (const w of WEAPONS) if (w.lv === p.level && unlocked(g, WEAPONS.indexOf(w))) ev(g, 'banner', { kind: 'news', arm: true, text: ko`새 무기 ${w.name}. ${w.fit}` });
       ev(g, 'level', {});
     }
     offer(g);
@@ -475,7 +477,7 @@
   function reload(g) {
     const p = g.p, w = arm(g, p.weapon);
     if (p.reloadT > 0 || p.ammo[p.weapon] >= magSize(g, p.weapon)) return false;
-    p.reloadT = w.reload * (1 - 0.15 * perk(g, 'mag'));
+    p.reloadT = w.reload * (1 - 0.15 * perk(g, 'mag')) * (1 - 0.06 * (weaponTier(g) - 1));
     ev(g, 'reload', {});
     return true;
   }
@@ -910,7 +912,7 @@
     if (anchor || (unlocked(g, 5) && p.ammo[5] <= 0 && !g.enemies.length)) { switchWeapon(g, 5); if (p.ammo[5] <= 0) reload(g); }
     else {
       // 무리와 거대 개체에게 센 정도가 다르다 (tools/fps-weapons.js 로 잰 값). 진화한 무기는 절반만큼 더 세다
-      const power = t && t.type === 'boss' ? [1, 1.2, 1.4, 1.2, 1.5] : [1, 1.1, 1.5, 3, 6];
+      const alone = !!t && t.max > 300 && g.enemies.filter((e) => e !== t && Math.hypot(e.x - t.x, e.z - t.z) < 8).length < 3, power = t && t.type === 'boss' ? [1, 1.2, 1.7, 1.4, 1.05] : alone ? [1, 1.2, 2.2, 2, 1.7] : [1, 1.1, 1.5, 3.3, 4.2];
       let best = 0, top = -1;
       for (let i = 0; i < 5; i++) { const s = power[i] * (p.evo[WEAPONS[i].id] ? 1.5 : 1); if (unlocked(g, i) && (i !== 1 || bd < 10 || arm(g, 1).flat) && (i !== 3 || bd > 7) && s > top) { top = s; best = i; } }
       switchWeapon(g, best);
