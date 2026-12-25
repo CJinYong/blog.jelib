@@ -69,3 +69,7 @@ test('정예 교육 카드: 승급에 필요한 수가 줄고, 이미 산 것도
     const n = buy(g, i, 1); assert.ok(n.every((e) => e.grade === 1)); buy(g, i, less[1] - less[0] - 1); assert.equal(S.rankOf(s, u.id), 2, u.id);
   }
 });
+test('졌을 때, 적이 에이스로 키운 병과에 맞서는 병과를 덜 샀으면 그것을 짚어 준다', () => {
+  const M = require('../js/lane-meta.js'), g = make('iron', { enemy: 'crystal' }), want = D.MATCH.orb.iron, i = g.sides[0].f.units.findIndex((u) => u.id === want); g.t = 400; buy(g, 1, g.sides[1].f.units[1].rank[1], 1); buy(g, (i + 1) % 3, 5); g.sides[0].eco = 2; g.sides[0].gear.push({ id: D.GEAR[0].id, lv: 1 }); g.sides[0].stats.lastHits = 60;
+  const r = Object.assign(M.summary(g, {}), { win: false }), told = M.advice(r); assert.ok(told.includes('광선구') && told.includes(g.sides[0].f.units[i].name), told); buy(g, i, 8); assert.notEqual(M.advice(Object.assign(M.summary(g, {}), { win: false })), told, '이미 맞서고 있었으면 다른 것을 짚는다');
+});
