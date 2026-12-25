@@ -197,6 +197,11 @@
     // 가장 여러 번 쓰러뜨린 공격. 같으면 먼저 당한 것
     const worst = (why) => { const l = Object.entries(why).sort((a, b) => b[1] - a[1])[0]; return l ? ko`${F.byName(l[0])} ${l[1]}번` : ''; };
     /* 결과: { g, rating, pay, fresh, newBest } */
+    // 이번 판에 싸운 방식: 적을 쓰러뜨린 무기와 그 수, 고른 강화와 단계
+    function build(g) {
+      const chip = (cls, pic, name, n) => `<li class="${cls}" title="${name}">${PIC.icon(pic)}<span class="sr">${name}</span>${n}</li>`, arms = F.SLOTS.map((i) => [i, g.stats.arms[F.WEAPONS[i].id] || 0]).filter(([i, n]) => n || g.p.evo[F.WEAPONS[i].id]);
+      return arms.map(([i, n]) => chip(g.p.evo[F.WEAPONS[i].id] ? 'evo' : 'arm', F.WEAPONS[i].id, F.arm(g, i).name, num(n))).join('') + Object.entries(g.p.perks).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => chip(F.card(id).tier, id, F.card(id).name, n > 1 ? n : '')).join('');
+    }
     function result(o) {
       const g = o.g, r = o.rating, s = g.stats, op = !!g.op;
       for (const id of ['resultStars', 'resultRows', 'toMap']) $(id).hidden = !op; for (const id of ['grade', 'toMenu']) $(id).hidden = op; $('resultTalkBox').hidden = $('nextOp').hidden = true;
@@ -204,6 +209,7 @@
       $('verdict').textContent = r.endless ? ko`무한 모드 웨이브 ${g.wave}에서 종료` : r.win ? ko('적 둥지를 파괴했습니다') : ko('코어가 파괴되었습니다');
       $('resultSub').textContent = line(g.daily && ko('오늘의 작전'), place(g.mapKey, g.diffKey), o.newBest && ko('최고 점수 갱신'));
       $('detail').innerHTML = facts((op ? [] : [[ko('점수'), num(r.score)], [ko('시간'), clock(g.t)], [ko('웨이브'), g.wave]]).concat([[ko('레벨'), g.p.level], [ko('처치'), num(s.kills)], [ko('머리 처치'), num(s.heads)], [ko('최대 연속 처치'), g.bestCombo], [ko('장치 처치'), num(s.gear)]], op ? [] : [[ko('쓴 광석'), num(s.spent)]], [[ko('쓰러진 횟수'), s.deaths]], worst(s.why) ? [[ko('가장 많이 쓰러진 까닭'), worst(s.why), true]] : [], s.moths ? [[ko('나방을 떨어뜨린 횟수'), s.falls, true]] : []));
+      const kit = build(g); $(op ? 'advice' : 'detail').after($('resultBuildT'), $('resultBuild')); $('resultBuild').innerHTML = kit; $('resultBuildT').hidden = $('resultBuild').hidden = !kit;
       $('paid').textContent = '+' + num(o.pay.shards);
       $('payLines').innerHTML = o.pay.lines.map(([k, v]) => `<li>${k}<b>${v > 0 ? '+' : ''}${num(v)}</b></li>`).join('');
       $('unlocked').textContent = line(o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, o.met.length && ko`도감에 새 적 ${o.met.length}종`, o.armed.length && ko`도감에 새 무기 ${o.armed.length}종`);
@@ -216,9 +222,9 @@
       if (op && r.win && g.op.def.ending && !(o.pay.haul && o.pay.haul.had & 1)) MAP.tale([g.op.def.outro, ...g.op.def.ending], () => show('result'), g.op.id); else show('result'); // 마지막 작전을 처음 깼을 때만 이야기를 끝까지 들려준다
     }
     function pause(g) {
-      const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
+      const tag = (pic, text) => `<span class="perk">${PIC.icon(pic)}${text}</span>`, perks = Object.values(g.p.evo).map((id) => tag(F.card(id).weapon, F.card(id).name)).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => tag(id, F.card(id).name + (n > 1 ? ' ×' + n : ''))));
       MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && g.op.night && glue(ko('깊은 밤')), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
-      $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
+      $('pausePerks').innerHTML = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? perks.join(' ') : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');
     }

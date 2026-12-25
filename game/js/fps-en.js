@@ -478,7 +478,7 @@
     '새 업적: {0}': 'Achievements unlocked: {0}',
     '{0}({1}, {2})': '{0} ({1}, {2})',
     '조건: {0}.': 'Modifiers: {0}.',
-    '강화: {0}': 'Upgrades: {0}',
+    '싸운 방식': 'Your loadout',
     '아직 고른 강화가 없습니다.': 'No upgrades taken yet.',
     '자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요': 'It is past midnight and a new operation is up. Check its modifiers before you start',
     '지금까지의 성과로 파편 {0}개를 받습니다.': 'You will receive {0} {shard|shards} for your progress so far.',
