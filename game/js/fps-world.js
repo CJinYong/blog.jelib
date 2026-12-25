@@ -264,7 +264,7 @@
   function blobShadows(scene) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     r.addColorStop(0, 'rgba(0,0,0,.82)'); r.addColorStop(0.45, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
-    const MAX = 72, m = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }), MAX), d = new T.Object3D();
+    const MAX = 120, m = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }), MAX), d = new T.Object3D();
     m.frustumCulled = false; m.renderOrder = -1; m.count = 0; scene.add(m); d.rotation.order = 'YXZ';
     return {
       begin() { m.count = 0; },
