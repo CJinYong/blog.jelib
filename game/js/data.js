@@ -195,7 +195,7 @@
     { id: 'acid', kind: 'fire', tier: 2, faction: 'spore', name: '산성 피', desc: '쓰러진 병사가 터져 피해 38을 주고 느리게 만든다', icon: 'M9 3c3 4 5 7 5 10a5 5 0 01-10 0c0-3 2-6 5-10M17 11c2 3 3 4 3 6a3 3 0 01-6 0c0-2 1-3 3-6', mods: { burst: 38, burstSlow: 0.4 } },
     { id: 'overcharge', kind: 'fire', tier: 2, faction: 'crystal', name: '과충전', desc: '보호막이 남아 있는 아군의 피해 +12%', icon: 'M13 2L5 13h6l-1 9 9-12h-6z', mods: { overcharge: 0.12 } },
     { id: 'echo', kind: 'fire', tier: 2, faction: 'crystal', name: '공명 파열', desc: '병사와 지휘관의 보호막이 깨지면 주변 적에게 피해 49', icon: 'M12 9l3 3-3 5-3-5zM5 5a10 10 0 000 14M19 5a10 10 0 010 14M8 8a6 6 0 000 8M16 8a6 6 0 010 8', mods: { echo: 49 } },
-    { id: 'titan', kind: 'host', tier: 3, name: '거상 소환', desc: '고대의 거상 2기가 바로 본진에서 출격한다. 즉시 광석 +200', icon: 'M8 2h8v5H8zM4 8h16v7h-4v7h-3v-5h-2v5H8v-7H4z', mods: { titan: 2, gold: 200 } },
+    { id: 'titan', kind: 'host', tier: 3, name: '거상 소환', desc: '고대의 거상 2기가 바로 본진에서 출격한다. 즉시 광석 +500', icon: 'M8 2h8v5H8zM4 8h16v7h-4v7h-3v-5h-2v5H8v-7H4z', mods: { titan: 2, gold: 500 } },
     { id: 'legion', kind: 'host', tier: 3, name: '총동원', desc: '병력 물결마다 근접 1명·원거리 1명이 더 나온다', icon: 'M4 21V11M4 11l7-3-7-4zM13 21v-8M13 13l7-3-7-4z', mods: { wave: 1, waveR: 1 } },
     { id: 'golden', kind: 'gold', tier: 3, name: '황금 시대', desc: '수입 +10/초, 즉시 광석 +750', icon: 'M3 9l4 4 5-9 5 9 4-4-2 11H5zM5 22h14', mods: { income: 10, gold: 750 } },
     { id: 'master', kind: 'lead', tier: 3, name: '전술의 대가', desc: '스킬 대기 시간 −17%, 스킬 피해 +10%', icon: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z', mods: { cdr: 0.17, skill: 0.1 } },
