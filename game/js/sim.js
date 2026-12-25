@@ -1,7 +1,7 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
@@ -30,7 +30,7 @@
       const diff = DIFFICULTY[team === 1 ? g.difficulty : (opt.allyDifficulty || 'normal')];
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
-        cards: [], gear: [], mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
+        cards: [], gear: [], buys: {}, mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
         stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
@@ -57,7 +57,7 @@
   }
 
   // 개체는 모두 같은 칸을 같은 차례로 갖는다. 모양이 하나뿐이면 칸을 읽는 일이 훨씬 빠르다(재 보니 전투 계산의 3분의 1이 여기에 들었다)
-  const u = undefined, blank = () => ({ x: 0, y: 0, hp: 0, sh: 0, dmg: 0, range: 0, atk: 0, spd: 0, r: 0, id: 0, maxHp: 0, maxSh: 0, cool: 0, slowT: 0, slow: 0, stunT: 0, markT: 0, hitT: 0, face: 0, team: u, kind: u, type: u, armor: u, splash: u, vsBuilding: u, vsHeavy: u, bounty: u, ward: u, wardR: u, brood: u, broodT: u, chain: u, revealT: u, cold: u, path: u, slow_: u, lv: u, cost: u, slot: u, tier: u, recallT: u, gate: u, level: u, xp: u, skillCd: u, order: u, hasteT: u, aggroT: u, dead: u, hid: u, cleave: u, tough: u, drain: u, hideT: u, guardT: u, modeT: u, retreat: u, dotT: u, dot: u, dotTeam: u, dotKind: u, ramp: u, rampId: u, castT: u, foe: u, mode: u, mom: u, guard: u, ambush: u, life: u, combo: u, wake: u, gone: u, lead: u, sap: u, tune: u, boom: u });
+  const u = undefined, blank = () => ({ x: 0, y: 0, hp: 0, sh: 0, dmg: 0, range: 0, atk: 0, spd: 0, r: 0, id: 0, maxHp: 0, maxSh: 0, cool: 0, slowT: 0, slow: 0, stunT: 0, markT: 0, hitT: 0, face: 0, grade: 0, team: u, kind: u, type: u, armor: u, splash: u, vsBuilding: u, vsHeavy: u, bounty: u, ward: u, wardR: u, brood: u, broodT: u, chain: u, revealT: u, cold: u, path: u, slow_: u, lv: u, cost: u, slot: u, tier: u, recallT: u, gate: u, level: u, xp: u, skillCd: u, order: u, hasteT: u, aggroT: u, dead: u, hid: u, cleave: u, tough: u, drain: u, hideT: u, guardT: u, modeT: u, retreat: u, dotT: u, dot: u, dotTeam: u, dotKind: u, ramp: u, rampId: u, castT: u, foe: u, mode: u, mom: u, guard: u, ambush: u, life: u, combo: u, wake: u, gone: u, lead: u, sap: u, tune: u, boom: u });
   function add(g, o) {
     const e = Object.assign(blank(), o); e.id = g.nextId++;
     e.maxHp = e.hp;
@@ -85,8 +85,25 @@
       vsBuilding: def.vsBuilding, vsHeavy: def.vsHeavy, bounty: Math.round(def.cost * 0.22 / (def.count || 1)) + 4, ward: def.ward, wardR: def.wardR, brood: def.brood, broodT: def.brood, chain: def.chain,
     }, extra));
     outfit(e, s.boost); for (const id of s.cards) outfit(e, cardOf(id).mods); for (const q of stepsOf(s)) outfit(e, q.mods);
+    const lv = rankOf(s, e.type); if (lv) promote(e, lv, def);
     if (g.map.lake) e.path = s.path || (s.pathN++ % 2 ? 1 : -1); // 갈림길에서 갈 쪽 (-1 북쪽, 1 남쪽)
     return e;
+  }
+
+  /* ---- 병과 승급: 0 신참, 1 고참, 2 에이스 ---- */
+  const needOf = (s, u, lv) => Math.round(u.rank[lv - 1] * (1 - (s.mods.school || 0))); // lv 단계가 되려면 사야 하는 수
+  function rankOf(s, id) { const u = s.f.units.find((q) => q.id === id), n = s.buys[id] || 0; return !u ? 0 : n >= needOf(s, u, 2) ? 2 : n >= needOf(s, u, 1) ? 1 : 0; }
+  function promote(e, lv, u) {
+    while (e.grade < lv) {
+      const q = RANKS[e.grade++]; for (const k of ['hp', 'maxHp', 'sh', 'maxSh']) e[k] *= 1 + q.hp; e.dmg *= 1 + q.dmg; if (e.grade < RANKS.length) continue;
+      const a = u.ace; if (a.range) e.range += a.range; if (a.splash) e.splash = (e.splash || 0) + a.splash; if (a.ward) { e.ward = a.ward; e.wardR = a.wardR; } if (a.back) { e.guard = { cut: 0, back: a.back }; e.guardT = 1e9; } if (a.drain) e.drain = a.drain; if (a.slow) e.slow_ = a.slow; if (a.chain) e.chain = a.chain;
+    }
+  }
+  function enlist(g, s, u) { if (!u.rank) return; const was = rankOf(s, u.id); s.buys[u.id] = (s.buys[u.id] || 0) + 1; raise(g, s, u, was); } // 병과를 한 번 샀다
+  function raise(g, s, u, was) { // 단계가 오르면 전장에 있는 같은 병과도 함께 오른다
+    const lv = rankOf(s, u.id); if (lv === was) return;
+    for (const e of g.ents) if (e.team === s.team && e.type === u.id && living(e)) promote(e, lv, u);
+    g.fx.push({ type: 'rank', x: s.hero.x, y: s.hero.y, t: 0.5, team: s.team, id: u.id, lv });
   }
 
   /* ---- 전술 카드 ---- */
@@ -138,9 +155,11 @@
   const kinOf = (s) => { const n = {}; for (const id of s.cards) { const k = cardOf(id).kind; n[k] = (n[k] || 0) + 1; } return n; };
   const stepsOf = (s) => { const n = kinOf(s), out = []; for (const k in n) for (const q of KINDS[k].steps) if (n[k] >= q.n) out.push(q); return out; };
   function endow(g, s, m) { // 효과를 나라 살림과 지금 서 있는 모두에게 더한다
+    const ranks = m.school && s.f.units.map((u) => rankOf(s, u.id));
     for (const k in m) if (typeof m[k] === 'number') s.mods[k] = (s.mods[k] || 0) + m[k]; else if (k === 'extra') s.mods.extra = m[k];
     s.gold += m.gold || 0;
     for (const e of g.ents) if (e.team === s.team) { if (e.kind === 'unit' || e.kind === 'hero') outfit(e, m); else if (e.kind === 'turret') { outfitTower(e, m); if (m.towerLv && e.lv < 3) towerUp(e); } }
+    if (ranks) s.f.units.forEach((u, i) => raise(g, s, u, ranks[i]));
     for (let n = 0; n < (m.titan || 0); n++) { const c = spawnColossus(g, s.team); c.y += n ? 45 : -45; }
   }
   /* ---- 지휘관 장비 ---- */
@@ -254,7 +273,7 @@
       g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
     }
     if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
-    const drink = hero ? (m.leech || 0) + (src.drain || 0) : 0;
+    const drink = (hero ? m.leech || 0 : 0) + (src && src.drain || 0);
     if (drink && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + Math.min(amount, tgt.hp + tgt.sh) * drink);
     if (tgt.sh > 0) {
       const a = Math.min(tgt.sh, amount); tgt.sh -= a; amount -= a;
@@ -537,8 +556,8 @@
       const def = c.i === 3 ? s.f.finisher : s.f.units[c.i];
       if (c.i === 3 && !finisherReady(g, s)) return false;
       if (!def || s.gold < unitCost(s, def) || (s.unitCd[def.id] || 0) > 0) return false;
-      s.gold -= unitCost(s, def); s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1;
-      for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
+      s.gold -= unitCost(s, def); s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1; enlist(g, s, def);
+      for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0) + (def.ace && def.ace.count && rankOf(s, def.id) === RANKS.length ? def.ace.count : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
       if (c.i === 3) { const e = finisherOf(g, s); g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team, id: e.id, name: def.name }); }
       return true;
     }
@@ -759,6 +778,7 @@
       if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);
       if (invade > 3 && u.cd <= 6) like(1.5);
       if (mine.length < 4 && i === 2) k *= 0.2;
+      const lv = rankOf(s, u.id), left = lv < 2 ? needOf(s, u, lv + 1) - (s.buys[u.id] || 0) : 99; if (left <= 2) like(1.7); // 승급이 코앞이다
       return k;
     });
     return weighted(g, w);
@@ -1038,6 +1058,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, rankOf, needOf, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

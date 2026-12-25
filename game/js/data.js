@@ -6,9 +6,9 @@
       name: '철갑 연합', color: '#4ea1ff', tagline: '단단한 방어선과 긴 사거리의 화력',
       passive: '요새화: 건물 체력 +8%, 타워가 서서히 자가 수리',
       units: [
-        { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 250, dmg: 23, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리' },
-        { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커' },
-        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리' },
+        { id: 'rifle', name: '소총병', cost: 75, cd: 3, hp: 250, dmg: 23, range: 150, atk: 0.9, spd: 62, armor: 'light', r: 10, desc: '기본 원거리', rank: [6, 15], ace: { range: 45, text: '사거리 +45' } },
+        { id: 'bulwark', name: '방패병', cost: 130, cd: 6, hp: 880, dmg: 24, range: 30, atk: 1.1, spd: 52, armor: 'heavy', r: 14, desc: '앞에서 맞아주는 탱커', rank: [4, 12], ace: { ward: 0.12, wardR: 130, text: '곁의 병사가 받는 피해 −12%' } },
+        { id: 'cannon', name: '공성포', cost: 240, cd: 12, hp: 320, dmg: 62, range: 300, atk: 2.4, spd: 36, armor: 'heavy', r: 15, vsBuilding: 2.2, splash: 45, desc: '타워보다 긴 사거리', rank: [4, 10], ace: { splash: 30, text: '포탄이 더 넓게 터짐' } },
       ],
       finisher: { id: 'juggernaut', name: '초중전차', from: 300, cost: 520, cd: 50, hp: 2300, dmg: 92, range: 210, atk: 1.7, spd: 40, armor: 'heavy', r: 24, splash: 60, vsBuilding: 1.5, ward: 0.15, wardR: 190, desc: '결전 병기. 곁의 병사가 받는 피해 −15%' },
       towers: [
@@ -30,9 +30,9 @@
       name: '포자 군락', color: '#8be04e', tagline: '값싼 물량과 끈질긴 재생으로 밀어붙이기',
       passive: '번식: 유닛 체력이 서서히 재생, 저렴한 생산',
       units: [
-        { id: 'fang', name: '송곳니 무리', cost: 65, cd: 3, count: 2, hp: 228, dmg: 23, range: 24, atk: 0.75, spd: 92, armor: 'light', r: 9, desc: '2마리, 빠른 돌격' },
-        { id: 'spitter', name: '산성벌레', cost: 100, cd: 5, hp: 320, dmg: 38, range: 180, atk: 1.1, spd: 58, armor: 'light', r: 11, vsHeavy: 1.8, desc: '중장갑 상대에 강함' },
-        { id: 'ram', name: '파성갑충', cost: 210, cd: 11, hp: 1380, dmg: 56, range: 30, atk: 1.4, spd: 46, armor: 'heavy', r: 18, vsBuilding: 2.6, desc: '건물 파괴 전문' },
+        { id: 'fang', name: '송곳니 무리', cost: 65, cd: 3, count: 2, hp: 228, dmg: 23, range: 24, atk: 0.75, spd: 92, armor: 'light', r: 9, desc: '2마리, 빠른 돌격', rank: [8, 20], ace: { count: 1, text: '한 번에 한 마리 더 나옴' } },
+        { id: 'spitter', name: '산성벌레', cost: 100, cd: 5, hp: 320, dmg: 38, range: 180, atk: 1.1, spd: 58, armor: 'light', r: 11, vsHeavy: 1.8, desc: '중장갑 상대에 강함', rank: [8, 20], ace: { splash: 32, text: '산이 튀어 둘레까지 다침' } },
+        { id: 'ram', name: '파성갑충', cost: 210, cd: 11, hp: 1380, dmg: 56, range: 30, atk: 1.4, spd: 46, armor: 'heavy', r: 18, vsBuilding: 2.6, desc: '건물 파괴 전문', rank: [5, 12], ace: { back: 0.15, text: '받은 피해의 15%를 되돌려 줌' } },
       ],
       finisher: { id: 'broodmother', name: '둥지 어미', from: 300, cost: 460, cd: 50, hp: 2620, dmg: 63, range: 150, atk: 1.3, spd: 44, armor: 'heavy', r: 24, vsBuilding: 1.5, brood: 8, desc: '결전 병기. 8초마다 송곳니 둘을 낳음' },
       towers: [
@@ -54,9 +54,9 @@
       name: '수정 성좌', color: '#c58bff', tagline: '비싸지만 강력한 정예와 재생 보호막',
       passive: '공명 보호막: 전투에서 벗어나면 보호막 재충전',
       units: [
-        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 255, sh: 140, dmg: 32, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사' },
-        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 120, dmg: 25, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함' },
-        { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성' },
+        { id: 'lancer', name: '파편창병', cost: 100, cd: 4, hp: 255, sh: 140, dmg: 32, range: 34, atk: 1.0, spd: 68, armor: 'heavy', r: 12, desc: '강한 근접 전사', rank: [4, 11], ace: { drain: 0.3, text: '준 피해의 30%만큼 회복' } },
+        { id: 'orb', name: '광선구', cost: 160, cd: 7, hp: 200, sh: 120, dmg: 25, range: 180, atk: 1.2, spd: 56, armor: 'light', r: 12, splash: 55, desc: '물량 상대에 강함', rank: [4, 9], ace: { slow: 0.3, text: '맞은 적이 30% 느려짐' } },
+        { id: 'resonator', name: '공명 거상', cost: 280, cd: 13, hp: 380, sh: 260, dmg: 85, range: 295, atk: 2.5, spd: 38, armor: 'heavy', r: 17, vsBuilding: 2.1, desc: '장거리 공성', rank: [3, 7], ace: { chain: 2, text: '광선이 곁의 적에게 두 번 더 튐' } },
       ],
       finisher: { id: 'avatar', name: '성광 화신', from: 300, cost: 560, cd: 50, hp: 1250, sh: 1110, dmg: 80, range: 190, atk: 1.5, spd: 42, armor: 'heavy', r: 22, vsBuilding: 1.5, chain: 3, desc: '결전 병기. 광선이 곁의 셋에게 더 튐' },
       towers: [
@@ -143,6 +143,8 @@
     kinds: [{ name: '선봉대', mix: [1, 0, 0] }, { name: '화력 부대', mix: [0.35, 0.65, 0] }, { name: '공성 부대', mix: [0.45, 0.1, 0.45] }, { name: '혼성 부대', mix: [0.45, 0.35, 0.2] }],
     grades: [['SSS', 30], ['SS', 25], ['S', 20], ['A', 16], ['B', 12], ['C', 8], ['D', 4], ['F', 0]],
   };
+  /* 병과 승급: 같은 병과를 rank 에 적힌 수만큼 사면 그 병과 모두가 한 단계 오른다. 몫은 단계마다 곱해지고, 에이스는 병과마다 다른 특기(ace)를 얻는다 */
+  const RANKS = [{ name: '고참', hp: 0.15, dmg: 0.12 }, { name: '에이스', hp: 0.15, dmg: 0.13 }];
   const DIFFICULTY = {
     // hit: 적이 우리에게 주는 피해, rest: 적이 병력을 사지 않고 기다리는 처음 몇 초, most: 적이 한꺼번에 거느리는 산 병력의 수, lift: 몰렸을 때 늘어나는 수입
     easy: { name: '신병', desc: '처음이라면 여기서. 적이 덜 아프게 때리고, 적은 병력으로 천천히 옵니다', income: 0.5, think: 1.8, skill: 0.3, score: 0.6, hit: 0.6, rest: 60, most: 6, lift: 0.9 },
@@ -178,6 +180,7 @@
     { id: 'warden', kind: 'lead', tier: 2, name: '수호자 사냥꾼', desc: '고대 수호자에게 주는 피해 +50%, 수호자의 힘 1.3배 오래', icon: 'M5 3v6l3 3v5l4 4 4-4v-5l3-3V3l-4 3H9zM9 11h1M14 11h1', mods: { boss: 0.5, bossBuff: 0.3 } },
     { id: 'phoenix', kind: 'lead', tier: 2, name: '불굴의 지휘관', desc: '부활 시간 −45%, 부활하면 보호막 300', icon: 'M12 22V9M12 9C12 5 8 3 3 3c0 7 4 10 9 10M12 9c0-4 4-6 9-6 0 7-4 10-9 10M8 22h8', mods: { revive: 0.45, reviveSh: 300 } },
     { id: 'longgun', kind: 'wall', tier: 2, name: '장거리 포좌', desc: '지은 방어탑 사거리 +16%, 피해 +17%', icon: 'M3 20h10M5 20l2-7h4l2 7M9 13V9M6 9h15M21 7v4M6 7v4', mods: { towerRange: 0.16, towerDmg: 0.17 } },
+    { id: 'school', kind: 'host', tier: 2, name: '정예 교육', desc: '승급에 필요한 수 −40%(이미 산 병사도 센다), 병사 체력 +8%', icon: 'M4 11l8-6 8 6M4 17l8-6 8 6M4 22l8-5 8 5', mods: { school: 0.4, hp: 0.08 } },
     { id: 'conscript', kind: 'host', tier: 2, faction: 'iron', name: '동원령', desc: '소총병을 뽑으면 한 명이 더 오고, 병사 체력 +5%', icon: 'M8 4a3 3 0 100 6 3 3 0 000-6M2 21v-4a5 5 0 0112 0v4M18 8v8M14 12h8', mods: { extra: 'rifle', hp: 0.05 } },
     { id: 'twin', kind: 'fire', tier: 2, faction: 'iron', name: '이중 장약', desc: '공성포 피해 +18%, 폭발 범위 +25%', icon: 'M3 9h12v2H3zM3 14h12v2H3zM17 6l5 6-5 6', mods: { type: 'cannon', typeDmg: 0.18, typeSplash: 0.25 } },
     { id: 'brood', kind: 'host', tier: 2, faction: 'spore', name: '과잉 번식', desc: '송곳니 무리가 세 마리씩 나오고, 병사 체력 +6%', icon: 'M7 6a3 4 0 100 8 3 4 0 000-8M17 6a3 4 0 100 8 3 4 0 000-8M12 13a3 4 0 100 8 3 4 0 000-8', mods: { extra: 'fang', hp: 0.06 } },
@@ -341,6 +344,6 @@
   // 재 보고 맞춘 단계. 새 장의 첫 단계는 앞 장의 마지막보다 숨통이 트이고, 장의 마지막 결전까지 다시 오른다
   Object.entries({ '1-4': [0.5, 55, 6], '3-1': [0.78, 20, 14], '3-2': [0.79, 20, 14], '3-3': [0.86, 12, 17], '3-4': [0.89, 8, 18], '4-1': [0.85, 12, 17], '4-2': [0.88, 10, 18], '4-3': [0.88, 10, 18], '4-4': [0.91, 6, 20], '5-2': [0.7, 0, 99], '6-3': [0.94, 6, 23], '6-5': [0.95, 4, 26] }).forEach(([no, [hit, rest, most]]) => { STAGES.find((s) => s.no === no).lesson = { hit, rest, most }; });
 
-  const api = { FACTIONS, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
+  const api = { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR_KINDS, GEAR, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

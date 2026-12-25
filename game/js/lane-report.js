@@ -36,6 +36,12 @@
     if (!r.gear || !r.gear.some((l) => l.length)) return ''; const chip = (o) => { const q = DATA.GEAR.find((x) => x.id === o.id), t = ko`${q.name} ${o.lv}단계`; return `<span style="--c:${DATA.GEAR_KINDS[q.kind].color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${q.icon}"/></svg>${t}</span>`; };
     return `<h3>${ko('지휘관 장비')}</h3>${r.gear.map((l, i) => `<div class="dg"><span>${i ? ko('적') : ko('우리')}</span><div>${l.map(chip).join('') || `<em>${ko('없음')}</em>`}</div></div>`).join('')}`;
   }
+  // 두 진영이 키운 병과: 고참은 갈매기 하나, 에이스는 둘
+  const UNITS = Object.assign({}, ...Object.values(DATA.FACTIONS).map((f) => Object.fromEntries(f.units.map((u) => [u.id, u.name]))));
+  function ranks(r) {
+    if (!r.ranks || !r.ranks.some((l) => l.some((q) => q.n))) return ''; const up = (q) => (q.lv ? `<svg viewBox="0 0 16 18" role="img" aria-label="${DATA.RANKS[q.lv - 1].name}">${q.lv > 1 ? '<path d="M2 9l6-5 6 5"/>' : ''}<path d="M2 15l6-5 6 5"/></svg>` : '');
+    return `<h3>${ko('병과 승급')}</h3>${r.ranks.map((l, i) => `<div class="dg"><span>${i ? ko('적') : ko('우리')}</span><div>${l.filter((q) => q.n).map((q) => `<span style="--c:#ffd24a">${up(q)}${ko`${UNITS[q.id]} ${q.n}번`}</span>`).join('') || `<em>${ko('없음')}</em>`}</div></div>`).join('')}`;
+  }
   function table(r) {
     const rows = []; for (let t = 60; t < r.time; t += 60) { const p = r.track.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), r.track[0] || { t: 0, v: 0.5 }); rows.push([t, place(p.v)]); }
     for (const e of r.log) if (DEEDS[e.type]) rows.push([e.t, deed(e)]); rows.sort((a, b) => a[0] - b[0]);
@@ -47,7 +53,7 @@
   function draw(box, r, col) {
     if (!r.track || r.track.length < 3) { box.innerHTML = ''; return; }
     const c = flow(r, col), has = new Set(r.log.map((e) => e.type)), avg = r.track.reduce((a, p) => a + p.v, 0) / r.track.length, rest = ko`평균 ${place(avg)}`;
-    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') || has.has('cannon') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + gear(r)}${table(r)}`;
+    box.innerHTML = ko`<h3>전선의 흐름 <output aria-live="off">${rest}</output></h3>${c.svg}<div class="rk">${Object.keys(DEEDS).filter((k) => has.has(k)).map((k) => `<span><svg viewBox="0 0 16 16">${shape(k, 8, 8, '#c4ccf4')}</svg>${DEEDS[k]}</span>`).join('')}${has.has('tower') || has.has('boss') || has.has('hero') || has.has('cannon') ? ko('<span>위는 우리, 아래는 적이 한 일</span>') : ''}</div><h3>준 피해</h3>${bars(r) + ranks(r) + gear(r)}${table(r)}`;
     const svg = box.querySelector('svg'), cur = svg.querySelector('.cur'), out = box.querySelector('output'); let at = -1;
     const show = (i) => {
       at = Math.max(0, Math.min(c.pts.length - 1, i)); const p = c.pts[at], x = c.x(p.t); cur.removeAttribute('hidden');

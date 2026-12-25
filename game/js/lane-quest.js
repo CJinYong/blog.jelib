@@ -12,7 +12,7 @@
       { id: 'grade', need: 1, text: () => ko('A등급 이상으로 승리'), add: (r) => one(won(r) && GRADES.includes(r.grade)) },
       { id: 'league', need: 1, text: () => ko('성운 리그에서 승리'), add: (r) => one(won(r) && r.mode === 'league') },
       ...Object.keys(FACTIONS).map((k) => ({ id: 'as-' + k, need: 1, text: () => ko`${FACTIONS[k].name}(으)로 승리`, add: (r) => one(won(r) && r.faction === k) }))],
-    [{ id: 'kin', need: 1, text: () => ko('한 전투에서 같은 계열 카드 3장 모으기'), add: (r) => one(most(r) >= 3) }, { id: 'boss', need: 2, text: (n) => ko`고대 수호자 ${n}번 처치`, add: (r) => r.bosses },
+    [{ id: 'ace', need: 1, text: () => ko('한 병과를 에이스로 승급'), add: (r) => one(r.aces >= 1) }, { id: 'kin', need: 1, text: () => ko('한 전투에서 같은 계열 카드 3장 모으기'), add: (r) => one(most(r) >= 3) }, { id: 'boss', need: 2, text: (n) => ko`고대 수호자 ${n}번 처치`, add: (r) => r.bosses },
       { id: 'wave', need: 12, text: (n) => ko`무한 방어에서 물결 ${n}개 막기`, add: (r) => (r.mode === 'horde' ? r.wave : 0) }, { id: 'gear', need: 3, text: (n) => ko`지휘관 장비 ${n}번 사기`, add: (r) => (r.gear ? r.gear[0].reduce((a, q) => a + q.lv, 0) : 0) }, { id: 'eco', need: 5, text: (n) => ko`채굴 강화 ${n}번`, add: (r) => r.eco }],
   ];
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);

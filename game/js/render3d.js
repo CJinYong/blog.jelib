@@ -396,7 +396,7 @@
     r.group.rotation.order = 'YXZ'; r.group.position.set(X(e.x), 0, Z(e.y)); if (r.arms) r.armX = r.arms.position.x;
     if (building) { r.dome = new T.Mesh(geo.dome, addMat(TEAM[e.team], 0.09)); r.dome.scale.setScalar(52); r.dome.position.y = 30; r.group.add(r.dome); if (e.kind === 'turret') { fx.shockwave(X(e.x), Z(e.y), 60, TEAM[e.team], 0.6); fx.puff(X(e.x), 4, Z(e.y), '#6a6478', 10, { size: 20, grow: 40, spread: 22, speed: 40, rise: 14, life: 1.3 }); } }
     else if (r.hero) { r.mark = ringMesh(25, 28.5, e.team === 0 ? '#ffd24a' : '#ff5a4a', 0.85); r.mark.position.y = 2.6; scene.add(r.mark); }
-    else if (e.ward) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 초중전차가 지켜 주는 둘레
+    else if (e.wardR > 150) { r.mark = ringMesh(e.wardR - 4, e.wardR, TEAM[e.team], 0.3); r.mark.position.y = 2.4; scene.add(r.mark); } // 초중전차가 지켜 주는 둘레
     else if (e.kind === 'unit' && Math.abs(e.x - S.BASE_X[e.team]) < 160 && e.type !== 'drone' && e.type !== 'drone2') fx.laser(new T.Vector3(X(e.x), 0, Z(e.y)), new T.Vector3(X(e.x), 130, Z(e.y)), 8, TEAM[e.team], 0.35);
     if (!building) crowd.add(r.group); else scene.add(r.group); rec.set(e.id, r); return r;
   }
@@ -417,7 +417,7 @@
   function moveMobile(r, e, g, moved, dt) {
     const x = X(r.x), z = Z(r.y), k = r.scale, kick = r.kick, going = Math.min(1, r.speed / 40);
     r.walk += moved * 0.2 / k; const w = r.walk;
-    r.grow = (r.grow || 1) + ((e.wake ? 1.75 : e.mode ? 1.34 : 1) - (r.grow || 1)) * Math.min(1, dt * (e.wake ? 2.6 : 7));
+    r.grow = (r.grow || 1) + ((e.wake ? 1.75 : e.mode ? 1.34 : 1 + e.grade * 0.08) - (r.grow || 1)) * Math.min(1, dt * (e.wake ? 2.6 : 7));
     r.group.scale.setScalar(k * r.grow * (0.3 + 0.7 * r.born)); r.group.rotation.y = r.yaw;
     if (r.gait === 'walk') r.legs.forEach((l, i) => { const a = w + i * Math.PI; l.rotation.z = Math.sin(a) * 0.68 * going; const s = l.userData.shin; if (s) s.rotation.z = -Math.max(0, Math.cos(a)) * 0.95 * going - 0.08; });
     else if (r.gait === 'tripod') r.legs.forEach((l, i) => { const a = w * 1.3 + i * Math.PI; l.position.x = Math.sin(a) * 3 * going; l.position.y = Math.max(0, Math.cos(a)) * 2.4 * going; });
@@ -438,7 +438,7 @@
     const gift = g.sides[e.team], power = gift && gift.buffT > 0 && gift.buff; // 수호자의 힘을 얻은 쪽은 그 색 불티가 오른다
     if (power && Math.random() < dt * (r.hero ? 26 : 7)) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 5, z: z + Math.random() * 22 - 11, vy: 52 + Math.random() * 30, life: 0.7, size: 9, color: GUARDIANS[power].color, power: 1.5 });
     if (e.slowT > 0 && Math.random() < dt * 8) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 4, z: z + Math.random() * 16 - 8, vy: 14, life: 0.6, size: 7, color: '#7fdcff' });
-    if (e.ward) { r.mark.position.x = x; r.mark.position.z = z; }
+    if (r.mark) { r.mark.position.x = x; r.mark.position.z = z; }
     if (r.hero) {
       if (e.guardT > 0 && Math.random() < dt * 60) { const a = time * 7 + Math.floor(Math.random() * 6) * TAU / 6; fx.spark.emit({ x: x + Math.cos(a) * 30, y: 8 + Math.random() * 40, z: z + Math.sin(a) * 30, vy: 10, life: 0.35, size: 13, color: Math.random() < 0.5 ? '#ffffff' : '#c99bff', power: 1.6 }); }
       if (e.mode && Math.random() < dt * 40) fx.spark.emit({ x: x + Math.random() * 40 - 20, y: 10 + Math.random() * 40, z: z + Math.random() * 40 - 20, vy: 60, life: 0.5, size: 10, color: '#ffb347', power: 1.6 });
@@ -564,16 +564,27 @@
     x.globalAlpha = 1;
   }
 
+  // 고참은 갈매기 하나, 에이스는 둘
+  function chevrons(x, cx, y, k, n) {
+    x.lineCap = x.lineJoin = 'round'; for (const [w, c] of [[4.6, 'rgba(8,10,24,.8)'], [2.2, '#ffd24a']]) { x.lineWidth = w * k; x.strokeStyle = c; x.beginPath(); for (let i = 0; i < n; i++) { const v = y - i * 4.6 * k; x.moveTo(cx - 5.5 * k, v); x.lineTo(cx, v - 4 * k); x.lineTo(cx + 5.5 * k, v); } x.stroke(); }
+  }
+  // 승급한 병과의 병사마다 금빛 기둥이 솟는다
+  function promoted(f) {
+    const ace = f.lv > 1; for (const r of rec.values()) { if (r.type !== f.id || r.team !== f.team || r.kind !== 'unit' || r.x == null) continue; const x = X(r.x), z = Z(r.y); fx.shockwave(x, z, ace ? 46 : 34, '#ffd24a', 0.5); fx.laser(new T.Vector3(x, 0, z), new T.Vector3(x, ace ? 120 : 70, z), ace ? 9 : 5, '#ffd24a', 0.4);
+      for (let i = 0; i < (ace ? 14 : 7); i++) { const a = i * TAU / 7; fx.spark.emit({ x: x + Math.cos(a) * 13, y: 3 + i, z: z + Math.sin(a) * 13, vy: 70, life: 0.7, size: 8, color: i % 3 ? '#ffd24a' : '#fff6d8', power: 1.6 }); } }
+  }
+
   function drawOverlay(g, view) {
     const x = octx;
     x.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); x.clearRect(0, 0, view.cw, view.ch); if (view.cine || view.outro) return;
     edgeArrow(view, x);
     const k = Math.max(0.6, Math.min(1.2, 0.75 / unitsPerPixel(view)));
     for (const e of g.ents) {
-      if (e.hp <= 0 || e.dead || !(view.all || S.visibleTo(g, 0, e)) || (e.kind === 'unit' && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
+      if (e.hp <= 0 || e.dead || !(view.all || S.visibleTo(g, 0, e)) || (e.kind === 'unit' && !e.grade && e.hp >= e.maxHp && e.sh >= e.maxSh)) continue;
       const h = GIANT[e.type] || (e.kind === 'unit' ? e.r * 3.2 : e.kind === 'hero' ? (e.wake ? 142 : 84) : e.kind === 'core' ? 150 : e.kind === 'tower' ? 110 : e.kind === 'boss' ? 110 : 80);
       const r = rec.get(e.id), o = r && r.x != null ? r : e, p = project(view, o.x, o.y, h);
       if (!p.front || p.x < -80 || p.x > view.cw + 80) continue;
+      if (e.grade) { chevrons(x, p.x, p.y - 3.5 * k, k, e.grade); if (e.hp >= e.maxHp && e.sh >= e.maxSh) continue; }
       const giant = GIANT[e.type], w = (giant ? 60 : e.kind === 'unit' ? 24 : e.kind === 'hero' ? (e.wake ? 84 : 56) : e.kind === 'core' ? 120 : 68) * k, bh = (giant ? 6 : e.kind === 'unit' ? 3.5 : 7) * k;
       const x0 = p.x - w / 2, total = e.maxHp + e.maxSh, hw = w * Math.max(0, e.hp) / total;
       x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(x0 - 1, p.y - 1, w + 2, bh + 2);
@@ -629,5 +640,5 @@
   }
 
   const memory = () => Object.assign({}, renderer.info.memory, renderer.info.render);
-  root.NF_RENDER = { dress, FINALE, finale, before, at, number, bounty, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
+  root.NF_RENDER = { dress, FINALE, finale, before, at, number, bounty, promoted, restore, get scene() { return scene; }, get renderer() { return renderer; }, init, reset, resize, draw, options: (o) => Object.assign(fx.opt, o), setTeams, portrait, minimap, project, toWorld, unitsPerPixel, setQuality, memory };
 })(window);

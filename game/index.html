@@ -30,7 +30,7 @@ button:disabled{opacity:.4}
 .act.me{border-color:#ffd24a!important;background:#2a2a48}.act.me .art{height:74%;top:-2px}.act .hp{position:absolute;left:0;right:0;bottom:0;height:4px;transform-origin:left;z-index:1}.act.me span,.act.fin span{margin-bottom:3px}
 .act span{color:#ffd24a;font-size:0.6875rem;position:relative;text-shadow:0 1px 2px #000,0 0 5px #000}
 .act em{position:absolute;left:0;right:0;bottom:0;background:#000a;pointer-events:none}
-.act b,.act span{z-index:1}.act.off{opacity:.6}
+.act .rb{position:absolute;left:0;right:0;top:0;height:3px;background:#ffd24a;transform-origin:left;transform:scaleX(0);transition:transform .25s;z-index:1}.act .rk{position:absolute;top:4px;right:4px;width:15px;height:17px;z-index:1;fill:none;stroke:#ffd24a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;visibility:hidden;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}.act .rk path:first-child{visibility:hidden}.act.vet .rk path:last-child,.act.ace .rk path{visibility:visible}.act.ace{box-shadow:0 0 0 1px #ffd24a,0 0 12px #ffd24a55}#btip small.rank{color:#ffd24a}.act b,.act span{z-index:1}.act.off{opacity:.6}
 #call{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(var(--bottom,110px) + 10px);z-index:3;background:#3a2a12ee;border:1px solid #ffb84a;color:#ffe2ad;font-weight:700;border-radius:10px;padding:8px 12px;min-height:44px}#call i{font-style:normal;opacity:.75;margin-right:6px}
 #skills .act{border-color:#4ee1ff}#army .fin{border-color:#ffb84a;background:#2b2333}
 #minimap{width:200px;height:44px;background:#0d1126;border:1px solid #3d4580;border-radius:6px;touch-action:none}
@@ -70,7 +70,7 @@ body.pad :focus{outline:3px solid #ffd24a;outline-offset:2px}
 .card:nth-child(2){animation-delay:.07s}.card:nth-child(3){animation-delay:.14s}
 .card:hover,.card:focus-visible{transform:translateY(-8px);box-shadow:0 16px 40px #000c,0 0 26px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 0 4px #0a0d1d;outline:none}
 .card .face{width:84px;height:84px;padding:17px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,#070a18);clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
-.card b{font-size:1.125rem}.card p{font-size:0.8438rem;line-height:1.55;color:#cdd4f6;text-align:center;word-break:keep-all}
+.card .now{display:block;font-style:normal;color:#ffd24a}.card b{font-size:1.125rem}.card p{font-size:0.8438rem;line-height:1.55;color:#cdd4f6;text-align:center;word-break:keep-all}
 .card small{margin-top:auto;font-size:0.7188rem;color:var(--c)}
 .card kbd{position:absolute;top:10px;left:12px;font:700 12px system-ui;color:#8f9ad8}
 #draft .tools{display:flex;gap:10px}

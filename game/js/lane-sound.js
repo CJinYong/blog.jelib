@@ -38,6 +38,8 @@
     swarm: { like: 'roar', v: 2.4, f({ tone, noise, sweep }) { sweep(0.5, 0.26, 300, 1300, 'lowpass'); for (let i = 0; i < 6; i++) tone(520 + i * 70, 0.06, 'sawtooth', 0.03, 0.6, 0.08 + i * 0.05); noise(0.3, 0.14, 900, 0.1); } },
     combo: { like: 'gold', v: 1.7, f({ tone }) { const k = Math.pow(2, step / 12); tone(784 * k, 0.09, 'triangle', 0.09, 1); tone(1175 * k, 0.16, 'triangle', 0.08, 1, 0.05); } }, // 이어질수록 높아진다
     veil: { like: 'dash', v: 1.53, f({ tone, sweep }) { sweep(0.5, 0.16, 2400, 300, 'bandpass', 0, 0.06); tone(320, 0.4, 'sine', 0.06, 0.4); } },
+    promote: { like: 'level', v: 1, f({ tone }) { [[523, 0, 0.12], [659, 0.1, 0.12], [784, 0.2, 0.42]].forEach(([n, at, len]) => { tone(n, len, 'triangle', 0.13, 1, at); tone(n * 2, len, 'sine', 0.05, 1, at); }); } },
+    ace: { like: 'unlock', v: 1, f({ tone, sweep }) { [[392, 0, 0.14], [523, 0.12, 0.14], [659, 0.24, 0.14], [1047, 0.36, 0.7]].forEach(([n, at, len]) => { tone(n, len, 'triangle', 0.14, 1, at); tone(n / 2, len, 'sawtooth', 0.05, 1, at); }); sweep(0.8, 0.04, 2400, 6200, 'bandpass', 0.05, 0.34); } },
     horn: { like: 'level', v: 1, f({ tone, sweep }) { [[196, 0, 0.26], [294, 0.2, 0.2], [392, 0.36, 0.62]].forEach(([n, at, len]) => { tone(n, len, 'sawtooth', 0.11, 1, at); tone(n * 2, len, 'triangle', 0.06, 1, at); }); sweep(0.9, 0.04, 900, 2600, 'bandpass', 0.05, 0.3); } },
     lock: { like: 'warn', v: 1, f({ tone, sweep }) { sweep(0.04, 0.14, 5200, 2600, 'highpass'); [1319, 1319, 1976].forEach((n, i) => tone(n, 0.07, 'square', 0.05, 1, i * 0.08)); tone(165, 0.16, 'triangle', 0.2, 0.5); } },
     hiss: { like: 'dash', v: 1.5, f({ tone, noise, sweep }) { noise(0.07, 0.2, 900); sweep(1.3, 0.2, 3600, 1100, 'bandpass', 0.04, 0.1); tone(110, 0.16, 'triangle', 0.2, 0.5); } },
