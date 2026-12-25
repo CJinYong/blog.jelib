@@ -438,7 +438,7 @@
     const gift = g.sides[e.team], power = gift && gift.buffT > 0 && gift.buff; // 수호자의 힘을 얻은 쪽은 그 색 불티가 오른다
     if (power && Math.random() < dt * (r.hero ? 26 : 7)) fx.spark.emit({ x: x + Math.random() * 22 - 11, y: 5, z: z + Math.random() * 22 - 11, vy: 52 + Math.random() * 30, life: 0.7, size: 9, color: GUARDIANS[power].color, power: 1.5 });
     if (e.slowT > 0 && Math.random() < dt * 8) fx.spark.emit({ x: x + Math.random() * 16 - 8, y: 4, z: z + Math.random() * 16 - 8, vy: 14, life: 0.6, size: 7, color: '#7fdcff' });
-    if (e.ward) { r.mark.position.x = x; r.mark.position.z = z; }
+    if (r.mark) { r.mark.position.x = x; r.mark.position.z = z; }
     if (r.hero) {
       if (e.guardT > 0 && Math.random() < dt * 60) { const a = time * 7 + Math.floor(Math.random() * 6) * TAU / 6; fx.spark.emit({ x: x + Math.cos(a) * 30, y: 8 + Math.random() * 40, z: z + Math.sin(a) * 30, vy: 10, life: 0.35, size: 13, color: Math.random() < 0.5 ? '#ffffff' : '#c99bff', power: 1.6 }); }
       if (e.mode && Math.random() < dt * 40) fx.spark.emit({ x: x + Math.random() * 40 - 20, y: 10 + Math.random() * 40, z: z + Math.random() * 40 - 20, vy: 60, life: 0.5, size: 10, color: '#ffb347', power: 1.6 });
