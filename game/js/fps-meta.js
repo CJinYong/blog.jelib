@@ -26,7 +26,7 @@
     { id: 'fort', name: ko('요새화'), good: ko('포탑 4기로 시작'), bad: ko('시작 광석 없음'), apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
   ];
 
-  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {} }); // ach: 보상을 이미 준 업적, ops: 작전마다 받은 별(비트), look: 고른 겉모습
+  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {} }); // ach: 보상을 이미 준 업적, ops: 작전마다 받은 별과 달(비트), look: 고른 겉모습
   // 깨지거나 조작된 저장값도 안전하게 읽는다
   function load(raw) {
     const s = fresh(); let r = raw;
@@ -36,7 +36,7 @@
     s.shards = n(r.shards, 1e6); s.earned = n(r.earned, 1e7);
     for (const u of UPGRADES) { const lv = n(r.up && r.up[u.id], u.max); if (lv) s.up[u.id] = lv; }
     if (Array.isArray(r.ach)) s.ach = [...new Set(r.ach.filter((x) => typeof x === 'string'))].slice(0, 200);
-    if (r.ops && typeof r.ops === 'object') for (const o of OPS.OPS) { const b = n(r.ops[o.id], 7); if (b & 1) s.ops[o.id] = b; } // 깨지 않은 작전에는 별이 없다
+    if (r.ops && typeof r.ops === 'object') for (const o of OPS.OPS) { const b = n(r.ops[o.id], 15); if (b & 1) s.ops[o.id] = b; } // 깨지 않은 작전에는 별도 달도 없다
     if (r.look && typeof r.look === 'object') for (const kind of Object.keys(OPS.LOOKS)) if (OPS.LOOKS[kind].some((k) => k.id === r.look[kind])) s.look[kind] = r.look[kind];
     if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && r.daily[k]).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
     return s;
@@ -74,9 +74,9 @@
   function rewardOp(s, g) {
     // 판이 끝난 뒤 처음 부를 때 한 번만 정한다. 도중에 화면을 떠나도 미리 정산하므로, 그때 정해 버리면 이겨도 별을 받지 못한다
     if (g.over && !g.haul) { const bits = OPS.earned(g), had = s.ops[g.op.id] || 0; g.haul = { bits, had, add: bits & ~had }; }
-    const { bits, had, add } = g.haul || { bits: 0, had: 0, add: 0 }, before = OPS.progress(s.ops).all; if (bits) s.ops[g.op.id] = (s.ops[g.op.id] || 0) | bits; /* 다른 탭에서 그사이 받은 별을 지우지 않는다 */ const after = OPS.progress(s.ops).all, R = OPS.REWARD, stars = OPS.count(add);
-    const lines = [[ko('전투 성과'), Math.round(g.stats.kills / R.per)]]; if (bits) lines.push([ko('작전 성공'), R.win]); if (stars) lines.push([ko`새 별 ${stars}개`, stars * R.star]);
-    if (before !== after) g.haul.open = OPS.opened(before, after);
+    const { bits, had, add } = g.haul || { bits: 0, had: 0, add: 0 }, before = OPS.progress(s.ops); if (bits) s.ops[g.op.id] = (s.ops[g.op.id] || 0) | bits; /* 다른 탭에서 그사이 받은 별을 지우지 않는다 */ const after = OPS.progress(s.ops), R = OPS.REWARD, stars = OPS.count(add);
+    const lines = [[ko('전투 성과'), Math.round(g.stats.kills / R.per)]]; if (bits) lines.push(g.op.night ? [ko('깊은 밤 작전 성공'), R.night] : [ko('작전 성공'), R.win]); if (stars) lines.push([ko`새 별 ${stars}개`, stars * R.star]); if (add & OPS.MOON) lines.push([ko('새 달'), R.moon]);
+    if (before.all !== after.all || before.moons !== after.moons) g.haul.open = OPS.opened(before, after);
     const total = lines.reduce((a, l) => a + l[1], 0), pay = Math.max(0, total - (g.paid || 0)); if (g.paid) lines.push([ko('앞서 받은 파편'), pay - total]); g.paid = Math.max(total, g.paid || 0); s.shards += pay; s.earned += pay; return { shards: pay, lines, haul: g.haul };
   }
   // 판이 끝나거나 중간에 나갈 때 성운 파편을 받는다. 몇 번을 불러도 앞서 받은 것을 뺀 만큼만 준다

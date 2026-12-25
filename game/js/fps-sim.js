@@ -78,11 +78,11 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  // opt: { seed, map, difficulty } 자유 출격, { seed, op } 작전 지도의 작전 하나 (fps-ops.js)
+  // opt: { seed, map, difficulty } 자유 출격, { seed, op, night } 작전 지도의 작전 하나와 깊은 밤 (fps-ops.js)
   function createGame(opt) {
-    const def = opt && opt.op ? OPS.byId(opt.op) : null; if (def) opt = { seed: opt.seed, map: def.map };
+    const def = opt && opt.op ? OPS.byId(opt.op) : null; if (def) opt = { seed: opt.seed, map: def.map, night: opt.night };
     const g = {
-      op: def ? OPS.state(def) : null, t: 0, mapKey: (opt && MAPS[opt.map]) ? opt.map : 'field', recorded: null, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
+      op: def ? OPS.state(def, opt.night) : null, t: 0, mapKey: (opt && MAPS[opt.map]) ? opt.map : 'field', recorded: null, seed: (opt && opt.seed) || 1, diffKey: (opt && opt.difficulty) || 'normal', nextId: 1,
       enemies: [], allies: [], wells: [], shots: [], strikes: [], hazards: [], pickups: [], endless: false, combo: 0, comboT: 0, bestCombo: 0, over_: 0, mends: 0, ev: [], queue: [], spawnT: 0,
       wave: 0, waveT: 5, stage: 0, over: null, choice: null, pendingLevels: 0,
       core: { hp: 1500, max: 1500, cool: 0 }, burnT: 0,
@@ -95,7 +95,7 @@
       },
     };
     g.seedOf = (n) => (((opt && opt.seed) || 1) + n * 7919) >>> 0; g.lot = { seed: g.seedOf(0) }; // 웨이브마다 따로 뽑는 운
-    g.diff = DIFF[g.diffKey]; if (def) { g.stage = def.stage; g.diff = Object.assign({}, g.diff, { hp: def.power[0], dmg: def.power[1] }); }
+    g.diff = DIFF[g.diffKey]; if (def) { g.stage = def.stage; const [hp, dmg] = OPS.power(def, g.op.night); g.diff = Object.assign({}, g.diff, { hp, dmg }); }
     g.map = MAPS[g.mapKey]; g.sites = GEARS.place(g.mapKey, g.map); DEP.start(g);
     g.solids = g.map.rocks.concat(g.sites.filter((s) => s.solid).map((s) => ({ x: s.x, z: s.z, r: s.solid }))); // 몸이 지나갈 수 없는 것
     g.tower = makeTower(g);
@@ -172,12 +172,12 @@
   function charge(g, amount) { g.p.ult = Math.min(100, g.p.ult + amount / Math.max(1, growth(might(g)) / growth(LAST_WAVE))); }
   // lot: 운을 뽑는 곳. 웨이브로 오는 적은 싸움과 상관없이 정해진 운을 쓴다
   function spawnEnemy(g, type, x, z, lot) {
-    const d = ENEMIES[type]; lot = lot || g;
+    const d = ENEMIES[type], late = g.op && g.op.night; lot = lot || g;
     const grow = growth(might(g));
     const variant = type === 'boss' ? g.op ? g.op.giant : FOES.bossOf(g.mapKey, g.wave, WAVES_PER_STAGE) : null;
     const hp = d.hp * g.diff.hp * grow * (type === 'boss' ? (1 + g.stage * 0.8) * (g.op ? g.op.def.giant || 1 : g.map.giant) : g.op ? 1 : g.map.tough || 1) * (variant === 'moth' ? FOES.MOTH.hp : variant === 'ray' ? HARBOR.RAY.hp : 1);
     const e = { id: g.nextId++, type, x, z, y: d.fly || 0, hp, max: hp, cool: rand(lot) * d.rate, h: d.h, r: d.r, lane: (rand(lot) - 0.5) * LANE * 1.6, dir: 0, sum: 6, stomp: 3, wind: 0, rush: 0, vx: 0, vz: 0, hitDone: false, enraged: false, nova: 1.5, elite: null, spd: 1, variant, shield: 0, shieldCd: 7, held: 0, veilOff: 0, burnT: 0, burnD: 0, burnTick: 0, chillT: 0, chill: 0, mark: 0, stunCd: 0, shatterCd: 0 };
-    if (type !== 'boss' && type !== 'veil' && type !== 'spike' && g.wave >= 3 && rand(lot) < Math.min(0.2, 0.04 + might(g) * 0.008)) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
+    if (type !== 'boss' && type !== 'veil' && type !== 'spike' && g.wave >= (late ? OPS.NIGHT.from : 3) && rand(lot) < (late ? Math.min(OPS.NIGHT.top, 0.04 + OPS.NIGHT.elite + might(g) * 0.008) : Math.min(0.2, 0.04 + might(g) * 0.008))) makeElite(g, e, Object.keys(ELITES)[Math.floor(rand(lot) * 3)]);
     FOE.born(g, e);
     g.enemies.push(e);
     return e;

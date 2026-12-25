@@ -155,7 +155,7 @@
     const at_ = (g) => ({ map: g.mapKey }), pads = (s, g) => { if (g.pads) s.pads.forEach((q, i) => { q.lv = g.pads[i] ? g.pads[i].lv : 0; }); s.stage = g.stage; };
     const CAST = {
       // 작전 그대로, 규칙을 조금 돌려 표시와 구조물이 선 모습
-      op(g) { const s = stage({ op: g.op.id }); s.waveT = 9; for (let i = 0; i < 6; i++) F.step(s, 1 / 60, {}); s.enemies.length = s.queue.length = s.ev.length = 0; if (s.op.ember) s.op.ember = null; return { s }; },
+      op(g) { const s = stage({ op: g.op.id, night: g.op.night }); s.waveT = 9; for (let i = 0; i < 6; i++) F.step(s, 1 / 60, {}); s.enemies.length = s.queue.length = s.ev.length = 0; if (s.op.ember) s.op.ember = null; return { s }; },
       home(g) { const s = stage(at_(g)); pads(s, g); return { s }; },
       hive(g) { const s = stage(at_(g)); s.stage = 3; s.tower = { x: 0, z: HIVE_Z, hp: 1, max: 1, open: false, cool: 9, hive: true }; for (const [x, z, y] of [[-6, 9, 3], [5, 12, 4.4], [-2, 15, 2.6], [8, 6, 5]]) bug(s, 'wisp', x, HIVE_Z + z, { y }); const home = s.enemies.map((e) => [e.x, e.z, e.y]); return { s, pre: 1, tick(t) { s.enemies.forEach((e, i) => { const a = t * 0.5 + i * 2; e.x = home[i][0] + Math.cos(a) * 1.4; e.z = home[i][1] + Math.sin(a) * 1.4; e.y = home[i][2] + Math.sin(a * 1.7) * 0.3; e.dir = -a - H; }); } }; },
       giant(g) {

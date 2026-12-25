@@ -22,7 +22,7 @@
   function create(ctx) {
     const { $, store, F, num, line } = ctx; let got = null;
     const parse = (v) => { try { return JSON.parse(v || 'null'); } catch (e) { return null; } };
-    const tell = (meta, total) => { const p = META.load(meta), t = F.totals(parse(total)); let stars = 0; for (const b of Object.values(p.ops)) for (const bit of [1, 2, 4]) if (b & bit) stars++; return line(ko`별 ${stars}개`, ko`파편 ${num(p.shards)}`, ko`출격 ${num(t.games)}번`, ko`업적 ${t.got.length}개`); };
+    const tell = (meta, total) => { const p = META.load(meta), t = F.totals(parse(total)); let stars = 0; for (const b of Object.values(p.ops)) for (const bit of [1, 2, 4]) if (b & bit) stars++; const moons = Object.values(p.ops).filter((b) => b & 8).length; return line(ko`별 ${stars}개`, moons && ko`달 ${moons}개`, ko`파편 ${num(p.shards)}`, ko`출격 ${num(t.games)}번`, ko`업적 ${t.got.length}개`); };
     const say = (text, bad) => { $('moveSay').textContent = text; $('moveSay').classList.toggle('bad', !!bad); };
     function look() {
       const r = unpack($('moveIn').value); got = r.data || null; $('moveGo').disabled = !got; $('moveGo').textContent = ko('이 기록으로 바꾸기');
