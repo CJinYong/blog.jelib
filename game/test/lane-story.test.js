@@ -22,3 +22,14 @@ test('틀린 코드는 받지 않는다: 잘린 것, 바뀐 것, 다른 글', ()
   const code = M.pack(M.load({ shards: 50 })); for (const bad of ['', 'hello', null, code.slice(0, -4), code.slice(0, 12) + (code[12] === 'A' ? 'B' : 'A') + code.slice(13), code.replace('NF1', 'NF9'), 'NF1.e30.x']) assert.equal(M.unpack(bad), null, String(bad));
 });
 test('코드의 값도 저장값처럼 걸러진다', () => { const p = M.load({}); p.research[M.RESEARCH[0].id] = 99; p.stars.s1 = 7; const q = M.unpack(M.pack(p)); assert.equal(q.research[M.RESEARCH[0].id], M.RESEARCH[0].max); });
+test('지휘관마다 자기 말투로 할 말이 있고, 같은 말은 두 번 하지 않는다', () => {
+  const all = Object.values(ST.SAY).flatMap((o) => Object.values(o).flat()); assert.deepEqual(Object.keys(ST.SAY).sort(), Object.keys(D.HEROES).sort()); assert.equal(new Set(all).size, all.length); for (const l of all) assert.ok(l.length >= 5 && l.length <= 30, l);
+  for (const o of Object.values(ST.SAY)) assert.deepEqual(Object.keys(o).sort(), ['ace', 'down', 'fell', 'lost', 'low', 'open', 'tower']);
+});
+test('상대 지휘관은 상황에 맞는 말을 하되, 잇달아 떠들지 않는다', () => {
+  const S = require('../js/sim.js'), g = S.createGame({ faction: 'iron', enemy: 'crystal', seed: 3, heroes: ['sera', 'irion'] }), w = ST.talker('irion'), L = ST.SAY.irion, die = (o) => ({ type: 'die', id: o.id, kind: o.kind, team: o.team }), me = die(g.sides[0].hero), foe = die(g.sides[1].hero), tw = (t) => die(g.forts.find((f) => f.team === t && f.kind === 'tower'));
+  g.t = 1; assert.equal(ST.remark(w, g), ''); g.t = 6; assert.equal(ST.remark(w, g), L.open[0]); assert.equal(ST.remark(w, g), ''); g.t = 8; assert.equal(ST.remark(w, g, me), '', '방금 말했으면 잠자코 있는다');
+  g.t = 60; assert.equal(ST.remark(w, g, me), L.fell[0]); g.t = 120; assert.equal(ST.remark(w, g, me), L.fell[1]); g.t = 180; assert.equal(ST.remark(w, g, me), '', '할 말이 떨어지면 조용하다'); assert.equal(ST.remark(w, g, foe), L.down[0]);
+  g.t = 240; assert.equal(ST.remark(w, g, tw(0)), L.tower[0]); g.t = 300; assert.equal(ST.remark(w, g, tw(1)), L.lost[0]); g.t = 360; assert.equal(ST.remark(w, g, { type: 'rank', team: 0, lv: 2 }), ''); assert.equal(ST.remark(w, g, { type: 'rank', team: 1, lv: 1 }), ''); assert.equal(ST.remark(w, g, { type: 'rank', team: 1, lv: 2 }), L.ace[0]);
+  g.t = 420; assert.equal(ST.remark(w, g), ''); assert.equal(ST.remark(w, g, { type: 'die', kind: 'unit', team: 0, id: 5 }), ''); assert.equal(ST.remark(w, g, { type: 'die', kind: 'tower', team: 0, id: 99999 }), '', '지어 올린 탑은 세지 않는다'); const c = g.forts.find((f) => f.team === 1 && f.kind === 'core'); c.hp = c.maxHp * 0.3; assert.equal(ST.remark(w, g), L.low[0]); g.t = 480; assert.equal(ST.remark(w, g), '');
+});

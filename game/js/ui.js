@@ -115,12 +115,18 @@
     if (quick) return open();
     opening = true; A.init(); versus(next); setTimeout(() => { open(); vsT = SHOW; }, 60); // 대진 화면이 먼저 보인 다음에 무거운 준비를 한다
   }
+  // 상대 지휘관이 한마디 한다. 길잡이를 따라 하는 중이거나 다시 보기, 무한 방어에서는 조용하다
+  let speaker = null, sayT = 0;
+  function speak(f) {
+    if (!speaker || guide || film || tour || g.over) return; const line = STORY.remark(speaker, g, f), e = $('say'); if (!line) return; const h = g.sides[1].f.hero;
+    if (ok3d) e.querySelector('img').src = R.portrait(g.sides[1].key, 'hero', { team: 1, hero: h.id }); e.querySelector('b').textContent = h.name; e.querySelector('span').textContent = line; e.hidden = true; void e.offsetWidth; e.hidden = false; sayT = 4.5;
+  }
   function enter() { // 새 전투와 이어하는 전투가 함께 쓰는 화면 준비
     demo = null; endOutro(); endTour(); paused = false; view.fx = []; view.selected = null; view.follow = true; view.cam = 500; view.zoom = 1; acc = 0; cv.style.opacity = 1;
     $('menu').hidden = true; $('result').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     $('enemyName').textContent = `${g.sides[1].f.name} · ${DIFFICULTY[g.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
-    endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
+    endGuide(); speaker = g.rules.horde ? null : STORY.talker(g.sides[1].f.hero.id); sayT = 0; $('say').hidden = true; scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
     hintT = 0; $('hint').hidden = true; drawn = null; decks = gearKey = ''; foeKey = null; $('shop').hidden = true; rookie = !prof().stats.games; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on'); chain = chainT = 0; $('combo').hidden = true;
   }
@@ -657,7 +663,7 @@
   function finish() {
     endOutro(); endGuide('skip'); forgetRun();
     const r = Object.assign(META.summary(g, run), { today: UI.today(), shop: !$('gearBtn').hidden }), pay = edit((p) => META.settle(p, r)), p = prof(), st = run.mode === 'stage' ? META.stage(run.stage) : null, rank = META.rank(p.xp), time = ko`${Math.floor(r.time / 60)}분 ${r.time % 60}초`;
-    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = $('shop').hidden = true;
+    $('result').hidden = false; $('banner').hidden = $('hint').hidden = $('tip').hidden = $('btip').hidden = $('say').hidden = true; closeBuild(); $('draft').hidden = $('peek').hidden = $('shop').hidden = true;
     $('grade').textContent = r.grade; $('grade').style.color = r.win ? '' : '#9aa3cf';
     if (r.mode === 'horde') { $('grade').style.color = ''; $('verdict').textContent = ko`${r.wave}번째 물결까지 버텼습니다${pay.record ? (pay.old ? ko` · 새 기록! (이전 ${pay.old})` : ko(' · 첫 기록!')) : ko` · 최고 ${p.horde[r.map]}번째`}`; }
     else if (r.hold) $('verdict').textContent = r.win ? ko`방어 성공! 물결 ${r.hold}개를 모두 막았습니다` : ko`패배… ${r.wave}번째 물결에서 본진이 무너졌습니다`;
@@ -709,6 +715,7 @@
       while (acc >= 1 / 30 && (film ? !film.p.done : !halted())) {
         acc -= 1 / 30; R.before(g); if (film) film.p.step(); else { S.step(g, 1 / 30); if (run.tape) run.tape.n++; }
         for (const f of g.fx) {
+          if (f.type === 'die' || f.type === 'rank') speak(f);
           if (f.type === 'banner') { banner(f.text, f.t); A.play('banner'); continue; }
           if (f.type === 'num') { if (f.team === 0 && SET.get('nums')) R.number(f); continue; }
           if (f.type === 'gold' && f.team === 0) { R.bounty(f); combo(); }
@@ -741,7 +748,7 @@
         if (g.over) break;
       }
       if (!film && halted()) acc = Math.min(acc, 1 / 30);
-      if (!film) draft(); drawDecks(); drawGear(); drawFoe(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
+      if (!film) draft(); drawDecks(); drawGear(); drawFoe(); if (!g.over) speak(); if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
       if (film || !halted()) for (const f of view.fx) f.t -= dt * rate;
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');
