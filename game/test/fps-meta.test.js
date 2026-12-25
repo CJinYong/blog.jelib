@@ -17,6 +17,14 @@ test('파편이 모자라거나 최대 단계면 살 수 없다', () => {
   while (M.buy(s, 'pad')); assert.equal(M.level(s, 'pad'), 2); assert.equal(M.cost(s, 'pad'), null);
 });
 
+test('파편으로 여는 겉모습: 한 번만 사고, 돌려받지 않으며, 열어야 쓸 수 있다', () => {
+  const O = require('../js/fps-ops.js'), s = M.load(null), priced = Object.entries(O.LOOKS).flatMap(([kind, l]) => l.filter((k) => k.cost).map((k) => ({ kind, k }))); assert.ok(priced.length >= 8); assert.equal(new Set(priced.map((x) => x.k.id)).size, priced.length);
+  const { kind, k } = priced[0]; assert.equal(M.unlock(s, k.id), false); s.shards = k.cost + 50; s.look[kind] = k.id; assert.notEqual(O.look(kind, k.id, 48, 16, s.own).id, k.id, '별을 다 모아도 사지 않았으면 닫혀 있다');
+  assert.equal(M.unlock(s, k.id), true); assert.equal(s.shards, 50); s.shards = 1e4; assert.equal(M.unlock(s, k.id), false, '두 번 사지 않는다'); assert.equal(M.unlock(s, 'ember'), false); assert.equal(M.unlock(s, 'toString'), false); assert.equal(O.look(kind, k.id, 0, 0, s.own).id, k.id);
+  assert.equal(M.refund(s), 0); assert.deepEqual(s.own, [k.id]); assert.deepEqual(M.load(JSON.stringify(s)).own, [k.id]); assert.deepEqual(M.load({ own: [k.id, k.id, 'x', 3, 'ember'] }).own, [k.id]); assert.deepEqual(M.load({ own: 'a' }).own, []);
+  for (const x of priced) assert.equal(O.look('title', undefined, 48, 16, priced.map((q) => q.k.id)).id, 'night', '산 칭호가 저절로 앞서지 않는다' + x.k.id); assert.deepEqual(O.opened({ all: 0, moons: 0 }, { all: 48, moons: 16 }).filter((q) => priced.some((x) => x.k.id === q.id)), []);
+});
+
 test('오늘의 작전은 같은 날 누구에게나 같고 성장 효과를 받지 않는다', () => {
   const rich = M.load(null); rich.shards = 1e5; for (const u of M.UPGRADES) while (M.buy(rich, u.id));
   const a = M.start(F, rich, { daily: '2026-12-25' }), b = M.start(F, M.load(null), { daily: '2026-12-25' });

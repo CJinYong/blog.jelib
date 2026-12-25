@@ -26,7 +26,9 @@
     { id: 'fort', name: ko('요새화'), good: ko('포탑 4기로 시작'), bad: ko('시작 광석 없음'), apply: (g, F) => { for (let i = 0; i < 4; i++) g.pads[i].lv = 1; g.p.credits -= F.START_CREDITS; } }, // 황금 전선과 겹쳐도 +400 은 남는다
   ];
 
-  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {} }); // ach: 보상을 이미 준 업적, ops: 작전마다 받은 별과 달(비트), look: 고른 겉모습
+  const PRICED = Object.values(OPS.LOOKS).flat().filter((k) => k.cost); // 파편으로 여는 겉모습. 연구소와 달리 돌려받지 않는다
+  function unlock(s, id) { const k = PRICED.find((x) => x.id === id); if (!k || s.own.includes(id) || s.shards < k.cost) return false; s.shards -= k.cost; s.own.push(id); return true; }
+  const fresh = () => ({ v: 1, shards: 0, earned: 0, up: {}, daily: {}, ach: [], ops: {}, look: {}, own: [] }); // own: 파편으로 연 겉모습, ach: 보상을 이미 준 업적, ops: 작전마다 받은 별과 달(비트), look: 고른 겉모습
   // 깨지거나 조작된 저장값도 안전하게 읽는다
   function load(raw) {
     const s = fresh(); let r = raw;
@@ -38,6 +40,7 @@
     if (Array.isArray(r.ach)) s.ach = [...new Set(r.ach.filter((x) => typeof x === 'string'))].slice(0, 200);
     if (r.ops && typeof r.ops === 'object') for (const o of OPS.OPS) { const b = n(r.ops[o.id], 15); if (b & 1) s.ops[o.id] = b; } // 깨지 않은 작전에는 별도 달도 없다
     if (r.look && typeof r.look === 'object') for (const kind of Object.keys(OPS.LOOKS)) if (OPS.LOOKS[kind].some((k) => k.id === r.look[kind])) s.look[kind] = r.look[kind];
+    if (Array.isArray(r.own)) s.own = [...new Set(r.own.filter((id) => PRICED.some((k) => k.id === id)))];
     if (r.daily && typeof r.daily === 'object') for (const d of Object.keys(r.daily).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && r.daily[k]).sort().slice(-30)) s.daily[d] = { score: n(r.daily[d].score, 1e7), win: !!r.daily[d].win };
     return s;
   }
@@ -105,6 +108,6 @@
     s.ach = s.ach.concat(list.map((a) => a.id)); s.shards += shards; s.earned += shards;
     return { shards, count: list.length, fresh: list };
   }
-  const api = { claim, UPGRADES, MUTATORS, load, level, cost, buy, refund, daily, dayKey, start, reroll, reward };
+  const api = { claim, UPGRADES, MUTATORS, load, level, cost, buy, unlock, refund, daily, dayKey, start, reroll, reward };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_META = api;
 })(typeof window !== 'undefined' ? window : globalThis);

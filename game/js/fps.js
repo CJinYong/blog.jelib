@@ -622,19 +622,20 @@
   /* 도감: 첫 화면의 전장에 고른 적이나 무기 하나만 세워 둔다. 도감을 닫으면 싸우던 첫 화면으로 돌아간다 */
   const stage = window.NF_CODEX.stage(F); let showing = null, rack = null;
   const codex = window.NF_CODEX.create({ $, F, A, num: (n) => Math.round(n).toLocaleString('en-US'), totals: () => F.totals(loadTotal()), scene: (q, mask) => { showing = [q, mask]; if (stage.g) stage.put(q, mask); } });
+  const HALLS = ['codex', 'looks'], RIFLE = { ...window.NF_CODEX.arms(F)[0], sway: 0.44 }; // 겉모습 창에는 소총을 더 가까이 세운다
   function exhibit(dt) {
-    if (ui.open !== 'codex') { if (stage.g) { stage.close(camera); if (rack) rack.hide(); showing = null; title(); } return demoStep(dt * 0.7); }
+    if (!HALLS.includes(ui.open)) { if (stage.g) { stage.close(camera); if (rack) rack.hide(); showing = null; dressUp(); title(); } return demoStep(dt * 0.7); }
     if (!stage.g || stage.g !== g) { enter(stage.open(g.mapKey)); $('hud').hidden = true; stage.put(...showing); }
     if (K.usePad && ps) stage.drag += ps.look.x * dt * 0.4;
     stage.step(dt); const q = stage.q; if (q.gun) { rack = rack || window.NF_GUNS.display(scene); rack.show(q.gun, q.evo ? q.id : q.lv < 5 ? 1 : q.lv < 10 ? 2 : 3, q.size, showing[1]); rack.place(...stage.gun()); } else if (rack) rack.hide(); // 처음 손에 들어올 때의 단계로 보여 준다
   }
-  { const el = $('codex'); let x = 0; // 목록 밖을 끌면 적이 돈다
+  for (const el of HALLS.map($)) { let x = 0; // 목록 밖을 끌면 세워 둔 것이 돈다
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { stage.hold = true; x = e.clientX; el.setPointerCapture(e.pointerId); } });
     el.addEventListener('pointermove', (e) => { if (stage.hold) { stage.drag += (e.clientX - x) * 0.012; x = e.clientX; } });
     for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { stage.hold = false; }); }
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function titleCam() {
-    if (stage.g) { const w = window.innerWidth, h = window.innerHeight, r = $('codex').firstElementChild.getBoundingClientRect(), tall = h > w; stage.cam(camera, w, h, { left: tall ? 0 : r.right / w, bottom: tall ? 1 - r.top / h : 0 }); return; }
+    if (stage.g) { const w = window.innerWidth, h = window.innerHeight, r = $(HALLS.includes(ui.open) ? ui.open : HALLS[0]).firstElementChild.getBoundingClientRect(), tall = h > w; stage.cam(camera, w, h, { left: tall ? 0 : r.right / w, bottom: tall ? 1 - r.top / h : 0 }); return; }
     const t = still ? 0 : time * 0.06, tall = camera.aspect < 1;
     camera.position.set(-1 + Math.sin(t) * 4, 2.7 + Math.sin(t * 1.7) * 0.6, -1 + Math.cos(t * 0.8) * 4);
     camera.rotation.set(tall ? -0.3 : -0.02, (tall ? 0 : 0.3) - Math.sin(t) * 0.14, 0);
@@ -780,12 +781,12 @@
 
   /* ---------------- 메뉴 연결 ---------------- */
   // 고른 겉모습: 총 외장 색과 조준점. 능력에는 영향이 없다
-  function dressUp() { const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, ...at) => SIGHT(x, id, ...at); if (guns) guns.dress(ui.MAP.wear('paint')); }
+  function dressUp(k) { if (k) { if (guns) guns.dress(k); return; } const id = ui.MAP.wear('sight').id; ownSight = id === 'plain' ? null : (x, ...at) => SIGHT(x, id, ...at); if (guns) guns.dress(ui.MAP.wear('paint')); }
   let mapT = 0;
   const ui = U.create({
     F, META, S, A, K, PAD: window.NF_PAD, touch, store, totals: loadTotal,
     on: {
-      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, resume: togglePause, quit: leave, redo: () => { drop(); start(lastStart); }, endless: goEndless, reload: () => location.reload(), shoot: () => { draw(0, 0); return renderer.domElement; }, snap: () => { draw(0, 0); return photo.take(renderer.domElement); }, where: () => ({ title: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, place: g.op ? ui.MAP.place(g.op.def) : '' }), menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
+      codex, start, fit(kind, i) { const ok = kind === 'd' ? F.refit(g, i) : F.buy(g, i); A.play(ok ? 'build' : 'deny'); }, again: () => start(lastStart), dress: dressUp, model(ask) { if (ask) return demo; showing = [RIFLE, false]; if (stage.g) stage.put(...showing); return demo; }, resume: togglePause, quit: leave, redo: () => { drop(); start(lastStart); }, endless: goEndless, reload: () => location.reload(), shoot: () => { draw(0, 0); return renderer.domElement; }, snap: () => { draw(0, 0); return photo.take(renderer.domElement); }, where: () => ({ title: g.op ? g.op.def.name : F.MAPS[g.mapKey].name, place: g.op ? ui.MAP.place(g.op.def) : '' }), menu: leave, pick: pickCard, reroll, scene: (name, i) => cine.tell(name, i, g), opening: (told) => { if (store.get('nf_opening') || (g && g.mapKey !== 'field')) return null; if (told) store.set('nf_opening', '1'); return SCENES.OPENING; }, guiding: () => HUD.guide.on, guideOff,
       // 고른 전장을 뒤에서 짓기 시작한다. 잇달아 바꾸면 마지막에 고른 것만 짓는다. 이미 보이는 전장을 다시 고르면 짓던 것을 그만둔다
       map(want, quiet) { clearTimeout(mapT); if (!demo) return; view = want; if (world.key === want) { load = null; return; } if (load && load.key === want) return; if (!quiet) ui.toast(ko('전장을 준비하는 중입니다')); mapT = setTimeout(() => { if (demo && !(load && load.then) && world.key !== want) load = { key: want, it: world.load({ mapKey: want, map: F.MAPS[want] }) }; }, 120); },
       payNow: () => (g.paid || 0) + META.reward(F, META.load(store.get('nf_meta')), Object.assign({}, g)).shards,

@@ -55,7 +55,7 @@
   /* ctx: { F, META, S, A, K, PAD, touch, store, on: { start(opt), resume, quit, endless, menu, pick(i), reroll, map } } */
   function create(ctx) {
     const { F, META, S, A, K, PAD, touch, store, on } = ctx, d = root.document, $ = (id) => d.getElementById(id);
-    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: () => on.dress(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
+    const MAP = root.NF_FPS_MAP.create({ $, F, A, line, clock, num, prof: () => prof, got: () => F.totals(ctx.totals()).got, edit: (fn) => edit(fn), go: (id) => go(id), show: (id) => show(id), open: () => open, colors: () => S.colors(), dress: (k) => on.dress(k), model: () => on.model(), map: (k) => on.map(k, true), start: (opt) => on.start(opt), scene: (name, i) => on.scene && on.scene(name, i), opening: (told) => (on.opening ? on.opening(told) : null) });
     const MOVE = root.NF_FPS_MOVE.create({ $, store, F, num, line, toast: (t) => toast(t), done: () => on.reload() });
     const SHARE = root.NF_FPS_SHARE.create({ $, toast: (t) => toast(t), shoot: on.shoot });
     const settings = S.panel({ touch }), stack = []; LANG.follow(settings.box);
@@ -120,6 +120,7 @@
         $('dailyRules').innerHTML = rule.mutators.map((x) => `<div><b>${x.name}</b><span class="good"><i>${ko('이득')}</i>${x.good}</span><span class="bad"><i>${ko('대가')}</i>${x.bad}</span></div>`).join('');
       },
       lab() {
+        $('labLooks').hidden = !on.model(true); // 싸움이 끝난 자리에서는 총을 세울 전장이 없다
         $('shards').textContent = num(prof.shards);
         $('labList').innerHTML = META.UPGRADES.map((u) => {
           const lv = META.level(prof, u.id), c = META.cost(prof, u.id), next = c == null ? '' : u.at(lv + 1);
