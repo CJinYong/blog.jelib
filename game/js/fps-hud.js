@@ -152,7 +152,7 @@
         const p = g.p, w = F.arm(g, p.weapon);
         width('hpBar', p.hp / p.max); width('shBar', p.maxSh ? p.sh / p.maxSh : 0); text('hpText', `${Math.ceil(p.hp)} + ${Math.ceil(p.sh)}`);
         text('ammo', String(p.ammo[p.weapon])); text('mag', '/ ' + F.magSize(g, p.weapon)); $('ammo').classList.toggle('hot', p.ventT > 0); text('wname', `${w.name} · Mk.${F.weaponTier(g)}`);
-        text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', String(p.credits));
+        text('level', 'Lv.' + p.level); width('xpBar', p.xp / F.xpNeed(p.level)); text('credits', p.credits > 99999 ? Math.floor(p.credits / 1000) + 'k' : String(p.credits)); // 좁은 화면에서 탄약 숫자와 겹치지 않게
         const [a, b] = gauges(g); text('wave', waveLine(g)); text('coreName', a[0]); width('coreBar', a[1]);
         $('towerBox').hidden = !b; if (b) { text('towerName', b[0]); width('towerBar', b[1]); $('towerBox').classList.toggle('shut', !!b[3]); $('towerBox').classList.toggle('ours', b[2]); }
         // fresh: 새로 얻고 아직 들어 보지 않은 무기
