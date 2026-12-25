@@ -229,7 +229,8 @@
       pull: ko`${sk.dur}초 동안 원 안의 적을 가운데로 끌어당기고 초당 피해 ${power}`, decoy: ko`허상을 남기고 뒤로 물러남. 허상(체력 ${210 + h.level * 42})은 ${sk.life}초 뒤나 부서질 때 터져 주변 적에게 피해 ${power}`, rain: ko`겨눈 쪽으로 별 ${sk.n}개를 잇달아 떨어뜨림. 하나에 피해 ${power}` }[sk.type];
     return ko`<b>${sk.name}</b>${what}<small>대기 ${S.skillCd(s, sk).toFixed(0)}초${sk.minLv ? ko` · 레벨 ${sk.minLv}부터` : ''}</small>`;
   }
-  const unitText = (u) => ko`<b>${u.name}</b>${u.desc}<small>체력 ${u.hp}${u.sh ? ko` + 보호막 ${u.sh}` : ''} · 공격력 ${u.dmg} · ${u.range > 60 ? ko('사거리 ') + u.range : ko('근접')}${u.vsBuilding ? ko` · 건물에 ${u.vsBuilding}배` : ''}${u.vsHeavy ? ko` · 중장갑에 ${u.vsHeavy}배` : ''}${u.splash ? ko(' · 범위 공격') : ''}</small>` + (u.cap ? ko`<small>전선에 ${u.cap}기까지 세울 수 있습니다</small>` : '') + (u.rank ? rankText(u) : '');
+  const deedText = (s, id) => { const d = META.deed(s, id); return d.dmg ? ko`이번 전투: 준 피해 ${ko.big(Math.round(d.dmg))} · 처치 ${d.kills}` : ''; };
+  const unitText = (u) => ko`<b>${u.name}</b>${u.desc}<small>체력 ${u.hp}${u.sh ? ko` + 보호막 ${u.sh}` : ''} · 공격력 ${u.dmg} · ${u.range > 60 ? ko('사거리 ') + u.range : ko('근접')}${u.vsBuilding ? ko` · 건물에 ${u.vsBuilding}배` : ''}${u.vsHeavy ? ko` · 중장갑에 ${u.vsHeavy}배` : ''}${u.splash ? ko(' · 범위 공격') : ''}</small>` + (u.cap ? ko`<small>전선에 ${u.cap}기까지 세울 수 있습니다</small>` : '') + (u.rank ? rankText(u) : '') + (deedText(g.sides[0], u.id) ? `<small>${deedText(g.sides[0], u.id)}</small>` : '');
   const gainText = (q) => ko`체력 +${Math.round(q.hp * 100)}%, 공격력 +${Math.round(q.dmg * 100)}%`;
   function rankText(u) { // 이 병과의 단계와 다음 단계까지 남은 수
     const s = g.sides[0], lv = S.rankOf(s, u.id), n = lv > 1 ? 0 : S.needOf(s, u, lv + 1) - (s.buys[u.id] || 0);
@@ -382,7 +383,7 @@
     s.f.units.forEach((u) => {
       const n = s.buys[u.id] || 0, lv = S.rankOf(s, u.id); if (!n) return; const from = lv ? S.needOf(s, u, lv) : 0, c = document.createElement('button'); c.className = 'chip' + (lv ? ' vet' : ''); c.innerHTML = face(u.id, { team: 1 }) + (lv ? CHEVRON(lv) : '') + `<u class="rb" style="transform:scaleX(${lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from)})"></u>`;
       const name = ko`적 ${u.name}` + (lv ? ' · ' + RANKS[lv - 1].name : ''), mine = g.sides[0].f.units.find((q) => q.id === MATCH[u.id][g.sides[0].key]); c.setAttribute('aria-label', name);
-      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
+      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}${deedText(s, u.id) ? '<br>' + deedText(s, u.id) : ''}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
     });
   }
   function drawShop() {

@@ -31,7 +31,7 @@
       g.sides.push({
         team, key, f, isAI, diff, gold: 250, eco: 0, atkUp: 0, unitCd: {}, aiT: 0, buffT: 0,
         cards: [], gear: [], buys: {}, mods: {}, offer: null, rerolls: 1, path: 0, pathN: team,
-        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 } },
+        stats: { kills: 0, deaths: 0, lastHits: 0, towers: 0, bosses: 0, slain: 0, shots: 0, units: 0, dmg: { hero: 0, unit: 0, fort: 0 }, by: {} },
         style: opt.styles && STYLES[opt.styles[team]] ? opt.styles[team] : null, want: null, push: false,
       });
       const s = g.sides[team], b = s.boost = (opt.boost && opt.boost[team]) || {}; // 연구로 얻은 힘: 카드 효과와 같은 이름을 쓴다
@@ -246,6 +246,8 @@
   const NONE = {}, MARK = 0.25, AURA = 190; // 지목된 적이 더 받는 피해, 지휘관의 힘이 미치는 거리
   const PROPS = { sentry: 1, thornwall: 1, mirage: 1 }; // 지휘관이 세운 것: 병력으로 세지 않는다
   const aura = (g, e, k) => { const h = e.kind === 'unit' && e.team < 2 ? g.sides[e.team].hero : null; return h && h[k] && !h.dead && dist(e, h) < AURA ? h[k] : 0; };
+  // 병과별 활약: 준 피해와 처치
+  function deeds(g, src) { const st = g.sides[src.team].stats, by = st.by || (st.by = {}); return by[src.type] || (by[src.type] = { dmg: 0, kills: 0 }); }
   function damage(g, src, tgt, amount) {
     if (!living(tgt) || !vulnerable(g, tgt)) return;
     tgt.hitT = 0; if (src && src.team === 1 && tgt.team === 0) amount *= (g.rules.lesson || DIFFICULTY[g.difficulty]).hit || 1; // 쉬운 난이도에서는 적이 덜 아프게 때린다
@@ -272,7 +274,7 @@
     }
     if (src && src.team < 2 && src.team !== tgt.team) { // 준 피해를 지휘관·병력·방어탑 몫으로 나눠 센다 (스킬, 독, 이동 포탑은 지휘관 몫)
       const k = hero || src.kind === 'dot' || src.kind === 'reflect' || PROPS[src.type] ? 'hero' : isBuilding(src) ? 'fort' : 'unit';
-      g.sides[src.team].stats.dmg[k] += Math.max(0, Math.min(amount, tgt.hp + tgt.sh));
+      const dealt = Math.max(0, Math.min(amount, tgt.hp + tgt.sh)); g.sides[src.team].stats.dmg[k] += dealt; if (k === 'unit' && src.type) deeds(g, src).dmg += dealt;
     }
     if (hero && src.team !== tgt.team) g.fx.push({ type: 'num', x: tgt.x, y: tgt.y, t: 0.05, team: src.team, id: tgt.id, v: Math.min(amount, tgt.hp + tgt.sh) });
     const drink = (hero ? m.leech || 0 : 0) + (src && src.drain || 0);
@@ -355,6 +357,7 @@
     g.fx.push({ type: 'die', x: e.x, y: e.y, t: 0.5, team: e.team, r: e.r, id: e.id, kind: e.kind });
     const team = src ? src.team : 1 - e.team;
     const side = g.sides[team];
+    if (side && src && src.kind === 'unit' && src.type && !PROPS[src.type] && !isBuilding(e)) deeds(g, src).kills++;
     if (e.kind !== 'unit') g.log.push({ t: g.t, type: e.kind, team: e.team, by: team });
     if (e.kind === 'unit') {
       if (side) {
