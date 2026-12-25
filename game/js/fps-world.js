@@ -315,7 +315,7 @@
       if (a >= 0) g.setDrawRange(C[a].at, C[b].at + C[b].n - C[a].at); return a >= 0;
     }
     function* making(o, n) { return cut(yield* n ? o.make(n === 1 ? 0.008 : K.STEPS[n]) : o.make(0.11, true)); }
-    /* 토막 하나: o = { mat, shadow, z0, z1, make(허용 오차, 그림자용) 조금씩 만든다 }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
+    /* 토막 하나: o = { mat, shadow, mixed 그림자를 드리우지 않는 부품도 섞여 있다, z0, z1, make(허용 오차, 그림자용) 조금씩 만든다 }. 모양은 단계 1~6 을 필요할 때 만들어 둔다 */
     const FAR = 6, reach = (o, z) => Math.max(0, z - o.z0, o.z1 - z), fine = (n) => Math.max(K.high ? 1 : 2, n), form = (o, n) => (o.g[n] = o.g[n] || K.whole(making(o, n)));
     let eye = 4;
     const aim = (o) => fine(K.level(reach(o, eye), o.level, FAR)), wear = (o, n) => { o.level = n; o.mesh.geometry = form(o, n); o.mesh.visible = true; };
@@ -378,7 +378,8 @@
         // 셰이더는 먼저 한꺼번에 맡겨 두고, 기기가 준비하는 동안 모양을 만든다
         const wait = run.hurry ? [] : [K.compile(renderer, quad.s, quad.cam, jobs.map((q) => { const o = new T.Mesh(quad.m.geometry, q.mat); o.userData.flat = true; return o; })), K.compile(renderer, scene, camera, [m.group], K.high && m.env ? m.env.texture : null)]; let n = 0;
         for (const w of wait) for (let q = w.next(); !q.done && q.value !== 'wait'; q = w.next()) yield 0.12; // 맡기기만 한다
-        for (const o of m.lods) { const k = aim(o), it = making(o, k); let q; while (!(q = it.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.g[k] = q.value; wear(o, k); yield 0.15 + 0.4 * ++n / m.lods.length; }
+        for (const o of m.lods) { const k = aim(o), it = making(o, k); let q; while (!(q = it.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.g[k] = q.value; wear(o, k); yield 0.15 + 0.4 * ++n / m.lods.length;
+          if (K.high && o.mixed && reach(o, eye) < 60) { const s = making(o, 0); while (!(q = s.next()).done) yield 0.15 + 0.4 * n / m.lods.length; o.shade = q.value; } } // 섞인 토막은 그림자용이 있어야 그림자를 드리운다
         for (const w of wait) while (!run.hurry && !w.next().done) yield -0.55;
         n = 0; for (const q of jobs) yield* paint(renderer, run, q, 0.6 + 0.15 * ++n / jobs.length);
         // 화면에 내보이기 전에 구석에 몇 점씩 그려, 모양과 무늬를 올리고 셰이더를 마무리하는 시간을 나눈다
@@ -406,7 +407,7 @@
       reflect() { if (now.key && !now.env && root.NF_LOOK) now.env = reflection(renderer, LOOKS[now.key].env); return now.env && now.env.texture; },
       prepare: prepareForm,
       // 그림자를 그리는 동안만 간단한 모양으로 바꾼다
-      shadow(on) { for (const o of now.lods) if (o.shadow && o.level) o.mesh.visible = span(o.mesh.geometry = (on && o.shade) || o.g[o.level], on); },
+      shadow(on) { for (const o of now.lods) if (o.shadow && o.level) o.mesh.visible = !(on && o.mixed && !o.shade) && span(o.mesh.geometry = (on && o.shade) || o.g[o.level], on); },
       snap() { first = true; }, // 다음 장면에서 하늘과 안개를 서서히 바꾸지 않고 바로 맞춘다
       sunAt: () => LOOKS[now.key].sunAt,
       update(dt, stage, z) {

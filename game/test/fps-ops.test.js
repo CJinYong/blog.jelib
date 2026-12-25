@@ -111,9 +111,20 @@ test('보상: 별은 처음 한 번만 파편을 주고, 여러 판에 나누어
 
 test('저장: 예전 저장도 그대로 열리고, 망가진 별과 겉모습은 버린다', () => {
   const old = M.load('{"v":1,"shards":120,"earned":400,"up":{"vital":2},"daily":{},"ach":["win"]}'); assert.equal(old.shards, 120); assert.deepEqual(old.ops, {}); assert.deepEqual(old.look, {});
-  const s = M.load({ ops: { f1: 7, f2: 6, c1: 99, x: 3, n1: 'a' }, look: { paint: 'ember', sight: 'nope', x: 1 } }); assert.deepEqual(s.ops, { f1: 7, c1: 7 }); assert.deepEqual(s.look, { paint: 'ember' }); assert.deepEqual(M.load(JSON.stringify(s)).ops, s.ops);
+  const s = M.load({ ops: { f1: 7, f2: 6, c1: 99, x: 3, n1: 'a' }, look: { paint: 'ember', sight: 'nope', x: 1 } }); assert.deepEqual(s.ops, { f1: 7, c1: 15 }); assert.deepEqual(s.look, { paint: 'ember' }); assert.deepEqual(M.load(JSON.stringify(s)).ops, s.ops);
   assert.equal(O.look('title', undefined, 17).id, 'hunter', '칭호를 고르지 않았으면 가장 높은 것'); assert.equal(O.look('title', 'scout', 17).id, 'scout'); assert.equal(O.look('paint', undefined, 17).id, 'plain');
-  assert.equal(O.look('paint', 'ember', 0).id, 'plain', '별이 모자라면 기본'); assert.equal(O.look('paint', 'ember', 3).id, 'ember'); for (const k of Object.values(O.LOOKS)) { assert.equal(k[0].need, 0); assert.ok(k.every((x) => x.need <= 48)); }
+  assert.equal(O.look('paint', 'ember', 0).id, 'plain', '별이 모자라면 기본'); assert.equal(O.look('paint', 'ember', 3).id, 'ember'); for (const k of Object.values(O.LOOKS)) { assert.equal(k[0].need, 0); assert.ok(k.every((x) => (x.moon ? x.moon <= 16 : x.need <= 48))); }
+});
+
+test('깊은 밤: 깬 작전을 더 세게 다시 하고, 처음 깨면 달을 받는다', () => {
+  const a = begin('c2'), b = F.createGame({ op: 'c2', seed: 1, night: true }), N = O.NIGHT; assert.equal(a.op.night, false); assert.equal(b.op.night, true); assert.equal(b.op.deep, a.op.deep + N.deep); for (const k of ['hp', 'dmg']) assert.ok(b.diff[k] > a.diff[k] * 1.05, k);
+  for (const o of O.OPS) { const [h, d] = O.power(o, true); assert.ok(h > o.power[0] && d > o.power[1], o.id); assert.deepEqual(O.power(o, false), o.power); }
+  const elites = (night) => { let n = 0; for (let seed = 1; seed <= 6; seed++) { const g = F.createGame({ op: 'f2', seed, night }); g.wave = 4; for (let i = 0; i < 150; i++) if (F.spawnEnemy(g, 'crawler', 0, -60).elite) n++; } return n; }; assert.ok(elites(true) > elites(false) * 1.5);
+  const s = M.load(null), win = (night) => { const g = still(F.createGame({ op: 'f1', seed: 1, night })); g.over = { win: true, time: 60 }; g.core.hp = 1; return M.reward(F, s, g); };
+  win(false); assert.equal(s.ops.f1, 1); const r = win(true); assert.equal(s.ops.f1, 9); assert.equal(r.haul.add, O.MOON); assert.equal(r.shards, O.REWARD.night + O.REWARD.moon); assert.equal(win(true).shards, O.REWARD.night); win(false); assert.equal(s.ops.f1, 9, '낮에 다시 깨도 달은 남는다');
+  assert.deepEqual(M.load(JSON.stringify(s)).ops, { f1: 9 }); assert.equal(O.progress(s.ops, []).moons, 1); assert.equal(O.progress(s.ops, []).all, 1, '달은 별로 세지 않는다');
+  const full = Object.fromEntries(O.OPS.map((o) => [o.id, 7])), p = O.progress(full, []); assert.equal(p.next, null); assert.equal(p.dusk.id, 'f1'); full.f1 = 15; assert.equal(O.progress(full, []).dusk.id, 'f2'); assert.equal(O.progress(Object.fromEntries(O.OPS.map((o) => [o.id, 15])), []).dusk, null);
+  assert.equal(O.look('paint', 'night', 48, 0).id, 'plain'); assert.equal(O.look('paint', 'night', 48, 3).id, 'night'); assert.equal(O.look('title', undefined, 48, 15).id, 'namer'); assert.equal(O.look('title', undefined, 48, 16).id, 'night'); assert.deepEqual(O.opened(O.progress({}, []), { all: 3, moons: 3 }).map((k) => k.id), ['ember', 'night', 'dot']);
 });
 
 test('작전의 승리는 전장 승리 업적으로 세지 않고, 연구소의 사전 배치는 싸우는 자리에 놓인다', () => {

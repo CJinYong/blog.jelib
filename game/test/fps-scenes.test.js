@@ -102,10 +102,10 @@ test('승리 장면은 끝나거나 건너뛸 때 결과를 꼭 한 번 띄우�
   const r = rig(); try {
     for (const how of ['끝', '빨리', '늦게']) {
       const g = begin('f1'); g.over = { win: true, time: 10 }; g.enemies = [F.spawnEnemy(g, 'crawler', 0, -20), F.spawnEnemy(g, 'crawler', 2, -20)]; let shown = 0; const was = JSON.stringify(g); r.cine.win(g, text, () => { shown++; });
-      if (how === '끝') r.play(g, 4); else { r.play(g, how === '빨리' ? 0.4 : 1.6); assert.equal(shown, 0); r.fire('keydown', { key: ' ', code: 'Space' }); } assert.equal(shown, 1, how); r.play(g, 1); r.fire('keydown', { key: ' ', code: 'Space' }); assert.equal(shown, 1, how);
+      if (how === '끝') r.play(g, 4); else { r.play(g, how === '빨리' ? 0.4 : 1.6); assert.equal(shown, 0); if (how === '빨리') r.cine.skip(); else r.fire('keydown', { key: ' ', code: 'Space' }); } assert.equal(shown, 1, how); r.play(g, 1); r.fire('keydown', { key: ' ', code: 'Space' }); assert.equal(shown, 1, how);
       assert.ok(r.cine.on && r.cine.view && r.cine.game, '뒤에 등대가 남는다'); assert.ok(r.cine.done); assert.ok(r.els.cine.hidden); assert.equal(JSON.stringify(g), was); r.cine.clear(); assert.equal(r.drawn[r.drawn.length - 1], g);
     }
-    let lost = 0; r.cine.watch(() => { lost++; }); assert.ok(!r.cine.view); r.wait(500); r.fire('keydown', { key: ' ', code: 'Space' }); assert.equal(lost, 1); assert.ok(!r.cine.on);
+    let lost = 0; r.cine.watch(() => { lost++; }); assert.ok(!r.cine.view); r.wait(1100); r.fire('keydown', { key: ' ', code: 'Space' }); assert.equal(lost, 1); assert.ok(!r.cine.on);
   } finally { r.end(); }
 });
 
@@ -113,4 +113,16 @@ test('움직임을 줄이면 카메라가 서 있고, 이미 아는 작전은 �
   for (const opt of [{ still: true }, { set: { flash: true } }, { set: { shake: 0.2 } }]) { const r = rig(opt); try {
     const g = begin('f4'); assert.equal(r.cine.begin(g, text, 0), 'calm'); r.play(g, 0.5); const a = JSON.stringify(r.cine.cam); r.play(g, 1.5); assert.equal(JSON.stringify(r.cine.cam), a); r.cine.clear(); assert.equal(r.cine.begin(g, text, 0), 'none'); assert.ok(!r.cine.on);
   } finally { r.end(); } }
+});
+
+test('싸움이 끝난 줄 모르고 누르던 점프와 사격은 마지막 장면을 넘기지 않고, 이름이 보인 뒤에는 넘길 수 있다', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../fps.html'), 'utf8'), delay = Number(/#cine\.win \.card\{animation-delay:([\d.]+)s\}/.exec(css)[1]) * 1000; assert.ok(C.HUSH >= 800 && Math.abs(C.HUSH - delay) <= 100, '작전 이름이 나타날 때부터 받는다');
+  for (const how of ['full', 'calm']) assert.ok(C.HUSH < C.victory(begin('f1'), how).t * 1000 - 1000, '장면이 끝나기 전에 넘길 틈이 있다');
+  const r = rig(); try {
+    for (const press of [() => r.fire('keydown', { key: ' ', code: 'Space' }), () => r.fire('pointerdown'), () => (r.cine.pad({ a: true }, {}), { stopped: true })]) for (const end of ['win', 'watch']) {
+      const g = begin('f1'); g.over = { win: end === 'win', time: 10 }; let shown = 0; if (end === 'win') r.cine.win(g, text, () => { shown++; }); else r.cine.watch(() => { shown++; });
+      for (let i = 0; i < 4; i++) { r.wait(230); assert.ok(press().stopped, '다른 곳으로도 가지 않는다'); } assert.equal(shown, 0, end); r.wait(200); press(); assert.equal(shown, 1, end); r.cine.clear();
+    }
+    r.K.down.clear(); const g = begin('f1'); g.over = { win: true, time: 10 }; r.cine.win(g, text, () => {}); r.fire('keydown', { key: 'w', code: 'KeyW' }); assert.ok(r.K.down.has('KeyW')); r.cine.clear();
+  } finally { r.end(); }
 });

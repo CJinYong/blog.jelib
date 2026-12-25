@@ -15,15 +15,16 @@
   /* 길이 방향으로 토막 내어 합친다: 토막마다 그리기 한 번이고, 지나온 토막은 그리지 않는다. 먼 토막은 화면에서 한 점 안쪽으로만 달라지는 간단한 모양으로 바뀐다(NF_WORLD 가 고른다).
      길 위를 돌아다니는 눈에는 절대 보이지 않는 뒷면과 밑면은 뺀다 */
   const EYE = K.EYE;
-  function layer(kit, mat, size, shadow) {
+  function layer(kit, mat, size) {
     // 그림자는 해를 등진 면만 그리므로 해를 보는 면은 뺀다
     const [X, Y, Z] = kit.sun, dark = (ax, ay, az, bx, by, bz, cx, cy, cz) => { const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az; return (uy * vz - uz * vy) * X + (uz * vx - ux * vz) * Y + (ux * vy - uy * vx) * Z <= 1e-7; }, list = []; return {
-      add(z, item) { const k = Math.floor((18 - z) / size); (list[k] = list[k] || []).push(item); },
-      done(build) { list.forEach((items, k) => kit.lod({ mat, shadow: !!shadow, z0: 18 - k * size, z1: 18 - (k + 1) * size, *make(e, shade) { return yield* K.trimming(yield* build(items, e), shade ? dark : EYE); } })); },
+      add(z, item, cast) { const k = Math.floor((18 - z) / size), q = list[k] = list[k] || { all: [], cast: [] }; q.all.push(item); if (cast) q.cast.push(item); },
+      done(build) { list.forEach(({ all, cast }, k) => kit.lod({ mat, shadow: cast.length > 0, mixed: cast.length > 0 && cast.length < all.length, z0: 18 - k * size, z1: 18 - (k + 1) * size, *make(e, shade) { return yield* K.trimming(yield* build(shade ? cast : all, e), shade ? dark : EYE); } })); },
     };
   }
   function bag(kit, shadow, opt, size) {
-    const L = layer(kit, K.material(Object.assign({ scale: 0.35, bump: 0.012 }, opt)), size || 18, shadow), add = (g, s, at, rot, scl, lim) => L.add(at ? at[2] : 0, [g, s, at, rot, scl, 0, lim]); // lim: 허용 오차가 이만큼 커지면(그만큼 멀면) 빼는 부품
+    const L = layer(kit, K.material(Object.assign({ scale: 0.35, bump: 0.012 }, opt)), size || 18), put = (cast) => (g, s, at, rot, scl, lim) => L.add(at ? at[2] : 0, [g, s, at, rot, scl, 0, lim], cast), add = put(!!shadow); // lim: 허용 오차가 이만큼 커지면(그만큼 멀면) 빼는 부품
+    add.still = put(false); // 그림자를 드리우지 않는 부품. 같은 토막에 넣어 한 번에 그린다
     add.done = () => L.done((items, e) => K.building(items.filter((q) => !(q[6] <= e)), 0, e)); return add;
   }
   // 울퉁불퉁한 바위. 이웃 면의 법선을 반쯤 섞어 각과 둥긂을 함께 낸다
@@ -45,8 +46,8 @@
   }
   // 많이 흩뿌린 것을 자리마다 놓아 합친다. shapes 는 세밀한 것부터이고, 다음 모양으로 바꿨을 때 크기의 loss 배만큼 벌어진다
   function strew(kit, shapes, mat, n, shadow, place, size) {
-    const L = layer(kit, mat, size || 36, shadow), d = new T.Object3D(), c = new T.Color(), loss = 0.13;
-    for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); L.add(d.position.z, [d.matrix.clone(), [c.r, c.g, c.b], Math.max(d.scale.x, d.scale.y, d.scale.z)]); }
+    const L = layer(kit, mat, size || 36), d = new T.Object3D(), c = new T.Color(), loss = 0.13;
+    for (let i = 0; i < n; i++) { d.rotation.set(0, 0, 0); c.setRGB(1, 1, 1); place(d, i, c); d.updateMatrix(); L.add(d.position.z, [d.matrix.clone(), [c.r, c.g, c.b], Math.max(d.scale.x, d.scale.y, d.scale.z)], !!shadow); }
     L.done(function* (items, e) {
       const pick = items.map((q) => { let k = 0; while (k + 1 < shapes.length && q[2] * loss * (k + 1) < e) k++; return shapes[k]; }), count = pick.reduce((s, g) => s + g.attributes.position.count, 0), out = [0, 1, 2].map(() => new Float32Array(count * 3)), v = new T.Vector3(), nm = new T.Matrix3(); let o = 0;
       for (let j = 0; j < items.length; j++) { if (j % 12 === 11) yield; const [m, tone] = items[j], { position: P, normal: N, color: C } = pick[j].attributes; nm.getNormalMatrix(m); for (let i = 0; i < P.count; i++, o += 3) { v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(out[0], o); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(out[1], o); out[2][o] = C.getX(i) * tone[0]; out[2][o + 1] = C.getY(i) * tone[1]; out[2][o + 2] = C.getZ(i) * tone[2]; } }
@@ -147,9 +148,8 @@
         const q = s > 0 ? z : z - 13, c = Math.cos(yaw), n = Math.sin(yaw); A(box(2, 1.95, 3, 0.09), M[m], [s * x, y + 0.98, q], [0, yaw, 0]); for (const k of [-1, 0, 1]) A(box(2.12, 2.05, 0.18, 0), M.dark, [s * x + n * k * 1.15, y + 0.98, q + c * k * 1.15], [0, yaw, 0]);
       }
     }
-    A.done();
     // 거주 돔과 통신 접시 (그림자는 생략)
-    const B = bag(kit, false, null, 54), dome = (x, z, R) => {
+    const B = A.still, dome = (x, z, R) => {
       const p = []; for (let k = 0; k <= 7; k++) { const a = H * k / 7; p.push([Math.sin(a) * R, Math.cos(a) * R * 0.86]); } B(turn(p, 18), M.plate, [x, 2.4, z], UP); B(turn([[R * 1.06, 2.6, 1], [R * 1.12, 2.3], [R * 1.12, -1.5]], 18), M.dark, [x, 0, z], UP); B(turn([[R * 1.13, 1.9], [R * 1.13, 1.5]], 18), M.warm, [x, 0, z], UP);
       for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; B(tube([[Math.cos(a) * R * 1.02, 2.4, Math.sin(a) * R * 1.02], [Math.cos(a) * R * 0.74, 2.4 + R * 0.63, Math.sin(a) * R * 0.74], [0, 2.4 + R * 0.9, 0]], [0.16, 0.16, 0.12], 4, 5), M.dark, [x, 0, z]); } B(tube([[0, 0, 0], [0, 3, 0]], [0.09, 0.04], 5, 1), M.hull, [x, 2.4 + R * 0.86, z]); B(gem(0.16, 0.2, 0.2, 6), { c: '#ff3a4a', g: 2.4, w: 0 }, [x, 5.6 + R * 0.86, z]);
     };
@@ -158,7 +158,7 @@
       B(turn([[0.7 * k, 7 * k], [1.3 * k, 0]], 8), M.hull, [x, 1.4, z], UP); const p = []; for (let j = 0; j <= 6; j++) { const q = 1 - j / 6; p.push([q * 4.2 * k, q * q * 1.5 * k]); } const back = p.slice().reverse().map(([a, b]) => [a, b - 0.16]);
       B(turn(p.concat(back), 16), M.plate, [x, 1.4 + 8 * k, z], [-0.75, yaw, 0, 'YXZ']); B(tube([[0, 0, 0], [0, 0, 3 * k]], [0.1, 0.06], 4, 1), M.dark, [x, 1.4 + 8 * k, z], [-0.75, yaw, 0]);
     }
-    B.done();
+    A.done();
     kit.ridge(150, 10, 34, 2.1, '#1c1a36', 0.72); kit.ridge(100, 4, 17, 5.4, '#232040', 0.95);
     stars(kit, 1500, 7, 1); motes(kit, 'dust');
     planet(kit, 72, [-150, 138, -430], { a: '#c79a7e', b: '#5a3c74', air: '#8ab4ff', sun: [-0.4, 0.65, 0.55], bands: 15 }, { from: 1.32, to: 1.95, color: '#c8b4d8', rot: [-1.12, 0.42, 0.1] });
@@ -230,7 +230,7 @@
     const r = rng(41), g = kit.g;
     kit.sides(side, () => 0, 24, 2);
     const M = { wall: ['#4a3648', '#3a3850', '#51403c', '#33404c'], roof: { c: '#232c42', m: 0.15, r: 0.42, w: 0.3 }, tile: { c: '#34405c', m: 0.15, r: 0.4, w: 0.5 }, ridge: { c: '#161b2a', m: 0.1, r: 0.5, w: 0.4 }, wood: { c: '#4e2a20', m: 0, r: 0.7, w: 0.2 }, dark: { c: '#1a1d2a', m: 0.5, r: 0.5, w: 0.5 }, steel: { c: '#8a90a2', m: 0.8, r: 0.35, w: 0.5 }, win: { c: '#ffb45c', c2: '#ffd08a', g: 0.95, w: 0 }, stone: { c: '#777a88', m: 0, r: 0.85, w: 0.35, shade: 0.35 }, red: { c: '#8e2320', m: 0.05, r: 0.5, w: 0.35 } };
-    const S = bag(kit, false), quads = { p: [], uv: [], i: [] };
+    const A = bag(kit, true), S = A.still, quads = { p: [], uv: [], i: [] };
     // 간판: 그림 한 장에서 낱말마다 오려 쓴다
     const sign = (k, i, at, w, yaw) => {
       const word = WORDS[k][i % 6], px = word.length * 98 + 26, h = w * px / 94, u0 = ((k * 2 + (i % 6) % 2) * 102 + 4) / 1024, u1 = u0 + 94 / 1024, v1 = 1 - (Math.floor((i % 6) / 2) * 340 + 4) / 1024, v0 = v1 - px / 1024, c = Math.cos(yaw), s = Math.sin(yaw), b = quads.p.length / 3;
@@ -259,7 +259,6 @@
     // 길을 가로지르는 등불 줄
     for (let i = 0; i < 9; i++) { const z = 4 - i * 15.6, y = 6.6 + (i % 3) * 0.5, C = (t) => [-17 + 34 * t, y - Math.sin(t * Math.PI) * 1.1, z + (i % 2 ? 1 : -1) * (t - 0.5) * 3]; S(tube([0, 0.25, 0.5, 0.75, 1].map((t) => { const q = C(t); return [q[0], q[1], q[2] - z]; }), [0.025, 0.025, 0.025, 0.025, 0.025], 3, 9), M.dark, [0, 0, z]); for (let q = 1; q < 11; q++) { const at = C(q / 11); at[1] -= 0.38; S(turn([[0.1, 0.32], [0.26, 0.05], [0.1, -0.32]], 6), { c: q % 2 ? '#ff3034' : '#2f74ff', g: 1.2, w: 0 }, at, UP); } }
     // 홍살문을 닮은 관문과 돌등
-    const A = bag(kit, true);
     GATES.forEach((z, q) => {
       const glow = { c: NEON[[1, 4, 0, 2][q]], g: 2, w: 0 };
       for (const s of [-1, 1]) { A(turn([[0, 13.2], [0.34, 13.1, 1], [0.46, 12.7], [0.52, 0]], 12), M.red, [s * 16.3, 0, z], UP); A(turn([[0.72, 0.95, 1], [0.9, 0.7], [1.0, 0]], 8), M.stone, [s * 16.3, 0, z], UP); A(turn([[0.56, 2.2], [0.56, 2.05]], 12), glow, [s * 16.3, 0, z], UP); A(turn([[0.54, 9.0], [0.54, 8.85]], 12), glow, [s * 16.3, 0, z], UP); }
@@ -272,7 +271,6 @@
       A(turn([[k * 0.4, 2.95], [k * 0.4, 2.28]], 8), { c: '#ffb04a', g: 1.5, w: 0 }, [x, 0, z], UP); for (let i = 0; i < 4; i++) { const a = i * H + H / 2; A(box(k * 0.2, 0.7, k * 0.2, 0.03), M.stone, [x + Math.cos(a) * k * 0.46, 2.62, z + Math.sin(a) * k * 0.46], [0, -a, 0]); }
       A(turn([[0, 4.1], [k * 0.12, 3.95], [k * 0.14, 3.75], [k * 0.3, 3.6], [k * 0.75, 3.22], [k * 1.12, 3.1, 1], [k * 1.14, 2.98], [k * 0.4, 2.92]], 8), M.stone, [x, 0, z], UP);
     }
-    A.done();
     // 뒤편 고층 건물: 창과 층마다의 띠를 셰이더로 그린다
     const bp = [], bu = [], bi = [], tower = (x, z, w, d, y0, h, id) => {
       const X = w / 2, Z = d / 2, q = [[[-X, Z], [X, Z]], [[X, Z], [X, -Z]], [[X, -Z], [-X, -Z]], [[-X, -Z], [-X, Z]]];
@@ -284,7 +282,7 @@
       if (i % 2 && r() < 0.75) sign(Math.floor(r() * 5), Math.floor(r() * 6), [x - s * 4.3, 7 + r() * 5, z + (r() - 0.5) * 3], 2.3, -s * 0.9);
       if (i % 2 === 0) tower(s * (44 + r() * 8), z - 4, 11, 12, 0, 26 + r() * 30, r() * 97);
     }
-    S.done();
+    A.done();
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); bg.setAttribute('q', new T.Float32BufferAttribute(bu, 4)); bg.setIndex(bi);
     kit.group.add(new T.Mesh(bg, new T.ShaderMaterial({ uniforms: { fog: kit.sky.fog, glow: kit.sky.glow, tM: { value: K.noise } }, vertexShader: 'attribute vec4 q; varying vec4 u; varying float d; varying float y; void main(){ u = q; y = position.y; vec4 w = modelViewMatrix * vec4(position, 1.0); d = -w.z; gl_Position = projectionMatrix * w; }',
       fragmentShader: `uniform vec3 fog; uniform vec3 glow; uniform sampler2D tM; varying vec4 u; varying float d; varying float y; float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }

@@ -71,7 +71,11 @@
     const bestRun = () => { const m = /^([A-Z]{1,3}) \((\d+)/.exec(store.get('nf_fps_best') || ''); return m && { grade: m[1], score: Number(m[2]) }; };
     const place = (map, diff) => `${F.MAPS[map].name} · ${F.DIFF[diff].name}`;
 
+    // 싸우던 화면 위에 결과나 이야기가 뜨면 잠깐은 누름을 세지 않는다. 점프나 사격을 누르던 손이 결과를 넘기고 다음 판을 시작하지 않게
+    // 그동안 또 누르면 멈출 때까지 조금씩 더 기다린다(길어도 3초)
+    let calmAt = 0, calmMax = 0; const settling = (press) => { const n = root.performance.now(); if (n >= calmAt) return false; if (press) calmAt = Math.min(calmMax, Math.max(calmAt, n + 700)); return true; };
     function show(id) {
+      if (!open && (id === 'result' || id === 'tale')) { calmAt = root.performance.now() + 800; calmMax = calmAt + 2200; }
       if (open) $(open).hidden = true;
       d.body.classList.toggle('opens', !open && !!id); open = id; d.body.classList.toggle('cover', !!id); d.body.classList.toggle('calm', !!S.get('flash'));
       if (!id) { stack.length = 0; if (d.activeElement) d.activeElement.blur(); return; }
@@ -163,7 +167,7 @@
     function cardHtml(g, k, i) {
       const n = g.p.perks[k.id] || 0, evo = k.tier === 'evo', from = evo && F.WEAPONS.find((w) => w.id === k.weapon).name;
       const foot = evo ? `<em>${ko`${from} 진화는 한 번뿐입니다`}</em>` : F.hints(g, k.id).slice(0, 2).map(hintLine).join('');
-      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small><b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
+      return `<button class="card ${k.tier}" disabled><small><kbd>${i + 1}</kbd>${F.TIERS[k.tier].name}</small>${root.NF_FPS_ICONS.icon(evo ? k.weapon : k.id)}<b>${k.name}</b><span>${k.desc}</span>${evo ? '' : pips(n, k.max)}<span class="mix">${foot}</span></button>`;
     }
     function choice(g) {
       $('choiceT').textContent = ko`레벨 ${g.p.level - g.pendingLevels + 1} 달성`;
@@ -179,10 +183,10 @@
 
     /* 정비소: 여는 동안 전투가 멈춘다. 마지막 줄은 상점과 같은 보급 */
     function depot(g, keep) {
-      const card = (key, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}><b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
+      const card = (key, pic, name, say, lv, max, cost, ok) => `<button class="fit" data-k="${key}" ${cost == null || cost > g.p.credits || !ok ? 'disabled' : ''}>${root.NF_FPS_ICONS.icon(pic)}<b>${name}${max > 1 ? pips(lv, max) : ''}</b><span>${say}</span><em>${cost == null ? (max > 1 ? ko('최고 단계') : ko('준비됨')) : `${num(cost)}◆`}</em></button>`;
       $('depotOre').textContent = num(g.p.credits); $('depotGun').textContent = ko`지금 든 무기: ${F.arm(g, g.p.weapon).name}`;
-      $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
-      $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].name, i === 2 ? ko('코어의 체력을 350 고칩니다') : ko('병사 셋이 전선에 섭니다'), 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
+      $('depotList').innerHTML = F.DEPOT.map((d, i) => { const lv = d.level(g), max = d.cost.length; return card('d' + i, { mod: F.WEAPONS[g.p.weapon].id, tower: 'turret', gear: 'depot' }[d.id] || d.id, d.name, d.say(Math.min(max, lv + 1)), lv, max, F.depotCost(g, i), true); }).join('');
+      $('depotMore').innerHTML = [2, 3].map((i) => card('s' + i, F.SHOP[i].id, F.SHOP[i].name, i === 2 ? ko('코어의 체력을 350 고칩니다') : ko('병사 셋이 전선에 섭니다'), 0, 1, F.price(g, i), F.SHOP[i].ok(g))).join('');
       for (const b of $('depot').querySelectorAll('.fit')) b.onclick = () => { const k = b.dataset.k; on.fit(k[0], Number(k.slice(1))); depot(g, k); };
       if (!keep) { opened = root.performance.now(); show('depot'); return; }
       const again = $('depot').querySelector(`[data-k="${keep}"]`); (again.disabled ? $('depotClose') : again).focus({ preventScroll: true });
@@ -211,20 +215,21 @@
     }
     function pause(g) {
       const perks = Object.values(g.p.evo).map((id) => F.card(id).name).concat(Object.entries(g.p.perks).filter(([, n]) => n).map(([id, n]) => F.card(id).name + (n > 1 ? ' ×' + n : '')));
-      MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
+      MAP.pause(g); $('pauseInfo').textContent = line(g.daily && ko('오늘의 작전'), g.op ? glue(g.op.def.name) : place(g.mapKey, g.diffKey), g.op && g.op.night && glue(ko('깊은 밤')), g.op && MAP.place(g.op.def), g.endless ? ko`무한 웨이브 ${g.wave}` : (!g.op || g.op.total > 0) && ko`웨이브 ${g.wave}`, glue(clock(g.t)));
       $('pausePerks').textContent = (g.daily ? ko`조건: ${g.daily.mutators.map((m) => ko`${m.name}(${m.good}, ${m.bad})`).join(DOT)}.` + ' ' : '') + (perks.length ? ko`강화: ${perks.join(DOT)}` : ko('아직 고른 강화가 없습니다.'));
       $('guideOff').hidden = !on.guiding();
       show('pause');
     }
 
     /* ---- 연결 ---- */
+    d.addEventListener('click', (e) => { if (settling(true) && e.target.closest && e.target.closest('#result,#tale')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('button'); if (!b) return;
       if (b.closest('.screen,.nf-set')) A.play('click');
       if (b.dataset.open) go(b.dataset.open); else if ('back' in b.dataset) back();
       if (b.closest('#hud')) b.blur(); // 전투 화면의 단추에 초점이 남으면 점프 키가 단추를 누른다
     });
-    const press = { start: () => on.start({}), toMap: () => { on.menu(); go('ops'); }, dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), guideOff: () => on.guideOff(), reroll: () => on.reroll() };
+    const press = { start: () => on.start({}), toMap: () => { on.menu(); go('ops'); }, dailyGo: () => { if (posted === today()) on.start({ daily: posted }); else { draw.daily(); toast(ko('자정이 지나 새 작전으로 바뀌었습니다. 조건을 확인하고 시작하세요')); } },  again: () => on.again(), endless: () => on.endless(), toMenu: () => on.menu(), resume: () => on.resume(), depotClose: () => on.resume(), photoShot: () => { const now = new Date(), two = (n) => String(n).padStart(2, '0'); A.play('shutter'); SHARE.set(Object.assign({ pic: on.snap(), facts: [], file: `photo-${META.dayKey(now)}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}` }, on.where())); go('brag'); }, guideOff: () => on.guideOff(), reroll: () => on.reroll() };
     for (const id in press) $(id).onclick = press[id];
     // 그만두기와 처음부터 다시는 같은 물음을 쓴다. 지금까지의 파편은 둘 다 받는다
     const ask = (id, text, yes, then) => { $('askText').textContent = text; $('quitYes').textContent = yes; $('quitYes').onclick = then; $('quitNo').onclick = () => { draw.pause(); $(id).focus(); }; $('quitPay').textContent = ko`지금까지의 성과로 파편 ${num(on.payNow())}개를 받습니다.`; $('pauseMain').hidden = true; $('pauseAsk').hidden = false; $('quitNo').focus(); };
@@ -237,6 +242,7 @@
     root.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || DIR[e.code] || e.code === 'Enter') d.body.classList.add('keys');
       if (!open || (e.target.tagName === 'TEXTAREA' && e.code !== 'Escape' && e.code !== 'Tab')) return;
+      if ((e.repeat && (e.code === 'Space' || e.code === 'Enter')) || settling(!e.repeat)) { e.preventDefault(); return; } // 누르고 있던 키의 반복은 단추를 누르지 않는다
       // 카드가 뜰 때 이동하느라 누르고 있던 화살표는 무시한다
       if (DIR[e.code] && !(e.repeat && open === 'choice' && !$('cards').contains(d.activeElement))) { e.preventDefault(); PAD.step($(open), DIR[e.code]); }
       else if (open === 'depot' && (e.code === 'Escape' || (!e.repeat && K.idOf(e.code) === 'depot' && root.performance.now() - opened > 200))) { e.preventDefault(); e.stopImmediatePropagation(); on.resume(); }
@@ -248,12 +254,12 @@
         if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
       }
     });
-    root.addEventListener('pointerdown', () => d.body.classList.remove('keys'), true);
+    root.addEventListener('pointerdown', () => { d.body.classList.remove('keys'); if (open) settling(true); }, true);
     function padMenu(state, prev) {
       const hit = (b) => state.raw[b] && !(prev && prev.raw[b]);
       if (state.nav || state.raw.a) d.body.classList.add('keys');
       if (settings.isOpen()) { PAD.menu(settings.box, state, prev, settings.close); return true; }
-      if (!open) return false;
+      if (!open) return false; if (settling(!!Object.keys(state.raw).some((b) => !(prev && prev.raw[b])))) return true;
       if ((open === 'pause' && hit('start')) || (open === 'depot' && hit('back'))) { on.resume(); return true; }
       PAD.menu($(open), state, prev, () => { if (open === 'tale') MAP.endTale(); else if (open === 'depot') on.resume(); else if (open === 'pause') { if ($('pauseAsk').hidden) on.resume(); else $('quitNo').click(); } else back(); });
       return true;

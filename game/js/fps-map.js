@@ -25,10 +25,11 @@
     h4: 'M12 1l3 3H9zM9.500 5h5v4h-5zM9 10h6l1.200 7H7.800zM2 4.500L8 6v2H2zM22 4.500L16 6v2h6zM3 1l4.500 2.800-.8 1.200zM21 1l-4.500 2.800.8 1.200zM1 21l3-2.500 3 2 2.500-2h5l2.500 2 3-2 3 2.500v1.500H1z', // 얼음 위의 등대
     lock: 'M7 10V7a5 5 0 0110 0v3h2v11H5V10zm2.500 0h5V7a2.500 2.500 0 00-5 0z',
     star: 'M12 2l3 6.600 7 .9-5.200 4.900 1.400 7.100L12 18l-6.200 3.500 1.400-7.100L2 9.500l7-.9z',
+    moon: 'M10 2.500a9.700 9.700 0 1011.500 11.500A8.300 8.300 0 0110 2.500z', // 깊은 밤
   };
   const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[id]}"/></svg>`;
-  // 별 셋: 받은 것은 채우고, 못 받은 것은 테두리만
-  const stars = (bits) => `<span class="stars" aria-hidden="true">${[1, 2, 4].map((b) => `<i${bits & b ? ' class="on"' : ''}>${icon('star')}</i>`).join('')}</span>`;
+  // 별 셋: 받은 것은 채우고, 못 받은 것은 테두리만. 달은 받았을 때만
+  const stars = (bits) => `<span class="stars" aria-hidden="true">${[1, 2, 4].map((b) => `<i${bits & b ? ' class="on"' : ''}>${icon('star')}</i>`).join('')}${bits & OPS.MOON ? `<i class="moon">${icon('moon')}</i>` : ''}</span>`;
   // 전장의 풍경: 하늘빛, 먼 것, 가까운 것
   const LAND = {
     field: ['#3a2a6a', '#120d2e', '<circle cx="250" cy="44" r="34" fill="#c98a5a" opacity=".55"/><ellipse cx="250" cy="46" rx="60" ry="9" fill="none" stroke="#e8c79a" stroke-width="3" opacity=".5" transform="rotate(-18 250 46)"/>', '<path d="M0 128q40-30 90-14t92-10 138 6v90H0z" fill="#2a2250"/><path d="M0 158q60-24 130-8t190-16v66H0z" fill="#1c1738"/><path d="M36 168q26-9 52 0M196 176q34-10 68 0" stroke="#4a3f80" stroke-width="3" fill="none"/>'],
@@ -47,6 +48,7 @@
     else if (id === 'chevron') { for (const s of [-1, 1]) { x.moveTo(cx + s * (gap + 6), cy + gap + 5); x.lineTo(cx + s * 3, cy + gap - 2); } x.moveTo(cx, cy - gap); x.lineTo(cx, cy - gap - 7); }
     else if (id === 'diamond') { const r = gap + 5; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(cx + a * r + (b ? -4 : a * -4), cy + b * r + (a ? -4 : b * -4)); x.lineTo(cx + a * r, cy + b * r); x.lineTo(cx + a * r + (b ? 4 : a * -4), cy + b * r + (a ? 4 : b * -4)); } }
     else if (id === 'north') { const r = gap + 9, s = gap; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, u = Math.cos(a), v = Math.sin(a); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u - v) * s * 0.42 + u * 2, cy + (v + u) * s * 0.42 + v * 2); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u + v) * s * 0.42 + u * 2, cy + (v - u) * s * 0.42 + v * 2); } }
+    else if (id === 'crescent') { const r = gap + 5, a = 1.05, u = Math.cos(a) * r, v = Math.sin(a) * r; for (const s of [-1, 1]) { x.moveTo(cx + s * u, cy - v); x.quadraticCurveTo(cx + s * (2 * r - u), cy, cx + s * u, cy + v); x.quadraticCurveTo(cx + s * r * 1.02, cy, cx + s * u, cy - v); } x.moveTo(cx, cy + r); x.lineTo(cx, cy + r + 5); }
     else if (id === 'lamp') { const r = gap + 3; for (const s of [-1, 1]) { x.moveTo(cx + s * r * 0.45, cy - r); x.quadraticCurveTo(cx + s * r * 1.25, cy, cx + s * r * 0.45, cy + r); } x.moveTo(cx, cy - r - 2); x.lineTo(cx, cy - r - 7); }
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * gap, cy + dy * gap); x.lineTo(cx + dx * (gap + 7), cy + dy * (gap + 7)); }
     line(); x.fillStyle = '#000'; x.globalAlpha = 0.4; x.fillRect(cx - 2.5, cy - 2.5, 5, 5); x.globalAlpha = 1; x.fillStyle = ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
@@ -57,6 +59,7 @@
      had 전에 받은 별(비트), g 싸우는 중이거나 끝난 판. 없으면 조건만 적는다 */
   const time = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function rows(op, had, g) {
+    const moon = had & OPS.MOON, full = g && g.over && g.over.win, night = g ? g.op.night : had & 1; // 깊은 밤의 줄은 깨 본 작전에만 있다
     return op.stars.map((s, i) => {
       const got = !!(had >> i & 1), q = g ? OPS.star(g, i) : null, done = !!(g && g.over), hit = done ? !!(OPS.earned(g) >> i & 1) : false;
       let state = got ? 'got' : '', say = got ? ko('받은 별') : '';
@@ -67,35 +70,35 @@
         if (!done) { state = q.lost ? 'miss' : q.type === 'up' && q.ok ? 'got' : 'now'; say = q.lost ? ko('놓침') : q.type === 'up' && q.ok ? ko('달성') : v || ko('지키는 중'); } else if (g.over.win && !hit && q.type !== 'floor' && q.type !== 'both') say += `<small>${v}</small>`;
       }
       return `<li class="${state}">${icon('star')}<span>${s.clear ? ko('작전 깨기') : s.text}</span><em>${say}</em></li>`;
-    }).join('');
+    }).join('') + (night ? `<li class="moon${g && !g.over ? ' now' : g ? (full ? ' got' : ' miss') : moon ? ' got' : ''}">${icon('moon')}<span>${ko('깊은 밤에 작전 깨기')}</span><em>${g && !g.over ? ko('진행 중') : g ? (full ? (moon ? ko('다시 달성') : ko('새 달')) : ko('놓침')) : moon ? ko('받은 달') : ''}</em></li>` : '');
   }
 
   /* ctx: { $, F, A, prof() 저장, got() 달성한 업적, edit(fn), num, line, clock, go(화면), looks() 겉모습이 바뀜 } */
   function create(ctx) {
     const { $, F, A, line } = ctx, d = root.document, state = { op: 'f1', seen: false, fold: false /* 첫 화면의 나머지를 접어 두었는가 */, tale: [], at: 0, then: null }, now = () => OPS.progress(ctx.prof().ops, ctx.got());
-    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all); };
-    const count = (n) => ko`별 ${n}/${OPS.OPS.length * 3}`;
+    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all, p.moons); };
+    const count = (p) => line(ko`별 ${p.all}/${OPS.OPS.length * 3}`, p.moons && ko`달 ${p.moons}/${OPS.OPS.length}`);
 
     /* 첫 화면: 가장 큰 단추는 언제나 다음에 할 작전이다. 아직 아무것도 해 보지 않았으면 나머지는 접어 둔다 */
     function menu(newcomer) {
-      const p = now(), o = p.next, name = o && (o.name.length < 10 ? glue(o.name) : o.name); $('lead').textContent = p.all ? line(badge().name, count(p.all)) : p.open(OPS.OPS[OPS.EACH]) ? ko('전에 이긴 전장까지 작전이 열려 있습니다. 별을 모아 보세요.') : ko('등대의 불을 되찾으러 가는 첫불대의 새 대원이 되어 보세요.');
-      $('goText').textContent = !o ? ko('작전을 모두 마쳤습니다') : newcomer ? ko`첫 작전 시작: ${name}` : p.has(o) ? ko`남은 별 모으기: ${name}` : ko`이어서 하기: ${name}`;
-      $('goNote').textContent = o ? line(place(o), o.goal) : ko('작전 지도에서 다시 해 볼 수 있습니다'); $('opsNote').textContent = count(p.all);
+      const p = now(), o = p.next || p.dusk, name = o && (o.name.length < 10 ? glue(o.name) : o.name); $('lead').textContent = p.all ? line(badge().name, count(p)) : p.open(OPS.OPS[OPS.EACH]) ? ko('전에 이긴 전장까지 작전이 열려 있습니다. 별을 모아 보세요.') : ko('등대의 불을 되찾으러 가는 첫불대의 새 대원이 되어 보세요.');
+      $('goText').textContent = !o ? ko('작전을 모두 마쳤습니다') : !p.next ? ko`깊은 밤에 도전: ${name}` : newcomer ? ko`첫 작전 시작: ${name}` : p.has(o) ? ko`남은 별 모으기: ${name}` : ko`이어서 하기: ${name}`;
+      $('goNote').textContent = o ? p.next ? line(place(o), o.goal) : place(o) : ko('작전 지도에서 다시 해 볼 수 있습니다'); $('opsNote').textContent = p.next || !p.moons ? ko`별 ${p.all}/${OPS.OPS.length * 3}` : ko`달 ${p.moons}/${OPS.OPS.length}`;
       for (const b of d.querySelectorAll('#nav .later, #ops .later')) b.hidden = newcomer; state.fold = newcomer;
     }
 
     /* 지도 */
     const say = (o, p) => (p.open(o) ? `<b>${o.name}</b> ${o.goal}` : `<b>${o.name}</b> ${p.lock(o)}`);
     function map() {
-      const p = now(), at = state.seen ? OPS.byId(state.op) : p.next; state.seen = false; $('opsAll').textContent = count(p.all); $('opsTitle').textContent = badge().name;
+      const p = now(), go = p.next || p.dusk, at = state.seen ? OPS.byId(state.op) : go; state.seen = false; $('opsAll').textContent = count(p); $('opsTitle').textContent = badge().name;
       $('lands').className = 'n' + OPS.MAPS.length; $('lands').innerHTML = OPS.MAPS.map((key) => {
         const list = OPS.OPS.filter((o) => o.map === key), sum = list.reduce((n, o) => n + OPS.count(p.has(o)), 0), shut = !p.open(list[0]);
         return `<section class="land ${key}${shut ? ' shut' : ''}">${scene(key)}<h3>${F.MAPS[key].name}<small>${ko`별 ${sum}/${list.length * 3}`}</small></h3><div class="path">${list.map((o) => {
-          const open = p.open(o), bits = p.has(o), cur = p.next === o; return `<button class="node${open ? '' : ' lock'}${bits & 1 ? ' done' : ''}${cur ? ' next' : ''}" data-op="${o.id}"${at === o ? ' data-focus' : ''} aria-label="${open ? ko`${o.name}. ${o.goal}. 받은 별 ${OPS.count(bits)}개` : ko`${o.name}. 잠김. ${p.lock(o)}`}"><i class="spot">${icon(open ? o.id : 'lock')}</i><b>${o.name}</b>${stars(bits)}</button>`;
+          const open = p.open(o), bits = p.has(o), cur = go === o; return `<button class="node${open ? '' : ' lock'}${bits & 1 ? ' done' : ''}${cur ? ' next' : ''}" data-op="${o.id}"${at === o ? ' data-focus' : ''} aria-label="${open ? ko`${o.name}. ${o.goal}. 받은 별 ${OPS.count(bits)}개` : ko`${o.name}. 잠김. ${p.lock(o)}`}"><i class="spot">${icon(open ? o.id : 'lock')}</i><b>${o.name}</b>${stars(bits)}</button>`;
         }).join('')}</div>${shut ? `<p class="why">${icon('lock')}<span>${p.lock(list[0])}</span></p>` : ''}</section>`;
       }).join('');
       for (const b of $('lands').querySelectorAll('.node')) { const o = OPS.byId(b.dataset.op), tell = () => { $('opsSay').innerHTML = say(o, p); }; b.onclick = () => brief(o.id); b.onfocus = b.onpointerenter = tell; }
-      $('opsSay').innerHTML = at ? say(at, p) : ko('작전을 모두 마쳤습니다'); $('mapGo').hidden = !p.next; if (p.next) $('mapGo').textContent = ko('다음 작전');
+      $('opsSay').innerHTML = at ? say(at, p) : ko('작전을 모두 마쳤습니다'); $('mapGo').hidden = !go; if (go) $('mapGo').textContent = p.next ? ko('다음 작전') : ko('깊은 밤에 도전');
       root.requestAnimationFrame(road);
     }
     // 작전을 잇는 길. 자리를 재어 그리므로 화면 크기와 글자 크기가 달라도 이어진다
@@ -111,17 +114,19 @@
     function drawBrief() {
       const o = OPS.byId(state.op), p = now(), open = p.open(o), bits = p.has(o); state.seen = true; if (open) ctx.map(o.map); // 설명을 읽는 동안 그 전장을 뒤에서 짓는다
       $('briefT').textContent = o.name; $('briefWhere').textContent = place(o); $('briefIcon').innerHTML = icon(open ? o.id : 'lock'); $('briefStory').textContent = o.intro; $('briefStory').hidden = !open; $('briefGoal').textContent = o.goal; $('briefTeach').textContent = o.teach; $('briefTeachBox').hidden = !open;
-      $('briefStars').innerHTML = rows(o, bits); $('briefPay').textContent = bits === 7 ? ko('별을 모두 받은 작전입니다. 다시 깨면 작전 성공 보상만 받습니다.') : ko`새 별 하나에 파편 ${OPS.REWARD.star}개, 작전을 깰 때마다 ${OPS.REWARD.win}개를 받습니다. 별은 여러 판에 나누어 모아도 됩니다.`;
-      $('briefLock').hidden = open; $('briefLock').textContent = p.lock(o); $('briefGo').disabled = !open; $('briefGo').toggleAttribute('data-focus', open); $('briefBack').toggleAttribute('data-focus', !open);
+      $('briefStars').innerHTML = rows(o, bits); $('briefPay').textContent = (bits & 7) === 7 ? ko('별을 모두 받은 작전입니다. 다시 깨면 작전 성공 보상만 받습니다.') : ko`새 별 하나에 파편 ${OPS.REWARD.star}개, 작전을 깰 때마다 ${OPS.REWARD.win}개를 받습니다. 별은 여러 판에 나누어 모아도 됩니다.`;
+      const late = open && bits === 7, N = $('briefNight'), G = $('briefGo'); for (const [b, on] of [[N, late], [G, open && !late]]) { b.classList.toggle('go', on || (b === G && !late)); b.toggleAttribute('data-focus', on); } // 별을 다 모았으면 깊은 밤을 먼저 권한다
+      $('briefTale').hidden = !(o.ending && bits & 1); $('briefDusk').hidden = $('briefNight').hidden = !(bits & 1); $('briefDuskPay').textContent = bits & OPS.MOON ? ko`깰 때마다 파편 ${OPS.REWARD.night}개를 받습니다.` : ko`처음 깨면 달과 파편 ${OPS.REWARD.moon + OPS.REWARD.night}개를 받습니다.`;
+      $('briefLock').hidden = open; $('briefLock').textContent = p.lock(o); $('briefGo').disabled = !open; $('briefBack').toggleAttribute('data-focus', !open);
     }
 
     /* 겉모습 */
     function looks() {
       const p = now(), mine = ctx.prof().look, ally = ctx.colors().ally;
-      $('looksAll').textContent = count(p.all);
+      $('looksAll').textContent = count(p);
       for (const kind of Object.keys(OPS.LOOKS)) {
-        const cur = OPS.look(kind, mine[kind], p.all).id, box = $('look-' + kind);
-        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = k.need <= p.all; return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${kind === 'paint' && k.id === cur ? ' data-focus' : ''}${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
+        const cur = OPS.look(kind, mine[kind], p.all, p.moons).id, box = $('look-' + kind);
+        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = OPS.free(k, p.all, p.moons); return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${kind === 'paint' && k.id === cur ? ' data-focus' : ''}${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : k.moon ? ko`달 ${k.moon}개에 열림` : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
         for (const b of box.children) {
           const c = b.querySelector('canvas'); if (c) { const x = c.getContext('2d'); x.scale(2, 2); sight(x, b.dataset.k, 20, 20, 6, ally); }
           b.onclick = () => { ctx.edit((s) => { s.look[kind] = b.dataset.k; }); A.play('build'); looks(); const n = $('look-' + kind).querySelector(`[data-k="${b.dataset.k}"]`); n.focus({ preventScroll: true }); ctx.dress(); };
@@ -129,7 +134,7 @@
       }
     }
     // 지금 쓰는 겉모습
-    const wear = (kind) => OPS.look(kind, ctx.prof().look[kind], now().all);
+    const wear = (kind) => { const p = now(); return OPS.look(kind, ctx.prof().look[kind], p.all, p.moons); };
 
     /* 마지막 이야기: 한 문장씩 넘기고, 언제든 건너뛸 수 있다 */
     // name 은 뒤에 보여 줄 장면(fps-scenes.js), last 는 마지막 단추의 글
@@ -140,22 +145,22 @@
 
     /* 결과: 별과 이야기. 나머지 칸은 fps-ui.js 가 채운다 */
     function result(o) {
-      state.seen = false; const g = o.g, op = g.op.def, win = !!g.over.win, haul = o.pay.haul || { had: 0, bits: 0, add: 0 }, p = now(), next = OPS.OPS[op.no + 1];
-      $('verdict').textContent = win ? ko('작전 성공') : OPS.LOST[g.over.why] || OPS.LOST.core; $('resultSub').textContent = line(glue(op.name), place(op), glue(ctx.clock(g.t)));
-      $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join(''); $('resultRows').innerHTML = rows(op, haul.had, g);
-      $('resultTalk').textContent = win ? (op.ending ? '' : op.outro) : ''; $('resultTalkBox').hidden = !win || !!op.ending;
+      state.seen = false; const g = o.g, op = g.op.def, win = !!g.over.win, late = g.op.night, haul = o.pay.haul || { had: 0, bits: 0, add: 0 }, p = now(), next = OPS.OPS[op.no + 1];
+      $('verdict').textContent = win ? ko('작전 성공') : OPS.LOST[g.over.why] || OPS.LOST.core; $('resultSub').textContent = line(glue(op.name), late && glue(ko('깊은 밤')), place(op), glue(ctx.clock(g.t)));
+      $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join('') + (late ? `<i class="moon${haul.bits & OPS.MOON ? ' on' : ''}${haul.add & OPS.MOON ? ' new' : ''}" style="--n:3">${icon('moon')}</i>` : ''); $('resultRows').innerHTML = rows(op, haul.had, g);
+      $('resultTalk').textContent = !win ? '' : late ? ko('긴 밤이 지나갔어요. 불은 한 번도 꺼지지 않았어요.') : op.ending ? '' : op.outro; $('resultTalkBox').hidden = !$('resultTalk').textContent;
       const open = (haul.open || []).map((k) => k.name), first = win && !(haul.had & 1);
-      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, state.fold && first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && !next && ko`작전 ${OPS.OPS.length}개를 모두 마쳤습니다. 남은 별과 무한 모드가 기다립니다`].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, state.fold && first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && op.no === 3 && ko('깬 작전을 「깊은 밤」으로 다시 도전할 수 있습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && !next && ko`작전 ${OPS.OPS.length}개를 모두 마쳤습니다. 남은 별과 깊은 밤이 기다립니다`].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
       $('advice').textContent = win ? '' : OPS.HELP[g.over.why] || OPS.HELP.core;
-      const go = win && p.next ? p.next : null; $('nextOp').hidden = !go; if (go) { $('nextOp').textContent = ko('다음 작전'); $('nextOp').onclick = () => brief(go.id); }
+      const dusk = late || !p.next, go = win ? (dusk ? p.dusk : p.next) : null; $('nextOp').hidden = !go; if (go) { $('nextOp').textContent = dusk ? ko('다음 깊은 밤') : ko('다음 작전'); $('nextOp').onclick = () => brief(go.id); }
       return { stars: haul.add ? OPS.count(haul.add) : 0 };
     }
     function pause(g) { $('pauseOp').hidden = !g.op; if (!g.op) return; $('pauseGoal').textContent = g.op.def.goal; $('pauseStars').innerHTML = rows(g.op.def, ctx.prof().ops[g.op.id] || 0, g); }
 
-    const start = () => { const o = OPS.byId(state.op); if (now().open(o)) ctx.start({ op: o.id }); };
+    const start = (night) => { const o = OPS.byId(state.op), p = now(); if (p.open(o) && (!night || p.has(o) & 1)) ctx.start({ op: o.id, night }); };
     // 처음 하는 사람에게는 첫 작전 앞에 짧은 이야기를 한 번 들려준다
-    $('goOn').onclick = () => { const o = now().next; if (!o) ctx.go('ops'); else if (state.fold && ctx.opening && ctx.opening()) tale(ctx.opening(true), () => { ctx.show('menu'); brief(o.id); }, 'open', ko('첫 작전 보기')); else brief(o.id); };
-    $('mapGo').onclick = () => { const o = now().next; if (o) brief(o.id); }; $('briefGo').onclick = start; $('taleNext').onclick = turnPage; $('taleSkip').onclick = endTale;
+    $('goOn').onclick = () => { const p = now(), o = p.next || p.dusk; if (!o) ctx.go('ops'); else if (state.fold && ctx.opening && ctx.opening()) tale(ctx.opening(true), () => { ctx.show('menu'); brief(o.id); }, 'open', ko('첫 작전 보기')); else brief(o.id); };
+    $('mapGo').onclick = () => { const p = now(), o = p.next || p.dusk; if (o) brief(o.id); }; $('briefGo').onclick = () => start(false); $('briefNight').onclick = () => start(true); $('briefTale').onclick = () => { const o = OPS.byId(state.op); tale([o.outro, ...o.ending], () => { ctx.show('brief'); $('briefTale').focus({ preventScroll: true }); }, o.id, ko('작전 설명으로')); }; $('taleNext').onclick = turnPage; $('taleSkip').onclick = endTale;
     root.addEventListener('resize', () => { if (ctx.open() === 'ops') road(); });
     return { had: (id) => ctx.prof().ops[id] || 0, draw: { ops: map, brief: drawBrief, looks, tale: drawTale }, menu, result, pause, tale, endTale, road, wear, place, progress: now, state };
   }
