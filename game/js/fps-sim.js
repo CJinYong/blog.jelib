@@ -883,7 +883,7 @@
     const st = g.stats;
     let score = st.kills * 12 + st.heads * 15 + g.wave * 200 + st.towers * 900 - st.deaths * 400;
     if (g.over.win || g.endless) score += 4000 + (g.core.hp / g.core.max) * 3000 + Math.max(0, 1000 - g.t) * 4;
-    score = Math.max(0, Math.round(score * g.diff.score));
+    score = Math.max(g.endless && g.peak || 0, Math.round(score * g.diff.score)); // 무한 모드로 이어 갔다가 코어를 잃어도 이겼을 때 받은 점수보다 내려가지 않는다
     const table = [['SSS', 27000], ['SS', 23500], ['S', 18000], ['A', 12000], ['B', 8000], ['C', 4500], ['D', 2000], ['F', 0]];
     let grade = table.find((r) => score >= r[1])[0];
     if (!g.over.win && !g.endless && ['SSS', 'SS', 'S', 'A'].includes(grade)) grade = 'B';

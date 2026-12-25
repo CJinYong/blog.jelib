@@ -425,7 +425,7 @@
     '업적 {0}/{1}': 'Achievements {0}/{1}',
     '달성': 'Complete',
     '사격': 'Fire',
-    '정조준': 'Aim',
+    '정조준': 'Zoom in',
     '이전 무기': 'Previous weapon',
     '다음 무기': 'Next weapon',
     '왼쪽 스틱 누르기': 'Left stick click',

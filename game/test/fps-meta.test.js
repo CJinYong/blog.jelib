@@ -23,6 +23,14 @@ test('오늘의 작전의 이레 기록과 이어진 날 수', () => {
   delete s.daily['2027-03-01']; assert.equal(w().row, 1);
 });
 
+test('오늘의 작전을 서른 날 넘게 이어도 날 수가 멈추지 않는다', () => {
+  let s = M.load(null); const key = (i) => M.dayKey(new Date(2027, 0, 1 + i)), fight = (i) => { M.reward(F, s, Object.assign(F.createGame({ seed: 1 }), { daily: { day: key(i) } }), F.rating(F.createGame({ seed: 1 }))); s = M.load(JSON.stringify(s)); };
+  for (let i = 0; i < 45; i++) { fight(i); assert.equal(M.week(s, key(i)).row, i + 1); } assert.equal(Object.keys(s.daily).length, 30); assert.equal(M.week(s, key(45)).row, 45, '오늘 싸우기 전'); assert.equal(M.week(s, key(46)).row, 0, '하루 빠뜨리면 끊긴다');
+  fight(46); assert.equal(M.week(s, key(46)).row, 1); fight(47); assert.equal(M.week(s, key(47)).row, 2);
+  const old = M.load(null); for (let i = 0; i < 30; i++) old.daily[key(i)] = { score: 1, win: false }; s = M.load(JSON.stringify(old)); assert.equal(M.week(s, key(29)).row, 30, '첫날을 적지 않던 때의 저장값'); fight(30); fight(31); assert.equal(M.week(s, key(31)).row, 32);
+  assert.equal(M.load({ since: 'x' }).since, ''); s.since = '2027-99-99'; assert.equal(M.week(s, key(31)).row, 30);
+});
+
 test('파편으로 여는 겉모습: 한 번만 사고, 돌려받지 않으며, 열어야 쓸 수 있다', () => {
   const O = require('../js/fps-ops.js'), s = M.load(null), priced = Object.entries(O.LOOKS).flatMap(([kind, l]) => l.filter((k) => k.cost).map((k) => ({ kind, k }))); assert.ok(priced.length >= 8); assert.equal(new Set(priced.map((x) => x.k.id)).size, priced.length);
   const { kind, k } = priced[0]; assert.equal(M.unlock(s, k.id), false); s.shards = k.cost + 50; s.look[kind] = k.id; assert.notEqual(O.look(kind, k.id, 48, 16, s.own).id, k.id, '별을 다 모아도 사지 않았으면 닫혀 있다');
@@ -61,9 +69,10 @@ const sum = (r) => r.lines.reduce((a, l) => a + l[1], 0);
 
 test('무한 모드로 이어 가도 첫 승리 보상이 깎이지 않고, 버틴 웨이브만큼 더 받는다', () => {
   const s = M.load(null), g = M.start(F, s, { daily: '2026-12-25' }); g.over = { win: true, time: 900 }; g.wave = 16; g.stats.kills = 300;
-  const first = M.reward(F, s, g); assert.equal(sum(first), first.shards); assert.ok(first.lines.some((l) => l[1] === 40));
+  const won = F.rating(g), first = M.reward(F, s, g); assert.equal(sum(first), first.shards); assert.ok(first.lines.some((l) => l[1] === 40));
   F.goEndless(g); assert.equal(M.reward(F, s, g).shards, 0); // 넘어가자마자 나가면 더 받을 것이 없다
   g.wave = 20; g.core.hp = 0; g.over = { win: false, time: 1200 };
+  const end = F.rating(g); assert.ok(end.score >= won.score && end.grade === won.grade, `이어 갔다고 점수와 등급이 내려가지 않는다 ${won.score} ${end.score}`);
   const more = M.reward(F, s, g); assert.ok(more.shards >= 8, String(more.shards)); assert.equal(sum(more), more.shards); assert.equal(s.shards, first.shards + more.shards);
   assert.equal(s.daily['2026-12-25'].win, true);
 });
