@@ -1,12 +1,12 @@
 /* 성운 전선 — 시뮬레이션 (화면과 무관, Node에서도 실행) */
 (function rules(root) {
   'use strict';
-  const { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
+  const { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR, CARDS, MAPS, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = typeof module !== 'undefined' ? require('./data.js') : root.NF_DATA, { ko } = typeof module !== 'undefined' ? require('./lane-lang.js') : root.NF_LANG;
 
   const W = 3200, H = 640, LANE_Y = 380;
   const BASE_X = [170, W - 170];
   const CARD_T = [45, 165, 300, 450]; // 전술 카드를 고르는 때(초)
-  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 2, WARM = 150, SHOP_R = 190; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
+  const ARMOR_T = 300, COLLAPSE_T = 720, END_T = 1080, WELL_INCOME = 1.2, WARM = 150, SHOP_R = 190; // 초반 보호 장갑이 사라지는 때, 전장 붕괴가 시작되는 때
 
   const len = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot 은 느리고 브라우저마다 끝자리가 달라, 다른 기기에서 다시 보기와 도전장이 어긋날 수 있다
   const even = (v) => Math.round(v * 1e6) / 1e6; // sin·cos·pow 도 브라우저마다 끝자리가 달라 반올림해 쓴다
@@ -208,9 +208,11 @@
     return !g.forts.some((o) => o.team === e.team && o.hp > 0 && o.tier < e.tier);
   }
 
-  function bushOf(g, e) { return g.map.bushes.findIndex((b) => len(e.x - b.x, e.y - b.y) < b.r); }
+  function bushOf(g, e) { // 가장 자주 불리는 셈이라, 가로로 먼 것은 거리를 재지 않는다
+    const l = g.map.bushes; for (let i = 0; i < l.length; i++) { const b = l[i], x = e.x - b.x, y = e.y - b.y; if (x < b.r && x > -b.r && len(x, y) < b.r) return i; } return -1;
+  }
 
-  const veiled = (g, e) => e.hideT > 0 || g.zones.some((z) => z.smoke && z.team === e.team && len(e.x - z.x, e.y - z.y) < z.r); // 은신했거나 연막 속
+  const veiled = (g, e) => e.hideT > 0 || g.zones.length > 0 && g.zones.some((z) => z.smoke && z.team === e.team && len(e.x - z.x, e.y - z.y) < z.r); // 은신했거나 연막 속
   function visibleTo(g, team, e) {
     if (e.team === team || isBuilding(e)) return true;
     const b = bushOf(g, e), hid = veiled(g, e);
@@ -555,7 +557,7 @@
     if (c.type === 'unit') {
       const def = c.i === 3 ? s.f.finisher : s.f.units[c.i];
       if (c.i === 3 && !finisherReady(g, s)) return false;
-      if (!def || s.gold < unitCost(s, def) || (s.unitCd[def.id] || 0) > 0) return false;
+      if (!def || s.gold < unitCost(s, def) || (s.unitCd[def.id] || 0) > 0 || room(g, s, def) <= 0) return false;
       s.gold -= unitCost(s, def); s.unitCd[def.id] = unitCd(s, def); s.stats.units += def.count || 1; enlist(g, s, def);
       for (let i = 0; i < (def.count || 1) + (s.mods.extra === def.id ? 1 : 0) + (def.ace && def.ace.count && rankOf(s, def.id) === RANKS.length ? def.ace.count : 0); i++) spawnUnit(g, team, def, BASE_X[team] + dirOf(team) * (70 + i * 14), LANE_Y + (rand(g) - 0.5) * 120);
       if (c.i === 3) { const e = finisherOf(g, s); g.fx.push({ type: 'finisher', x: e.x, y: e.y, t: 0.5, team, id: e.id, name: def.name }); }
@@ -766,13 +768,16 @@
 
   /* ---- AI ---- */
   function weighted(g, list) { let r = rand(g) * list.reduce((a, b) => a + b, 0); for (let i = 0; i < list.length; i++) if ((r -= list[i]) < 0) return i; return list.length - 1; }
+  const room = (g, s, u) => (u.cap ? u.cap - g.ents.filter((e) => e.team === s.team && e.type === u.id && living(e)).length : Infinity); // 공성 병과를 더 세울 수 있는 수
   // 전장을 보고 다음에 뽑을 병력을 고른다. 실력이 좋을수록 상황에 맞춘다
   function pickUnit(g, team) {
     const s = g.sides[team], d = dirOf(team), foes = g.ents.filter((e) => e.team === 1 - team && living(e) && e.kind === 'unit'), mine = g.ents.filter((e) => e.team === team && living(e) && e.kind === 'unit');
     const heavy = foes.filter((e) => e.armor === 'heavy').length, light = foes.length - heavy, invade = foes.filter((e) => (e.x - W / 2) * d < -250).length, fort = g.forts.filter((f) => f.team !== team && f.hp > 0 && vulnerable(g, f))[0];
+    const count = {}, paid = foes.filter((e) => MATCH[e.type]); for (const e of paid) count[e.type] = (count[e.type] || 0) + 1; const top = Object.keys(count).sort((a, b) => count[b] - count[a])[0], rival = count[top] >= 3 && count[top] * 2 >= paid.length ? MATCH[top][s.key] : ''; // 물결의 병사를 빼고, 한 병과로 몰려오면 맞서는 병과
     const siege = !!fort && mine.some((e) => Math.abs(e.x - fort.x) < 620), w = s.f.units.map((u, i) => {
-      let k = STYLES[s.style].units[i];
+      let k = STYLES[s.style].units[i]; if (room(g, s, u) <= 0) return 0;
       const like = (v) => { k *= Math.max(0.05, 1 + (v - 1) * s.diff.skill); };
+      if (u.id === rival) like(1.8);
       if (u.splash && light >= 5) like(light >= 8 ? 2.6 : 1.8);
       if (u.vsHeavy && heavy >= 3) like(2.6);
       if (u.vsBuilding) like(invade > 3 ? 0.3 : siege ? 2 : 0.8);
@@ -817,7 +822,7 @@
       const ease = team && (g.rules.lesson || s.diff); if (ease && (g.t < (ease.rest || 0) && invaders.length < 4 || (ease.most && mine.filter((e) => e.kind === 'unit' && e.type !== 'drone' && e.type !== 'drone2').length >= ease.most + (invaders.length > 3 ? 4 : 0)))) s.push = false; // 쉬운 난이도: 배울 틈을 준다
       if (price && calm && (h.dead || h.retreat) && s.gold > price * 0.4) s.push = false; // 돌아온 김에 장비 값을 모은다
       if (s.push) {
-        if (s.want == null || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
+        if (s.want == null || room(g, s, s.f.units[s.want]) <= 0 || invaders.length > 3 || rand(g) < 0.1) s.want = pickUnit(g, team);
         if (command(g, team, { type: 'unit', i: s.want })) s.want = null;
       }
     }
@@ -1058,6 +1063,6 @@
     return graded(score + st.towers * 500 + st.bosses * 400 + st.lastHits * 12 - st.deaths * 250);
   }
 
-  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, rankOf, needOf, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
+  const api = { powered, text: () => rules.toString(), W, H, LANE_Y, BASE_X, createGame, step, command, rating, visibleTo, veiled, vulnerable, ecoCost, weaponCost, upgradeCost, incomeRate, damage, spawnUnit, rankOf, needOf, room, WELL_INCOME, CARD_T, COLLAPSE_T, END_T, spawnColossus, offerCards, kinOf, unitCost, canShop, gearCost, nextGear, towerCost, unitCd, skillCd, pickUnit, finisherReady, hordePlan, callable, lastWave, callGold, reach, WARM };
   if (typeof module !== 'undefined') module.exports = api; else root.NF_SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

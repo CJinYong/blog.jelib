@@ -52,7 +52,7 @@ button:disabled{opacity:.4}
 #foeCards .chip{background:#260d18d9}
 #tip{position:fixed;top:calc(var(--top,40px) + 44px);max-width:min(280px,80vw);background:#0b0f22f5;border:1px solid var(--c,#6a74c4);border-radius:10px;padding:8px 12px;font-size:0.8125rem;line-height:1.5;z-index:2;pointer-events:none}
 body.pad :focus{outline:3px solid #ffd24a;outline-offset:2px}
-#tip b{display:block;color:var(--c)}
+#tip b{display:block;color:var(--c)}#tip.low{top:auto;bottom:calc(var(--bottom,130px) + 54px)}
 #btip{position:fixed;max-width:min(300px,86vw);background:#0b0f22f5;border:1px solid #6a74c4;border-radius:10px;padding:8px 12px;font-size:.84rem;line-height:1.5;z-index:4;pointer-events:none;word-break:keep-all}#btip b{display:block;font-size:.95rem;color:#ffd24a}#btip small{display:block;color:#aab3e8;font-size:.76rem}
 #hint b{color:#ffd24a;margin-right:4px}
 #guide{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 12px;width:min(520px,92vw);background:#141a3df5;border:1px solid #ffd24a;border-radius:12px;padding:9px 12px;box-shadow:0 8px 26px #0009}
@@ -78,7 +78,7 @@ body.pad :focus{outline:3px solid #ffd24a;outline-offset:2px}
 .card .kin.on{border-color:var(--k);background:color-mix(in srgb,var(--k) 20%,#080b1a);color:#fff;font-weight:600}
 #draft .kins{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;max-width:min(760px,94vw);font-size:.84rem;color:#c4ccf4;text-align:center}#draft .kins .kin{display:inline-flex;align-items:center;gap:5px;color:var(--k);font-weight:700;padding:3px 9px;border:1px solid #2c3468;border-radius:99px;background:#0a0e20cc}#draft .kins .kin.on{border-color:var(--k)}#draft .kins em{font-style:normal;font-weight:500;color:#e6eaff}
 .chip.kins{position:relative;border-radius:50%;background:color-mix(in srgb,var(--c) 26%,#0b0f22)}.chip.kins i{position:absolute;right:-4px;bottom:-5px;min-width:15px;height:15px;border-radius:8px;background:var(--c);color:#0b0f22;font:800 11px/15px system-ui;text-align:center}
-#foeGear{right:8px;top:auto;bottom:calc(var(--bottom,130px) + 14px)}#foeGear .chip{background:#260d18d9;position:relative}
+#foeSide{right:8px;top:auto;bottom:calc(var(--bottom,130px) + 14px);gap:10px;align-items:flex-end}#foeSide>div{display:flex;gap:5px}#foeTroops .chip{position:relative;padding:0;overflow:hidden;background:#260d18d9;--c:#8a3a4c}#foeTroops .chip.vet{--c:#ffd24a}#foeTroops img{display:block;width:100%;height:100%;object-fit:contain}#foeTroops .rb{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffd24a;transform-origin:left}#foeTroops .rk{position:absolute;top:1px;right:1px;width:12px;height:14px;stroke:#ffd24a;stroke-width:3;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}#foeGear .chip{background:#260d18d9;position:relative}
 .pips{display:inline-flex;gap:3px}.pips u{width:8px;height:8px;border-radius:50%;border:1px solid var(--c);opacity:.55}.pips u.on{background:var(--c);opacity:1}
 #foeGear .chip .pips,#gearBtn .pips{position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);gap:2px}#foeGear .chip .pips u,#gearBtn .pips u{width:6px;height:6px;opacity:1;background:#0b0f22}#foeGear .chip .pips u.on,#gearBtn .pips u.on{background:var(--c)}
 #gearBtn{position:fixed;left:8px;bottom:calc(var(--bottom,130px) + 10px);z-index:1;display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px 6px 7px;border-radius:12px;background:#0b0f22d9;border:1px solid #3a4384;color:#c4ccf4;font-size:.8125rem;font-weight:600}
@@ -303,7 +303,7 @@ body.film #heroInfo{color:var(--ally,#4ee1ff)}body.film #score{color:var(--enemy
   <div class="deck" id="myCards"></div><div class="deck" id="foeCards"></div><div id="tip" hidden></div><div id="btip" role="tooltip" hidden></div>
   <div id="draft" role="dialog" aria-modal="true" aria-label="전술 카드 선택" hidden><h3></h3><div class="hand"></div><div class="kins"></div><div class="tools"><button id="rerollBtn"></button><button id="peekBtn">전장 살펴보기</button></div></div>
   <button id="peek" hidden>전술 카드 고르기</button>
-  <button id="gearBtn" type="button" hidden></button><div class="deck" id="foeGear"></div>
+  <button id="gearBtn" type="button" hidden></button><div class="deck" id="foeSide"><div id="foeTroops"></div><div id="foeGear"></div></div>
   <div id="shop" role="dialog" aria-modal="true" aria-label="지휘관 장비" hidden><header><h3>지휘관 장비</h3><span class="purse"></span></header><p class="say"></p><div class="racks"></div><div class="tools"><button id="shopHome" type="button">본진으로 귀환</button><button id="shopClose" type="button">닫기</button></div></div>
 </div>
 <div id="dead" class="screen dim" role="alertdialog" aria-labelledby="deadT" hidden><h2 id="deadT">화면을 되살리지 못했습니다</h2><p>그래픽 장치가 응답하지 않습니다. 다시 열면 싸우던 판을 이어서 할 수 있습니다.</p><button id="reload" class="big">다시 열기</button></div>

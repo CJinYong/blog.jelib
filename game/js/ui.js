@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LANG = window.NF_LANG, { ko } = LANG;
-  const { FACTIONS, RANKS, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, MUSIC = window.NF_LANE_MUSIC, BAND = window.NF_LANE_BAND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
+  const { FACTIONS, RANKS, MATCH, DIFFICULTY, KINDS, GEAR, GEAR_KINDS, CARDS, TIERS, MAPS, MUTATORS, STAGES, STYLES, HEROES, GUARDIANS, HORDE, AWAKEN } = window.NF_DATA, S = window.NF_SIM, R = window.NF_RENDER, NOISE = window.NF_LANE_SOUND, MUSIC = window.NF_LANE_MUSIC, BAND = window.NF_LANE_BAND, A = window.NF_AUDIO, META = window.NF_LANE_META, SAVE = window.NF_LANE_SAVE, TAPE = window.NF_LANE_REPLAY, SET = window.NF_SETTINGS, UI = window.NF_LANE_MENU, GUIDE = window.NF_LANE_GUIDE, TOUR = window.NF_LANE_TOUR;
   const $ = (id) => document.getElementById(id);
   const cv = $('game'), mm = $('minimap'), mctx = mm.getContext('2d');
   let g = null, paused = false, speed = 1, last = 0, acc = 0, hudT = 0;
@@ -121,7 +121,7 @@
     $('enemyName').textContent = `${g.sides[1].f.name} · ${DIFFICULTY[g.difficulty].name}`;
     A.init(); buildButtons(); resize(); R.reset(g); drawGoals();
     endGuide(); scouted = !!g.rules.horde; view.aim = null; $('btip').hidden = true;
-    hintT = 0; $('hint').hidden = true; drawn = null; decks = gearKey = ''; $('shop').hidden = true; rookie = !prof().stats.games; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
+    hintT = 0; $('hint').hidden = true; drawn = null; decks = gearKey = ''; foeKey = null; $('shop').hidden = true; rookie = !prof().stats.games; $('notice').hidden = false; $('draft').hidden = $('peek').hidden = $('tip').hidden = true; $('myCards').innerHTML = $('foeCards').innerHTML = '';
     $('hud').classList.toggle('horde', !!g.rules.horde); $('foeBase').style.background = g.rules.horde ? '#ffb84a' : '#ff5d6c'; $('call').hidden = true; $('low').classList.remove('on'); chain = chainT = 0; $('combo').hidden = true;
   }
   function startText() {
@@ -169,7 +169,7 @@
     film = reel.open(p, e, g.sides.map((s) => s.f.hero.short)); view.all = true; document.body.classList.add('film'); enter(); banner(ko`다시 보기: ${run.title}`, 3); $('film').querySelector('button').focus({ preventScroll: true });
   }
   // 옮기는 중이면 조금씩 나눠 계산한다. 다 되면 그때의 전투로 화면을 새로 꾸민다
-  function seekFilm() { if (!film || !film.p.seeking) return false; if (film.p.work(24)) { g = film.p.g; view.fx = []; acc = 0; drawn = null; decks = gearKey = ''; R.reset(g); drawDecks(); drawGear(); film.x = front(); lookAt(1); updateHud(); } reel.draw(); return true; }
+  function seekFilm() { if (!film || !film.p.seeking) return false; if (film.p.work(24)) { g = film.p.g; view.fx = []; acc = 0; drawn = null; decks = gearKey = ''; foeKey = null; R.reset(g); drawDecks(); drawGear(); drawFoe(); film.x = front(); lookAt(1); updateHud(); } reel.draw(); return true; }
   const front = () => { let a = S.BASE_X[0], b = S.BASE_X[1]; for (const e of g.ents) if (e.hp > 0 && !e.dead && e.armor !== 'building') { if (e.team === 0) a = Math.max(a, e.x); else if (e.team === 1) b = Math.min(b, e.x); } return (a + b) / 2; }; // 두 편의 맨 앞이 만나는 곳
   // 시점: 우리 지휘관, 적 지휘관, 싸움이 벌어지는 곳
   function lookAt(k) {
@@ -229,7 +229,7 @@
       pull: ko`${sk.dur}초 동안 원 안의 적을 가운데로 끌어당기고 초당 피해 ${power}`, decoy: ko`허상을 남기고 뒤로 물러남. 허상(체력 ${210 + h.level * 42})은 ${sk.life}초 뒤나 부서질 때 터져 주변 적에게 피해 ${power}`, rain: ko`겨눈 쪽으로 별 ${sk.n}개를 잇달아 떨어뜨림. 하나에 피해 ${power}` }[sk.type];
     return ko`<b>${sk.name}</b>${what}<small>대기 ${S.skillCd(s, sk).toFixed(0)}초${sk.minLv ? ko` · 레벨 ${sk.minLv}부터` : ''}</small>`;
   }
-  const unitText = (u) => ko`<b>${u.name}</b>${u.desc}<small>체력 ${u.hp}${u.sh ? ko` + 보호막 ${u.sh}` : ''} · 공격력 ${u.dmg} · ${u.range > 60 ? ko('사거리 ') + u.range : ko('근접')}${u.vsBuilding ? ko` · 건물에 ${u.vsBuilding}배` : ''}${u.vsHeavy ? ko` · 중장갑에 ${u.vsHeavy}배` : ''}${u.splash ? ko(' · 범위 공격') : ''}</small>` + (u.rank ? rankText(u) : '');
+  const unitText = (u) => ko`<b>${u.name}</b>${u.desc}<small>체력 ${u.hp}${u.sh ? ko` + 보호막 ${u.sh}` : ''} · 공격력 ${u.dmg} · ${u.range > 60 ? ko('사거리 ') + u.range : ko('근접')}${u.vsBuilding ? ko` · 건물에 ${u.vsBuilding}배` : ''}${u.vsHeavy ? ko` · 중장갑에 ${u.vsHeavy}배` : ''}${u.splash ? ko(' · 범위 공격') : ''}</small>` + (u.cap ? ko`<small>전선에 ${u.cap}기까지 세울 수 있습니다</small>` : '') + (u.rank ? rankText(u) : '');
   const gainText = (q) => ko`체력 +${Math.round(q.hp * 100)}%, 공격력 +${Math.round(q.dmg * 100)}%`;
   function rankText(u) { // 이 병과의 단계와 다음 단계까지 남은 수
     const s = g.sides[0], lv = S.rankOf(s, u.id), n = lv > 1 ? 0 : S.needOf(s, u, lv + 1) - (s.buys[u.id] || 0);
@@ -250,7 +250,8 @@
     mkBtn($('skills'), tag('recall'), ko('귀환'), () => ko`<b>귀환</b>${4 - (s.mods.recall || 0)}초 동안 가만히 있으면 본진으로 돌아가 빠르게 회복합니다. 맞으면 끊깁니다.`, () => order({ type: 'recall' }), () => ({ text: s.hero.recallT > 0 ? s.hero.recallT.toFixed(1) : ko`${4 - (s.mods.recall || 0)}초`, off: !!s.hero.dead }), icon('recall'));
     s.f.units.forEach((u, i) => mkBtn($('army'), tag('u' + (i + 1)), u.name, () => unitText(u), () => order({ type: 'unit', i }, 'build'), () => {
       const cd = s.unitCd[u.id] || 0, lv = S.rankOf(s, u.id), n = s.buys[u.id] || 0, from = lv ? S.needOf(s, u, lv) : 0;
-      return { rank: lv, step: lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from), text: ko`${S.unitCost(s, u)} 광석`, off: s.gold < S.unitCost(s, u) || cd > 0, cd: cd / S.unitCd(s, u) };
+      const full = S.room(g, s, u) <= 0; // 공성 병과는 전선에 몇 기까지만
+      return { rank: lv, step: lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from), text: full ? ko`최대 ${u.cap}기` : ko`${S.unitCost(s, u)} 광석`, off: full || s.gold < S.unitCost(s, u) || cd > 0, cd: cd / S.unitCd(s, u) };
     }, face(u.id) + '<u class="rb"></u><svg class="rk" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 9l6-5 6 5"/><path d="M2 15l6-5 6 5"/></svg>'));
     const fin = s.f.finisher, finOut = () => g.ents.find((e) => e.team === 0 && e.type === fin.id && e.hp > 0); // 결전 병기: 5분이 되기 전에는 남은 시간이 차오른다
     mkBtn($('army'), tag('u4'), fin.name, () => ko`${unitText(fin)}<small>5분부터, 한 번에 하나만. 나가 있을 때 누르면 그쪽을 봅니다</small>`, () => { const e = finOut(); if (e) { view.follow = false; view.cam = e.x; } else order({ type: 'unit', i: 3 }, 'build'); }, () => {
@@ -353,7 +354,7 @@
   function reroll() { if (!paused && give({ type: 'reroll' })) { A.play('click'); draft(); } }
   function peek(on) { if (!g || !g.sides[0].offer) return; $('draft').hidden = on; $('peek').hidden = !on; if (on) $('peek').focus(); }
   $('rerollBtn').onclick = reroll; $('peekBtn').onclick = () => peek(true); $('peek').onclick = () => peek(false);
-  function showTip(c, right) { const t = $('tip'); t.style.setProperty('--c', c.color || TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
+  function showTip(c, right, low) { const t = $('tip'); t.classList.toggle('low', !!low); t.style.setProperty('--c', c.color || TIERS[c.tier].color); t.style.left = right ? 'auto' : '8px'; t.style.right = right ? '8px' : 'auto'; t.innerHTML = `<b>${c.name}</b>${c.desc}`; t.hidden = false; tipT = 5; }
   function drawDecks() {
     const now = g.sides.map((s) => s.cards.join()).join('|'); if (now === decks) return; decks = now;
     ['myCards', 'foeCards'].forEach((id, k) => {
@@ -371,7 +372,18 @@
   function drawGear() {
     $('gearBtn').hidden = !!guide || rookie && !film; const s = g.sides[0], can = !film && canBuy(), key = g.sides.map((q) => q.gear.map((o) => o.id + o.lv).join()).join('|') + can + pad.on; if (key === gearKey) return; gearKey = key;
     const b = $('gearBtn'); b.classList.toggle('can', can); b.innerHTML = [0, 1, 2].map((i) => { const o = s.gear[i], q = o && gearOf(o.id); return q ? `<span class="slot on" style="--c:${kindCol(q)}">${art(q)}${pips(o.lv)}</span>` : '<span class="slot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>'; }).join('') + `<span>${can ? ko('장비 사기') : ko('장비')}</span>${tag('gear') && !pad.on ? `<kbd>${tag('gear')}</kbd>` : ''}`;
-    $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
+    $('foeGear').innerHTML = ''; g.sides[1].gear.forEach((o) => { const q = gearOf(o.id), c = document.createElement('button'); c.className = 'chip'; c.style.setProperty('--c', kindCol(q)); c.innerHTML = art(q) + pips(o.lv); c.setAttribute('aria-label', ko`적 장비 ${q.name} ${o.lv}단계`); c.onclick = c.onmouseenter = () => showTip({ name: ko`적 장비 ${q.name} ${o.lv}단계`, desc: q.desc[o.lv - 1], color: kindCol(q) }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; $('foeGear').appendChild(c); });
+  }
+  // 적이 키우는 병과: 한 번이라도 산 병과의 얼굴, 계급, 다음 승급까지의 줄. 누르면 무엇이 잘 맞서는지 알려 준다
+  let foeKey = null;
+  const CHEVRON = (n) => `<svg class="rk" viewBox="0 0 16 18" aria-hidden="true">${n > 1 ? '<path d="M2 9l6-5 6 5"/>' : ''}<path d="M2 15l6-5 6 5"/></svg>`;
+  function drawFoe() {
+    const s = g.sides[1], key = g.rules.horde || guide ? '' : s.f.units.map((u) => [s.buys[u.id] || 0, S.rankOf(s, u.id)]).join(); if (key === foeKey) return; foeKey = key; const box = $('foeTroops'); box.innerHTML = ''; if (!key) return;
+    s.f.units.forEach((u) => {
+      const n = s.buys[u.id] || 0, lv = S.rankOf(s, u.id); if (!n) return; const from = lv ? S.needOf(s, u, lv) : 0, c = document.createElement('button'); c.className = 'chip' + (lv ? ' vet' : ''); c.innerHTML = face(u.id, { team: 1 }) + (lv ? CHEVRON(lv) : '') + `<u class="rb" style="transform:scaleX(${lv > 1 ? 1 : (n - from) / (S.needOf(s, u, lv + 1) - from)})"></u>`;
+      const name = ko`적 ${u.name}` + (lv ? ' · ' + RANKS[lv - 1].name : ''), mine = g.sides[0].f.units.find((q) => q.id === MATCH[u.id][g.sides[0].key]); c.setAttribute('aria-label', name);
+      c.onclick = c.onmouseenter = () => showTip({ name, desc: `${u.desc}${lv > 1 ? '<br>' + ko`에이스: ${u.ace.text}` : ''}<br>${ko`맞상대: ${mine.name}`}`, color: '#ff8a96' }, true, true); c.onmouseleave = () => { $('tip').hidden = true; }; box.appendChild(c);
+    });
   }
   function drawShop() {
     const s = g.sides[0], home = S.canShop(s), liked = s.f.hero.gear || [], box = $('shop').querySelector('.racks'), at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.gear : null; box.innerHTML = '';
@@ -520,6 +532,7 @@
     ['lasthit', () => g.t > 28, () => ko('지휘관이 마지막 일격을 넣으면 광석을 4배로 받습니다')],
     ['skill', () => g.t > 45, () => (pad.on ? ko('오른쪽 스틱으로 겨누고 X Y B 로 스킬을 씁니다. 스틱을 가만두면 자동으로 겨냥합니다') : touchUi ? ko('스킬 버튼을 누르면 자동으로 겨냥합니다. 누른 채 끌면 원하는 쪽으로 쏩니다') : ko`${['q', 'w', 'e', 'r'].map(keyOf).join(' ')} 스킬은 마우스가 가리키는 곳으로 나갑니다`)],
     ['rank', (s) => s.f.units.some((u) => (s.buys[u.id] || 0) >= 2), () => ko('같은 병사를 거듭 사면 그 병과 모두가 승급합니다. 단추 위의 금빛 줄이 다 차면 고참, 한 번 더 차면 에이스입니다')],
+    ['foe', () => g.t > 60 && !guide && !g.rules.horde && g.sides[1].f.units.some((u) => S.rankOf(g.sides[1], u.id)), () => ko('오른쪽 아래 얼굴은 적이 키우는 병과입니다. 누르면 가장 잘 맞서는 내 병과를 알려 줍니다')],
     ['siege', () => g.t > 70 && !g.rules.horde, () => ko('적 방어탑은 병사를 앞세워 공격하세요. 혼자 때리면 탑이 나를 노립니다')],
     ['cannon', () => g.map.cannon && g.t > 14, () => ko('발전기 곁에 병력을 두면 차지합니다. 위의 시계가 다 되면 더 많이 쥔 쪽을 위해 궤도포가 적의 맨 앞 탑을 칩니다')],
     ['wells', () => g.wells.length && !g.map.cannon && g.t > 20, () => g.map.fire ? ko('화로 곁에 병력을 두면 불을 차지합니다. 차지한 화로 곁의 아군은 회복하고 눈보라를 타지 않습니다') : ko('노란 광맥 거점 곁에 병력을 두면 차지할 수 있고, 수입이 늘어납니다')],
@@ -719,7 +732,7 @@
           }
           if (f.type === 'well' && g.map.cannon) { const n = [0, 1].map((t) => g.wells.filter((w) => w.owner === t).length); banner(f.team === 0 ? ko`발전기를 차지했습니다 (${n[0]} 대 ${n[1]})` : ko`적이 발전기를 차지했습니다 (${n[0]} 대 ${n[1]})`, 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           else if (f.type === 'well' && g.map.fire) { banner(f.team === 0 ? ko('화로를 차지했습니다. 곁의 아군은 회복하고 추위를 타지 않습니다') : ko('적이 화로를 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
-          else if (f.type === 'well') { banner(f.team === 0 ? ko('광맥 거점을 차지했습니다 (수입 +2/초)') : ko('적이 광맥 거점을 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
+          else if (f.type === 'well') { banner(f.team === 0 ? ko`광맥 거점을 차지했습니다 (수입 +${S.WELL_INCOME}/초)` : ko('적이 광맥 거점을 차지했습니다'), 2.5); A.play(f.team === 0 ? 'unlock' : 'warn'); }
           f.max = f.t; view.fx.push(f);
           NOISE.hear(g, f, ear);
         }
@@ -727,7 +740,7 @@
         if (g.over) break;
       }
       if (!film && halted()) acc = Math.min(acc, 1 / 30);
-      if (!film) draft(); drawDecks(); drawGear(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
+      if (!film) draft(); drawDecks(); drawGear(); drawFoe(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
       if (film || !halted()) for (const f of view.fx) f.t -= dt * rate;
       view.fx = view.fx.filter((f) => f.t > 0);
       const b = $('banner');

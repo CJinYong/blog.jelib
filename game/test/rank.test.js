@@ -1,7 +1,8 @@
 // 병과 승급: 같은 병과를 여러 번 사면 고참, 에이스가 된다. node --test
 const test = require('node:test'), assert = require('node:assert'), S = require('../js/sim.js'), D = require('../js/data.js');
 const make = (faction, o) => { const g = S.createGame(Object.assign({ faction, enemy: 'iron', seed: 5, styles: ['balanced', 'balanced'] }, o)); g.waveT = g.bossT = 1e9; g.cardN = 9; g.sides[1].isAI = false; g.sides[1].hero.x = 3300; return g; };
-const buy = (g, i, n, team = 0) => { const s = g.sides[team], id = s.f.units[i].id; for (let k = 0; k < n; k++) { s.gold = 5000; s.unitCd[id] = 0; assert.ok(S.command(g, team, { type: 'unit', i })); } return g.ents.filter((e) => e.team === team && e.type === id); };
+// 공성 병과의 한도는 cap.test.js 가 따로 본다. 여기서는 풀어 두고 승급만 센다
+const buy = (g, i, n, team = 0) => { const s = g.sides[team], u = s.f.units[i], id = u.id, cap = u.cap; u.cap = 0; for (let k = 0; k < n; k++) { s.gold = 5000; s.unitCd[id] = 0; assert.ok(S.command(g, team, { type: 'unit', i })); } u.cap = cap; return g.ents.filter((e) => e.team === team && e.type === id); };
 const put = (g, team, x, o) => { const e = S.spawnUnit(g, team, g.sides[team].f.units[0], x, 380); return Object.assign(e, { hp: 5000, maxHp: 5000, sh: 0, maxSh: 0, dmg: 0, spd: 0, armor: 'light' }, o); };
 const run = (g, t) => { for (let i = 0; i < t * 30; i++) S.step(g, 1 / 30); };
 const ALL = Object.values(D.FACTIONS).flatMap((f) => f.units.map((u, i) => ({ f, u, i, key: Object.keys(D.FACTIONS).find((k) => D.FACTIONS[k] === f) })));
@@ -67,4 +68,8 @@ test('정예 교육 카드: 승급에 필요한 수가 줄고, 이미 산 것도
     assert.deepEqual([1, 2].map((lv) => S.needOf(s, u, lv)), less); assert.equal(S.rankOf(s, u.id), 1, u.id); assert.ok(l.every((e) => e.grade === 1)); assert.equal(g.fx.filter((f) => f.type === 'rank' && f.id === u.id).length, 1, '한 번만 알린다');
     const n = buy(g, i, 1); assert.ok(n.every((e) => e.grade === 1)); buy(g, i, less[1] - less[0] - 1); assert.equal(S.rankOf(s, u.id), 2, u.id);
   }
+});
+test('졌을 때, 적이 에이스로 키운 병과에 맞서는 병과를 덜 샀으면 그것을 짚어 준다', () => {
+  const M = require('../js/lane-meta.js'), g = make('iron', { enemy: 'crystal' }), want = D.MATCH.orb.iron, i = g.sides[0].f.units.findIndex((u) => u.id === want); g.t = 400; buy(g, 1, g.sides[1].f.units[1].rank[1], 1); buy(g, (i + 1) % 3, 5); g.sides[0].eco = 2; g.sides[0].gear.push({ id: D.GEAR[0].id, lv: 1 }); g.sides[0].stats.lastHits = 60;
+  const r = Object.assign(M.summary(g, {}), { win: false }), told = M.advice(r); assert.ok(told.includes('광선구') && told.includes(g.sides[0].f.units[i].name), told); buy(g, i, 8); assert.notEqual(M.advice(Object.assign(M.summary(g, {}), { win: false })), told, '이미 맞서고 있었으면 다른 것을 짚는다');
 });
