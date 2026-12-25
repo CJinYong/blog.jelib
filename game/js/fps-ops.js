@@ -60,7 +60,7 @@
       phases: [{ hold: ['crawler 15, spitter 5, charger 2', 'crawler 16, bomber 6, ram 1', 'boss 1, crawler 12, spitter 5', 'crawler 18, bomber 5, spitter 4', 'crawler 16, wisp 5, charger 3', 'crawler 16, spitter 6, ram 3', 'boss 1, crawler 16, bomber 6, charger 3'] }, { tower: 1, say: ko('방어탑 보호막 해제. 나아가 부수세요') }],
       stars: [['slam', 3], ['time', 420]] },
 
-    { id: 'c1', map: 'canyon', name: ko('산탄총 하나'), stage: 0, z: 0, power: [1.7, 1.3], night: [1.62, 1.5], deep: 1, only: 1, offer: ['burn', 'mag'], kit: { level: 5, picks: 2, credits: 350 },
+    { id: 'c1', map: 'canyon', name: ko('산탄총 하나'), stage: 0, z: 0, power: [2, 1.3], night: [1.62, 1.5], deep: 1, only: 1, offer: ['burn', 'mag'], kit: { level: 5, picks: 2, credits: 350 },
       goal: ko('산탄총 하나로 여덟 웨이브를 버티세요'), teach: ko('카드의 재료를 모으면 무기가 진화합니다. 「소이 탄두」나 「확장 탄창」을 골라 보세요'),
       intro: ko('협곡의 열기에 다른 무기가 모두 멈췄습니다. 믿을 것은 산탄총 하나입니다. 가까이 끌어들여 한 번에 쓰러뜨리세요.'), outro: ko('열기가 조금 가라앉았어요. 다른 무기도 이제 움직여요.'),
       phases: [{ hold: ['crawler 15, spitter 3', 'crawler 17, bomber 4', 'crawler 17, spitter 5, charger 2', 'crawler 18, ram 2, spitter 4', 'crawler 19, bomber 7, charger 3', 'crawler 20, ram 2, spitter 5, charger 3', 'crawler 21, wisp 5, bomber 5, charger 3', 'crawler 24, ram 4, spitter 6, charger 4'] }],
@@ -99,7 +99,7 @@
       intro: ko('둥지로 가는 길은 등탑 두 곳만이 비춥니다. 하나라도 꺼지면 그쪽은 아무것도 보이지 않습니다.'), outro: ko('등탑이 밤을 버텼어요. 둥지가 보여요. 소리는 저 안에서 나요.'),
       phases: [{ hold: ['L:crawler 16, spitter 5', 'R:crawler 15, charger 4, bomber 5', 'X:crawler 18, wisp 6, spitter 4', 'R:crawler 14, gate 3, spitter 6', 'L:crawler 14, digger 5, ram 3', 'X:crawler 20, bomber 8, ram 2', 'L:veil 1, crawler 16, ram 2, charger 4', 'R:veil 1, crawler 16, gate 3, wisp 5', 'X:crawler 24, gate 3, charger 5, spitter 7, ram 3'] }],
       stars: [['lamps', 2], ['coil', 10]] },
-    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [1.6, 2], night: [1.04, 1.15], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
+    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [1.7, 2], night: [1.04, 1.15], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
       goal: ko('방어탑과 수정 거상을 넘어, 시간 안에 둥지를 부수세요'), teach: ko('마지막 작전입니다. 지금까지 배운 것을 모두 쓰세요'),
       intro: ko('소리는 둥지 안에서 납니다. 맨 처음 꺼진 등대의 불씨가 그 속에서 아직 깜박이고 있습니다. 되찾아 오세요.'),
       outro: ko('둥지 속에서 손톱만 한 불씨를 찾았습니다. 벌레들은 빛을 끄러 온 것이 아니었습니다. 꺼져 가는 이 불씨가 부르는 소리를 듣고, 춥고 어두운 곳에서 모여든 것이었습니다.'),
