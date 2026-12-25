@@ -262,7 +262,7 @@
     const sh = shake * 0.12 * setting('shake', 1), calm = setting('flash', false);
     shock = Math.max(0, shock - dt * 3.5);
     pulseA = Math.max(0, pulseA - dt * 0.9);
-    if (bloom) bloom.effect(calm ? 0 : shock * 0.07, hurtA > 0 ? S.colors().warn : pulseA > 0 ? pulseC : null, (hurtA > 0 ? hurtA : pulseA) * (calm ? 0.35 : 0.8));
+    if (bloom) if (photo.on) bloom.effect(0, null, 0); else bloom.effect(calm ? 0 : shock * 0.07, hurtA > 0 ? S.colors().warn : pulseA > 0 ? pulseC : null, (hurtA > 0 ? hurtA : pulseA) * (calm ? 0.35 : 0.8));
     // 규칙은 1초에 60번 나아간다. 더 자주 그리는 화면에서도 걸음이 끊겨 보이지 않게 앞 걸음과 이번 걸음 사이를 잇는다
     const mid = !demo && Math.hypot(p.x - from.x, p.z - from.z) < 1 ? Math.max(0, 1 - acc * 60) : 0, back = (k) => p[k] + (from[k] - p[k]) * mid;
     camera.position.set(back('x') + (Math.random() - 0.5) * sh, (p.dead ? 0.5 : back('y') + 1.7) + (Math.random() - 0.5) * sh, back('z'));

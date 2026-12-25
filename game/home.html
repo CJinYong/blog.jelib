@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>성운 전선 — 등대를 지키는 두 가지 싸움</title>
+<meta name="description" content="밀려오는 벌레 떼로부터 성운의 등대를 지키는 게임 둘. 1인칭으로 쏘며 성장하는 「최전선」과 세 종족의 병력을 지휘하는 「라인 공성」. 브라우저에서 바로 시작합니다.">
+<meta name="theme-color" content="#0b0a1f">
+<meta property="og:type" content="website"><meta property="og:title" content="성운 전선"><meta property="og:description" content="밀려오는 벌레 떼로부터 성운의 등대를 지키세요"><meta property="og:image" content="store/hero.jpg">
+<link rel="icon" href="icons/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>
+/* 두 게임과 같은 규칙으로 언어를 고른다 */
+(function () { var v = null; try { v = JSON.parse(localStorage.getItem('nf_settings')).lang; } catch (e) { /* 고른 값 없음 */ } var l = navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language || 'ko'];
+  document.documentElement.lang = v === 'ko' || v === 'en' ? v : l.some(function (x) { return /^ko/i.test(x); }) ? 'ko' : 'en'; })();
+</script>
+<style>
+:root{--ink:#eef0ff;--mute:#aab0d8;--night:#0b0a1f;--deep:#14102f;--line:#2f2c5c;--sky:#4ee1ff;--gold:#ffd24a;--wide:72rem;--pad:clamp(1.15rem,5vw,3.5rem)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;background:var(--night)}
+body{color:var(--ink);background:var(--night);font:400 1.05rem/1.65 system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+html[lang=ko] [data-en],html[lang=en] [data-ko]{display:none!important}
+a{color:inherit}h1,h2,h3{line-height:1.12;text-wrap:balance;letter-spacing:-.02em}p{text-wrap:pretty}
+.in{max-width:var(--wide);margin:0 auto;padding:0 var(--pad)}
+.btn{display:inline-flex;flex-direction:column;justify-content:center;min-height:3.5rem;padding:.6rem 1.5rem;border-radius:10px;font-weight:800;font-size:1.1rem;line-height:1.25;text-decoration:none;background:var(--sky);color:#06202b;transition:filter .15s}
+.btn small{font-weight:600;font-size:.82rem;opacity:.8}.btn.alt{background:rgba(20,16,47,.72);color:var(--ink);box-shadow:inset 0 0 0 1.5px #6a66b8}
+.btn:hover{filter:brightness(1.12)}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+/* 첫 화면: 실제 전투 영상이 배경이다 */
+#top{position:relative;min-height:min(100svh,56rem);display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+#reel{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:url(store/hero.jpg) center/cover}
+#top::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(11,10,31,.92),rgba(11,10,31,.6) 48%,rgba(11,10,31,.05) 82%),linear-gradient(0deg,var(--night),rgba(11,10,31,0) 34%)}
+#top nav{display:flex;justify-content:flex-end;gap:.4rem;padding:1rem var(--pad)}#top nav button{font:700 .9rem/1 inherit;font-family:inherit;color:var(--ink);background:rgba(11,10,31,.55);border:0;border-radius:8px;min-height:2.75rem;padding:0 1rem;cursor:pointer}
+#top .in{width:100%;margin-top:auto;margin-bottom:auto;padding-bottom:4rem}
+h1{font-size:clamp(3.4rem,12vw,7.5rem);font-weight:900}
+#top p{max-width:30rem;margin:1.1rem 0 2rem;font-size:clamp(1.1rem,2.4vw,1.35rem);line-height:1.5}
+.go{display:flex;flex-wrap:wrap;gap:.8rem}
+section{padding:clamp(3.5rem,9vw,7rem) 0 0}
+h2{font-size:clamp(1.9rem,5vw,3.1rem);font-weight:900}.lead{max-width:38rem;margin:1rem 0 2rem;color:var(--mute);font-size:1.12rem}
+/* 전장 넷 */
+.fields{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(.7rem,2vw,1.4rem)}.fields figure{position:relative;border-radius:12px;overflow:hidden;background:var(--deep)}
+img{display:block;width:100%;height:auto}.fields img{aspect-ratio:16/9;object-fit:cover}
+figcaption{padding:.9rem 1.1rem 1.1rem}figcaption b{display:block;font-size:1.15rem}figcaption span{color:var(--mute);font-size:.98rem;line-height:1.5;display:block}
+/* 그림 옆의 글 */
+.side{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(1.4rem,5vw,4rem);align-items:center}.side.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.side.flip>:first-child{order:2}.side img{border-radius:12px}
+.side .btn{margin-top:1.6rem}.side .lead{margin-bottom:0}
+video.full{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#000}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.9rem 2rem;border-top:1px solid var(--line);padding-top:1.6rem;margin-top:2rem}dt{font-weight:800}dd{color:var(--mute)}
+footer{margin-top:clamp(4rem,10vw,8rem);border-top:1px solid var(--line);padding:2rem 0 3rem;color:var(--mute);font-size:.92rem}
+@media (max-width:46rem){.side,.side.flip{grid-template-columns:minmax(0,1fr)}.side.flip>:first-child{order:0}.fields{grid-template-columns:minmax(0,1fr)}.btn{width:100%}#top::after{background:linear-gradient(0deg,var(--night) 8%,rgba(11,10,31,.72) 55%,rgba(11,10,31,.35))}#top .in{margin-bottom:0}dl{grid-template-columns:1fr;gap:.2rem}dd{margin-bottom:.9rem}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header id="top">
+  <video id="reel" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+  <nav><button id="tongue" type="button"><span data-ko lang="en">English</span><span data-en lang="ko">한국어</span></button></nav>
+  <div class="in">
+    <h1><span data-ko>성운 전선</span><span data-en>Nebula Front</span></h1>
+    <p><span data-ko>어두운 하늘길을 비추던 등대로 벌레 떼가 몰려옵니다. 총을 들고 앞줄에 서거나, 군대를 이끌고 밀어내세요.</span><span data-en>Swarms are closing in on the beacons that light the dark sky lanes. Take a rifle to the front row, or lead an army and push them back.</span></p>
+    <div class="go">
+      <a class="btn" href="fps.html"><span data-ko>최전선 시작하기</span><span data-en>Play First Line</span><small><span data-ko>1인칭 성장 디펜스</span><span data-en>First-person defense that grows with you</span></small></a>
+      <a class="btn alt" href="index.html"><span data-ko>라인 공성 시작하기</span><span data-en>Play Line Siege</span><small><span data-ko>세 종족의 실시간 전략</span><span data-en>Real-time strategy with three factions</span></small></a>
+    </div>
+  </div>
+</header>
+<main>
+<section><div class="in">
+  <h2><span data-ko>네 전장, 저마다 다른 싸움</span><span data-en>Four battlefields, four different fights</span></h2>
+  <p class="lead"><span data-ko>「최전선」의 전장에는 그곳에만 있는 장치와 적과 거대 개체가 있습니다. 작전 16개를 차례로 풀고, 깬 작전은 더 어려운 「깊은 밤」으로 다시 도전하세요.</span><span data-en>Every map in First Line has its own machinery, enemies and giant. Work through 16 operations in order, then take them on again at the harder Deep Night.</span></p>
+  <div class="fields">
+    <figure><img src="store/field.jpg" width="1280" height="720" alt="" loading="lazy"><figcaption><b><span data-ko>소행성 평원</span><span data-en>Asteroid Plain</span></b><span data-ko>고장 난 포대를 고쳐 내 편으로 만듭니다</span><span data-en>Repair old field guns and turn them on the swarm</span></figcaption></figure>
+    <figure><img src="store/canyon.jpg" width="1280" height="720" alt="" loading="lazy"><figcaption><b><span data-ko>용암 협곡</span><span data-en>Magma Gorge</span></b><span data-ko>때마다 솟는 용암은 나와 적을 가리지 않습니다</span><span data-en>The lava erupts on schedule and burns friend and foe alike</span></figcaption></figure>
+    <figure><img src="store/city.jpg" width="1280" height="720" alt="" loading="lazy"><figcaption><b><span data-ko>네온 도심</span><span data-en>Neon District</span></b><span data-ko>비에 젖은 거리에서 변압기를 쏘아 몰려든 적을 감전시킵니다</span><span data-en>Shoot a transformer to shock everything that crowds around it</span></figcaption></figure>
+    <figure><img src="store/harbor.jpg" width="1280" height="720" alt="" loading="lazy"><figcaption><b><span data-ko>서리 항구</span><span data-en>Frozen Harbor</span></b><span data-ko>탐조등의 빛으로 얼음 껍데기를 깨고 숨은 적을 끌어냅니다</span><span data-en>Melt open icy shells with the searchlights</span></figcaption></figure>
+  </div>
+</div></section>
+<section><div class="in side">
+  <img src="store/evolve.jpg" width="1280" height="720" alt="" loading="lazy">
+  <div><h2><span data-ko>같은 무기도 다르게 자랍니다</span><span data-en>One gun, two futures</span></h2><p class="lead"><span data-ko>레벨이 오를 때마다 카드 석 장 가운데 하나를 고릅니다. 재료 카드를 모으면 무기가 진화합니다. 산탄총은 불길을 뿜거나 한 발로 꿰뚫고, 레일건은 세 갈래로 갈라지거나 닿은 자리에서 터집니다. 무기 여섯, 진화 열둘입니다.</span><span data-en>Each level offers three cards. Gather the right ones and a weapon evolves: the shotgun breathes fire or fires a single piercing slug, the railgun splits in three or bursts where it lands. Six weapons, twelve evolutions.</span></p></div>
+</div></section>
+<section><div class="in side flip">
+  <img src="store/boss.jpg" width="1280" height="720" alt="" loading="lazy">
+  <div><h2><span data-ko>거대 개체는 약점을 숨깁니다</span><span data-en>Giants hide their weak spots</span></h2><p class="lead"><span data-ko>수정 거상은 보호막을 두르면 머리만 통합니다. 등불 나방은 불빛을 마시느라 날개를 펼 때 심장이 드러나고, 빙하 가오리는 부두에 얹혔을 때 아가미를 쏘면 뒤집힙니다.</span><span data-en>When the Crystal Golem raises its shield, only headshots land. The Lantern Moth bares its heart as it opens its wings to drink a light. Hit the Glacier Ray in the gills while it lies on the pier, and it flips over.</span></p></div>
+</div></section>
+<section id="film"><div class="in"><h2><span data-ko>소리를 켜고 보세요</span><span data-en>Best with sound on</span></h2><p class="lead"><span data-ko>화면은 모두 실제 게임이고, 음악도 게임에 들어 있는 곡입니다.</span><span data-en>Everything here is real gameplay, and the music is from the game.</span></p><video class="full" controls playsinline preload="none" poster="store/city.jpg" src="store/trailer.mp4"></video></div></section>
+<section><div class="in side">
+  <img src="store/lane.jpg" width="1280" height="720" alt="" loading="lazy">
+  <div><h2><span data-ko>라인 공성: 한 줄 전선의 머리싸움</span><span data-en>Line Siege: one lane, all brains</span></h2><p class="lead"><span data-ko>철갑 연합, 포자 군락, 수정 성좌 가운데 하나를 고르고 지휘관을 직접 움직입니다. 병력과 방어탑으로 막고, 밀고, 적의 본진을 부수세요.</span><span data-en>Choose one of three factions and steer its commander yourself. Hold with units and towers, push the lane, and break the enemy base.</span></p><a class="btn alt" href="index.html"><span data-ko>라인 공성 시작하기</span><span data-en>Play Line Siege</span></a></div>
+</div></section>
+<section><div class="in">
+  <h2><span data-ko>시작하기 전에</span><span data-en>Good to know</span></h2>
+  <dl>
+    <dt><span data-ko>설치</span><span data-en>Install</span></dt><dd><span data-ko>필요 없습니다. 원하면 「최전선」을 휴대폰 홈 화면이나 PC에 앱으로 넣을 수 있고, 그 뒤에는 인터넷 없이도 켜집니다.</span><span data-en>Not needed. If you like, First Line can be added to a phone or PC as an app, and then it opens without a connection.</span></dd>
+    <dt><span data-ko>기기와 조작</span><span data-en>Devices</span></dt><dd><span data-ko>PC에서는 키보드와 마우스 또는 게임패드, 휴대폰에서는 화면 단추로 합니다. 화질은 기기에 맞춰 저절로 정해집니다.</span><span data-en>Keyboard and mouse or a gamepad on PC, on-screen controls on phones. Picture quality adjusts to your device.</span></dd>
+    <dt><span data-ko>기록과 개인정보</span><span data-en>Saves and privacy</span></dt><dd><span data-ko>기록은 이 기기의 브라우저에만 저장되고, 글로 복사해 다른 기기로 옮길 수 있습니다. 계정도, 광고도, 사용 기록 수집도 없습니다.</span><span data-en>Progress stays in this browser and can be moved to another device as text. No account, no ads, no tracking.</span></dd>
+    <dt><span data-ko>편의</span><span data-en>Accessibility</span></dt><dd><span data-ko>글자 크기, 색 구분, 화면 흔들림, 번쩍임, 키 배치를 바꿀 수 있습니다. 한국어와 영어를 지원합니다.</span><span data-en>Adjust text size, colour vision, screen shake, flashes and key bindings. Korean and English.</span></dd>
+  </dl>
+</div></section>
+</main>
+<footer><div class="in"><span data-ko>성운 전선. 3D 그리기에 Three.js(MIT 라이선스)를 사용했습니다.</span><span data-en>Nebula Front. 3D drawing by Three.js (MIT License).</span></div></footer>
+<script>
+(function () {
+  var d = document, root = d.documentElement, TITLE = { ko: d.title, en: 'Nebula Front — two ways to hold the beacons' };
+  function name() { d.title = TITLE[root.lang]; } name();
+  // 여기서 고른 언어는 두 게임에서도 그대로 쓰인다
+  d.getElementById('tongue').onclick = function () { root.lang = root.lang === 'ko' ? 'en' : 'ko'; name(); try { var s = JSON.parse(localStorage.getItem('nf_settings')) || {}; s.lang = root.lang; localStorage.setItem('nf_settings', JSON.stringify(s)); } catch (e) { /* 저장이 막힌 환경 */ } };
+  // 배경 영상은 움직임을 줄이지 않았고 데이터를 아끼지 않을 때만, 화면에 보이는 동안만 돈다
+  var reel = d.getElementById('reel'), net = navigator.connection; if (matchMedia('(prefers-reduced-motion:reduce)').matches || (net && net.saveData)) return;
+  reel.src = 'store/reel.mp4'; if (!window.IntersectionObserver) return; new IntersectionObserver(function (l) { if (l[0].isIntersecting) { var p = reel.play(); if (p) p.catch(function () {}); } else reel.pause(); }).observe(reel);
+  var film = d.querySelector('video.full'); film.onplay = function () { reel.pause(); };
+})();
+</script>
+</body>
+</html>
