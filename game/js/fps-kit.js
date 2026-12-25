@@ -221,9 +221,11 @@
   const trim = (g, seen) => whole(trimming(g, seen));
   function* trimming(g, seen) {
     const P = g.attributes.position.array, I = g.index.array, keep = []; for (let k = 0; k < I.length; k += 3) { if (k % 1200 === 1197) yield; const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if (seen(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], I[k])) keep.push(I[k], I[k + 1], I[k + 2]); }
-    yield; const map = new Int32Array(P.length / 3).fill(-1); let n = 0; for (const i of keep) if (map[i] < 0) map[i] = n++;
-    for (const [name, at] of Object.entries(g.attributes)) { const s = at.itemSize, src = at.array, to = new src.constructor(n * s); for (let i = 0; i < map.length; i++) if (map[i] >= 0) for (let k = 0; k < s; k++) to[map[i] * s + k] = src[i * s + k]; g.setAttribute(name, new T.BufferAttribute(to, s, at.normalized)); }
-    g.setIndex(new T.BufferAttribute((n > 65535 ? Uint32Array : Uint16Array).from(keep, (i) => map[i]), 1)); return g;
+    // 옮겨 담는 일도 나누어 한다. 다 담은 뒤에 한꺼번에 갈아 끼우므로 쉬는 동안 그려도 모양이 깨지지 않는다
+    yield; const map = new Int32Array(P.length / 3).fill(-1), from = [], to = []; for (const i of keep) if (map[i] < 0) { map[i] = from.length; from.push(i); } const n = from.length;
+    for (const [name, { itemSize: s, array: src, normalized }] of Object.entries(g.attributes)) { yield; const a = new src.constructor(n * s); for (let i = 0, j = 0; i < n; i++) for (let k = 0, f = from[i] * s; k < s; k++) a[j++] = src[f + k]; to.push([name, a, s, normalized]); }
+    yield; const idx = new (n > 65535 ? Uint32Array : Uint16Array)(keep.length); for (let k = 0; k < idx.length; k++) idx[k] = map[keep[k]];
+    for (const [name, a, s, normalized] of to) g.setAttribute(name, new T.BufferAttribute(a, s, normalized)); g.setIndex(new T.BufferAttribute(idx, 1)); return g;
   }
   // 상자 [x0, y0, z0, x1, y1, z1] 안을 돌아다니는 눈에 한 번이라도 앞면이 보이는지
   const facing = ([x0, y0, z0, x1, y1, z1]) => (ax, ay, az, bx, by, bz, cx, cy, cz) => {
@@ -511,13 +513,14 @@ vec4 bx, by, bz; void readBone(){ int k = int(iA.x + skinIndex.x + 0.5); ivec2 q
   kit.EYE = facing([-16, 0.3, -142, 16, 3.9, 10.5]);
   /* 움직이지 않는 부품들을 길 방향으로 토막 내어, 거리에 맞는 모양으로 그린다. set(부품들) 으로 갈아 끼우고 매 장면 look(눈의 z) 을 부른다 */
   kit.strips = (mat, size) => {
-    const root = new T.Group(); let list = [];
+    const root = new T.Group(), make = (o, n) => (o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE)); let list = [];
     return { root,
       set(parts) {
         for (const o of list) { root.remove(o.mesh); for (const g of o.g) if (g) g.dispose(); } const by = new Map(); for (const q of parts) { const k = Math.floor((q[2] ? q[2][2] : 0) / size); by.set(k, [...(by.get(k) || []), q]); }
         list = [...by].map(([k, q]) => { const mesh = new T.Mesh(kit.stub(), mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh); return { q, mesh, g: [], level: 0, z0: k * size, z1: (k + 1) * size }; });
+        for (const o of list) for (let n = 1; n <= 4; n++) kit.todo[n].push(() => { if (list.includes(o) && (kit.high || n > 1)) make(o, n); }); // 걸어가다 처음 만들며 끊기지 않게 틈틈이 만들어 둔다
       },
-      look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = o.g[n] = o.g[n] || trim(build(o.q, 0, STEPS[n]), kit.EYE); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
+      look(z) { for (const o of list) { const n = Math.max(kit.high ? 1 : 2, kit.level(Math.max(0, o.z0 - z, z - o.z1), o.level, 6)); if (n === o.level) continue; o.level = n; o.mesh.geometry = make(o, n); o.mesh.visible = o.mesh.geometry.index.count > 0; } } };
   };
   for (const [k, f] of Object.entries({ box, rib, slab, turn, blob, plate, tube, ring, gem })) kit[k] = lazy(f);
   Object.assign(kit, { lin, build, building, trim, trimming, whole, facing, tris, material, rig, model, prepare, BUMP, STEPS });

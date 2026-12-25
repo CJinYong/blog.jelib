@@ -264,7 +264,7 @@
   function blobShadows(scene) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     r.addColorStop(0, 'rgba(0,0,0,.82)'); r.addColorStop(0.45, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
-    const MAX = 72, m = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }), MAX), d = new T.Object3D();
+    const MAX = 120, m = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }), MAX), d = new T.Object3D();
     m.frustumCulled = false; m.renderOrder = -1; m.count = 0; scene.add(m); d.rotation.order = 'YXZ';
     return {
       begin() { m.count = 0; },
@@ -352,8 +352,8 @@
       function lane(mat) { const q = new T.Mesh(new T.PlaneGeometry(22.02, 230), mat); q.rotation.x = -Math.PI / 2; q.position.z = -81; q.receiveShadow = true; q.renderOrder = 3; m.group.add(q); return q; }
       // 안개 속으로 사라지는 먼 산등성이: 겹겹이 놓아 깊이를 만든다
       function ridge(dist, base, height, seed, color, mixFog) {
-        const p = [], h = [], idx = [], N = 72; let r = seed; const f = (a) => { let v = 0, w = 1; for (let k = 0; k < 5; k++) { v += Math.abs(Math.sin(a * (3 + k * 4.7) + r * (k + 1.3))) * w; w *= 0.5; } return v / 1.94; };
-        for (let i = 0; i <= N; i++) { const a = -Math.PI * 0.62 + i / N * Math.PI * 1.24, x = Math.sin(a) * dist, z = -80 - Math.cos(a) * dist, y = base + f(a) * height; p.push(x, -4, z, x, y, z); h.push(0, 1); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+        const p = [], h = [], idx = [], N = 90; let r = seed; const f = (a) => { let v = 0, w = 1; for (let k = 0; k < 5; k++) { v += Math.abs(Math.sin(a * (3 + k * 4.7) + r * (k + 1.3))) * w; w *= 0.5; } return v / 1.94; };
+        for (let i = 0; i <= N; i++) { const a = -Math.PI * 0.8 + i / N * Math.PI * 1.6, x = Math.sin(a) * dist, z = -80 - Math.cos(a) * dist, e = Math.min(1, Math.min(i, N - i) / 14), y = (base + f(a) * height + 4) * e * e * (3 - 2 * e) - 4; /* 양 끝은 땅으로 잦아든다. 잘린 벼랑처럼 보이지 않게 */ p.push(x, -4, z, x, y, z); h.push(0, 1); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('up', new T.Float32BufferAttribute(h, 1)); g.setIndex(idx);
         const q = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { fog: sky.fog, zen: sky.zen, tone: { value: raw(color) }, k: { value: mixFog } }, vertexShader: 'attribute float up; varying float h; void main(){ h = up * smoothstep(0.0, 40.0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 fog; uniform vec3 zen; uniform vec3 tone; uniform float k; varying float h; void main(){ gl_FragColor = vec4(mix(fog, tone, clamp(k * (0.25 + 1.5 * h), 0.0, 1.0)), 1.0); }' }));
         q.renderOrder = 8; m.group.add(q); return q;

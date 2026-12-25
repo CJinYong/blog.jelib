@@ -10,15 +10,16 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="fps.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="최전선">
 <script>
-/* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙이다 */
+/* 언어를 가장 먼저 정한다: 고른 값(전략 게임과 함께 쓰는 nf_settings.lang)이 없거나 자동이면 브라우저를 따른다. js/lane-lang.js 의 choose 와 같은 규칙에 일본어만 더했다: 아는 말 가운데 일본어를 맨 앞에 둔 사람 */
 window.NF_TONGUE = function (v) {
-  if (v === 'ko' || v === 'en') return v;
+  if (v === 'ko' || v === 'en' || v === 'ja') return v;
   var list = navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language || 'ko'];
+  if (/^ja/i.test(list.filter(function (l) { return /^(ko|en|ja)/i.test(l); })[0] || '')) return 'ja';
   return list.some(function (l) { return /^ko/i.test(l); }) ? 'ko' : 'en';
 };
 (function () {
   var v = null; try { v = JSON.parse(localStorage.getItem('nf_settings')).lang; } catch (e) { v = null; }
-  document.documentElement.lang = window.NF_TONGUE(v); if (document.documentElement.lang === 'en') document.title = 'Nebula Front: First Line — First-Person Defense';
+  v = document.documentElement.lang = window.NF_TONGUE.now = window.NF_TONGUE(v); if (v !== 'ko') document.title = v === 'ja' ? '星雲戦線：最前線 — 一人称の成長ディフェンス' : 'Nebula Front: First Line — First-Person Defense';
 })();
 </script>
 <meta name="claude:search" content="성운 전선: 최전선은 1인칭 시점으로 한 줄 전선에 몰려오는 외계 생명체를 쏘아 막는 성장형 디펜스 슈팅입니다. 레벨업 강화 카드, 진화하는 무기, 포탑 건설을 거쳐 적 방어탑을 부수고 전진합니다. 우주 소행성 전장의 3D 그래픽입니다.">
@@ -182,7 +183,7 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 .rows{list-style:none;display:grid;gap:.35rem}.rows li{display:grid;grid-template-columns:1.3rem minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.4rem .7rem;background:#161c47;border-radius:8px;line-height:1.35}.rows svg{width:1.3rem;height:1.3rem;color:#0b0f2a}.rows svg path{stroke:var(--gold);stroke-width:1.5}.rows em{font-style:normal;font-size:.82rem;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}.rows em small{display:block;font-size:.92em;color:var(--mute)}
 .rows .got svg{color:var(--gold)}.rows .got em{color:var(--gold);font-weight:700}.rows .now em{color:#fff}.rows .miss{opacity:.78}.rows .miss svg path{stroke:#6a739f}.rows .miss span{color:#b9c1e4}
 #pauseGoal{margin:.2rem 0 .4rem;font-weight:800;color:#fff}#pauseOp{margin-bottom:.5rem}
-.look{grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr))}.look button{display:flex;align-items:center;gap:.7rem}.look i.paint{flex:none;width:2.2rem;height:2.2rem;border-radius:8px;border:1px solid #ffffff55}.look canvas{flex:none;width:2.5rem;height:2.5rem;background:#0a0e26;border-radius:8px}
+.look{grid-template-columns:repeat(auto-fill,minmax(min(9.6rem,100%),1fr))}.look button{display:flex;align-items:center;gap:.6rem;padding:.4rem .6rem}.look i.paint{flex:none;width:2.2rem;height:2.2rem;border-radius:8px;border:1px solid #ffffff55}.look canvas{flex:none;width:2.5rem;height:2.5rem;background:#0a0e26;border-radius:8px}
 #tale{background:radial-gradient(circle at 50% 40%,#3a2a10e6,#060818f5 60%)}#tale .col{width:min(38rem,100%);align-items:center;text-align:center;gap:1.4rem}#taleText{min-height:8.5rem;display:grid;place-items:center;font-size:1.35rem;line-height:1.75;color:#fff;text-wrap:balance}#taleText.in{animation:rise .9s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}#taleDots{display:flex;gap:.5rem}#taleDots i{width:.55rem;height:.55rem;border-radius:50%;background:#39427f}#taleDots .on{background:var(--gold)}.row{display:flex;gap:.6rem}#tale .row button{min-width:min(9rem,38vw)}
 .cine #tale{background:none;padding:0;align-items:flex-end}.cine #tale .col{width:100%;margin-block:auto 0;gap:.8rem;padding:5rem max(1.2rem,env(safe-area-inset-right)) max(1.1rem,env(safe-area-inset-bottom)) max(1.2rem,env(safe-area-inset-left));background:linear-gradient(#04050f00,#04050fd4 4.6rem,#04050ff2)}.cine #taleText{min-height:4.8rem;max-width:44rem;font-size:clamp(1.12rem,2.1vw,1.4rem);line-height:1.65;word-break:keep-all}
 @media (max-height:30rem){.cine #tale .col{gap:.45rem;padding-top:3.4rem;padding-bottom:.7rem;background:linear-gradient(#04050f00,#04050fd4 3.1rem,#04050ff2)}.cine #taleText{min-height:3.7rem;line-height:1.55}}
@@ -190,39 +191,54 @@ body.cover #hud,body.cover #overlay{visibility:hidden}
 @media (prefers-reduced-motion:reduce){#taleText.in,#resultStars .new{animation:none!important}}.calm #taleText.in,.calm #resultStars .new{animation:none}
 /* 고르는 칸 */
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
-#maps{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
+#maps{grid-template-columns:repeat(2,minmax(0,1fr))}#maps button{position:relative;overflow:hidden;min-height:7.6rem;padding:0;display:flex;flex-direction:column;justify-content:flex-end;border-radius:12px}#maps .view{position:absolute;inset:0;width:100%;height:100%;opacity:.82}#maps b,#maps small{position:relative;padding:0 .75rem;color:#fff;text-shadow:0 1px 3px #000}#maps b{padding-top:1.6rem;background:linear-gradient(#06081800,#060818b0)}#maps small{margin:0;padding-bottom:.5rem;color:#d5dcfa;background:#060818b0;line-height:1.35}#maps button[aria-pressed=true]{background:#1b2040;box-shadow:0 0 0 1px var(--gold)}#maps button[aria-pressed=true] .view{opacity:1}#maps button[aria-pressed=true] b{color:var(--gold)}
+.picks button b{font-weight:inherit;font-size:inherit}.skulls{float:right;display:flex;gap:1px;margin-top:.15rem;color:#8b96cf}.skulls .ico{width:.95rem;height:.95rem}#diffs button:nth-child(3) .skulls{color:#ff9a5a}#diffs button:nth-child(4) .skulls{color:var(--foe,#ff5470)}
+.build{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem}.build li{display:flex;align-items:center;gap:.3rem;min-height:1.9rem;padding:.15rem .5rem;border:1px solid #333b78;border-radius:8px;background:#161c47;font-size:.84rem;font-weight:700;font-variant-numeric:tabular-nums}.build .ico{width:1.2rem;height:1.2rem;color:#aab6f0}.build .gun{width:2.3rem;height:1rem}.build .evo{border-color:#8a7434}.build .evo .ico{color:var(--gold)}.build .rare .ico{color:var(--ally)}.build .combo .ico{color:#c39bff}.perk{white-space:nowrap;margin-right:.55em}.perk .ico{display:inline-block;vertical-align:-.2em;width:1.15em;height:1.15em;margin-right:.25em;color:var(--ally)}.perk .gun{width:2.2em;height:1em;color:var(--gold)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#totals#totals{grid-template-columns:repeat(4,minmax(0,1fr))}#nav button{position:relative;isolation:isolate}#nav .ico{position:absolute;z-index:-1;right:.7rem;top:50%;width:1.35rem;height:1.35rem;transform:translateY(-50%);color:#7f8ddb}@media (max-width:480px){#totals#totals{grid-template-columns:repeat(2,minmax(0,1fr))}#nav .third .ico{right:.35rem;opacity:.35}}#foes button{display:flex;align-items:center;justify-content:center;gap:.4rem}#foes .ico{width:2.3rem;height:1rem;color:#aab6f0}#foes .evo .ico{color:var(--gold)}#foes .dark .ico{color:#4a5599}
 .picks button{text-align:left;padding:.5rem .8rem;height:100%}
 .picks button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}
 /* 영어는 같은 말이 길다 */
 :lang(en) .wp,:lang(en) .skill{font-size:min(calc(.72*var(--u)),calc(var(--slot)*.205));letter-spacing:-.02em}
 :lang(en) #depotList{grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr))}
 :lang(en) #comboOver{display:block}
-#codex{justify-content:flex-start;padding-left:max(4vw,env(safe-area-inset-left));background:linear-gradient(90deg,#060818e6,#06081866 45%,#06081800 62%)}#codex .sheet{width:min(30rem,46vw);max-height:100%}#codex .body{display:flex;flex-direction:column;gap:.7rem}#foe{flex:none;min-height:12.4rem}#foeHead{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}#foeName{font-size:1.25rem;color:#fff}#foeKills{color:var(--gold);font-weight:800;white-space:nowrap}#foeText{margin-top:.3rem}#foeWeakBox{margin-top:.45rem;padding:.4rem .7rem;border-left:3px solid var(--accent,#4ee1ff);background:#141a42}#foeWeakBox b{color:#4ee1ff}#foeBars{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;margin:.55rem 0 0;font-size:.86rem}#foeBars div{display:flex;align-items:center}#foeBars dt{color:var(--mute)}#foeBars dd{margin:0}
+/* 일본어: 낱말 사이에 빈칸이 없어 keep-all 이면 넘친다. 글자마다 줄을 바꾸되 금칙을 지키고, 되는 브라우저에서는 어절에서 끊는다. 한자가 한국어 글꼴로 나오지 않게 일본어 글꼴을 부른다 */
+:lang(ja) body{font-family:system-ui,'Hiragino Sans','Noto Sans JP','Yu Gothic',Meiryo,sans-serif}
+:lang(ja) :not(textarea,pre){word-break:normal!important;word-break:auto-phrase!important;line-break:strict;overflow-wrap:break-word}
+:lang(ja) .wp,:lang(ja) .skill{font-size:min(calc(.72*var(--u)),calc(var(--slot)*.185));letter-spacing:-.06em}:lang(ja) .tbtn:not(#fireBtn){letter-spacing:-.05em}:lang(ja) :is(#goOn,.look span,.ach b,.hows li){text-wrap:balance}
+:lang(ja) #comboOver{display:block}/* 조작 방법: 가타카나 이름이 찢어지지 않게 창을 넓힌다 */:lang(ja) #help .sheet{width:min(54rem,100%)}:lang(ja) body:not(.pad) #keys section:nth-child(3){--k:3.9rem}:lang(ja) body.pad #keys section:nth-child(-n+2){--k:9.5rem}:lang(ja) .mini .r b{font-size:.88em;text-align:center}
+#codex,#looks{justify-content:flex-start;padding-left:max(4vw,env(safe-area-inset-left));background:linear-gradient(90deg,#060818e6,#06081866 45%,#06081800 62%)}:is(#codex,#looks) .sheet{width:min(30rem,46vw);max-height:100%}#looks footer{min-height:4.2rem}#looksAll{white-space:nowrap;font-size:min(1rem,3.4vmin + .15rem)}.look .shut{color:var(--mute)}.look .shut i.paint,.look .shut canvas{opacity:.6}.look .peek{border-color:var(--ally);box-shadow:inset 0 0 0 1px var(--ally)}#codex .body{display:flex;flex-direction:column;gap:.7rem}#foe{flex:none;min-height:12.4rem}#foeHead{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}#foeName{font-size:1.25rem;color:#fff}#foeKills{color:var(--gold);font-weight:800;white-space:nowrap}#foeText{margin-top:.3rem}#foeWeakBox{margin-top:.45rem;padding:.4rem .7rem;border-left:3px solid var(--accent,#4ee1ff);background:#141a42}#foeWeakBox b{color:#4ee1ff}#foeBars{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;margin:.55rem 0 0;font-size:.86rem}#foeBars div{display:flex;align-items:center}#foeBars dt{color:var(--mute)}#foeBars dd{margin:0}
 #foes{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}#foes button{padding:.35rem .4rem;font-size:.88rem;line-height:1.25}#foes button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#foes .big{border-color:#a0486e}#foes .evo{border-color:#8a7434}#foeBars .fact dd{margin-left:.4rem;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}#books{display:flex;gap:.4rem}#books button{padding:.3rem .8rem;min-height:44px}#books b{margin-left:.25em;color:var(--mute);font-size:.86em;font-variant-numeric:tabular-nums}#books button[aria-pressed=true]{border-color:var(--gold);background:#2b2a4c;box-shadow:inset 0 0 0 1px var(--gold)}#books button[aria-pressed=true] b{color:var(--gold)}#foes .dark{color:var(--mute)}#foeHint{align-self:center;color:var(--mute);font-size:.84rem}
-@media (orientation:portrait){#codex{align-items:flex-end;padding-left:12px;background:linear-gradient(0deg,#060818f2,#06081880 50%,#06081800 62%)}#codex .sheet{width:100%;max-height:max(54%,min(23.5rem,68%))}}
+@media (orientation:portrait){#codex,#looks{align-items:flex-end;padding-left:12px;background:linear-gradient(0deg,#060818f2,#06081880 50%,#06081800 62%)}#codex .sheet{width:100%;max-height:max(54%,min(23.5rem,68%))}#looks .sheet{width:100%;max-height:62%}}
 /* 좁은 화면: 이름표를 옆으로 미는 한 줄로 위에 둔다 */
 @media (max-width:380px){#codexT{position:absolute;clip-path:inset(50%)}#books,#books button{flex:1;white-space:nowrap}}
-@media (orientation:landscape) and (max-height:560px){#codex .sheet{width:52vw}#codex .body{gap:.45rem}}
+@media (orientation:landscape) and (max-height:560px){:is(#codex,#looks) .sheet{width:52vw}#codex .body{gap:.45rem}}
 @media (orientation:portrait),(max-height:560px){#foe{min-height:0}#foeBars{gap:.2rem .7rem}#foeBars .pips{margin-left:.35rem}#foeBars i{width:.5rem}#foes{order:-1;flex:none;display:flex;overflow-x:auto;margin:0 -1rem;padding:.1rem 1rem .35rem;scrollbar-width:none}#foes button{flex:none;min-height:44px;padding:.35rem .8rem;white-space:nowrap}}
 @media (min-width:900px){#sortie{justify-content:flex-start;padding-left:4vw;background:linear-gradient(90deg,#060818d9,#06081800 70%)}#sortie .sheet{width:30rem}}
 .rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr));gap:.6rem}
+#dailyTop{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.9rem;padding:.6rem 0 .7rem}#dailyPic{position:relative;overflow:hidden;min-height:7rem;border:1px solid #3d4687;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-end;padding:.6rem .8rem;text-shadow:0 1px 4px #000}#dailyPic .view{position:absolute;inset:0;width:100%;height:100%}#dailyPic b,#dailyPic>span{position:relative}#dailyPic b{font-size:1.25rem;color:#fff}#dailyPic>span{display:flex;gap:.5rem;align-items:center;color:var(--gold);font-weight:700}#dailyPic .skulls{float:none;margin:0;color:var(--gold)}#dailyFacts#dailyFacts{grid-template-columns:1fr;align-content:center;margin:0}
+#dailyRow{color:var(--gold);font-size:.86rem;margin-left:.4rem}#dailyWeek{list-style:none;margin:0 0 .5rem;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}#dailyWeek li{position:relative;display:grid;justify-items:center;gap:.1rem;padding:.3rem 0;border:1px solid #2b3270;border-radius:9px;background:#131840}#dailyWeek small{color:var(--mute);font-size:.74rem}#dailyWeek i{display:grid;place-items:center;height:1.4rem}#dailyWeek .ico{width:1.25rem;height:1.25rem;color:#6f7cc4}#dailyWeek .win{border-color:#8a7434;background:#2b2a4c}#dailyWeek .win .ico{color:var(--gold)}#dailyWeek .now{box-shadow:0 0 0 1px var(--ally)}.rule>div{position:relative;padding-left:3.4rem!important}.rule .ico{position:absolute;left:.85rem;top:.8rem;width:1.8rem;height:1.8rem;color:var(--ally)}
 .rule>div,.lab{background:#161c47;border-radius:10px;padding:.7rem .9rem}
 .rule b{display:block;font-size:1.05rem;margin-bottom:.2rem}.rule span{display:block;font-size:.88rem}
 .good i,.bad i{display:inline-block;min-width:2.3em;margin-right:.45em;font-style:normal;font-weight:800;font-size:.86em}.good i{color:var(--ally)}.bad i{color:var(--enemy)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.2rem,42%),1fr));gap:.3rem 1rem;margin:.6rem 0}
 .facts .wide{grid-column:span 2}.facts dt{color:var(--mute);font-size:.8rem}.facts dd{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
 .labs{display:grid;gap:.5rem;margin-top:.6rem}
-.lab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.2rem 1rem;padding:.55rem .6rem .55rem .9rem}
+.lab .ico{width:1.9rem;height:1.9rem;color:var(--ally)}.lab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.2rem 1rem;padding:.55rem .6rem .55rem .9rem}
 .lab b{font-size:1rem;margin-right:.5rem}.lab .pips{margin:0}.lab p{font-size:.84rem;color:#c9d1f5}
 .lab button{min-width:6.2rem;font-size:.86rem}
 .pips{display:inline-flex;gap:3px;margin-left:.5rem;vertical-align:.1em}.pips i{width:.7rem;height:.32rem;border-radius:2px;background:#39427f}.pips i.on{background:var(--gold)}
 #achList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.6rem,100%),1fr));gap:.5rem}
-.ach{border:1px solid #333b78;border-radius:10px;padding:.5rem .8rem;font-size:.82rem;color:var(--mute)}.ach b{display:block;font-size:.98rem;color:#c9d1f5}
+.ach{border:1px solid #333b78;border-radius:10px;padding:.5rem .8rem;font-size:.82rem;color:var(--mute)}.ach{position:relative;padding-left:3.1rem}.ach .ico{position:absolute;left:.75rem;top:.7rem;width:1.6rem;height:1.6rem;color:#4d5899}.ach.got .ico{color:var(--gold)}.ach b{display:block;font-size:.98rem;color:#c9d1f5}
 .ach.got{border-color:var(--gold);background:#24224a;color:#dfe5ff}.ach.got b{color:var(--gold)}.ach em{display:block;margin-top:.15rem;font-style:normal;font-variant-numeric:tabular-nums;color:var(--gold)}.ach.got em{color:var(--mute)}
-#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.3rem 1rem}
-#keys div{display:flex;align-items:center;gap:.6rem;font-size:.88rem}
+#keys{display:grid;grid-template-columns:.95fr 1.1fr 1fr;grid-template-rows:auto 1fr auto;gap:.6rem}#keys:empty{display:none}#keys section{background:#161c47;border-radius:10px;padding:.55rem .8rem .7rem}#keys h4{margin:0 0 .4rem;font-size:.86rem;color:var(--ally)}#keys section:nth-child(2),#keys section:nth-child(3){grid-row:1/3}#keys section:nth-child(2){grid-column:2}#keys section:nth-child(3){grid-column:3}#keys section:nth-child(4){grid-column:1;grid-row:2}#keys section:nth-child(5){grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 .8rem}#keys section:nth-child(5) h4{grid-column:1/-1}
+#keys section{--k:4.9rem}#keys section:nth-child(2){--k:5.9rem}#keys section:nth-child(3){--k:3.4rem}#keys section:nth-child(5){--k:3.4rem}#keys section:nth-child(4){--k:3.4rem}body.pad #keys{grid-template-columns:1.2fr 1.3fr .85fr}body.pad #keys section{--k:7.9rem;--i:1.3rem}body.pad #keys section:nth-child(n+3){--k:3.4rem}#keys kbd{justify-self:start}
+#keys div{display:grid;grid-template-columns:var(--k) var(--i,1.9rem) minmax(0,1fr);align-items:center;gap:.5rem;font-size:.88rem;min-height:1.75rem}#keys .ico{width:1.15rem;height:1.15rem;margin:auto;color:#9aa6ee}#keys .gun{width:1.9rem;height:.9rem}#keys .wasd{display:grid;grid-template-columns:repeat(3,2.6rem);gap:.25rem;margin:.1rem 0 .5rem}@media (orientation:landscape){body.touch:not(.pad) #how{display:none}}#keys .wasd kbd{justify-self:stretch;min-width:0;padding:.25rem .1rem}#keys .wasd kbd:first-child{grid-column:2}#keys .wasd kbd:nth-child(2){grid-column:1}
+@media (max-width:760px){#keys#keys{grid-template-columns:1fr;grid-template-rows:none}#keys section:nth-child(n){grid-column:1;grid-row:auto}#keys section:nth-child(5){grid-template-columns:1fr}}
+.mini{position:relative;overflow:hidden;border:1px solid #3d4687;border-radius:14px;aspect-ratio:2.15;max-height:52vh;margin:0 auto .7rem;text-shadow:0 1px 4px #000;font-size:min(.86rem,2.5vw)}.mini .view{position:absolute;inset:0;width:100%;height:100%;opacity:.75}.mini .zone{position:absolute;top:9%;bottom:27%;border:2px dashed #ffffff50;border-radius:12px;display:grid;place-items:center;align-content:center;gap:.4rem;color:#fff}.mini .l{left:2.5%;width:41%}.mini .r{left:46%;width:24%;border-color:#4fe0ff70}.mini u{width:2.9em;height:2.9em;border-radius:50%;border:2px solid #ffffff80;background:radial-gradient(circle at 66% 40%,#ffffffb0 0 27%,transparent 29%)}
+.mini .b{position:absolute;width:calc(4.1em*var(--s));aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:1px solid #6b78c8;background:#161c47dd;display:grid;place-items:center;align-content:center;font-style:normal;color:#fff}.mini .b:first-of-type{border-color:#ff8090;background:#a02c44dd}.mini .b .ico{height:1.5em;width:1.5em}.mini .b span{font-size:.72em;font-weight:700;line-height:1.1}.mini p{position:absolute;left:0;width:71%;bottom:4%;margin:0;display:flex;justify-content:flex-end;gap:.35em}.mini p i{display:grid;place-items:center;width:3.4em;height:2.3em;border:1px solid #4a55a0;border-radius:7px;background:#161c47dd;color:#dfe5ff}.mini p i:first-child{border-color:var(--gold)}.mini p .sk{border-color:var(--ally);width:2.6em}.mini p .ico{height:1.3em;max-width:88%}
+.hows{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:.4rem}.hows li,.pics li{position:relative;background:#161c47;border-radius:10px;padding:.5rem .7rem .5rem 3.1rem;min-height:2.7rem}.hows b{display:block;font-size:.92rem}.hows span{font-size:.84rem;color:#c9d0f5}.hows .ico,.pics .ico{position:absolute;left:.8rem;top:.65rem;width:1.5rem;height:1.5rem;color:var(--ally)}.hows .gun{left:.5rem;width:2.2rem;height:1.1rem;top:.8rem}
 kbd{font:700 .8rem/1.5 inherit;font-family:inherit;min-width:3.4rem;text-align:center;border:1px solid #4a55a0;border-radius:5px;background:#1a2050;padding:.1rem .4rem;white-space:nowrap}
-.tips{padding-left:1.1rem;font-size:.9rem}.tips li{margin:.25rem 0}
+.tips{padding-left:1.1rem;font-size:.9rem}.tips li{margin:.25rem 0}#help .pics{list-style:none;padding:0;columns:17rem;column-gap:.4rem}#help .pics li{margin:0 0 .4rem;break-inside:avoid;display:flex;align-items:center}
 #aboutText pre{white-space:pre-wrap;font:.72rem/1.5 ui-monospace,Consolas,monospace;color:var(--mute);word-break:normal;user-select:text;-webkit-user-select:text}
 /* 일시정지·레벨업·결과 */
 #pause .sheet{width:min(26rem,100%)}#pause .body{padding-top:.8rem}
@@ -256,16 +272,16 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 #lands,#lands.n4{grid-template-columns:minmax(0,1fr)}.land,.n4 .land{min-height:11.5rem}.n4 .land{order:0}.land.canyon .path{direction:rtl}.n4 .city .path{direction:ltr}.sheet .land.canyon h3,.sheet .land.harbor h3{justify-content:flex-start}.sheet .land.city h3{justify-content:flex-end}#resultStars svg{width:2.2rem;height:2.2rem}#depot .purse{flex:1 1 auto}
 .split{grid-template-columns:1fr}
 }
-@media (orientation:portrait) and (max-width:600px){#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{position:relative;align-items:flex-start;text-align:left;min-height:6.2rem;gap:.2rem;padding:.55rem .7rem .55rem 4.7rem}.card .ico,.card .gun{position:absolute;left:.75rem;top:50%;width:3.2rem;height:2.5rem;transform:translateY(-50%)}.card .mix{justify-items:start}.card kbd{display:none}}
+@media (orientation:portrait) and (max-width:600px){#result header{display:grid;grid-template-columns:auto 1fr auto;gap:.1rem .7rem}#result header>div{display:contents}#resultSub{grid-column:1/-1;grid-row:2}#brag1{padding:.3rem .7rem;font-size:.88rem;min-height:44px}#resultStars svg{width:1.7rem;height:1.7rem}#grade{min-width:2.4rem;font-size:2.4rem}#cards{grid-template-columns:1fr}.fits,#depotMore{grid-template-columns:1fr}.screen .card{position:relative;align-items:flex-start;text-align:left;min-height:6.2rem;gap:.2rem;padding:.55rem .7rem .55rem 4.7rem}.card .ico,.card .gun{position:absolute;left:.75rem;top:50%;width:3.2rem;height:2.5rem;transform:translateY(-50%)}.card .mix{justify-items:start}.card kbd{display:none}}
 @media (max-height:500px) and (orientation:landscape){
 .col{width:min(27.5rem,88vw);gap:.45rem}.title{font-size:min(2.3rem,12vh)}.title small{font-size:.8rem;margin-bottom:.1rem}.lead{display:none}
 #menu button{min-height:max(44px,min(2.75rem,12vh))}#goOn{font-size:1.05rem;padding:.35rem .9rem}#goOn small{font-size:.72rem;margin:0}#mapBtn{padding:.3rem .6rem;font-size:.92rem}
 .land{min-height:min(12.5rem,54vh)}#lands.n4{gap:.35rem .5rem;padding-top:.1rem}.n4 .land{min-height:31vh;--zig:.2rem}.sheet .n4 .land h3{padding:.15rem .5rem}.n4 .path{padding:0 .2rem .15rem}.screen .n4 .node{gap:0;padding:.1rem}.n4 .spot{width:2.35rem;height:2.35rem}.n4 .stars svg{width:.85rem;height:.85rem}.why{padding:.25rem .4rem;font-size:.76rem;line-height:1.3}.spot{width:max(44px,2.6rem);height:max(44px,2.6rem)}.screen .node{font-size:.78rem}[lang=en] .node b{font-size:.7rem;letter-spacing:-.02em}.sheet .land h3{font-size:.9rem;padding:.3rem .5rem}#opsSay{margin-top:.25rem;font-size:.82rem}#ops .body{padding-bottom:.2rem}#lands{padding-top:.3rem}#briefStory{margin-top:.4rem;padding:.4rem .7rem;line-height:1.5}#briefGoal{font-size:1rem}.rows li{padding:.28rem .6rem}#resultStars svg{width:2.2rem;height:2.2rem}#taleText{font-size:1.15rem;min-height:6rem}#tale .col{gap:.8rem;width:min(38rem,92vw)}#nav{grid-template-columns:repeat(12,1fr);gap:.4rem}#nav button,#nav .third{grid-column:span 4}#nav button:nth-child(n+4){grid-column:span 3}#nav button,#nav .third{padding:.3rem .6rem;font-size:.86rem}#nav small{font-size:.68rem}
 .sheet>header{padding:.35rem 1rem}.sheet h2{font-size:1.05rem}.sheet>footer{padding:.4rem 1rem}.sheet>.body{padding:.1rem 1rem .6rem}.sheet>footer button{padding-inline:min(1rem,1.6vw);font-size:min(1rem,2.5vw)}.land h3{flex-wrap:wrap;gap:0 .5rem}
 .sheet h3{margin:.5rem 0 .3rem}#grade{font-size:2.3rem;min-width:3rem}.screen .card{min-height:7rem;gap:.2rem;padding:.4rem .5rem}#cards{padding-top:.4rem}#choice .card b{font-size:min(1.12rem,5.2vh)}#choice .card span{font-size:min(.9rem,4.4vh);line-height:1.3}#choice .card .mix{font-size:min(.78rem,3.7vh)}:lang(en) #choice .card span{font-size:min(.9rem,3.9vh)}:lang(en) #choice .card .mix{font-size:min(.78rem,3.3vh)}#choice footer{padding-block:4px}#reroll{min-height:44px;font-size:min(1rem,4.6vh)}
-#maps{grid-template-columns:repeat(2,1fr)}#diffs{grid-template-columns:repeat(4,1fr)}.picks button{padding:.35rem .6rem}
+#maps{grid-template-columns:repeat(4,1fr)}#maps button{min-height:6.4rem}#maps b,#maps small{padding-inline:.5rem}#maps small{font-size:.7rem;padding-bottom:.3rem}#maps b{padding-top:1rem}#sortie .note,#sortie h3{display:none}#maps{padding-top:.5rem}#diffs{padding-top:.5rem}#diffs .skulls{position:absolute;right:.4rem;bottom:.35rem;margin:0}#diffs .skulls .ico{width:.8rem;height:.8rem}#diffs button{position:relative}#diffs{grid-template-columns:repeat(4,1fr)}#diffs button{padding:.3rem .6rem}#diffs small{line-height:1.3}#nav .ico{right:.4rem;width:1.1rem;height:1.1rem;opacity:.35}
 #pause .sheet{width:min(34rem,100%)}.stack{grid-template-columns:1fr 1fr}#pauseMain .stack{grid-template-columns:repeat(3,1fr)}#pauseMain .stack button{padding-inline:.4rem}
-.facts{gap:.05rem .9rem;margin:.35rem 0}.facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 .4rem}#dailyFacts>div{display:block}.facts dt{font-size:.76rem}.facts dd{font-size:.92rem}#resultTalkBox{margin:.35rem 0;padding:.3rem .7rem;line-height:1.4}#resultRows{margin:.35rem 0}#result .split{gap:0 1.2rem}#result header{flex-wrap:nowrap}#result header p{font-size:min(.78rem,2.1vw)}#resultTalkBox{font-size:min(1rem,2.7vw)}#result .rows li{font-size:min(1rem,2.7vw)}
+.facts{gap:.05rem .9rem;margin:.35rem 0}.facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 .4rem}#dailyFacts>div{display:block}#dailyTop{padding:.4rem 0 .5rem}#dailyPic{min-height:4rem;padding:.3rem .7rem}#dailyWeek{margin-bottom:.1rem}#dailyWeek li{padding:0;grid-auto-flow:column;justify-content:center;align-items:center;gap:.3rem;min-height:1.7rem}#dailyWeek i{height:1.2rem}#daily h3{margin:.3rem 0 .2rem}#daily .note{display:none}#daily .rule>div{padding-block:.35rem}#daily .rule b{margin:0}.facts dt{font-size:.76rem}.facts dd{font-size:.92rem}#resultTalkBox{margin:.35rem 0;padding:.3rem .7rem;line-height:1.4}#resultRows{margin:.35rem 0}#result .split{gap:0 1.2rem}#result header{flex-wrap:nowrap}#result header p{font-size:min(.78rem,2.1vw)}#resultTalkBox{font-size:min(1rem,2.7vw)}#result .rows li{font-size:min(1rem,2.7vw)}
 }
 </style>
 </head>
@@ -305,9 +321,9 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
   </div>
 </section>
 <script>
-/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다. 다른 파일을 받기 전에도 맞는 언어로 보이게 이 화면의 영어는 여기에 적는다 */
+/* 불러오기 화면: 파일을 받을 때마다 막대를 채우고, 실패하면 이유와 다시 시도를 보여 준다. 다른 파일을 받기 전에도 맞는 언어로 보이게 이 화면의 영어와 일본어는 여기에 적는다 */
 (function () {
-  var done = 0, bad = [], errors = [], over = false, started = false, english = document.documentElement.lang === 'en';
+  var done = 0, bad = [], errors = [], over = false, started = false, lang = document.documentElement.lang;
   var EN = {
     '성운 전선': 'Nebula Front',
     '최전선': 'First Line',
@@ -318,8 +334,18 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
     '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})': 'Something went wrong while getting ready. If it happens again, try another browser. ({0})',
     '알 수 없음': 'Unknown'
   };
-  var $ = function (id) { return document.getElementById(id); }, say = function (s, v) { return (english && EN[s] || s).replace('{0}', function () { return v; }); };
-  if (english) (function put(e) { if (e.nodeType === 3) { var t = e.data.trim(); if (EN[t]) e.data = EN[t]; } else { var a = e.getAttribute('aria-label'); if (a) e.setAttribute('aria-label', say(a)); [].forEach.call(e.childNodes, put); } })($('load'));
+  var JA = {
+    '성운 전선': '星雲戦線',
+    '최전선': '最前線',
+    '불러오는 중': '読み込み中',
+    '게임을 시작하지 못했습니다': 'ゲームを開始できませんでした',
+    '다시 시도': 'もう一度試す',
+    '받지 못한 파일: {0}. 인터넷 연결을 확인하고 다시 시도해 주세요.': '読み込めなかったファイル：{0}。インターネット接続を確かめて、もう一度試してください。',
+    '게임을 준비하는 중 문제가 생겼습니다. 다시 시도해도 같으면 다른 브라우저로 열어 주세요. ({0})': 'ゲームの準備中に問題が起きました。もう一度試しても同じなら、別のブラウザで開いてください。（{0}）',
+    '알 수 없음': '不明'
+  };
+  var OWN = lang === 'en' ? EN : lang === 'ja' ? JA : null, $ = function (id) { return document.getElementById(id); }, say = function (s, v) { return (OWN && OWN[s] || s).replace('{0}', function () { return v; }); };
+  if (OWN) (function put(e) { if (e.nodeType === 3) { var t = e.data.trim(); if (OWN[t]) e.data = OWN[t]; } else { var a = e.getAttribute('aria-label'); if (a) e.setAttribute('aria-label', say(a)); [].forEach.call(e.childNodes, put); } })($('load'));
   var L = window.NF_LOAD = {
     step: function (k, text) { started = true; $('loadBar').style.width = Math.round(k * 100) + '%'; if (text) $('loadText').textContent = text; },
     ok: function () { if (bad.length || errors.length) L.fail(); return !over; },
@@ -368,8 +394,8 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 </div></section>
 <section class="screen" id="looks" role="dialog" aria-modal="true" aria-labelledby="looksT" hidden><div class="sheet">
   <header><h2 id="looksT">겉모습</h2><span class="purse"><b id="looksAll"></b></span></header>
-  <div class="body"><p class="note">작전에서 받은 별을 모으면 고를 수 있습니다. 능력에는 영향이 없습니다.</p><h3>총 외장</h3><div class="picks look" id="look-paint"></div><h3>조준점</h3><div class="picks look" id="look-sight"></div><h3>칭호</h3><div class="picks look" id="look-title"></div></div>
-  <footer><button data-back data-focus>뒤로</button></footer>
+  <div class="body"><p class="note">작전에서 받은 별이나 모은 파편으로 엽니다. 능력에는 영향이 없습니다.</p><h3>총 외장</h3><div class="picks look" id="look-paint"></div><h3>조준점</h3><div class="picks look" id="look-sight"></div><h3>칭호</h3><div class="picks look" id="look-title"></div></div>
+  <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="looksGo" hidden></button></footer>
 </div></section>
 <section class="screen" id="tale" role="dialog" aria-modal="true" aria-label="이야기" hidden><div class="col">
   <p id="taleText" role="status"></p><span id="taleDots" aria-hidden="true"></span>
@@ -382,13 +408,13 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 </div></section>
 <section class="screen" id="daily" role="dialog" aria-modal="true" aria-labelledby="dailyT" hidden><div class="sheet">
   <header><h2 id="dailyT">오늘의 작전</h2><span class="purse" id="dailyDay"></span></header>
-  <div class="body"><dl class="facts" id="dailyFacts"></dl><div class="rule" id="dailyRules"></div><p class="note">오늘은 누구나 같은 전장, 같은 조건, 같은 적과 싸웁니다. 연구소 효과는 적용되지 않습니다.</p></div>
+  <div class="body"><div id="dailyTop"><div id="dailyPic"></div><dl class="facts" id="dailyFacts"></dl></div><div class="rule" id="dailyRules"></div><h3 id="dailyWeekT">지난 7일 <small id="dailyRow"></small></h3><ol id="dailyWeek"></ol><p class="note">오늘은 누구나 같은 전장, 같은 조건, 같은 적과 싸웁니다. 연구소 효과는 적용되지 않습니다.</p></div>
   <footer><button data-back>뒤로</button><span class="gap"></span><button class="go" id="dailyGo" data-focus>작전 시작</button></footer>
 </div></section>
 <section class="screen" id="lab" role="dialog" aria-modal="true" aria-labelledby="labT" hidden><div class="sheet">
   <header><h2 id="labT">연구소</h2><span class="purse">성운 파편 <b id="shards">0</b></span></header>
   <div class="body"><p class="note">판이 끝날 때 받는 파편으로 다음 판의 시작을 강하게 만듭니다.</p><div class="labs" id="labList"></div></div>
-  <footer><button data-back data-focus>뒤로</button><span class="gap"></span><button id="refund">전부 돌려받기</button></footer>
+  <footer><button data-back data-focus>뒤로</button><button data-open="looks" id="labLooks">겉모습</button><span class="gap"></span><button id="refund">전부 돌려받기</button></footer>
 </div></section>
 <section class="screen" id="records" role="dialog" aria-modal="true" aria-labelledby="recordsT" hidden><div class="sheet">
   <header><h2 id="recordsT">기록 · 업적</h2></header>
@@ -409,12 +435,12 @@ body.touch .screen button kbd,body.pad .screen button kbd,body.touch.pad .tbtn{d
 <section class="screen" id="help" role="dialog" aria-modal="true" aria-labelledby="helpT" hidden><div class="sheet">
   <header><h2 id="helpT">조작 방법</h2></header>
   <div class="body">
+    <h3 id="howT">조작</h3>
+    <p class="note" id="how"></p><div id="keys"></div><div id="touchMap" hidden></div>
     <h3>목표</h3>
     <ol class="tips"><li>작전 지도의 작전마다 목표가 다릅니다. 목표와 별 조건은 일시정지 화면에서 다시 볼 수 있습니다.</li><li>자유 출격에서는 4웨이브마다 거대 개체가 옵니다. 막아 내면 적 방어탑의 보호막이 풀립니다.</li><li>전진해서 방어탑 3개를 차례로 부수세요.</li><li>마지막 적 둥지를 파괴하면 승리, 내 코어가 부서지면 패배입니다.</li></ol>
-    <h3 id="howT">조작</h3>
-    <p class="note" id="how"></p><div id="keys"></div>
     <h3>싸우는 요령</h3>
-    <ul class="tips"><li>머리를 맞히면 피해가 2배입니다.</li><li>쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li>처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li>웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li>남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.</li><li>전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 항구의 탐조등은 곁에 서면 보는 쪽을 비춥니다.</li><li>가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li>카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li>붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li>보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
+    <ul class="tips pics"><li data-pic="exec">머리를 맞히면 피해가 2배입니다.</li><li data-pic="fire">쉬지 않고 10마리를 잡을 때마다 과부하가 걸려 잠시 발사 속도가 오릅니다.</li><li data-pic="turret">처치로 번 광석으로 전선 양옆의 빛나는 표식에 포탑을 지으세요.</li><li data-pic="heal">웨이브 사이에는 보급 상점이 열립니다. 폭격 충전은 웨이브마다 한 번 살 수 있습니다.</li><li data-pic="depot">남는 광석은 정비소에서 무기, 포탑, 병사, 코어를 키우는 데 쓰세요. 한 판에 전부 살 수는 없습니다.</li><li data-pic="storm">전장마다 장치가 다릅니다. 평원의 포대는 곁에 서면 고쳐지고, 협곡의 갈라진 땅에서는 용암이 솟고, 도심의 변압기는 쏘면 방전합니다. 항구의 탐조등은 곁에 서면 보는 쪽을 비춥니다.</li><li data-pic="check">가끔 짧은 임무가 나옵니다. 해내면 광석을 받고, 지나쳐도 잃는 것은 없습니다.</li><li data-pic="cards">카드에 적힌 재료를 모으면 무기가 진화합니다. 무기마다 두 갈래 가운데 하나만 고를 수 있습니다.</li><li data-pic="blast">붉은 원과 띠는 곧 터질 자리, 노란 선은 돌진할 길입니다.</li><li data-pic="shield">보랏빛 장막 안의 적은 밖에서 쏘면 막힙니다. 장막 안으로 들어가세요.</li></ul>
   </div>
   <footer><button data-back data-focus>뒤로</button></footer>
 </div></section>
@@ -466,7 +492,7 @@ THE SOFTWARE.</pre>
 </div></section>
 <section class="screen" id="result" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div class="sheet">
   <header><b id="grade"></b><span id="resultStars" aria-hidden="true"></span><div><h2 id="verdict"></h2><p id="resultSub"></p></div><button id="brag1" data-open="brag">결과 그림</button></header>
-  <div class="body split"><div><p id="resultTalkBox" hidden><b>나래</b> <span id="resultTalk"></span></p><ul class="rows" id="resultRows"></ul><dl class="facts" id="detail"></dl></div><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p></div></div>
+  <div class="body split"><div><p id="resultTalkBox" hidden><b>나래</b> <span id="resultTalk"></span></p><ul class="rows" id="resultRows"></ul><dl class="facts" id="detail"></dl></div><div><h3>받은 성운 파편 <span class="purse"><b id="paid"></b></span></h3><ul id="payLines"></ul><p id="unlocked"></p><p id="advice"></p><h3 id="resultBuildT">싸운 방식</h3><ul class="build" id="resultBuild"></ul></div></div>
   <footer><button id="toMenu">첫 화면</button><button id="toMap" hidden>작전 지도</button><button data-open="lab">연구소</button><span class="gap"></span><button id="endless">무한 모드 계속</button><button class="go" id="again">재출격</button><button class="go" id="nextOp" hidden></button></footer>
 </div></section>
 <section class="screen" id="photo" role="dialog" aria-modal="true" aria-label="사진 찍기" hidden><div class="snap"><button data-back>뒤로</button><p id="photoHow"></p><button class="go" id="photoShot" data-focus>찍기</button></div></section>
@@ -482,7 +508,10 @@ THE SOFTWARE.</pre>
 <script src="js/audio.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/gamepad.js"></script>
-<script src="js/fps-en.js"></script>
+<script>
+/* 영어와 일본어 글은 쓰는 사람에게만 싣는다. 일꾼(fps-sw.js)은 여기 적힌 js 파일을 모두 간직하므로 인터넷이 없을 때 언어를 바꿔도 열린다 */
+(function (v) { if (v === 'en') document.write('<script src="js/fps-en.js"><\/script>'); if (v === 'ja') document.write('<script src="js/fps-ja.js"><\/script>'); })(window.NF_TONGUE.now);
+</script>
 <script src="js/lane-lang.js"></script>
 <script src="js/fps-lang.js"></script>
 <script src="js/fps-icons.js"></script>

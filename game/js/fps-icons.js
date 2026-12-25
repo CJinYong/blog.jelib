@@ -55,7 +55,37 @@
     nova: ring(12, 12, 11, 9) + burst(12, 12, 7, 3, 8),
     frenzy: poly(13.5, 1, 4.5, 13.8, 10.8, 13.8, 9.2, 23, 19.5, 9.800, 13, 9.800),
   };
+  // 메뉴, 연구소, 업적. arc 는 위쪽 반원 띠
+  const line = (x1, y1, x2, y2, w) => bar((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1) / 2, w, Math.atan2(y2 - y1, x2 - x1)), slab = (x, y, w, h, r) => `M${n(x + r)} ${y}h${n(w - 2 * r)}a${r} ${r} 0 01${r} ${r}v${n(h - 2 * r)}a${r} ${r} 0 01${-r} ${r}h${n(-(w - 2 * r))}a${r} ${r} 0 01${-r} ${-r}v${n(-(h - 2 * r))}a${r} ${r} 0 01${r} ${-r}z`;
+  Object.assign(ICONS, {
+    ore: poly(12, 1.5, 18, 8, 6, 8) + poly(5.200, 9.5, 11.2, 9.5, 11.2, 22) + poly(12.8, 9.5, 18.8, 9.5, 12.8, 22) + poly(19.5, 8, 21.5, 11.5, 20, 13) + poly(4.5, 8, 4, 13, 2.500, 11.5),
+    rank: [2, 8.5, 15].map((y) => poly(12, y, 21, y + 4.5, 21, y + 8, 12, y + 3.5, 3, y + 8, 3, y + 4.5)).join(''),
+    cards: slab(8.5, 2, 12, 16, 1.6) + poly(14.5, 13.6, 11.3, 10, 14.5, 6.4, 17.7, 10) + 'M7 6L4.200 6.800a1.600 1.600 0 00-1.100 2l3.200 11.800a1.600 1.600 0 002 1.100L15 20H9.500A2.500 2.500 0 017 17.500z',
+    trophy: 'M7 2h10v7a5 5 0 01-10 0z' + poly(11, 14, 13, 14, 13, 18, 11, 18) + box(7, 18, 10, 3.6) + 'M5.800 3.500H2V7a5 5 0 004.500 5v-2A3 3 0 014 7V5.500h1.800zM18.200 3.500H22V7a5 5 0 01-4.500 5v-2A3 3 0 0020 7V5.500h-1.800z',
+    planet: 'M12 5a7 7 0 016.700 5L5.500 14.600A7 7 0 0112 5zM18.900 12.700A7 7 0 016.900 16.800z' + 'M3.600 12.200C1.700 13.800.700 15.500 1.200 16.700c.9 2.200 6.300 1.900 12.300-.8s10-6.500 9.200-8.600c-.5-1.200-2.400-1.600-4.900-1.300l.9 1.500c1.400-.1 2.300.1 2.500.5.4 1-3.100 3.700-8.500 6.100s-9.400 3-9.900 2c-.2-.5.3-1.300 1.300-2.300z',
+    peak: poly(14.5, 6.5, 22.5, 21.5, 1.5, 21.5, 8.500, 8.5, 9.8, 10.8, 12, 9.300) + 'M13 1.500c.3 2 2.200 2.500 2.200 4.200h-4.400c0-1.700 1.900-2.200 2.200-4.200z',
+    tower: box(3, 9, 7, 13) + box(11.5, 3, 9.5, 19) + gap(4.7, 11.5, 1.6, 2) + gap(7.2, 11.500, 1.600, 2) + gap(4.7, 15.5, 1.600, 2) + gap(13.6, 6, 2, 2.2) + gap(17, 6, 2, 2.2) + gap(13.6, 10.5, 2, 2.2) + gap(17, 10.5, 2, 2.2) + gap(17, 15, 2, 2.2) + box(15.500, 0.8, 1.5, 2.500),
+    day: 'M3 4h18v18H3zM5.200 9v10.800h13.600V9z' + box(6.5, 1.500, 2.4, 4) + box(15.1, 1.500, 2.4, 4) + burst(12, 14.6, 4.600, 2, 5),
+    watch: ring(12, 13.5, 9, 6.8) + box(9.5, 0.8, 5, 2.4) + box(11, 2.500, 2, 2.5) + line(12, 13.5, 15.4, 10, 1) + dot(12, 13.5, 1.400) + bar(19.6, 5.6, 1.7, 1.1, 0.78),
+    crown: poly(2, 6, 7, 11, 12, 3, 17, 11, 22, 6, 20, 17, 4, 17) + box(4, 18.500, 16, 3),
+    endless: ring(6.8, 12, 5.3, 2.9) + ring(17.2, 12, 5.3, 2.9),
+    check: slab(2.5, 2.5, 19, 19, 3) + poly(17.3, 7, 10.4, 14, 7, 10.700, 5.200, 12.500, 10.400, 17.700, 19.100, 8.900),
+    lamp: poly(12, 1, 15.5, 4.5, 8.5, 4.5) + box(6.5, 5.5, 11, 2) + poly(7.5, 8.500, 16.5, 8.5, 18, 18, 6, 18) + hole(12, 13.2, 3) + dot(12, 13.2, 1.500) + box(5, 19.2, 14, 2.600),
+    dark: 'M10 2.500a9.700 9.700 0 1011.500 11.500A8.300 8.300 0 0110 2.500z' + burst(18, 5.5, 4, 1.3, 4),
+    fin: 'M12 3c1.800 0 2.800 1.300 3.400 3L23 10.500c-4 .6-6.300 2.200-8 4.500-1.300 1.700-1.900 3.500-2.300 7.500h-1.400c-.4-4-1-5.800-2.300-7.500-1.700-2.300-4-3.900-8-4.500L8.600 6C9.200 4.300 10.200 3 12 3z',
+    beam: poly(9, 9.500, 13, 8, 14.5, 12, 10.5, 13.5) + poly(8.5, 14.5, 14, 14.500, 15.500, 22, 7, 22) + poly(15, 7, 23, 1.500, 23, 12.5, 16.200, 10.500) + poly(8, 10, 8.800, 12.800, 2.500, 14, 2, 12.500),
+    up: poly(12, 1.500, 20.500, 9.5, 16, 9.5, 16, 13, 8, 13, 8, 9.500, 3.500, 9.5) + box(8, 14.6, 8, 2.800) + box(8, 19, 8, 2.8),
+    claw: [0, 1, 2].map((i) => `M${4 + i * 6} 2q5.500 10-1.800 20q3.500-10-.2-20z`).join(''),
+    storm: line(3, 6.5, 16, 6.5, 1.3) + line(6, 12, 21, 12, 1.3) + line(4, 17.5, 14, 17.5, 1.3) + ring(17.500, 5.200, 3.600, 1.500) + ring(16, 18.200, 3.300, 1.300),
+    fist: box(4, 7, 3.6, 7) + box(8.300, 5.5, 3.600, 8.5) + box(12.600, 5.5, 3.600, 8.500) + box(16.900, 7, 3.600, 7) + poly(4, 15, 20.5, 15, 18.500, 22, 7, 22),
+    book: poly(2, 4, 11, 5.800, 11, 21, 2, 19) + poly(13, 5.800, 22, 4, 22, 19, 13, 21),
+    ask: ring(12, 12, 10.5, 8.500) + 'M8.500 9.800a3.500 3.500 0 117 0c0 1.700-1.100 2.500-2 3.100-.4.300-.5.500-.5.900v.7h-2v-1c0-1.300.8-2 1.500-2.500s1-.7 1-1.200a1.500 1.500 0 00-3 0z' + box(11, 15.700, 2, 2.100),
+  });
+  // 어디에 무엇을 쓰는지. 업적과 연구소의 id 는 fps-goals.js, fps-meta.js
+  const AWARD = { win: 'trophy', plain: 'planet', canyon: 'peak', city: 'tower', harbor: 'frost', hero: 'rank', nightmare: 'exec', daily: 'day', clean: 'shield', fast: 'watch', nofort: 'fist', sss: 'crown', evo: 'up', evo3: 'rifle', mix: 'link', shatter: 'shatter', boss: 'claw', elite: 'crit', head: 'fire', combo: 'storm', combo100: 'nova', fort: 'turret', endless: 'endless', task: 'check', moth: 'lamp', dark: 'dark', ray: 'fin', beam: 'beam', gear: 'depot', flank: 'lock', spend: 'ore', task30: 'check', thousand: 'exec', eagle: 'fire', veteran: 'rank' };
+  const DAY = { glass: 'dmg', thin: 'shatter', rush: 'ore', vet: 'rank', drone: 'drone', fort: 'turret' }; // 오늘의 작전의 조건
+  const LAB = { vital: 'hp', barrier: 'shield', fund: 'ore', core: 'core', pad: 'turret', reroll: 'cards', veteran: 'rank' }, MENU = { sortie: 'fire', daily: 'day', lab: 'up', codex: 'book', records: 'trophy', settings: 'depot', help: 'ask' };
   const has = (id) => !!(GUNS[id] || ICONS[id]);
   const icon = (id) => (GUNS[id] ? `<svg class="ico gun" viewBox="0 0 48 20" aria-hidden="true"><path d="${GUNS[id]}"/></svg>` : `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id] || ''}"/></svg>`);
-  const api = { GUNS, ICONS, has, icon }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_ICONS = api;
+  const api = { GUNS, ICONS, AWARD, LAB, DAY, MENU, has, icon }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NF_FPS_ICONS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

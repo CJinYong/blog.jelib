@@ -43,7 +43,7 @@
     const names = bones.map((b) => b[0]), shape = (n) => { const id = key + n; let g = shapes.get(id); if (g) return g; const parts = []; fill((g, s, at, rot, scl, bone) => parts.push([g, s, at, rot, scl, names.indexOf(bone || names[0])])); g = K.build(parts, opt.radius, K.STEPS[n]); g.boundingSphere.center.y = opt.mid; shapes.set(id, g); return g; };
     return K.model(key, { bones, shape, look: { rim: opt.rim, scale: 0.8, bump: 0.008 }, max: 3, radius: opt.radius, mid: opt.mid });
   }
-  const PLATE = S('#5f6878', 0.35, 0.55, 0.95), RUST = S('#54301f', 0.25, 0.8, 0.9), IRON = S('#1d2433', 0.5, 0.5, 0.6), STEEL = S('#8f98aa', 0.9, 0.3, 0.5), THORN = S('#3a1a34', 0.05, 0.45, 0.2);
+  const EMBER = glow('#ff5a18', 0.9), PLATE = S('#5f6878', 0.35, 0.55, 0.95), RUST = S('#54301f', 0.25, 0.8, 0.9), IRON = S('#1d2433', 0.5, 0.5, 0.6), STEEL = S('#8f98aa', 0.9, 0.3, 0.5), THORN = S('#3a1a34', 0.05, 0.45, 0.2);
   // 평원: 버려진 자동 포대. 우리 것이면 고개를 들고 등에 날개판을 펴고, 적의 것이면 가시 덩굴이 휘감는다
   function battery() {
     const v = make('battery', [['base', null, [0, 0, 0]], ['head', 'base', [0, 1.62, 0]], ['gun', 'head', [0.25, 0.3, 0]], ['fl', 'head', [-0.35, 0.5, -0.42]], ['fr', 'head', [-0.35, 0.5, 0.42]], ['thorn', 'base', [0, 0, 0]]], (add) => {
@@ -73,11 +73,24 @@
     v.pose = (s, now) => { const b = v.bones, q = s.state === 'rest' ? clamp(1 - s.t / s.max) : 1, hot = s.state === 'warn' ? 1 : 0; b.core.position.y = 1.78 + 0.32 * q + (q >= 1 ? Math.sin(now * 2 + s.id) * 0.05 : 0); b.core.scale.setScalar(0.45 + 0.55 * q + hot * (0.35 + Math.sin(now * 40) * 0.12)); b.core.rotation.y = now * (q >= 1 ? 1.4 : 0.2); b.ring.rotation.set(now * (hot ? 9 : q >= 1 ? 1.1 : 0.1), 0.4 + now * 0.3 * q, 0); v.u.uPower.value = s.state === 'rest' ? 0.05 + q * q * 0.35 : 1 + hot * 1.2; };
     return v;
   }
+  /* 정으로 쪼갠 듯한 돌: 둥근 덩어리를 여러 방향의 평평한 면으로 깎는다. 면은 반듯하고 모서리는 조금 닳아 보인다. 앞(+X)이 분출구 쪽이라 열기에 붉게 그을었다 */
+  const stone = (seed, r, nu, nv) => {
+    const q = (k) => { const v = Math.sin(seed * 91.7 + k * 47.3) * 43758.5; return v - Math.floor(v); }, cut = Array.from({ length: 10 }, (_, i) => { const y = 1 - (i + 0.5) / 10 * 2, c = Math.sqrt(1 - y * y), a = i * 2.4 + q(i) * 1.1; return [Math.cos(a) * c, y, Math.sin(a) * c, 0.6 + q(i + 20) * 0.38]; });
+    return K.blob(r, r, r, nu, nv, (d) => { let k = 1.2; for (const [x, y, z, h] of cut) { const e = d[0] * x + d[1] * y + d[2] * z; if (e > 0.1 && h / e < k) k = h / e; } return k; });
+  }, STONES = [1, 2, 3, 4].map((k) => stone(k, 0.5, 10, 6)), GRIT = [5, 6, 7].map((k) => stone(k, 0.12, 7, 4)); // 놓일 크기로 만들어야 멀어질 때 칸이 알맞게 준다
+  // 분출구 둘레: 밀려 올라와 바깥으로 기운 바위와 튀어나온 자갈. [모양, 색, x, z, 폭, 높이, 두께, 돌린 각, 기운 각]
+  const rims = new Map(), HOT = [S('#74301c', 0, 0.8, 0, { c2: '#2c2428', k: 0.32, shade: 0.55 }), S('#6a3a28', 0, 0.85, 0, { c2: '#41363a', k: 0.3, shade: 0.55 }), S('#5c281a', 0, 0.75, 0, { c2: '#1f1a20', k: 0.36, shade: 0.5 })];
+  function rim(s) {
+    const id = `${s.id}:${s.x}:${s.z}`; if (rims.has(id)) return rims.get(id); const list = [], q = (k) => { const v = Math.sin(k * 12.9898 + s.id * 7.13 + s.x) * 43758.5; return v - Math.floor(v); };
+    for (let i = 0; i < 12; i++) { const a = (i + q(i) * 0.5) / 12 * TAU + s.id, r = s.r * (1 + q(i + 30) * 0.09), big = i % 3 !== 1; list.push([STONES[i % 4], HOT[i % 3], s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 0.42 + q(i + 60) * 0.2 + (big ? 0.16 : 0), 0.26 + q(i + 90) * 0.16 + (big ? 0.12 : 0), 0.36 + q(i + 120) * 0.16, PI - a + (q(i + 150) - 0.5) * 0.7, 0.12 + q(i + 180) * 0.4]); }
+    for (let i = 0; i < 8; i++) { const a = q(i + 210) * TAU, r = s.r * (1.12 + q(i + 240) * 0.22), k = 0.08 + q(i + 270) * 0.13; list.push([STONES[i % 4], HOT[i % 3], s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, k, k * 0.7, k * 1.2, a * 3, 0]); }
+    rims.set(id, list); return list;
+  }
   // 협곡의 분출구 둘레 돌, 도심의 변압기에서 물웅덩이로 뻗은 전선: 움직이지 않으므로 한 덩어리로 만든다
   function fixed(sites) {
-    const parts = [], add = (g, s, at, rot, scl) => parts.push([g, s, at, rot, scl, 0]), rock = S('#3a2a28', 0, 0.9, 0.3), ash = S('#57413a', 0, 0.95, 0.3), wire = S('#141824', 0.2, 0.6, 0.2);
+    const parts = [], add = (g, s, at, rot, scl) => parts.push([g, s, at, rot, scl, 0]), wire = S('#141824', 0.2, 0.6, 0.2);
     for (const s of sites) {
-      if (s.kind === 'vent') for (let i = 0; i < 13; i++) { const a = i / 13 * TAU + s.id, r = s.r * (0.98 + 0.1 * Math.sin(i * 7.3 + s.id * 2)), h = 0.3 + 0.2 * Math.abs(Math.sin(i * 3.7 + s.id)); add(gem(h, h * 0.75, h * 0.75, 6, 0.5), i % 3 ? rock : ash, [s.x + Math.cos(a) * r, 0.04, s.z + Math.sin(a) * r], [Math.sin(i * 5) * 0.3, a * 2, Math.cos(i * 3) * 0.3]); }
+      if (s.kind === 'vent') { for (const [g, m, x, z, w, h, d, yaw, lean] of rim(s)) { const u = lean ? 2 : 8.3; add(g, m, [x, h * 0.45, z], [0, yaw, lean, 'YZX'], [d * u, h * u, w * u]); } for (let i = 0; i < 5; i++) { const a = (i + 0.5) / 5 * TAU + s.id * 2, r = s.r * 0.94; add(GRIT[i % 3], EMBER, [s.x + Math.cos(a) * r, 0.03, s.z + Math.sin(a) * r], [0, a * 2, 0], [1.6, 0.75, 1.2 + (i % 3) * 0.4]); } }
       if (s.kind === 'coil' && s.pool) { const dx = s.pool.x - s.x, dz = s.pool.z - s.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L; for (const o of [-0.16, 0.16]) add(tube(Array.from({ length: 7 }, (_, i) => { const q = i / 6, w = Math.sin(q * PI * 2.2 + o * 6) * 0.35 + o; return [s.x + dx * q * 0.92 + nx * w, 0.05, s.z + dz * q * 0.92 + nz * w]; }), Array(7).fill(0.055), 5, 14), wire); }
     }
     return parts;
@@ -130,7 +143,7 @@
     }
 
     function sync(dt) {
-      const g = k.game(), now = k.now(), city = g.mapKey === 'city'; if (made !== g.map) { made = g.map; const parts = fixed(g.sites); if (city) lamps(root.NF_FPS_FOES.perches(g.map), parts); posts.set(parts); if (!posts.root.parent) scene.add(posts.root); } posts.root.visible = city || g.mapKey === 'canyon'; if (posts.root.visible) posts.look(g.p.z);
+      const g = k.game(), now = k.now(), city = g.mapKey === 'city'; if (made !== g.map) { made = g.map; const parts = fixed(g.sites); mat.userData.u.uDetail.value.set(city ? 0.6 : 0.75, city ? 0.01 : 0.05); if (city) lamps(root.NF_FPS_FOES.perches(g.map), parts); posts.set(parts); if (!posts.root.parent) scene.add(posts.root); } posts.root.visible = city || g.mapKey === 'canyon'; if (posts.root.visible) posts.look(g.p.z);
       if (siteOf !== g.sites) { siteOf = g.sites; for (const v of units.splice(0)) scene.remove(v.root); const used = { battery: 0, coil: 0 }; for (const s of g.sites) if (stock[s.kind]) { const list = stock[s.kind], v = list[used[s.kind]++] || (list.push(s.kind === 'battery' ? battery() : coil()), list[list.length - 1]); v.root.position.set(s.x, 0, s.z); v.ready(); v.site = s; scene.add(v.root); units.push(v); } }
       let n = 0, safe = null; tick -= dt; const puff = tick <= 0; if (puff) tick = 0.07;
       for (const h of g.hazards) {
@@ -163,5 +176,7 @@
     A.add('discharge', ({ tone, noise, sweep }) => { noise(0.12, 0.3, 3200); sweep(0.6, 0.22, 6000, 500, 'bandpass'); tone(1760, 0.2, 'sawtooth', 0.07, 0.2); tone(74, 0.6, 'square', 0.13, 0.7); }, 1.1);
     A.add('gearready', ({ tone }) => { tone(988, 0.14, 'sine', 0.07); tone(1319, 0.3, 'sine', 0.07, 0, 0.1); }, 1.2, true);
   }
-  root.NF_FPS_SITES = { create };
+  // 장치와 돌이 땅에 닿는 자리 [x, z, 가로, 세로]. 접지 그림자를 놓는다(fps-battle.js)
+  const feet = (g) => g.sites.flatMap((s) => (s.kind === 'vent' ? rim(s).slice(0, 12).map((q) => [q[2], q[3], q[4] * 1.5, q[4] * 1.5]) : s.kind === 'battery' ? [[s.x, s.z, 1.5, 1.5]] : s.kind === 'coil' ? [[s.x, s.z, 0.9, 0.9]] : [[s.x, s.z, 1.2, 1.2]]));
+  root.NF_FPS_SITES = { create, feet };
 })(window);

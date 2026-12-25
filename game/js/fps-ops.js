@@ -89,17 +89,17 @@
       intro: ko('도심은 불이 모두 나갔습니다. 어둠 속에서 붉은 눈만 다가옵니다. 변압기를 쏘면 잠깐이나마 거리가 밝아집니다.'), outro: ko('가로등 몇 개가 다시 깜박여요. 도심도 아직 살아 있어요.'),
       phases: [{ hold: ['crawler 15, spitter 4', 'crawler 15, bomber 6, digger 2', 'crawler 16, charger 4, wisp 3', 'crawler 15, ram 3, spitter 6', 'crawler 17, digger 4, bomber 6', 'crawler 17, gate 3, charger 4', 'crawler 18, spitter 7, wisp 5, digger 3', 'crawler 20, gate 3, ram 3, charger 4, bomber 6'] }],
       stars: [['coil', 8], ['deaths', 0]] },
-    { id: 'n2', map: 'city', name: ko('마지막 불씨'), stage: 2, z: -26, power: [2.05, 1.6], night: [1.1, 1.12], deep: 4, giant: 0.72, cart: { hp: 1000, z: -31, path: [[-52, 0], [-57, 3.4], [-60, 3.4], [-66, 0]] }, kit: { level: 10, picks: 3, credits: 900 },
+    { id: 'n2', map: 'city', name: ko('마지막 불씨'), stage: 2, z: -26, power: [1.92, 1.6], night: [1.1, 1.12], deep: 4, giant: 0.72, cart: { hp: 1000, z: -31, path: [[-52, 0], [-57, 3.4], [-60, 3.4], [-66, 0]] }, kit: { level: 10, picks: 3, credits: 900 },
       goal: ko('등불 나방을 물리치며 수레를 등대까지 데려가세요'), teach: ko('나방이 정전을 일으키면 켜진 등불 곁으로 피하세요. 수레는 정전에 다치지 않습니다'),
       intro: ko('맨 처음 꺼진 등대에 다시 불을 켤 마지막 불씨입니다. 빛을 마시는 등불 나방이 냄새를 맡고 따라붙었습니다.'), outro: ko('불씨가 등대 앞에 닿았어요. 이제 길을 비출 등탑 두 곳만 지키면 돼요.'),
       phases: [{ cart: [{ to: -47, waves: ['crawler 13, spitter 5, charger 2', 'crawler 13, digger 3', 'veil 1, crawler 12, bomber 4'] }, { to: -64, waves: ['crawler 13, digger 3, wisp 4', 'gate 2, crawler 11, spitter 4', 'crawler 14, charger 4, bomber 5'] }, { to: -80, waves: ['boss:moth 1, crawler 12, spitter 4', 'crawler 14, charger 4', 'crawler 12, ram 2, wisp 3'] }, { to: -98, waves: ['veil 1, crawler 14, ram 3', 'gate 3, crawler 12, digger 3', 'crawler 18, bomber 7, charger 4, spitter 5'] }] }],
       stars: [['dark', 0], ['cart', 0.6]] },
-    { id: 'n3', map: 'city', name: ko('두 등탑'), stage: 1, z: -36, dark: true, power: [2.5, 2], night: [1.08, 1.08], deep: 5, wards: { kind: LAMP, hp: 1050, at: [[-9.5, -47], [9.5, -47]] }, kit: { level: 11, picks: 3, credits: 1000 },
+    { id: 'n3', map: 'city', name: ko('두 등탑'), stage: 1, z: -36, dark: true, power: [2.28, 2], night: [1.08, 1.08], deep: 5, wards: { kind: LAMP, hp: 1050, at: [[-9.5, -47], [9.5, -47]] }, kit: { level: 11, picks: 3, credits: 1000 },
       goal: ko('어둠 속에서 아홉 웨이브 동안 등탑을 지키세요'), teach: ko('등탑이 켜져 있는 동안 그 둘레의 적이 보입니다. 꺼지면 그쪽은 어둠에 잠깁니다'),
       intro: ko('둥지로 가는 길은 등탑 두 곳만이 비춥니다. 하나라도 꺼지면 그쪽은 아무것도 보이지 않습니다.'), outro: ko('등탑이 밤을 버텼어요. 둥지가 보여요. 소리는 저 안에서 나요.'),
       phases: [{ hold: ['L:crawler 16, spitter 5', 'R:crawler 15, charger 4, bomber 5', 'X:crawler 18, wisp 6, spitter 4', 'R:crawler 14, gate 3, spitter 6', 'L:crawler 14, digger 5, ram 3', 'X:crawler 20, bomber 8, ram 2', 'L:veil 1, crawler 16, ram 2, charger 4', 'R:veil 1, crawler 16, gate 3, wisp 5', 'X:crawler 24, gate 3, charger 5, spitter 7, ram 3'] }],
       stars: [['lamps', 2], ['coil', 10]] },
-    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [2.05, 2], night: [1.04, 1.15], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
+    { id: 'n4', map: 'city', name: ko('첫 등대'), last: true, stage: 2, z: -76, power: [1.6, 2], night: [1.04, 1.15], deep: 5, tower: 1, giant: 0.8, kit: { level: 12, picks: 3, credits: 1200 },
       goal: ko('방어탑과 수정 거상을 넘어, 시간 안에 둥지를 부수세요'), teach: ko('마지막 작전입니다. 지금까지 배운 것을 모두 쓰세요'),
       intro: ko('소리는 둥지 안에서 납니다. 맨 처음 꺼진 등대의 불씨가 그 속에서 아직 깜박이고 있습니다. 되찾아 오세요.'),
       outro: ko('둥지 속에서 손톱만 한 불씨를 찾았습니다. 벌레들은 빛을 끄러 온 것이 아니었습니다. 꺼져 가는 이 불씨가 부르는 소리를 듣고, 춥고 어두운 곳에서 모여든 것이었습니다.'),
@@ -287,19 +287,21 @@
   }
 
   /* ---------------- 겉모습 ----------------
-     별을 모으면 고를 수 있다. 능력에는 영향이 없다 */
+     별(need)이나 달(moon)을 모으거나, 모은 파편(cost)으로 연다. 능력에는 영향이 없다 */
   const LOOKS = {
     paint: [
       { id: 'plain', name: ko('기본 도장'), need: 0 }, { id: 'ember', name: ko('노을 주황'), need: 3, color: '#b8501e', plate: '#e08a4a' }, { id: 'moss', name: ko('이끼 초록'), need: 8, color: '#3c6b46', plate: '#7fa878' },
       { id: 'ice', name: ko('서리 하늘'), need: 14, color: '#4f86a8', plate: '#b4dcec' }, { id: 'rose', name: ko('새벽 분홍'), need: 21, color: '#a0476a', plate: '#e59ab4' }, { id: 'dawn', name: ko('등대 황금'), need: 30, color: '#b78a22', plate: '#f4dc92' },
       { id: 'aurora', name: ko('오로라 청록'), need: 39, color: '#17635f', plate: '#8fe6cc' }, { id: 'snow', name: ko('첫눈 하양'), need: 45, color: '#a9bcc6', plate: '#2f6f80' },
       { id: 'night', name: ko('별밤 남색'), moon: 3, color: '#27306e', plate: '#9aa4f0' }, { id: 'moon', name: ko('달빛 은색'), moon: 10, color: '#c9cfdf', plate: '#5a5f8c' },
+      { id: 'lacquer', name: ko('옻칠 빨강'), cost: 200, color: '#7d1a20', plate: '#d9a548' }, { id: 'celadon', name: ko('청자 비취'), cost: 300, color: '#7ba596', plate: '#dcecdd' }, { id: 'ink', name: ko('먹빛 검정'), cost: 400, color: '#17191f', plate: '#c9ced9' },
+      { id: 'roof', name: ko('단청 초록'), cost: 500, color: '#1b6a55', plate: '#d6562e' }, { id: 'pearl', name: ko('자개 보라'), cost: 800, color: '#2b2046', plate: '#cbb6f2' },
     ],
-    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }, { id: 'north', name: ko('북쪽 별'), need: 33 }, { id: 'crescent', name: ko('초승달'), moon: 6 }],
-    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }, { id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }, { id: 'night', name: ko('긴 밤을 건넌 이'), moon: 16 }],
+    sight: [{ id: 'plain', name: ko('기본 조준점'), need: 0 }, { id: 'dot', name: ko('작은 점'), need: 2 }, { id: 'ring', name: ko('둥근 고리'), need: 6 }, { id: 'chevron', name: ko('꺾쇠'), need: 11 }, { id: 'diamond', name: ko('마름모'), need: 18 }, { id: 'lamp', name: ko('등불'), need: 26 }, { id: 'north', name: ko('북쪽 별'), need: 33 }, { id: 'crescent', name: ko('초승달'), moon: 6 }, { id: 'petal', name: ko('꽃잎'), cost: 300 }, { id: 'lattice', name: ko('문살'), cost: 500 }],
+    title: [{ id: 'plain', name: ko('새 대원'), need: 0 }, { id: 'scout', name: ko('길잡이'), need: 4 }, { id: 'keeper', name: ko('불지기'), need: 10 }, { id: 'hunter', name: ko('어둠 사냥꾼'), need: 16 }, { id: 'warden', name: ko('등대지기'), need: 24 }, { id: 'first', name: ko('첫불을 되찾은 이'), need: 36 }, { id: 'north', name: ko('북쪽 길을 연 이'), need: 42 }, { id: 'namer', name: ko('등대에 이름을 지은 이'), need: 48 }, { id: 'night', name: ko('긴 밤을 건넌 이'), moon: 16 }, { id: 'keepsake', name: ko('파편을 모으는 이'), cost: 600 }],
   };
   // 저장한 겉모습. 별이 모자라거나 모르는 값이면 기본
-  const free = (k, all, moons) => (k.moon ? k.moon <= (moons || 0) : k.need <= all), look = (kind, id, all, moons) => { const k = LOOKS[kind].find((x) => x.id === id); return k && free(k, all, moons) ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => free(x, all, moons)).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다
+  const free = (k, all, moons, own) => (k.cost ? !!own && own.includes(k.id) : k.moon ? k.moon <= (moons || 0) : k.need <= all), look = (kind, id, all, moons, own) => { const k = LOOKS[kind].find((x) => x.id === id); return k && free(k, all, moons, own) ? k : kind === 'title' && !k ? LOOKS.title.filter((x) => free(x, all, moons)).pop() : LOOKS[kind][0]; }; // 칭호는 고르지 않아도 별과 함께 오른다
   // 별과 달이 늘어 새로 고를 수 있게 된 것. a, b 는 앞과 뒤의 progress()
   const opened = (a, b) => Object.keys(LOOKS).flatMap((kind) => LOOKS[kind].filter((k) => !free(k, a.all, a.moons) && free(k, b.all, b.moons)).map((k) => ({ kind, id: k.id, name: k.name })));
   const REWARD = { win: 10, star: 12, per: 8, night: 20, moon: 40 }; // 작전 성공, 새 별 하나, 처치 몇 마리마다 파편 하나, 깊은 밤의 성공, 새 달 하나

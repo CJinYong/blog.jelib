@@ -67,7 +67,7 @@
     function draw() {
       const t = ctx.totals(), B = BOOKS[book]; for (const [k, id] of [['foe', 'bookFoe'], ['gun', 'bookGun']]) { const b = $(id); b.setAttribute('aria-pressed', String(k === book)); b.lastElementChild.textContent = tally(k, t); b.onclick = () => { if (book !== k) { book = k; draw(); } }; }
       if (!B.seen(t, B.list.find((q) => q.id === B.at))) B.at = (B.list.find((q) => B.seen(t, q)) || B.list[0]).id;
-      $('foes').innerHTML = B.list.map((q) => { const on = B.seen(t, q); return `<button data-id="${q.id}" class="${on ? '' : 'dark '}${B.look(q)}" aria-pressed="false"${q.id === B.at ? ' data-focus' : ''}>${on ? B.name(q) : '???'}</button>`; }).join(''); $('foes').scrollTop = 0;
+      $('foes').innerHTML = B.list.map((q) => { const on = B.seen(t, q); return `<button data-id="${q.id}" class="${on ? '' : 'dark '}${B.look(q)}" aria-pressed="false"${q.id === B.at ? ' data-focus' : ''}>${q.gun ? root.NF_FPS_ICONS.icon(q.gun) : ''}<span>${on ? B.name(q) : '???'}</span></button>`; }).join(''); $('foes').scrollTop = 0;
       for (const b of $('foes').children) b.onfocus = b.onclick = () => { if (b.dataset.id !== BOOKS[book].at) pick(b.dataset.id); }; // 방향 키와 게임패드로 옮겨 가면 바로 보여 준다
       pick(B.at, true);
     }
@@ -89,12 +89,12 @@
       s.spot = clear(g); Object.assign(g.p, { dead: 1e9, x: s.spot.x, z: s.spot.z - 5 }); s.e = null; return g;
     };
     s.put = (q, mask) => {
-      const g = s.g; if (!g) return; s.q = q; g.enemies.length = 0; s.t = 0; s.turn = Math.PI / 2 - 0.9; s.drag = 0; s.off = 0; s.e = null; if (q.gun) { s.turn = -Math.PI / 2 - 0.35; return; }
+      const g = s.g; if (!g) return; s.q = q; g.enemies.length = 0; s.t = 0; s.turn = Math.PI / 2 - 0.9; s.drag = 0; s.off = 0; s.e = null; if (q.gun) { s.turn = -Math.PI / 2 - (q.sway ? 0.1 : 0.35); return; }
       const e = s.e = F.spawnEnemy(g, q.type || q.id, s.spot.x, s.spot.z); g.ev.length = 0; e.elite = q.elite || null; e.mask = !!mask; e.cool = 1e3; e.stomp = 1e3; e.shield = 0;
       if (q.big) { e.variant = q.id === 'boss' ? null : q.id; } if (q.mode) Object.assign(e, { mode: q.mode, modeT: 1e6, modeD: 1e6, slap: 9 }); e.under = false; e.y = q.up || 0; if (q.ice) Object.assign(e, { mode: 'peek', ice: 1, modeT: 1e6, modeD: 1e6 });
     };
     s.step = (dt) => {
-      const g = s.g, e = s.e; if (!g || !s.q) return; g.t += dt; s.t += dt; if (!e) { if (!s.hold) s.turn += 0.3 * dt; s.turn += s.drag; s.drag *= s.hold ? 0 : Math.exp(-dt * 5); return; } e.burnT = e.chillT = 0;
+      const g = s.g, e = s.e; if (!g || !s.q) return; g.t += dt; s.t += dt; if (!e) { if (!s.hold) s.turn += (s.q.sway ? Math.cos(s.t * 0.55) * 0.36 : 0.3) * dt; /* sway: 한 바퀴 돌지 않고 옆모습에서 좌우로만 */ s.turn += s.drag; s.drag *= s.hold ? 0 : Math.exp(-dt * 5); return; } e.burnT = e.chillT = 0;
       // 6초 걷고 3초 멈춘다. 걷는 동안에도 제자리 둘레를 벗어나지 않는다
       const walk = !s.q.big && !s.q.mode && s.t % 9 < 6 && F.ENEMIES[e.type].spd > 0, speed = walk ? Math.min(1.1, F.ENEMIES[e.type].spd * 0.4) : 0, r = s.q.size * 0.5;
       if (!s.hold) s.turn += speed ? speed / r * dt : 0.16 * dt; s.turn += s.drag; s.drag *= s.hold ? 0 : Math.exp(-dt * 5);
@@ -103,7 +103,7 @@
     };
     // 카메라: 적이 목록에 가리지 않는 쪽의 가운데에 오게 한다. pad 는 가려진 폭과 높이의 비율 { left, bottom }
     s.cam = (camera, w, h, pad) => {
-      const q = s.q; if (!q) return; const lift = q.gun ? 1.35 : q.up || 0, free = Math.max(0.3, Math.min((1 - pad.left) * w / h, 1 - pad.bottom)), dist = q.size * (q.gun ? 0.62 : 0.78) / Math.tan(camera.fov * Math.PI / 360) / free + q.size * 0.3, y = lift + (q.gun ? 0.1 : q.size * 0.36);
+      const q = s.q; if (!q) return; const lift = q.gun ? 1.35 : q.up || 0, free = Math.max(0.3, Math.min((1 - pad.left) * w / h, 1 - pad.bottom)), dist = q.size * (q.gun ? q.sway || 0.62 : 0.78) / Math.tan(camera.fov * Math.PI / 360) / free + q.size * 0.3, y = lift + (q.gun ? 0.1 : q.size * 0.36);
       s.side += ((s.e ? s.e.x : s.spot.x) - s.side) * (s.near ? 0.2 : 1); s.near += (dist - s.near) * (s.near ? 0.12 : 1); // 걷는 적을 옆으로 따라간다. 좁은 화면에서 밖으로 나가지 않게
       camera.position.set(s.side, y + s.near * 0.1 + 0.1, s.spot.z - s.near); camera.rotation.set(-0.08, Math.PI, 0); Object.assign(s.g.p, { z: s.spot.z - s.near, yaw: Math.PI }); // 우리 등대 쪽을 등지게 세운다. 붉은 둥지 앞에서는 붉은 적이 묻힌다
       camera.setViewOffset(w, h, -pad.left * w / 2, pad.bottom * h / 2, w, h);

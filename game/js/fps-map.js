@@ -2,7 +2,7 @@
    여닫기와 초점은 fps-ui.js 가 맡고, 여기서는 내용만 그린다 */
 (function (root) {
   'use strict';
-  const node = typeof module !== 'undefined' && module.exports, LANG = node ? require('./fps-lang.js') : root.NF_FPS_LANG, { ko } = LANG, OPS = node ? require('./fps-ops.js') : root.NF_FPS_OPS;
+  const node = typeof module !== 'undefined' && module.exports, LANG = node ? require('./fps-lang.js') : root.NF_FPS_LANG, { ko } = LANG, OPS = node ? require('./fps-ops.js') : root.NF_FPS_OPS, META = node ? null : root.NF_META;
 
   /* ---------------- 그림 ----------------
      작전마다 무엇을 하는지 모양으로 알아보게 한다. 24칸 네모 안에 그린다 */
@@ -37,7 +37,7 @@
     city: ['#1c2f66', '#080c24', '<circle cx="60" cy="40" r="18" fill="#dfe8ff" opacity=".55"/><circle cx="67" cy="36" r="16" fill="#1c2f66"/>', '<path d="M0 200V96h26V80l-10-2 24-18 24 18-10 2v26h26V70l-12-2 34-26 34 26-12 2v46h30V92l-10-2 28-20 28 20-10 2v24h28V84l-12-2 30-22 30 22v118z" fill="#131a42"/><g fill="#ffb450" opacity=".75"><rect x="34" y="92" width="5" height="7"/><rect x="92" y="84" width="5" height="8"/><rect x="108" y="104" width="5" height="8"/><rect x="180" y="104" width="5" height="8"/><rect x="262" y="96" width="5" height="8"/><rect x="284" y="112" width="5" height="8"/></g><path d="M0 172h320v28H0z" fill="#0a0f2c"/>'],
     harbor: ['#0d3b46', '#061620', '<path d="M0 62q50-34 96-8t92-14 132 2v26q-60-18-120 2T98 80 0 88z" fill="#46e0b0" opacity=".34"/><path d="M0 40q60-26 130-4t190-18v14q-90 34-180 18T0 58z" fill="#7ff0d0" opacity=".22"/>', '<path d="M0 122l40-30 36 22 46-40 44 36 40-24 50 32 64-28v110H0z" fill="#33606e" opacity=".6"/><path d="M150 60h12v-8l-6-7-6 7zM148 62h16l4 62h-24z" fill="#0b2028"/><path d="M18 60h110v9H18zM26 69h8l5 71h-9zM108 69h8l8 71h-9zM64 69h3v22h-3zM58 91h15v9H58z" fill="#7a2f28"/><path d="M176 116h16v-16h30v10h20v8h70l-12 34H186z" fill="#12303c"/><path d="M176 116h16v-3h30v-3h20v4h70l-2 5H177z" fill="#9fc3cc" opacity=".4"/><g fill="#ffcf7a"><rect x="198" y="104" width="5" height="5"/><rect x="210" y="104" width="5" height="5"/><circle cx="44" cy="74" r="3"/><circle cx="100" cy="74" r="3"/></g><path d="M0 146q80-12 160-2t160-4v60H0z" fill="#4d7f8e" opacity=".7"/><path d="M0 172q90-14 170-2t150-6v36H0z" fill="#1a404d"/>'],
   };
-  const scene = (key) => { const [a, b, far, near] = LAND[key]; return `<svg class="view" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky-${key})"/>${far}${near}</svg>`; };
+  const scene = (key, at = '') => { const [a, b, far, near] = LAND[key]; return `<svg class="view" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${key}${at}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky-${key}${at})"/>${far}${near}</svg>`; };
 
   /* 조준점. 벌어진 정도(gap)는 어느 모양이든 그대로 보이고, 고르는 화면의 본보기도 이것으로 그린다 */
   function sight(x, id, cx, cy, gap, ally, main) {
@@ -49,6 +49,8 @@
     else if (id === 'diamond') { const r = gap + 5; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(cx + a * r + (b ? -4 : a * -4), cy + b * r + (a ? -4 : b * -4)); x.lineTo(cx + a * r, cy + b * r); x.lineTo(cx + a * r + (b ? 4 : a * -4), cy + b * r + (a ? 4 : b * -4)); } }
     else if (id === 'north') { const r = gap + 9, s = gap; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, u = Math.cos(a), v = Math.sin(a); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u - v) * s * 0.42 + u * 2, cy + (v + u) * s * 0.42 + v * 2); x.moveTo(cx + u * r, cy + v * r); x.lineTo(cx + (u + v) * s * 0.42 + u * 2, cy + (v - u) * s * 0.42 + v * 2); } }
     else if (id === 'crescent') { const r = gap + 5, a = 1.05, u = Math.cos(a) * r, v = Math.sin(a) * r; for (const s of [-1, 1]) { x.moveTo(cx + s * u, cy - v); x.quadraticCurveTo(cx + s * (2 * r - u), cy, cx + s * u, cy + v); x.quadraticCurveTo(cx + s * r * 1.02, cy, cx + s * u, cy - v); } x.moveTo(cx, cy + r); x.lineTo(cx, cy + r + 5); }
+    else if (id === 'petal') { for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const a = gap, b = gap + 9, w = 4.5; x.moveTo(cx + u * a, cy + v * a); x.quadraticCurveTo(cx + u * (a + 4) - v * w, cy + v * (a + 4) + u * w, cx + u * b, cy + v * b); x.quadraticCurveTo(cx + u * (a + 4) + v * w, cy + v * (a + 4) - u * w, cx + u * a, cy + v * a); } }
+    else if (id === 'lattice') { const r = gap + 3; for (const u of [-1, 1]) for (const v of [-1, 1]) { x.moveTo(cx + u * (r + 4), cy + v * r); x.lineTo(cx + u * r * 0.35, cy + v * r); x.moveTo(cx + u * r, cy + v * (r + 4)); x.lineTo(cx + u * r, cy + v * r * 0.35); } }
     else if (id === 'lamp') { const r = gap + 3; for (const s of [-1, 1]) { x.moveTo(cx + s * r * 0.45, cy - r); x.quadraticCurveTo(cx + s * r * 1.25, cy, cx + s * r * 0.45, cy + r); } x.moveTo(cx, cy - r - 2); x.lineTo(cx, cy - r - 7); }
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + dx * gap, cy + dy * gap); x.lineTo(cx + dx * (gap + 7), cy + dy * (gap + 7)); }
     line(); x.fillStyle = '#000'; x.globalAlpha = 0.4; x.fillRect(cx - 2.5, cy - 2.5, 5, 5); x.globalAlpha = 1; x.fillStyle = ally; x.fillRect(cx - 1.5, cy - 1.5, 3, 3);
@@ -73,10 +75,10 @@
     }).join('') + (night ? `<li class="moon${g && !g.over ? ' now' : g ? (full ? ' got' : ' miss') : moon ? ' got' : ''}">${icon('moon')}<span>${ko('깊은 밤에 작전 깨기')}</span><em>${g && !g.over ? ko('진행 중') : g ? (full ? (moon ? ko('다시 달성') : ko('새 달')) : ko('놓침')) : moon ? ko('받은 달') : ''}</em></li>` : '');
   }
 
-  /* ctx: { $, F, A, prof() 저장, got() 달성한 업적, edit(fn), num, line, clock, go(화면), looks() 겉모습이 바뀜 } */
+  /* ctx: { $, F, A, prof() 저장, got() 달성한 업적, edit(fn), num, line, clock, go(화면), dress(k) 총의 색을 바꾼다(k: 입혀 볼 색), model() 총을 세운다 } */
   function create(ctx) {
     const { $, F, A, line } = ctx, d = root.document, state = { op: 'f1', seen: false, fold: false /* 첫 화면의 나머지를 접어 두었는가 */, tale: [], at: 0, then: null }, now = () => OPS.progress(ctx.prof().ops, ctx.got());
-    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => { const p = now(); return OPS.look('title', ctx.prof().look.title, p.all, p.moons); };
+    const place = (o) => ko`${F.MAPS[o.map].name} · 작전 ${o.part}`.replace(' · ', '\u00a0· ') /* 가운뎃점이 줄 앞에 서지 않게 */, badge = () => wear('title');
     const count = (p) => line(ko`별 ${p.all}/${OPS.OPS.length * 3}`, p.moons && ko`달 ${p.moons}/${OPS.OPS.length}`);
 
     /* 첫 화면: 가장 큰 단추는 언제나 다음에 할 작전이다. 아직 아무것도 해 보지 않았으면 나머지는 접어 둔다 */
@@ -120,21 +122,33 @@
       $('briefLock').hidden = open; $('briefLock').textContent = p.lock(o); $('briefGo').disabled = !open; $('briefBack').toggleAttribute('data-focus', !open);
     }
 
-    /* 겉모습 */
+    /* 겉모습: 고른 색을 입은 총을 곁에 세워 돌려 본다. 잠긴 것을 누르면 입혀 보기만 하고, 아래 단추에 여는 방법을 적는다 */
     function looks() {
-      const p = now(), mine = ctx.prof().look, ally = ctx.colors().ally;
-      $('looksAll').textContent = count(p);
+      const ally = ctx.colors().ally; state.peek = null; ctx.model();
       for (const kind of Object.keys(OPS.LOOKS)) {
-        const cur = OPS.look(kind, mine[kind], p.all, p.moons).id, box = $('look-' + kind);
-        box.innerHTML = OPS.LOOKS[kind].map((k) => { const open = OPS.free(k, p.all, p.moons); return `<button data-k="${k.id}" aria-pressed="${k.id === cur}"${kind === 'paint' && k.id === cur ? ' data-focus' : ''}${open ? '' : ' disabled'}>${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small>${open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : k.moon ? ko`달 ${k.moon}개에 열림` : ko`별 ${k.need}개에 열림`}</small></span></button>`; }).join('');
+        const box = $('look-' + kind);
+        box.innerHTML = OPS.LOOKS[kind].map((k) => `<button data-k="${k.id}">${kind === 'paint' ? `<i class="paint" style="background:linear-gradient(135deg,${k.color || '#3c4a63'} 55%,${k.plate || '#8090ac'} 55%)"></i>` : kind === 'sight' ? '<canvas width="80" height="80"></canvas>' : ''}<span>${k.name}<small></small></span></button>`).join('');
         for (const b of box.children) {
           const c = b.querySelector('canvas'); if (c) { const x = c.getContext('2d'); x.scale(2, 2); sight(x, b.dataset.k, 20, 20, 6, ally); }
-          b.onclick = () => { ctx.edit((s) => { s.look[kind] = b.dataset.k; }); A.play('build'); looks(); const n = $('look-' + kind).querySelector(`[data-k="${b.dataset.k}"]`); n.focus({ preventScroll: true }); ctx.dress(); };
+          b.onclick = () => { const k = OPS.LOOKS[kind].find((q) => q.id === b.dataset.k), t = now(); if (OPS.free(k, t.all, t.moons, ctx.prof().own)) { ctx.edit((q) => { q.look[kind] = k.id; }); state.peek = null; A.play('build'); } else state.peek = { kind, k }; mark(); };
         }
       }
+      mark(); const at = $('look-paint').querySelector('[aria-pressed=true]'); if (at) at.toggleAttribute('data-focus', true);
     }
+    // 고른 것과 잠긴 것의 글, 아래 단추, 세워 둔 총의 색
+    function mark() {
+      const p = now(), s = ctx.prof(), peek = state.peek, price = peek && peek.k.cost; $('looksAll').textContent = [count(p), ko`파편 ${ctx.num(s.shards)}`].join(' · ');
+      for (const kind of Object.keys(OPS.LOOKS)) {
+        const cur = OPS.look(kind, s.look[kind], p.all, p.moons, s.own).id;
+        for (const b of $('look-' + kind).children) { const k = OPS.LOOKS[kind].find((q) => q.id === b.dataset.k), open = OPS.free(k, p.all, p.moons, s.own); b.setAttribute('aria-pressed', String(k.id === cur)); b.classList.toggle('shut', !open); b.classList.toggle('peek', !!peek && peek.k === k); b.querySelector('small').textContent = open ? (k.id === cur ? ko('쓰는 중') : ko('고르기')) : how(k); }
+      }
+      const go = $('looksGo'); go.hidden = !peek; if (peek) { go.disabled = !price || s.shards < price; go.textContent = !price ? how(peek.k) : s.shards < price ? ko`파편 ${price - s.shards}개 부족` : ko`파편 ${price}개로 열기`; }
+      ctx.dress(peek && peek.kind === 'paint' ? peek.k : null);
+    }
+    const how = (k) => (k.cost ? ko`파편 ${k.cost}` : k.moon ? ko`달 ${k.moon}개에 열림` : ko`별 ${k.need}개에 열림`);
+    $('looksGo').onclick = () => { const { kind, k } = state.peek || {}; if (!k || !ctx.edit((s) => { const ok = META.unlock(s, k.id); if (ok) s.look[kind] = k.id; return ok; })) return; state.peek = null; A.play('unlock'); mark(); $('look-' + kind).querySelector(`[data-k="${k.id}"]`).focus({ preventScroll: true }); };
     // 지금 쓰는 겉모습
-    const wear = (kind) => { const p = now(); return OPS.look(kind, ctx.prof().look[kind], p.all, p.moons); };
+    const wear = (kind) => { const p = now(); return OPS.look(kind, ctx.prof().look[kind], p.all, p.moons, ctx.prof().own); };
 
     /* 마지막 이야기: 한 문장씩 넘기고, 언제든 건너뛸 수 있다 */
     // name 은 뒤에 보여 줄 장면(fps-scenes.js), last 는 마지막 단추의 글
@@ -150,7 +164,7 @@
       $('resultStars').innerHTML = [0, 1, 2].map((i) => `<i class="${haul.bits >> i & 1 ? 'on' : ''}${haul.add >> i & 1 ? ' new' : ''}" style="--n:${i}">${icon('star')}</i>`).join('') + (late ? `<i class="moon${haul.bits & OPS.MOON ? ' on' : ''}${haul.add & OPS.MOON ? ' new' : ''}" style="--n:3">${icon('moon')}</i>` : ''); $('resultRows').innerHTML = rows(op, haul.had, g);
       $('resultTalk').textContent = !win ? '' : late ? ko('긴 밤이 지나갔어요. 불은 한 번도 꺼지지 않았어요.') : op.ending ? '' : op.outro; $('resultTalkBox').hidden = !$('resultTalk').textContent;
       const open = (haul.open || []).map((k) => k.name), first = win && !(haul.had & 1);
-      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(', ')}`, open.length && ko`새 겉모습: ${open.join(', ')}`, state.fold && first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && op.no === 3 && ko('깬 작전을 「깊은 밤」으로 다시 도전할 수 있습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && !next && ko`작전 ${OPS.OPS.length}개를 모두 마쳤습니다. 남은 별과 깊은 밤이 기다립니다`].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+      $('unlocked').innerHTML = [o.fresh.length && ko`새 업적: ${o.fresh.map((a) => a.name).join(LANG.comma)}`, open.length && ko`새 겉모습: ${open.join(LANG.comma)}`, state.fold && first && op.no === 0 && ko('자유 출격, 오늘의 작전, 연구소가 열렸습니다'), first && op.no === 3 && ko('깬 작전을 「깊은 밤」으로 다시 도전할 수 있습니다'), first && next && next.map !== op.map && ko`새 전장: ${F.MAPS[next.map].name}`, first && !next && ko`작전 ${OPS.OPS.length}개를 모두 마쳤습니다. 남은 별과 깊은 밤이 기다립니다`].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
       $('advice').textContent = win ? '' : OPS.HELP[g.over.why] || OPS.HELP.core;
       const dusk = late || !p.next, go = win ? (dusk ? p.dusk : p.next) : null; $('nextOp').hidden = !go; if (go) { $('nextOp').textContent = dusk ? ko('다음 깊은 밤') : ko('다음 작전'); $('nextOp').onclick = () => brief(go.id); }
       return { stars: haul.add ? OPS.count(haul.add) : 0 };
